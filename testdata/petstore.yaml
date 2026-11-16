@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info: {title: Petstore, version: "1.0"}
+servers:
+  - url: http://localhost/v1
+tags: [{name: pets}]
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: Lista os pets
+      tags: [pets]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+    post:
+      operationId: createPet
+      summary: Cria um pet
+      tags: [pets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {name: {type: string}}
+      responses: {"201": {description: criado}}
+  /pets/{petId}:
+    get:
+      operationId: getPet
+      summary: Detalha um pet
+      tags: [pets]
+      parameters:
+        - {name: petId, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: ok}}
