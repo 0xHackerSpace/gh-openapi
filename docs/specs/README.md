@@ -25,4 +25,4 @@ Números não são reutilizados.
 | ID | Título | Status | Verificação |
 |---|---|---|---|
 | [SPEC-001](./SPEC-001-registrar-api/spec.md) | Abrir OpenAPI 3.1 e registrar uma API por nome | implementada | automatizada |
-| [SPEC-002](./SPEC-002-comandos-gerados/spec.md) | Comandos e flags gerados da especificação, com apelidos | rascunho | ausente |
+| [SPEC-002](./SPEC-002-comandos-gerados/spec.md) | Comandos e flags gerados da especificação, com apelidos | aprovada | ausente |
