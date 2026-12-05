@@ -180,13 +180,19 @@ principal antes de dividir.
   `spec.TypeName` não vazio para todo parâmetro com schema; cópia da spec
   baixada para `t.TempDir()` abre em `list`, `show` e `call --dry-run
   --server $MEALIE_URL`. O teste atual com `mealie-min.yaml` fica.
-  Verifica: job `e2e` do CI verde no PR. · _(SPEC-001-01, SPEC-001-02,
+  Verifica: job `e2e` do CI verde no PR. Teste escrito; ainda não rodou no
+  CI. Rodado localmente contra a spec `nightly` de `demo.mealie.io` servida
+  por `http.server`: passa (288 operações, nenhum tipo vazio). · _(SPEC-001-01, SPEC-001-02,
   SPEC-001-03, SPEC-001-13, SPEC-001-14, SPEC-001-27)_
 - [ ] **T19** — Conferências manuais, com o resultado registrado no PR:
   `gh openapi list` sobre a descrição 3.0 da API REST do GitHub (abre e
   lista); `api refresh` com mudança de host num terminal real (pergunta
   `s/N`, `N` não grava, `s` grava). · _(SPEC-001-04, SPEC-001-22)_
-- [ ] **T20** — `make vet test build` limpos; ajuda e `README.md` citam
+  Feito pelo `implementador` em 2026-12-05, falta registrar no PR: a
+  descrição da API do GitHub (14 MB, baixada do `main`) abre e lista 1.288
+  operações; a pergunta `s/N` foi exercitada num pseudo-terminal (`script`),
+  com `N` sem gravar e `s` gravando, não num terminal operado por pessoa.
+- [x] **T20** — `make vet test build` limpos; ajuda e `README.md` citam
   `api` (a `documentacao` pode assumir o README). Verifica: comandos verdes
   no CI. · _(SPEC-001-33)_
 
