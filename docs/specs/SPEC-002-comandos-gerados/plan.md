@@ -47,11 +47,11 @@ ver "Conferido"):
   GET do item correspondente, ou se o schema da resposta 200 JSON é
   `array`, ou é objeto com propriedade `items` do tipo `array` (página);
   senão `get`.
-- **PUT, PATCH e DELETE fora de item sem o mesmo método no item: a tabela
-  não cobre** (15 operações no Mealie, ex.: `PUT /api/households/preferences`,
-  `DELETE /api/households/mealplans/ical`, `PUT /api/foods/merge`). Ver
-  Decisão D1; o plano supõe o verbo simples (`update`, `patch`, `delete`),
-  como o GET de objeto único vira `get`.
+- **PUT, PATCH e DELETE fora de item sem o mesmo método no item** (15
+  operações no Mealie, ex.: `PUT /api/households/preferences`,
+  `DELETE /api/households/mealplans/ical`, `PUT /api/foods/merge`): verbo
+  simples (`update`, `patch`, `delete`), como o GET de objeto único vira
+  `get` (Decisão D1, resolvida; linha da tabela da spec).
 - Nome = palavras + verbo, em palavras separadas.
 
 **Desempate** (SPEC-002-11 a 14, 44, 45). A chave de colisão é a forma
@@ -114,7 +114,7 @@ por operação:
   é objeto com `properties`. Vira flag o campo **escalar**: tipo direto, ou
   `anyOf`/`oneOf` só de tipos, todos em `string`, `number`, `integer`,
   `boolean` e `null` (a forma do FastAPI para `Optional[str]`, que
-  `spec.TypeName` já mostra como `string|null`). Ver Decisão D2. Não vira
+  `spec.TypeName` já mostra como `string|null`; Decisão D2, resolvida). Não vira
   flag, e vai por `-f` ou `--input`, o campo objeto, lista ou outra
   composição; o campo cujo nome de flag é igual ao de um parâmetro (25) ou
   ao de uma flag fixa (24); dois campos cujos nomes de flag coincidem
@@ -289,90 +289,108 @@ começando por `api`. O job `e2e` do CI não muda.
 
 ## Cobertura dos critérios
 
-Iniciada pelo `arquiteto`; o `planejador` completa a verificação de cada
-linha e as tarefas. "Unit" = `go test ./...`; "e2e" = `make e2e` contra o
-Mealie `v3.32.0` do CI. Fixture: `testdata/nomes.yaml`.
+Iniciada pelo `arquiteto`, completada pelo `planejador`. "Unit" =
+`go test ./...`; "e2e" = `make e2e` contra o Mealie `v3.32.0` do CI.
+Fixture: `testdata/nomes.yaml` (T04). A coluna de verificação cita a tarefa
+de `tasks.md` que escreve o teste. Os 49 critérios estão aqui (01 a 49).
 
 | Critério | Como é satisfeito | Como é verificado |
 |---|---|---|
-| SPEC-002-01 | Toda operação do catálogo tem nome e é achada por `Find` | Unit: para cada operação de `nomes.yaml`, o nome dela com `--dry-run` imprime o `METHOD /path` dela. e2e: o mesmo nas 288 operações do Mealie (`--dry-run`, valores fictícios nos obrigatórios) |
-| SPEC-002-02 | Catálogo construído em memória do instantâneo | Unit: depois de usar comandos, a pasta de registros só tem `<nome>.json` (e `.aliases` se o teste criou) |
-| SPEC-002-03 | Ajuda de API, grupo e comando | Unit: saídas contêm recursos, verbos, `METHOD /path`, resumo e, por flag, nome original, tipo, obrigatório, `enum`, descrição |
-| SPEC-002-04 | `show` por nome registrado | Unit |
-| SPEC-002-05 | Erro de `runAPI` | Unit: palavra inexistente; erro nomeia a palavra e cita `--help`; `httptest` não recebe requisição |
-| SPEC-002-06 | Despacho só para nome registrado | Unit: `gh openapi ./x.yaml recipes list` e URL dão comando desconhecido; `list`/`show`/`call` com caminho seguem (testes atuais) |
-| SPEC-002-41 | Palavras + `Find` | Unit; e2e: `mealie recipes list --dry-run` = `GET $MEALIE_URL/api/recipes` |
-| SPEC-002-07 | `names.go` | Unit: tabela sobre `nomes.yaml`. e2e: nomes citados na spec |
-| SPEC-002-08 | Verbo `bulk-*` | Unit; e2e: os 5 do Mealie são `bulk-*` e nenhum outro |
-| SPEC-002-09 | `norm` e validação do apelido | Unit: todo nome do catálogo casa `^[a-z0-9-]+$` por palavra; `validate.txt` |
-| SPEC-002-10 | Ordenação antes de decidir | Unit: `nomes.yaml` com caminhos e métodos reordenados dá o mesmo mapa operação→nome; duas construções iguais |
-| SPEC-002-11 | Chave de colisão na forma MCP | Unit: caso `a-b c` × `a b-c`; todo catálogo tem `ToolName` único. e2e: 288 únicos |
-| SPEC-002-42 | Prefixo comum | Unit: com e sem prefixo removível; e2e: nenhum nome começa por `api` |
-| SPEC-002-43 | Verbo de GET de coleção | Unit; e2e: `app about get`, `recipes list` |
-| SPEC-002-12 | Desempate | e2e: os 3 pares do Mealie com nomes distintos |
-| SPEC-002-13 | Só grupos em colisão mudam | Unit: nomes fora da colisão iguais aos da regra básica |
-| SPEC-002-14 | Ordenação | Unit: ordem embaralhada (ver 10) no caso de colisão |
-| SPEC-002-15 | `Find` do mais longo + `Children` | Unit: folha e grupo executa e os de baixo também; e2e: `recipes create` |
-| SPEC-002-44 | Passo 2 do desempate | Unit; e2e: `recipes exports get` e `get-by-slug` |
-| SPEC-002-45 | Passo 3 do desempate | Unit: caso com sufixo numérico |
-| SPEC-002-16 | `aliases == nil` | Unit |
-| SPEC-002-17 | Apelido substitui | Unit: roda pelo apelido; nome gerado dá o erro de 05; ajuda e `show` mostram apelido e operação |
-| SPEC-002-18 | Alvo por `spec.Find` | Unit: por `operationId` e por `METHOD /path`; alvo inexistente recusado com a linha |
-| SPEC-002-19 | Recusas de `aliases.go` | Unit: formato, repetido, operação com dois apelidos, igual a nome gerado de outra, igual na forma MCP; a operação de cada recusa segue no nome gerado |
-| SPEC-002-20 | `api show` | Unit: com e sem arquivo |
-| SPEC-002-21 | `Remove` e avisos de `refresh` | Unit: `remove` apaga o arquivo; `refresh` com operação sumida mantém o arquivo e avisa a entrada |
-| SPEC-002-22 | `Params` e validação de obrigatório | Unit: cada parâmetro de path, query e header tem flag; obrigatório ausente nomeia a flag |
-| SPEC-002-23 | Erro do `pflag` com dica | Unit |
-| SPEC-002-24 | Nome de flag vazio na colisão; `-p` | Unit: parâmetro `input` em `nomes.yaml` vai por `-p input=...`, a ajuda diz isso, `--input` segue sendo o corpo |
-| SPEC-002-25 | Campo igual a parâmetro vai por `-f` | Unit; e2e: ajuda de `recipes update` cita `slug` por `-f` |
-| SPEC-002-26 | `execute` comum | Unit: saída de `--dry-run` igual entre comando gerado e `call` para as mesmas operações e valores |
-| SPEC-002-27 | `execute` comum | Unit: saída e erro em HTTP 404; testes de token de `call` repetidos por um comando gerado |
-| SPEC-002-46 | `norm` | Unit: `perPage`, `item_id` |
-| SPEC-002-47 | `Fields` | Unit: campo escalar e `string\|null` viram flag; objeto, lista e corpo array vão por `-f`/`--input` |
-| SPEC-002-28 | `Prepare` passo 4 | Unit: inteiro com texto e fora do `enum`, em 3.0 e 3.1; mensagem nomeia o parâmetro e a regra; `httptest` sem requisição |
-| SPEC-002-29 | `Prepare` passo 4 | Unit: obrigatório ausente, tipo, `enum`, `minimum`/`exclusiveMinimum`; mensagem aponta o campo |
-| SPEC-002-30 | Validação sobre o corpo final | Unit: corpo inválido por flag, `-f` e `--input`, cada um também com `--dry-run` |
-| SPEC-002-31 | Envio dos bytes originais; `SkipSettingDefaults` | Unit: `--input` com espaçamento e `1.50` chega byte a byte; query sem default acrescentado |
-| SPEC-002-32 | `Body unsupported` | Unit: multipart e urlencoded recusados com o media type; ajuda existe |
-| SPEC-002-48 | `call` usa `execute` | Unit: os casos de 28 a 30 por `call` dão o mesmo erro |
-| SPEC-002-49 | Sem opção em `Prepare` | Unit: nenhuma flag de pular na ajuda; revisão |
-| SPEC-002-33 | `confirm` no DELETE | Unit: caminho de recusa (sem terminal). Pergunta e resposta "não": **manual** (ver Lacunas) |
-| SPEC-002-34 | `--yes` | Unit: gerado e `call` enviam DELETE com `--yes` |
-| SPEC-002-35 | `confirm` sem terminal | Unit: recusa cita `--yes` e `httptest` sem requisição |
-| SPEC-002-36 | `--dry-run` antes da confirmação | Unit |
-| SPEC-002-37 | Só DELETE confirma | Unit: POST, PUT, PATCH e GET sem terminal enviam |
-| SPEC-002-38 | Testes atuais | Unit: suíte atual verde; ajustes só por validação e DELETE |
-| SPEC-002-39 | `e2e/mealie_test.go` | Job `e2e` do CI |
-| SPEC-002-40 | idem | Job `e2e` do CI |
+| SPEC-002-01 | Toda operação do catálogo tem nome e é achada por `Find`; `runAPI` executa o que `Find` acha | Unit (T07): para cada operação de `nomes.yaml`, `Find(nome)` devolve a mesma operação. Unit (T13): cada operação de `nomes.yaml` pelo comando gerado com `--dry-run` imprime o `METHOD` e a URL dela, ou (corpo não JSON) a recusa de 32 que nomeia o formato. e2e (T19): `Find(nome)` devolve a operação nas 288 do Mealie; pela CLI, uma amostra por verbo. Ver Lacunas: o `--dry-run` nas 288 foi trocado |
+| SPEC-002-02 | Catálogo construído em memória a partir do instantâneo; nenhuma escrita fora de `registry.Save` e do arquivo de apelidos da própria pessoa | Unit (T13): depois de `api add` e de rodar comandos gerados (incl. ajuda e erro), a pasta de registros só tem `<nome>.json`, e `<nome>.aliases` só quando o teste o criou |
+| SPEC-002-03 | Ajuda de API, grupo e comando em `cmd/generated.go`; `enum` por `spec.Enum` | Unit (T02): `Enum` sobre `enum` direto, `$ref` e dentro de `anyOf`. Unit (T13): ajuda da API lista recursos; de um recurso, os verbos; de um comando, `METHOD /path`, resumo e, por flag, nome original, tipo, obrigatório, `enum` e descrição |
+| SPEC-002-04 | `show` com argumento registrado mostra `Comando: gh openapi <api> <nome>` | Unit (T16): `show <api> <operationId>` contém o nome gerado; com apelido, o apelido |
+| SPEC-002-05 | Erro de `runAPI` quando `Find` não acha ou sobra palavra | Unit (T13): recurso inexistente e verbo inexistente; o erro nomeia a palavra e cita `gh openapi <api> ... --help`; `httptest` sem requisição |
+| SPEC-002-06 | Despacho só para nome válido com registro | Unit (T13): `gh openapi ./x.yaml recipes list` e `gh openapi https://h/x.yaml recipes list` dão "comando desconhecido"; os testes atuais de `list`/`show`/`call` por caminho e URL seguem verdes (T18) |
+| SPEC-002-41 | Palavras iniciais sem `-` + `Find` | Unit (T13): `gh openapi <api> recipes list --dry-run` imprime o `GET` de `/recipes`. e2e (T19): `mealie recipes list --dry-run` começa com `GET $MEALIE_URL/api/recipes` |
+| SPEC-002-07 | `names.go`: palavras literais + verbo da tabela (com a linha de D1) | Unit (T05): tabela operação → nome sobre `nomes.yaml`, uma linha por linha da tabela de verbos. e2e (T19): os nomes citados na spec |
+| SPEC-002-08 | `bulk-*` só com o mesmo método no item correspondente | Unit (T05): PUT, PATCH e DELETE de coleção com e sem o item. e2e (T19): exatamente os 5 do Mealie são `bulk-*` |
+| SPEC-002-09 | `norm` nos nomes; regex `^[a-z0-9-]+$` no apelido | Unit (T05): todo nome do catálogo casa a regex por palavra; `validate.txt` → `validate-txt`. Unit (T08): apelido com maiúscula, `_` ou acento recusado |
+| SPEC-002-10 | Tudo ordenado antes de decidir; nada depende da ordem do mapa | Unit (T06): `nomes.yaml` com caminhos e métodos reordenados (YAML reescrito em outra ordem) dá o mesmo mapa `METHOD /path` → nome; 20 construções seguidas iguais |
+| SPEC-002-11 | Chave de colisão na forma MCP (`ToolName`) | Unit (T06): caso `a-b c` × `a b-c` sai distinto; em todo catálogo de teste `ToolName` é único. Unit (T08): apelido igual na forma MCP recusado. e2e (T19): 288 `ToolName` únicos |
+| SPEC-002-42 | Prefixo literal comum removido enquanto toda operação mantém uma palavra | Unit (T05): spec com prefixo removível, e spec em que remover deixaria operação sem palavra (prefixo fica). e2e (T19): nenhum nome começa por `api` |
+| SPEC-002-43 | Verbo do GET fora de item: `list` por item, array ou página; senão `get` | Unit (T05): os três casos de `list` e o objeto único. e2e (T19): `app about get`, `recipes list` |
+| SPEC-002-12 | Desempate (passos 1 a 3) | Unit (T06): as formas de colisão do Mealie reproduzidas em `nomes.yaml`. e2e (T19): os 3 pares do Mealie distintos, com os nomes de "Conferido" |
+| SPEC-002-13 | Só operações em grupo de colisão mudam | Unit (T06): nomes fora de colisão iguais aos da regra básica (função da regra básica chamada à parte) |
+| SPEC-002-14 | Ordenação antes de decidir | Unit (T06): ordem embaralhada (ver 10) inclui os casos de colisão e de sufixo numérico |
+| SPEC-002-15 | `Find` pega o nome mais longo; `Children` marca comando e grupo | Unit (T07): `Find` e `Children` no caso folha e grupo. Unit (T13): `recipes create` executa e `recipes create url ...` também; a ajuda de `recipes create` mostra os subcomandos. e2e (T19): `recipes create` e `recipes create url` existem no catálogo |
+| SPEC-002-44 | Passo 2 do desempate (`-by-<parâmetro>`) | Unit (T06). e2e (T19): `recipes exports get` e `recipes exports get-by-slug` |
+| SPEC-002-45 | Passo 3 do desempate (sufixo numérico) | Unit (T06): grupo que segue colidindo depois de `-by-`, sufixos em ordem de `METHOD /path` a partir da segunda |
+| SPEC-002-16 | `Build(doc, nil)` | Unit (T08): catálogo sem apelidos igual ao gerado. Unit (T13): sem arquivo, comandos rodam pelo nome gerado |
+| SPEC-002-17 | Apelido aceito substitui o nome gerado em `Find` | Unit (T08): `Find` acha pelo apelido e não pelo gerado. Unit (T13): roda pelo apelido; o nome gerado dá o erro de 05; a ajuda mostra apelido, operação e nome substituído. Unit (T16): `show` mostra o apelido |
+| SPEC-002-18 | Alvo resolvido por `spec.Find` | Unit (T08): por `operationId` e por `METHOD /path`; alvo inexistente recusado com o número da linha e o texto |
+| SPEC-002-19 | Recusas de `aliases.go` com `Problem{Line, Text, Reason}` | Unit (T08): formato inválido, apelido repetido, operação com dois apelidos, igual a nome gerado de outra, igual na forma MCP; a operação de cada recusa segue no nome gerado e nenhum nome aponta para outra operação. Unit (T13): a ajuda e o erro de 05 listam os problemas |
+| SPEC-002-20 | `api show` com a linha `Apelidos:` | Unit (T16): sem arquivo, com arquivo válido (contagem) e com entrada recusada (problema listado) |
+| SPEC-002-21 | `registry.Remove` apaga `<nome>.aliases`; `refresh` e `add --force` reconstroem o catálogo e avisam | Unit (T03): `Remove` apaga o arquivo e não falha sem ele. Unit (T16): `api remove` diz que apagou e um novo `api add` do mesmo nome não tem apelidos; `refresh` com operação sumida mantém o arquivo e avisa a entrada; idem `add --force` |
+| SPEC-002-22 | `Params` com nome de flag; obrigatório pela validação (`invoke.Prepare`), mensagem com o nome da flag em `cmd` | Unit (T09): todo parâmetro de path, query e header de `nomes.yaml` tem entrada. Unit (T14): cada um aceito como flag; obrigatório de path e de query ausente nomeia a flag (`--slug`) e `httptest` sem requisição |
+| SPEC-002-23 | Erro do `pflag` mais dica de ajuda | Unit (T14): `--nao-existe` recusado, a mensagem cita `--help` do comando, sem requisição |
+| SPEC-002-24 | Nome de flag vazio quando colide com flag fixa ou outro parâmetro; o valor vai por `-p` | Unit (T09): parâmetro `input` e campo `server` de `nomes.yaml` sem flag. Unit (T14): `-p input=...` chega como parâmetro, `--input` segue sendo o corpo, a ajuda diz isso; nenhuma flag gerada com nome de flag fixa |
+| SPEC-002-25 | Campo igual a parâmetro fica sem flag; vai por `-f` | Unit (T09, T14): `--slug` é o parâmetro, `-f slug=...` o campo, a ajuda diz isso. e2e (T19): ajuda de `recipes update` cita `slug` por `-f` |
+| SPEC-002-26 | `execute` comum a `call` e gerados | Unit (T15): para as mesmas operações e valores (GET com query, POST com corpo, DELETE), saída de `--dry-run` do gerado == de `call` |
+| SPEC-002-27 | `execute` e `invoke.Send`; regra de token movida sem mudança (T01) | Unit (T01): `TestGhClient*` e `TestCall*Token*` verdes antes e depois do movimento. Unit (T15): resposta indentada, erro em HTTP 404, e um teste de token (host desconhecido e host conhecido em https) repetido por comando gerado |
+| SPEC-002-46 | `norm` | Unit (T05): `perPage` → `per-page`, `item_id` → `item-id`, `orderByNullPosition` → `order-by-null-position` |
+| SPEC-002-47 | `Fields` (escalar ou `null`, D2) | Unit (T09): campo escalar e `string\|null` viram flag; objeto, lista, `anyOf` com objeto e corpo array não viram. Unit (T14): os sem flag chegam por `-f` e `--input` |
+| SPEC-002-28 | `Prepare` passo 4 sobre os parâmetros | Unit (T11): inteiro com texto e valor fora do `enum`, em spec 3.0 (`petstore.yaml`) e 3.1 (`nomes.yaml`); `ValidationError` com `In`, `Name` e a regra. Unit (T14): mensagem da CLI com o nome da flag; `httptest` sem requisição |
+| SPEC-002-29 | `Prepare` passo 4 sobre o corpo | Unit (T11): obrigatório ausente, tipo, `enum`, `minimum` e `exclusiveMinimum` (validador antigo e 2020-12); `Name` é o campo |
+| SPEC-002-30 | Validação sobre o corpo final, antes do `--dry-run` | Unit (T14): corpo inválido por flag de campo, por `-f` e por `--input`, cada um com e sem `--dry-run`; nada impresso como requisição e nada enviado |
+| SPEC-002-31 | Envio dos bytes originais; `SkipSettingDefaults` | Unit (T11): `Prepare` devolve os bytes recebidos, byte a byte (espaçamento, `1.50`, ordem de chaves); query sem default acrescentado. Unit (T15): o `httptest` recebe o corpo de `--input` igual ao arquivo |
+| SPEC-002-32 | `Body unsupported` recusado em `Prepare` antes de montar | Unit (T09): `Body` de multipart e urlencoded é `unsupported` com os media types. Unit (T10): `Prepare` recusa nomeando o formato. Unit (T13): comando e ajuda existem; envio e `--dry-run` recusados, `httptest` sem requisição |
+| SPEC-002-48 | `call` usa `execute` | Unit (T12): os casos de 28 a 30 por `call` dão o mesmo erro (mesmo `ValidationError`; muda só o nome mostrado: `-p nome` em vez da flag). Unit (T15): mesma operação inválida por `call` e pelo gerado, ambas recusadas sem requisição |
+| SPEC-002-49 | `Prepare` sem opção de pular | Unit (T11): `Prepare` não tem parâmetro nem campo de `Input` para isso (assinatura). Unit (T14): ajuda de comando gerado e de `call` sem flag de pular. Revisão (`revisor`) |
+| SPEC-002-33 | `confirm` no DELETE, com terminal e stdin trocáveis em teste | Unit (T12, T15): com terminal simulado, a pergunta contém `DELETE` e a URL; resposta `n`, vazia ou outra que não `s`/`sim` não envia; `s` envia. Terminal real: manual (ver Lacunas) |
+| SPEC-002-34 | `--yes` pula `confirm` | Unit (T12, T15): gerado e `call` enviam DELETE com `--yes`, sem pergunta na saída |
+| SPEC-002-35 | `confirm` sem terminal | Unit (T12, T15): recusa cita `--yes`; `httptest` sem requisição; gerado e `call` |
+| SPEC-002-36 | `--dry-run` tratado antes da confirmação | Unit (T12, T15): DELETE com `--dry-run`, sem `--yes` e com terminal simulado: nenhuma pergunta, nada enviado |
+| SPEC-002-37 | Só o método DELETE chama `confirm` | Unit (T12, T15): GET, POST, PUT e PATCH sem terminal e sem `--yes` enviam, sem pergunta |
+| SPEC-002-38 | Testes atuais mantidos; `call` muda só em validação e DELETE | Unit (T18): suíte de antes verde; diff dos testes antigos limitado a `testTransport` → `invoke.Transport` (T01). Nenhum teste atual envia DELETE ou dado inválido por `call` (conferido na leitura: `createPet -f age=3` passa porque o schema não fecha propriedades); se algum quebrar, o ajuste é anotado no PR |
+| SPEC-002-39 | Teste novo em `e2e/mealie_test.go` | e2e (T19): criar, listar, ler, alterar e apagar com `--yes`, só comandos gerados, `-H` com o token; `get` final dá HTTP 404 |
+| SPEC-002-40 | idem | e2e (T19): `recipes create` sem `--name` recusado e a contagem de `recipes list` igual antes e depois; `recipes delete` sem `--yes` recusado (sem terminal) e `recipes get` ainda acha a receita |
 
 ### Lacunas conhecidas
 
-- **33, pergunta em terminal:** `Run` não recebe stdin e os testes não têm
-  terminal, como em SPEC-001-22. Só recusa e `--yes` são automáticos.
+- **33, pergunta em terminal real:** o plano do `arquiteto` deixava a
+  pergunta só manual. O `planejador` propõe (T12) que `confirm` leia o
+  terminal e a entrada por duas variáveis de pacote trocáveis em teste,
+  como `testTransport` hoje (`isTerminal func() bool` e `stdin io.Reader`).
+  Assim pergunta, "não" e "sim" ficam em teste unitário; só o terminal de
+  verdade fica manual. Isso também evita que `go test` rodado num terminal
+  pare esperando resposta. Se a sessão principal recusar, 33 volta a ser
+  manual na pergunta e na resposta "não".
+- **01 pela CLI nas 288 operações:** o plano previa `--dry-run` com valores
+  fictícios nas 288. Não funciona como prova: `--dry-run` valida antes de
+  imprimir (30), e na varredura do protótipo só 187 passam com corpo `{}`;
+  valores fictícios teriam de casar `format` (`uuid`, `date`) e `enum` de
+  cada parâmetro. Troca: o e2e confere `Find(nome) == operação` nas 288
+  sobre a spec real, e a CLI numa amostra (um comando por verbo, mais
+  folha e grupo). O caminho da CLI até `Find` é o mesmo para toda operação.
 - **40, "o Mealie não registra a tentativa":** verificado pela contagem de
   receitas; não há log do Mealie consultado.
 - **Mensagens de validação:** o texto vem da biblioteca e muda entre o
-  validador 3.0 e o 2020-12 (ver Conferido); os testes devem conferir o
-  nome do parâmetro ou campo e a regra, não a frase inteira.
+  validador 3.0 e o 2020-12 (ver Conferido); os testes conferem o nome do
+  parâmetro ou campo e a regra, não a frase inteira.
+- **Obrigatório de path ausente (22):** o plano entrega à validação a
+  recusa de parâmetro obrigatório. Com `PathParams` sem a chave, não foi
+  conferido que `openapi3filter` recusa com `RequestError.Parameter`
+  preenchido (no protótipo os obrigatórios de path estavam sempre
+  preenchidos). T11 testa; se não recusar, `Prepare` confere obrigatório
+  antes de validar, como `call` faz hoje.
+- **Spec `v3.32.0`:** as asserções de nome do e2e (T19) são a primeira
+  conferência na versão do CI; se divergirem da `nightly`, corrigir o
+  teste, não a regra, e anotar no PR.
 
-## Decisões do dono (antes de aprovar o plano)
+## Decisões do dono (resolvidas)
 
-- **D1 — PUT, PATCH e DELETE fora de item sem o mesmo método no item.** A
-  tabela de verbos não diz o nome; SPEC-002-07 diz que todo nome segue a
-  tabela. São 15 operações no Mealie. Recomendação: o verbo simples
-  (`households preferences update`, `foods merge update`,
-  `households mealplans ical delete`), como o GET de objeto único vira
-  `get`; ajustar a tabela da spec com essa linha. Alternativa: tratar como
-  coleção e usar `bulk-*` mesmo sem o item (enganoso: não há item). Como o
-  nome é contrato da fatia 4, isso precisa estar na spec antes de
-  implementar.
-- **D2 — o que é "escalar" em SPEC-002-47.** O plano conta como escalar o
-  campo `anyOf` só de tipos escalares e `null` (FastAPI `Optional[...]`).
-  Pela leitura literal ("composição" vai por `-f`), esses campos sairiam
-  das flags: no protótipo, 378 campos viram flag e 76 vão por `-f`; a
-  medição da spec contou 192 como objeto, lista ou composição. A
-  diferença (cerca de 116 campos) é quase toda `string|null`.
-  Recomendação: a leitura do plano, registrada na spec.
+Decididas pelo Ian em 2026-12-05, ambas como o plano recomendava, e já
+registradas na `spec.md`.
+
+- **D1 — resolvida.** PUT, PATCH e DELETE fora de item, sem o mesmo método
+  no item, recebem o verbo simples (`update`, `patch`, `delete`; ex.:
+  `foods merge update`, `households mealplans ical delete`). Linha nova na
+  tabela de verbos da spec. São 15 operações no Mealie.
+- **D2 — resolvida.** Campo de primeiro nível que aceita um escalar ou
+  `null` (ex.: `string|null`, o `Optional[...]` do FastAPI) conta como
+  escalar e vira flag (SPEC-002-47). No protótipo: 378 campos viram flag e
+  76 vão por `-f`.
 
 ## Conformidade com o briefing
 
@@ -445,8 +463,8 @@ Mealie `v3.32.0` do CI. Fixture: `testdata/nomes.yaml`.
   `nightly` de `demo.mealie.io`. Sinal: as asserções de nome do e2e
   falham. Nomes do Mealie mudam quando a spec muda; isso é esperado e o
   apelido existe para isso.
-- **Nome como contrato da fatia 4:** qualquer ajuste depois (D1, D2,
-  regra de página) muda nomes de tools.
+- **Nome como contrato da fatia 4:** qualquer ajuste depois (verbos,
+  escalar, regra de página) muda nomes de tools.
 - **"Página" = objeto com `items` array:** cobre o Mealie (`PaginationBase`);
   outras APIs usam `results` (NetBox) ou `data`. Sinal: no teste de escala
   do NetBox, coleções sem GET de item viram `get`.
