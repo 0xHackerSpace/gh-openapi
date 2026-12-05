@@ -5,6 +5,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 )
 
@@ -12,7 +13,7 @@ func show(args []string, out io.Writer) error {
 	if len(args) != 2 {
 		return fmt.Errorf(`uso: gh openapi show <spec> <operationId | "METHOD /path">`)
 	}
-	doc, err := spec.Load(args[0])
+	doc, _, _, err := registry.Resolve(args[0])
 	if err != nil {
 		return err
 	}
@@ -34,12 +35,7 @@ func show(args []string, out io.Writer) error {
 			if p.Value.Required {
 				req = " (obrigatório)"
 			}
-			typ := ""
-			if p.Value.Schema != nil && p.Value.Schema.Value != nil {
-				if s := p.Value.Schema.Value.Type.Slice(); len(s) > 0 {
-					typ = s[0]
-				}
-			}
+			typ := spec.TypeName(p.Value.Schema)
 			fmt.Fprintf(out, "  %-20s %-7s %-8s%s %s\n", p.Value.Name, p.Value.In, typ, req, p.Value.Description)
 		}
 	}

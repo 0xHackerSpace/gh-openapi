@@ -1,0 +1,445 @@
+package cmd
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/IanOliv/gh-openapi/internal/registry"
+)
+
+const fakeToken = "ghp_tokenfalso0123456789"
+
+// fakeAPI serve uma spec mutável em /openapi.json.
+type fakeAPI struct {
+	*httptest.Server
+	mu     sync.Mutex
+	body   string
+	status int
+	auth   bool
+}
+
+func newFakeAPI(t *testing.T, body string) *fakeAPI {
+	t.Helper()
+	f := &fakeAPI{body: body}
+	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if r.Header.Get("Authorization") != "" {
+			f.auth = true
+		}
+		if f.status != 0 {
+			http.Error(w, "erro", f.status)
+			return
+		}
+		if r.URL.Path != "/openapi.json" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(f.body))
+	}))
+	t.Cleanup(f.Close)
+	return f
+}
+
+func (f *fakeAPI) set(body string, status int) {
+	f.mu.Lock()
+	f.body, f.status = body, status
+	f.mu.Unlock()
+}
+
+func (f *fakeAPI) spec() string { return f.URL + "/openapi.json" }
+
+// apiSpec gera uma spec 3.1 com n operações; servers vazio = sem servers.
+func apiSpec(version, servers string, n int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "openapi: 3.1.0\ninfo: {title: Receitas, version: %q}\n", version)
+	if servers != "" {
+		fmt.Fprintf(&b, "servers: [{url: %q}]\n", servers)
+	}
+	b.WriteString("paths:\n")
+	for i := range n {
+		fmt.Fprintf(&b, "  /recipes%d:\n    get:\n      operationId: op%d\n      responses: {\"200\": {description: ok}}\n", i, i)
+	}
+	return b.String()
+}
+
+// isolate dá a cada teste uma pasta de configuração vazia e um token falso
+// no ambiente, que nunca pode aparecer em saída nem em registro.
+func isolate(t *testing.T) {
+	t.Helper()
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	t.Setenv("GH_TOKEN", fakeToken)
+	t.Setenv("GH_ENTERPRISE_TOKEN", fakeToken)
+}
+
+func mustRun(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := run(t, args...)
+	if err != nil {
+		t.Fatalf("%v: %v\n%s", args, err, out)
+	}
+	noToken(t, out)
+	return out
+}
+
+func noToken(t *testing.T, s string) {
+	t.Helper()
+	if strings.Contains(s, fakeToken) {
+		t.Errorf("token na saída: %q", s)
+	}
+}
+
+func regFile(t *testing.T, name string) []byte {
+	t.Helper()
+	b, _ := os.ReadFile(filepath.Join(registry.Dir(), name+".json"))
+	return b
+}
+
+func TestApiAddMostraEGrava(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("2.0", "", 3))
+	out := mustRun(t, "api", "add", "receitas", f.spec())
+	for _, want := range []string{"receitas", f.spec(), "3.1.0", "Receitas", "2.0", "3", f.URL + " (origem)", "http:// (sem TLS)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("faltou %q em %q", want, out)
+		}
+	}
+	e, err := registry.Get("receitas")
+	if err != nil || e.Base != f.URL || e.Operations != 3 {
+		t.Fatalf("registro: %+v %v", e, err)
+	}
+	if f.auth {
+		t.Error("leitura da spec com Authorization")
+	}
+	if b := regFile(t, "receitas"); strings.Contains(string(b), fakeToken) || strings.Contains(string(b), "Authorization") {
+		t.Error("registro contém credencial")
+	}
+}
+
+func TestApiAddFalhasNaoGravam(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1", "", 1))
+	closed := httptest.NewServer(nil)
+	closed.Close()
+	fails := map[string]string{
+		"arquivo ausente": filepath.Join(t.TempDir(), "x.yaml"),
+		"rede fora":       closed.URL + "/openapi.json",
+		"404":             f.URL + "/nada.json",
+	}
+	for name, src := range fails {
+		out, err := run(t, "api", "add", "a", src, "--server", "http://x")
+		if err == nil || !strings.Contains(err.Error(), "não foi possível abrir a spec") {
+			t.Errorf("%s: %v", name, err)
+		}
+		noToken(t, out+fmt.Sprint(err))
+	}
+	if files, _ := os.ReadDir(registry.Dir()); len(files) != 0 {
+		t.Fatalf("falha criou registro: %v", files)
+	}
+
+	mustRun(t, "api", "add", "a", f.spec())
+	before := regFile(t, "a")
+	for name, src := range fails {
+		if _, err := run(t, "api", "add", "a", src, "--server", "http://x", "--force"); err == nil {
+			t.Errorf("%s com --force: esperava erro", name)
+		}
+	}
+	if string(regFile(t, "a")) != string(before) {
+		t.Error("falha com --force alterou o registro")
+	}
+}
+
+func TestApiAddNomeExistente(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1", "", 1))
+	mustRun(t, "api", "add", "a", f.spec())
+	before := regFile(t, "a")
+	f.set(apiSpec("2", "", 2), 0)
+	if _, err := run(t, "api", "add", "a", f.spec()); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("esperava recusa sem --force: %v", err)
+	}
+	if string(regFile(t, "a")) != string(before) {
+		t.Error("registro mudou sem --force")
+	}
+	mustRun(t, "api", "add", "a", f.spec(), "--force")
+	if e, _ := registry.Get("a"); e.APIVersion != "2" {
+		t.Errorf("--force não substituiu: %+v", e)
+	}
+}
+
+func TestApiNomeInvalido(t *testing.T) {
+	isolate(t)
+	for _, n := range []string{"Mealie", "list", "api"} {
+		if _, err := run(t, "api", "add", n, openapi31, "--server", "http://x"); err == nil {
+			t.Errorf("%q aceito", n)
+		}
+	}
+}
+
+func TestApiListShowRemove(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1", "", 1))
+	mustRun(t, "api", "add", "a", f.spec())
+	mustRun(t, "api", "add", "b", openapi31, "--server", "https://b.example/api")
+
+	out := mustRun(t, "api", "list")
+	abs, _ := filepath.Abs(openapi31)
+	for _, want := range []string{"a", "b", "Receitas", "Receitas 3.1", f.spec(), abs, f.URL, "https://b.example/api"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("api list sem %q: %q", want, out)
+		}
+	}
+	out = mustRun(t, "api", "show", "b")
+	for _, want := range []string{"Nome:", "Origem:", "OpenAPI:", "3.1.0", "Título:", "Versão da API:", "0.1.0", "Operações:", "2", "https://b.example/api (informado)", "Atualizado em:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("api show sem %q: %q", want, out)
+		}
+	}
+	if strings.Contains(out, "sem TLS") {
+		t.Error("aviso de http:// para origem em arquivo")
+	}
+	if out := mustRun(t, "api", "show", "a"); !strings.Contains(out, "sem TLS") {
+		t.Errorf("api show sem aviso de http://: %q", out)
+	}
+
+	mustRun(t, "api", "remove", "a")
+	for _, args := range [][]string{{"list", "a"}, {"show", "a", "op0"}, {"call", "a", "op0", "--dry-run"}, {"api", "show", "a"}} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "não está registrada") || !strings.Contains(err.Error(), "gh openapi api list") {
+			t.Errorf("%v depois de remover: %v", args, err)
+		}
+	}
+	if out := mustRun(t, "list", "b"); !strings.Contains(out, "listRecipes") {
+		t.Errorf("b deixou de funcionar: %q", out)
+	}
+}
+
+func TestApiShowHTTPSSemAviso(t *testing.T) {
+	isolate(t)
+	// A leitura por https não é exercitada aqui (o cliente não confia no
+	// certificado do httptest); o aviso depende só do esquema da origem.
+	if err := registry.Save(&registry.Entry{Name: "s", Source: "https://h/openapi.json", Base: "https://h"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := mustRun(t, "api", "show", "s"); strings.Contains(out, "sem TLS") {
+		t.Errorf("aviso para https: %q", out)
+	}
+}
+
+func TestApiAddAvisosDeValidacao(t *testing.T) {
+	isolate(t)
+	out := mustRun(t, "api", "add", "r31", openapi31, "--server", "http://x")
+	if !strings.Contains(out, "Avisos de validação") || !strings.Contains(out, "registrada mesmo assim") {
+		t.Errorf("sem avisos: %q", out)
+	}
+	if _, err := registry.Get("r31"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestApiUsoEAjuda(t *testing.T) {
+	if out := mustRun(t, "help"); !strings.Contains(out, "gh openapi api") {
+		t.Errorf("ajuda sem api: %q", out)
+	}
+	for _, args := range [][]string{{"api"}, {"api", "xyz"}} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "uso: gh openapi api") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}
+
+func TestUsoPeloNome(t *testing.T) {
+	isolate(t)
+	mustRun(t, "api", "add", "r31", openapi31, "--server", "http://base.example")
+	// Mesmo resultado por nome e por caminho (13), noutra pasta (11).
+	cwd, _ := os.Getwd()
+	path := filepath.Join(cwd, openapi31)
+	t.Chdir(t.TempDir())
+	pairs := [][2][]string{
+		{{"list", "r31"}, {"list", path}},
+		{{"show", "r31", "listRecipes"}, {"show", path, "listRecipes"}},
+		{{"call", "r31", "getRecipe", "-p", "slug=x", "--dry-run"}, {"call", path, "getRecipe", "-p", "slug=x", "--server", "http://base.example", "--dry-run"}},
+	}
+	for _, p := range pairs {
+		if a, b := mustRun(t, p[0]...), mustRun(t, p[1]...); a != b {
+			t.Errorf("%v difere:\n%s\n%s", p[0], a, b)
+		}
+	}
+	// Caminho e URL sem registro continuam funcionando (15).
+	f := newFakeAPI(t, apiSpec("1", "http://srv.example", 1))
+	if out := mustRun(t, "call", f.spec(), "op0", "--dry-run"); !strings.HasPrefix(out, "GET http://srv.example/recipes0") {
+		t.Errorf("URL sem registro: %q", out)
+	}
+	if _, err := run(t, "list", "naoexiste"); err == nil || !strings.Contains(err.Error(), "não está registrada") || !strings.Contains(err.Error(), "gh openapi api list") {
+		t.Errorf("nome não registrado: %v", err)
+	}
+}
+
+func TestUsoPeloNomeBaseDoRegistro(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1", "", 1))
+	mustRun(t, "api", "add", "rec", f.spec())
+	// Base vem da origem (14); a spec não é relida (17).
+	f.set("", 500)
+	if out := mustRun(t, "call", "rec", "op0", "--dry-run"); !strings.HasPrefix(out, "GET "+f.URL+"/recipes0") {
+		t.Errorf("dry-run: %q", out)
+	}
+	before := regFile(t, "rec")
+	f.Close()
+	for _, args := range [][]string{{"list", "rec"}, {"show", "rec", "op0"}} {
+		mustRun(t, args...)
+	}
+	// --server vale só na chamada (30).
+	if out := mustRun(t, "call", "rec", "op0", "--server", "http://outro", "--dry-run"); !strings.HasPrefix(out, "GET http://outro/recipes0") {
+		t.Errorf("--server: %q", out)
+	}
+	if out := mustRun(t, "api", "show", "rec"); !strings.Contains(out, f.URL+" (origem)") {
+		t.Errorf("base mudou: %q", out)
+	}
+	if string(regFile(t, "rec")) != string(before) {
+		t.Error("registro alterado por uso")
+	}
+}
+
+func TestBaseSoMudaComRefresh(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1", "http://h1.example", 1))
+	mustRun(t, "api", "add", "rec", f.spec())
+	f.set(apiSpec("1", "http://h2.example", 1), 0)
+	if out := mustRun(t, "call", "rec", "op0", "--dry-run"); !strings.HasPrefix(out, "GET http://h1.example/") {
+		t.Errorf("base mudou sem refresh: %q", out)
+	}
+	before := regFile(t, "rec")
+	out, err := run(t, "api", "refresh", "rec")
+	if err == nil || !strings.Contains(err.Error(), "--yes") || !strings.Contains(out, "http://h1.example -> http://h2.example") {
+		t.Errorf("refresh sem --yes: %q %v", out, err)
+	}
+	if string(regFile(t, "rec")) != string(before) {
+		t.Error("refresh recusado gravou")
+	}
+	mustRun(t, "api", "refresh", "rec", "--yes")
+	if out := mustRun(t, "call", "rec", "op0", "--dry-run"); !strings.HasPrefix(out, "GET http://h2.example/") {
+		t.Errorf("base não mudou com --yes: %q", out)
+	}
+}
+
+func TestApiRefresh(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, apiSpec("1.0", "", 1))
+	mustRun(t, "api", "add", "rec", f.spec())
+
+	body, _ := os.ReadFile(openapi31)
+	f.set(string(body), 0)
+	out := mustRun(t, "api", "refresh", "rec")
+	for _, want := range []string{"Operações:", "1 -> 2", "1.0 -> 0.1.0", "(sem mudança)", "Avisos de validação"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("refresh sem %q: %q", want, out)
+		}
+	}
+	if e, _ := registry.Get("rec"); e.Operations != 2 || e.APIVersion != "0.1.0" {
+		t.Errorf("refresh não gravou: %+v", e)
+	}
+
+	before := regFile(t, "rec")
+	f.set("", 500)
+	if _, err := run(t, "api", "refresh", "rec"); err == nil {
+		t.Error("esperava erro com 500")
+	}
+	f.Close()
+	if _, err := run(t, "api", "refresh", "rec"); err == nil {
+		t.Error("esperava erro com servidor fechado")
+	}
+	if string(regFile(t, "rec")) != string(before) {
+		t.Error("refresh com falha alterou o registro")
+	}
+}
+
+func TestNomeRegistradoVenceArquivo(t *testing.T) {
+	isolate(t)
+	cwd, _ := os.Getwd()
+	pet, _ := os.ReadFile(filepath.Join(cwd, petstore))
+	mustRun(t, "api", "add", "receitas", filepath.Join(cwd, openapi31), "--server", "http://x")
+	t.Chdir(t.TempDir())
+	os.WriteFile("receitas", pet, 0o600)
+	if out := mustRun(t, "list", "receitas"); !strings.Contains(out, "listRecipes") {
+		t.Errorf("nome não venceu: %q", out)
+	}
+	if out := mustRun(t, "list", "./receitas"); !strings.Contains(out, "listPets") {
+		t.Errorf("./receitas não usou o arquivo: %q", out)
+	}
+}
+
+func TestUsoDiretoRecusaRefForaDaOrigem(t *testing.T) {
+	isolate(t)
+	outro := newFakeAPI(t, "Pet: {type: object}\n")
+	ref := outro.URL + "/openapi.json#/Pet"
+	f := newFakeAPI(t, `openapi: 3.1.0
+info: {title: x, version: "1"}
+paths:
+  /pets:
+    get:
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '`+ref+`'}
+`)
+	_, err := run(t, "list", f.spec())
+	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+outro.URL) {
+		t.Errorf("esperava recusa no uso direto: %v", err)
+	}
+}
+
+func TestUsoDiretoNaoMostraSenha(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, "")
+	f.set("", 500)
+	u := strings.Replace(f.spec(), "http://", "http://user:s3gr3d0@", 1)
+	out, err := run(t, "list", u)
+	if err == nil || strings.Contains(out+err.Error(), "s3gr3d0") {
+		t.Errorf("senha na saída: %q %v", out, err)
+	}
+}
+
+// A base do registro passa pela mesma regra de token que --server.
+func TestCallPorNomeNaoEnviaTokenForaDaRegra(t *testing.T) {
+	cases := []struct {
+		name, ghHost string
+		tls          bool
+		host         string // como a base é escrita no registro
+		want         string
+	}{
+		{"http em host conhecido", "127.0.0.1", false, "127.0.0.1", ""},
+		{"https em host desconhecido", "", true, "127.0.0.1", ""},
+		{"controle: https em host conhecido", "localhost", true, "localhost", "token falso"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ambienteGh(t, c.ghHost)
+			var got string
+			srv := servidor(&got, c.tls)
+			defer srv.Close()
+			if c.tls {
+				confiaEm(t, srv)
+			}
+			u, _ := url.Parse(srv.URL)
+			base := u.Scheme + "://" + c.host + ":" + u.Port()
+			if _, err := run(t, "api", "add", "rec", openapi31, "--server", base); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := run(t, "call", "rec", "getRecipe", "-p", "slug=x"); err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("Authorization %q, esperava %q", got, c.want)
+			}
+		})
+	}
+}
