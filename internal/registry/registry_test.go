@@ -137,6 +137,13 @@ func TestBaseFor(t *testing.T) {
 		}
 		return doc
 	}
+	vars := func(u string, defaults map[string]string) *openapi3.T {
+		s := &openapi3.Server{URL: u, Variables: map[string]*openapi3.ServerVariable{}}
+		for k, v := range defaults {
+			s.Variables[k] = &openapi3.ServerVariable{Default: v}
+		}
+		return &openapi3.T{Servers: openapi3.Servers{s}}
+	}
 	cases := []struct {
 		name, source, server string
 		doc                  *openapi3.T
@@ -146,7 +153,10 @@ func TestBaseFor(t *testing.T) {
 		{"servers absoluto", "https://o/openapi.json", "", srv("/rel", "https://x/api/"), "https://x/api", BaseServers},
 		{"servers relativo", "https://o:8443/docs/openapi.json", "", srv("/api"), "https://o:8443/api", BaseOrigem},
 		{"sem servers", "http://o:9000/openapi.json", "", srv(), "http://o:9000", BaseOrigem},
-		{"servers com variável", "https://o/openapi.json", "", srv("https://{host}/v1"), "https://o", BaseOrigem},
+		{"servers vazio (NetBox)", "https://o:8443/api/schema/?format=json", "", srv(""), "https://o:8443", BaseOrigem},
+		{"servers //host", "https://o/openapi.json", "", srv("//api.x/v1"), "https://api.x/v1", BaseOrigem},
+		{"variável com default", "https://o/openapi.json", "", vars("https://{region}.x/{base}", map[string]string{"region": "sa", "base": "v2"}), "https://sa.x/v2", BaseServers},
+		{"variável relativa", "https://o/docs/openapi.json", "", vars("/{base}", map[string]string{"base": "api"}), "https://o/api", BaseOrigem},
 		{"arquivo com servers", "/tmp/s.yaml", "", srv("https://x"), "https://x", BaseServers},
 	}
 	for _, c := range cases {
@@ -157,6 +167,14 @@ func TestBaseFor(t *testing.T) {
 	}
 	if _, _, err := baseFor(srv("/api"), "/tmp/s.yaml", ""); err == nil || !strings.Contains(err.Error(), "--server") {
 		t.Errorf("arquivo sem base absoluta: %v", err)
+	}
+	for _, u := range []string{"https://{host}/v1", "/{base}"} {
+		if _, _, err := baseFor(srv(u), "https://o/openapi.json", ""); err == nil || !strings.Contains(err.Error(), "sem default") || !strings.Contains(err.Error(), "--server") {
+			t.Errorf("%s sem default: %v", u, err)
+		}
+	}
+	if _, _, err := baseFor(srv(""), "/tmp/s.yaml", ""); err == nil {
+		t.Error("arquivo com servers vazio: esperava erro")
 	}
 	if _, _, err := baseFor(srv(), "/tmp/s.yaml", "https://u:s3gr3d0@h"); err == nil || strings.Contains(err.Error(), "s3gr3d0") {
 		t.Errorf("--server com credencial: %v", err)
@@ -271,5 +289,22 @@ func TestResolve(t *testing.T) {
 	srv2, _ := serveSpec(t, specOK)
 	if doc, _, got, err := Resolve(srv2.URL + "/openapi.json"); err != nil || got != nil || doc == nil {
 		t.Errorf("URL: %v %v", got, err)
+	}
+}
+
+func TestPrepareBaseRelativaAposRedirecionamento(t *testing.T) {
+	isolate(t)
+	body := strings.Replace(specOK, "paths:", "servers: [{url: v2}]\npaths:", 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/openapi.json" {
+			http.Redirect(w, r, "/docs/openapi.json", http.StatusFound)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	e, _, _, err := Prepare("a", srv.URL+"/openapi.json", "")
+	if err != nil || e.Base != srv.URL+"/docs/v2" || e.Source != srv.URL+"/openapi.json" {
+		t.Fatalf("base %q origem %q %v", e.Base, e.Source, err)
 	}
 }

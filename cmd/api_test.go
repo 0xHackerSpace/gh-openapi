@@ -395,3 +395,14 @@ paths:
 		t.Errorf("esperava recusa no uso direto: %v", err)
 	}
 }
+
+func TestUsoDiretoNaoMostraSenha(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, "")
+	f.set("", 500)
+	u := strings.Replace(f.spec(), "http://", "http://user:s3gr3d0@", 1)
+	out, err := run(t, "list", u)
+	if err == nil || strings.Contains(out+err.Error(), "s3gr3d0") {
+		t.Errorf("senha na saída: %q %v", out, err)
+	}
+}

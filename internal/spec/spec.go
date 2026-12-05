@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -28,69 +31,114 @@ type Operation struct {
 // Load lê a spec de um arquivo local ou de uma URL http(s), com a política
 // de referências externas de Read.
 func Load(ref string) (*openapi3.T, error) {
-	doc, _, err := Read(ref)
+	doc, _, _, err := Read(ref)
 	return doc, err
 }
 
-// Read lê a spec como Load e devolve também o instantâneo a guardar: os
-// bytes originais quando nenhuma referência externa foi lida, ou a spec com
-// as referências internalizadas, em JSON, quando houve.
+// Read lê a spec como Load e devolve também o instantâneo a guardar e o
+// endereço final de onde ela foi lida (a URL depois de redirecionamentos,
+// ou o caminho absoluto). O instantâneo são os bytes originais quando
+// nenhuma referência externa foi lida, ou a spec com as referências
+// internalizadas, em JSON, quando houve.
 //
 // Referências externas só são seguidas dentro da origem: numa spec remota,
 // URLs com o mesmo esquema, host e porta; numa local, arquivos sob a pasta
-// da spec. A leitura remota não envia header de autenticação.
-func Read(ref string) (*openapi3.T, []byte, error) {
-	loader := openapi3.NewLoader()
+// da spec. A leitura remota não envia header de autenticação, e erros nunca
+// mostram a senha de uma URL com credencial embutida.
+func Read(ref string) (*openapi3.T, []byte, string, error) {
+	doc, data, final, err := read(ref)
+	if err != nil {
+		if u, perr := url.Parse(ref); perr == nil && u.User != nil {
+			err = errors.New(strings.ReplaceAll(err.Error(), u.String(), u.Redacted()))
+			if pw, ok := u.User.Password(); ok && pw != "" {
+				err = errors.New(strings.ReplaceAll(err.Error(), pw, "xxxxx"))
+			}
+		}
+		return nil, nil, "", err
+	}
+	return doc, data, final, nil
+}
+
+func read(ref string) (*openapi3.T, []byte, string, error) {
 	var (
 		root    *url.URL
+		raw     []byte
 		origin  string
 		allowed func(*url.URL) bool
-		reads   int
-		raw     []byte
 	)
 	if u, err := url.Parse(ref); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
-		root, origin = u, u.Scheme+"://"+u.Host
-		allowed = func(l *url.URL) bool { return sameOrigin(l, u) }
-	} else {
-		dir, err := filepath.Abs(filepath.Dir(ref))
-		if err != nil {
-			return nil, nil, err
+		// A raiz é lida aqui para conhecer a URL final: referências e
+		// servers relativos resolvem contra ela.
+		if raw, root, err = fetch(u); err != nil {
+			return nil, nil, "", err
 		}
-		root, origin = &url.URL{Path: filepath.ToSlash(ref)}, dir
+		origin = root.Scheme + "://" + root.Host
+		allowed = func(l *url.URL) bool { return sameOrigin(l, root) }
+	} else {
+		abs, err := filepath.Abs(ref)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		if raw, err = os.ReadFile(abs); err != nil {
+			return nil, nil, "", err
+		}
+		dir := filepath.Dir(abs)
+		root, origin = &url.URL{Path: filepath.ToSlash(abs)}, dir
 		allowed = func(l *url.URL) bool {
 			return l.Host == "" && (l.Scheme == "" || l.Scheme == "file") && under(dir, l.Path)
 		}
 	}
-	read := openapi3.ReadFromURIs(openapi3.ReadFromHTTP(httpClient), openapi3.ReadFromFile)
-	loader.ReadFromURIFunc = func(l *openapi3.Loader, loc *url.URL) ([]byte, error) {
+	external := false
+	loader := openapi3.NewLoader()
+	loader.ReadFromURIFunc = func(_ *openapi3.Loader, loc *url.URL) ([]byte, error) {
 		if !allowed(loc) {
-			return nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc, origin)
+			return nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc.Redacted(), origin)
 		}
-		b, err := read(l, loc)
-		if err == nil {
-			if reads++; reads == 1 {
-				raw = b
-			}
+		external = true
+		if loc.Scheme == "http" || loc.Scheme == "https" {
+			b, _, err := fetch(loc)
+			return b, err
 		}
-		return b, err
+		return openapi3.ReadFromFile(nil, loc)
 	}
 
-	doc, err := loader.LoadFromURI(root)
+	doc, err := loader.LoadFromDataWithPath(raw, root)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	if err := checkVersion(doc); err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
-	if reads == 1 {
-		return doc, raw, nil
+	final := root.String()
+	if root.Scheme == "" {
+		final = filepath.FromSlash(root.Path)
+	}
+	if !external {
+		return doc, raw, final, nil
 	}
 	doc.InternalizeRefs(context.Background(), nil)
 	data, err := json.Marshal(doc)
 	if err != nil {
+		return nil, nil, "", err
+	}
+	return doc, data, final, nil
+}
+
+// fetch lê uma URL com httpClient e devolve o corpo e a URL final.
+func fetch(u *url.URL) ([]byte, *url.URL, error) {
+	resp, err := httpClient.Get(u.String())
+	if err != nil {
 		return nil, nil, err
 	}
-	return doc, data, nil
+	defer resp.Body.Close()
+	if resp.StatusCode > 399 {
+		return nil, nil, fmt.Errorf("erro ao ler %s: HTTP %s", u.Redacted(), resp.Status)
+	}
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, nil, err
+	}
+	return b, resp.Request.URL, nil
 }
 
 // LoadSnapshot abre um instantâneo devolvido por Read. Referências externas
@@ -140,11 +188,17 @@ func under(dir, p string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
+// versionRe aceita qualquer 3.0.x e 3.1.x, inclusive patches que a
+// biblioteca ainda não lista.
+var versionRe = regexp.MustCompile(`^3\.[01](\.\d+)?$`)
+
+// is31 diz se a versão é 3.1.x.
+func is31(doc *openapi3.T) bool { return strings.HasPrefix(doc.OpenAPI, "3.1") }
+
 // checkVersion aceita só OpenAPI 3.0 e 3.1. A biblioteca carrega Swagger 2.0
 // sem erro e deixa o campo "swagger" em Extensions.
 func checkVersion(doc *openapi3.T) error {
-	switch doc.OpenAPIMajorMinor() {
-	case "3.0", "3.1":
+	if versionRe.MatchString(doc.OpenAPI) {
 		return nil
 	}
 	if v, ok := doc.Extensions["swagger"]; ok {
@@ -159,15 +213,21 @@ func checkVersion(doc *openapi3.T) error {
 // TypeName devolve o tipo do schema de forma legível: os tipos juntados por
 // "|" (ex.: "string|null"); sem tipo direto, os de anyOf/oneOf.
 func TypeName(s *openapi3.SchemaRef) string {
-	if s == nil || s.Value == nil {
+	return typeName(s, map[*openapi3.Schema]bool{})
+}
+
+// typeName guarda os schemas já visitados: anyOf/oneOf pode ser cíclico.
+func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
+	if s == nil || s.Value == nil || seen[s.Value] {
 		return ""
 	}
+	seen[s.Value] = true
 	if t := s.Value.Type.Slice(); len(t) > 0 {
 		return strings.Join(t, "|")
 	}
 	var names []string
 	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
-		if n := TypeName(sub); n != "" {
+		if n := typeName(sub, seen); n != "" {
 			names = append(names, n)
 		}
 	}
@@ -192,7 +252,12 @@ func Warnings(ctx context.Context, doc *openapi3.T) ([]string, int) {
 		}
 		all = append(all, strings.SplitN(err.Error(), "\n", 2)[0])
 	}
-	if err := doc.Validate(ctx, openapi3.EnableMultiError()); err != nil {
+	opts := []openapi3.ValidationOption{openapi3.EnableMultiError()}
+	if is31(doc) {
+		// a biblioteca só reconhece os patches 3.1 que lista
+		opts = append(opts, openapi3.IsOpenAPI31OrLater())
+	}
+	if err := doc.Validate(ctx, opts...); err != nil {
 		collect(err)
 	}
 	if len(all) > maxWarnings {

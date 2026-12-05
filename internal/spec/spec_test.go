@@ -166,7 +166,7 @@ func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
 		"outro host": outro.URL + "/pet.yaml#/Pet",
 	} {
 		src := newServe(t, map[string]string{"/spec.yaml": refSpec(ref)})
-		_, _, err := Read(src.URL + "/spec.yaml")
+		_, _, _, err := Read(src.URL + "/spec.yaml")
 		if err == nil || !strings.Contains(err.Error(), "referência externa recusada") || !strings.Contains(err.Error(), strings.TrimSuffix(ref, "#/Pet")) {
 			t.Errorf("%s: esperava recusa com a referência, veio %v", name, err)
 		}
@@ -181,7 +181,7 @@ func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
 	// Caminho absoluto numa spec remota: a biblioteca o trata como arquivo, e
 	// a política recusa antes de ler o disco, apontando a referência.
 	src := newServe(t, map[string]string{"/spec.yaml": refSpec(sentinela + "#/Pet")})
-	_, _, err := Read(src.URL + "/spec.yaml")
+	_, _, _, err := Read(src.URL + "/spec.yaml")
 	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+sentinela) {
 		t.Errorf("caminho absoluto: esperava recusa com a referência, veio %v", err)
 	}
@@ -195,7 +195,7 @@ func TestReadRemotaMesmaOrigemEInstantaneo(t *testing.T) {
 		"/api/spec.yaml":        refSpec("schemas/pet.yaml#/Pet"),
 		"/api/schemas/pet.yaml": petSchema,
 	})
-	doc, data, err := Read(src.URL + "/api/spec.yaml")
+	doc, data, _, err := Read(src.URL + "/api/spec.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestReadRecusaRedirecionamentoParaOutraOrigem(t *testing.T) {
 	outro := newServe(t, map[string]string{"/spec.yaml": refSpec("#/x")})
 	src := httptest.NewServer(http.RedirectHandler(outro.URL+"/spec.yaml", http.StatusFound))
 	defer src.Close()
-	if _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirecionamento recusado") {
+	if _, _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirecionamento recusado") {
 		t.Errorf("esperava recusa do redirecionamento: %v", err)
 	}
 	if len(outro.paths) != 0 {
@@ -239,7 +239,7 @@ func TestReadLocal(t *testing.T) {
 	}
 	for _, ref := range []string{"pet.yaml#/Pet", "sub/pet.yaml#/Pet"} {
 		p := write(ref)
-		doc, data, err := Read(p)
+		doc, data, _, err := Read(p)
 		if err != nil {
 			t.Fatalf("%s: %v", ref, err)
 		}
@@ -252,7 +252,7 @@ func TestReadLocal(t *testing.T) {
 		os.WriteFile(alvo, []byte(petSchema), 0o600)
 	}
 	for _, ref := range []string{"../fora.yaml#/Pet", srv.URL + "/pet.yaml#/Pet", "file://" + filepath.Join(dir, "fora.yaml") + "#/Pet"} {
-		if _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
+		if _, _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
 			t.Errorf("%s: esperava recusa, veio %v", ref, err)
 		}
 	}
@@ -263,7 +263,7 @@ func TestReadLocal(t *testing.T) {
 
 func TestReadSemRefExternaGuardaBytesOriginais(t *testing.T) {
 	raw, _ := os.ReadFile("../../testdata/openapi31.yaml")
-	_, data, err := Read("../../testdata/openapi31.yaml")
+	_, data, _, err := Read("../../testdata/openapi31.yaml")
 	if err != nil || string(data) != string(raw) {
 		t.Fatalf("instantâneo difere do original: %v", err)
 	}
@@ -274,5 +274,68 @@ func TestLoadSnapshotRecusaRefExterna(t *testing.T) {
 	os.WriteFile(p, []byte(petSchema), 0o600)
 	if _, err := LoadSnapshot([]byte(refSpec(p + "#/Pet"))); err == nil {
 		t.Error("instantâneo com $ref externo deveria ser recusado")
+	}
+}
+
+func TestTypeNameCiclico(t *testing.T) {
+	s := &openapi3.Schema{}
+	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
+	s.OneOf = openapi3.SchemaRefs{{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{{Value: s}}}}}
+	if got := TypeName(&openapi3.SchemaRef{Value: s}); got != "string" {
+		t.Errorf("ciclo: %q", got)
+	}
+}
+
+func TestReadNaoMostraSenha(t *testing.T) {
+	for _, status := range []int{401, 404, 500} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "x", status)
+		}))
+		u := strings.Replace(srv.URL, "http://", "http://user:s3gr3d0@", 1) + "/spec.json"
+		_, _, _, err := Read(u)
+		srv.Close()
+		if err == nil || strings.Contains(err.Error(), "s3gr3d0") || !strings.Contains(err.Error(), "user:xxxxx@") {
+			t.Errorf("%d: %v", status, err)
+		}
+	}
+}
+
+func TestReadResolveContraURLFinal(t *testing.T) {
+	src := newServe(t, map[string]string{
+		"/novo/spec.yaml": refSpec("pet.yaml#/Pet"),
+		"/novo/pet.yaml":  petSchema,
+	})
+	src.Config.Handler = func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/velho/spec.yaml" {
+				http.Redirect(w, r, "/novo/spec.yaml", http.StatusFound)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}(src.Config.Handler)
+	// /velho/pet.yaml não existe: abrir prova que o $ref resolveu contra /novo.
+	_, _, final, err := Read(src.URL + "/velho/spec.yaml")
+	if err != nil || final != src.URL+"/novo/spec.yaml" {
+		t.Fatalf("redirecionamento na mesma origem: %q %v", final, err)
+	}
+}
+
+func TestVersaoPatchNaoListado(t *testing.T) {
+	raw, _ := os.ReadFile("../../testdata/openapi31.yaml")
+	doc, _ := Load("../../testdata/openapi31.yaml")
+	_, want := Warnings(context.Background(), doc)
+	for _, v := range []string{"3.1.9", "3.0.9"} {
+		doc, err := Load(writeSpec(t, strings.Replace(string(raw), "openapi: 3.1.0", "openapi: "+v, 1)))
+		if err != nil {
+			t.Errorf("%s recusada: %v", v, err)
+			continue
+		}
+		if _, got := Warnings(context.Background(), doc); v == "3.1.9" && got != want {
+			t.Errorf("%s: %d avisos, esperava %d como em 3.1.0", v, got, want)
+		}
+	}
+	if _, err := Load(writeSpec(t, "openapi: 3.10.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n")); err == nil {
+		t.Error("3.10.0 aceita")
 	}
 }

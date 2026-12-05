@@ -185,8 +185,10 @@ func Insecure(source string) bool {
 
 // baseFor escolhe o endereço base (SPEC-001-28): o informado; senão o
 // primeiro servers absoluto; senão, com origem URL, o primeiro servers
-// relativo resolvido contra ela ou o esquema+host da origem. Origem em
-// arquivo sem base absoluta é erro.
+// relativo resolvido contra ela ("" vale "/", "//host" ganha o esquema da
+// origem) ou o esquema+host da origem. Variáveis de servers são trocadas
+// pelo default; sem default, é erro. Origem em arquivo sem base absoluta é
+// erro. source é o endereço final de onde a spec foi lida.
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
 		if !isURL(server) {
@@ -197,24 +199,60 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		}
 		return strings.TrimRight(server, "/"), BaseInformado, nil
 	}
-	// shortcut: servers com variáveis ({host}) não contam como absolutos;
-	// tratar as variáveis quando aparecer API que precise.
+	var relative *url.URL
 	for _, s := range doc.Servers {
-		if isURL(s.URL) && !strings.Contains(s.URL, "{") && checkURL("", s.URL) == nil {
-			return strings.TrimRight(s.URL, "/"), BaseServers, nil
+		raw, err := expand(s)
+		if err != nil {
+			return "", "", err
+		}
+		if raw == "" {
+			raw = "/" // servers url vazio (ex.: NetBox) é a raiz da origem
+		}
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if isURL(raw) {
+			if err := checkURL("servers da spec", raw); err != nil {
+				return "", "", err
+			}
+			return strings.TrimRight(raw, "/"), BaseServers, nil
+		}
+		if relative == nil && u.Scheme == "" {
+			relative = u
 		}
 	}
 	if !isURL(source) {
 		return "", "", fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
 	}
 	src, _ := url.Parse(source)
-	origin := &url.URL{Scheme: src.Scheme, Host: src.Host}
-	for _, s := range doc.Servers {
-		if u, err := url.Parse(s.URL); err == nil && u.Scheme == "" && u.Host == "" && !strings.Contains(s.URL, "{") {
-			return strings.TrimRight(src.ResolveReference(u).String(), "/"), BaseOrigem, nil
-		}
+	if relative == nil {
+		relative = &url.URL{Path: "/"}
 	}
-	return origin.String(), BaseOrigem, nil
+	base := src.ResolveReference(relative)
+	base.User = nil
+	return strings.TrimRight(base.String(), "/"), BaseOrigem, nil
+}
+
+var varRe = regexp.MustCompile(`\{([^}]*)\}`)
+
+// expand troca as variáveis de um server pelo default.
+func expand(s *openapi3.Server) (string, error) {
+	var missing string
+	out := varRe.ReplaceAllStringFunc(s.URL, func(m string) string {
+		name := m[1 : len(m)-1]
+		if v, ok := s.Variables[name]; ok && v != nil && v.Default != "" {
+			return v.Default
+		}
+		if missing == "" {
+			missing = name
+		}
+		return m
+	})
+	if missing != "" {
+		return "", fmt.Errorf("servers da spec usa a variável {%s} sem default (%s); informe --server", missing, s.URL)
+	}
+	return out, nil
 }
 
 // Prepare lê a origem e monta o registro sem gravar, para a CLI mostrar e
@@ -233,11 +271,11 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 		}
 		source = abs
 	}
-	doc, data, err := spec.Read(source)
+	doc, data, final, err := spec.Read(source)
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("não foi possível abrir a spec: %w", err)
 	}
-	base, from, err := baseFor(doc, source, server)
+	base, from, err := baseFor(doc, final, server)
 	if err != nil {
 		return nil, nil, 0, err
 	}
