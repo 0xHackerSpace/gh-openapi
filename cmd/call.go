@@ -1,17 +1,22 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/cli/go-gh/v2/pkg/term"
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/spf13/pflag"
 )
 
@@ -23,6 +28,7 @@ func call(args []string, out io.Writer) error {
 	headers := fs.StringArrayP("header", "H", nil, "header K:V")
 	server := fs.String("server", "", "sobrescreve o servidor da spec")
 	dry := fs.Bool("dry-run", false, "mostra a requisição sem enviar")
+	yes := fs.Bool("yes", false, "envia DELETE sem perguntar")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -63,19 +69,62 @@ func call(args []string, out io.Writer) error {
 		in.Params[k] = []string{v}
 	}
 
+	return execute(out, doc, op, base, in, *dry, *yes, callLabel)
+}
+
+// callLabel nomeia no erro de validação o que a pessoa usou em call.
+func callLabel(p invoke.Problem) string {
+	switch {
+	case p.In != "body":
+		return "-p " + p.Name
+	case p.Name == "":
+		return "corpo"
+	default:
+		return fmt.Sprintf("campo %s (-f %s=...)", p.Name, p.Name)
+	}
+}
+
+// execute é o envio comum a call e aos comandos gerados: valida (também em
+// --dry-run), mostra ou pergunta antes do DELETE, envia e imprime a
+// resposta. label dá o nome que a pessoa usou para cada problema.
+func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in invoke.Input, dry, yes bool, label func(invoke.Problem) string) error {
 	req, body, err := invoke.Prepare(doc, op, base, in)
+	var ve *invoke.ValidationError
+	if errors.As(err, &ve) {
+		var b strings.Builder
+		b.WriteString("valores inválidos para a spec; nada foi enviado:")
+		for _, p := range ve.Problems {
+			fmt.Fprintf(&b, "\n  - %s: %s", label(p), p.Reason)
+		}
+		return errors.New(b.String())
+	}
 	if err != nil {
 		return err
 	}
-	if *dry {
+	if dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
-		for k, vs := range req.Header {
-			fmt.Fprintf(out, "%s: %s\n", k, strings.Join(vs, ", "))
+		keys := make([]string, 0, len(req.Header))
+		for k := range req.Header {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Fprintf(out, "%s: %s\n", k, strings.Join(req.Header[k], ", "))
 		}
 		if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}
 		return nil
+	}
+	if req.Method == http.MethodDelete && !yes {
+		target := "DELETE " + req.URL.Redacted()
+		ok, err := confirm(out, "Enviar "+target+"?")
+		if err != nil {
+			return fmt.Errorf("%s não foi enviado: confirme com --yes (sem terminal para perguntar)", target)
+		}
+		if !ok {
+			return fmt.Errorf("%s cancelado; nada foi enviado", target)
+		}
 	}
 
 	status, code, data, err := invoke.Send(req, body)
@@ -91,6 +140,26 @@ func call(args []string, out io.Writer) error {
 		return fmt.Errorf("HTTP %s", status)
 	}
 	return nil
+}
+
+// isTerminal e stdin são trocáveis em teste, como invoke.Transport.
+var (
+	isTerminal           = func() bool { return term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stdout) }
+	stdin      io.Reader = os.Stdin
+)
+
+var errNoTerminal = errors.New("sem terminal")
+
+// confirm pergunta msg com [s/N] e diz se a resposta foi sim. Sem terminal
+// interativo não pergunta e devolve errNoTerminal.
+func confirm(out io.Writer, msg string) (bool, error) {
+	if !isTerminal() {
+		return false, errNoTerminal
+	}
+	fmt.Fprintf(out, "%s [s/N] ", msg)
+	line, _ := bufio.NewReader(stdin).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "s" || a == "sim", nil
 }
 
 func parsePairs(items []string, sep string) (map[string]string, error) {

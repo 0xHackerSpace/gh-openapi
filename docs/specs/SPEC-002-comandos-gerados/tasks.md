@@ -176,7 +176,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### CLI
 
-- [ ] **T12** — `cmd`: extrair `confirm(out, msg)` de `api refresh`, com
+- [x] **T12** — `cmd`: extrair `confirm(out, msg)` de `api refresh`, com
   `isTerminal func() bool` e `stdin io.Reader` de pacote trocáveis em
   teste (padrão de `invoke.Transport`; proposta do `planejador`, ver
   Lacunas do plano); `api refresh` segue igual. Criar `execute(out, doc,

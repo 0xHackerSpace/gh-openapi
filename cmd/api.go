@@ -1,18 +1,14 @@
 package cmd
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
-	"os"
-	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/IanOliv/gh-openapi/internal/registry"
-	"github.com/cli/go-gh/v2/pkg/term"
 	"github.com/spf13/pflag"
 )
 
@@ -157,12 +153,11 @@ func apiRefresh(args []string, out io.Writer) error {
 
 	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost && !*yes {
 		msg := fmt.Sprintf("o host do endereço base muda de %s para %s", oldHost, newHost)
-		if !term.IsTerminal(os.Stdin) || !term.IsTerminal(os.Stdout) {
+		ok, err := confirm(out, "\nAtenção: "+msg+". Gravar?")
+		if err != nil {
 			return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
 		}
-		fmt.Fprintf(out, "\nAtenção: %s. Gravar? [s/N] ", msg)
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(line)); a != "s" && a != "sim" {
+		if !ok {
 			return errors.New("atualização cancelada; nada foi gravado")
 		}
 	}
