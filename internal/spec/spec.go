@@ -3,11 +3,15 @@ package spec
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -21,17 +25,80 @@ type Operation struct {
 	Params openapi3.Parameters // parâmetros do path item + da operação
 }
 
-// Load lê a spec de um arquivo local ou de uma URL http(s).
+// Load lê a spec de um arquivo local ou de uma URL http(s), com a política
+// de referências externas de Read.
 func Load(ref string) (*openapi3.T, error) {
+	doc, _, err := Read(ref)
+	return doc, err
+}
+
+// Read lê a spec como Load e devolve também o instantâneo a guardar: os
+// bytes originais quando nenhuma referência externa foi lida, ou a spec com
+// as referências internalizadas, em JSON, quando houve.
+//
+// Referências externas só são seguidas dentro da origem: numa spec remota,
+// URLs com o mesmo esquema, host e porta; numa local, arquivos sob a pasta
+// da spec. A leitura remota não envia header de autenticação.
+func Read(ref string) (*openapi3.T, []byte, error) {
 	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	var doc *openapi3.T
-	var err error
-	if u, perr := url.Parse(ref); perr == nil && (u.Scheme == "http" || u.Scheme == "https") {
-		doc, err = loader.LoadFromURI(u)
+	var (
+		root    *url.URL
+		origin  string
+		allowed func(*url.URL) bool
+		reads   int
+		raw     []byte
+	)
+	if u, err := url.Parse(ref); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
+		root, origin = u, u.Scheme+"://"+u.Host
+		allowed = func(l *url.URL) bool { return sameOrigin(l, u) }
 	} else {
-		doc, err = loader.LoadFromFile(ref)
+		dir, err := filepath.Abs(filepath.Dir(ref))
+		if err != nil {
+			return nil, nil, err
+		}
+		root, origin = &url.URL{Path: filepath.ToSlash(ref)}, dir
+		allowed = func(l *url.URL) bool {
+			return l.Host == "" && (l.Scheme == "" || l.Scheme == "file") && under(dir, l.Path)
+		}
 	}
+	read := openapi3.ReadFromURIs(openapi3.ReadFromHTTP(httpClient), openapi3.ReadFromFile)
+	loader.ReadFromURIFunc = func(l *openapi3.Loader, loc *url.URL) ([]byte, error) {
+		if !allowed(loc) {
+			return nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc, origin)
+		}
+		b, err := read(l, loc)
+		if err == nil {
+			if reads++; reads == 1 {
+				raw = b
+			}
+		}
+		return b, err
+	}
+
+	doc, err := loader.LoadFromURI(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := checkVersion(doc); err != nil {
+		return nil, nil, err
+	}
+	if reads == 1 {
+		return doc, raw, nil
+	}
+	doc.InternalizeRefs(context.Background(), nil)
+	data, err := json.Marshal(doc)
+	if err != nil {
+		return nil, nil, err
+	}
+	return doc, data, nil
+}
+
+// LoadSnapshot abre um instantâneo devolvido por Read. Referências externas
+// são proibidas: abrir o instantâneo nunca lê disco nem rede.
+func LoadSnapshot(data []byte) (*openapi3.T, error) {
+	loader := openapi3.NewLoader()
+	loader.IsExternalRefsAllowed = false
+	doc, err := loader.LoadFromData(data)
 	if err != nil {
 		return nil, err
 	}
@@ -39,6 +106,38 @@ func Load(ref string) (*openapi3.T, error) {
 		return nil, err
 	}
 	return doc, nil
+}
+
+// httpClient lê specs remotas: sem autenticação, com timeout e só com
+// redirecionamento para a mesma origem.
+var httpClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if !sameOrigin(req.URL, via[0].URL) {
+			return fmt.Errorf("redirecionamento recusado: %s (fora da origem %s://%s)", req.URL, via[0].URL.Scheme, via[0].URL.Host)
+		}
+		if len(via) >= 10 {
+			return errors.New("redirecionamentos demais")
+		}
+		return nil
+	},
+}
+
+// sameOrigin compara esquema, host e porta.
+func sameOrigin(a, b *url.URL) bool {
+	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
+}
+
+// under diz se o caminho p fica dentro de dir (ou é o próprio dir).
+// shortcut: compara caminhos, sem resolver links simbólicos; usar
+// filepath.EvalSymlinks se um link sob a pasta virar risco real.
+func under(dir, p string) bool {
+	abs, err := filepath.Abs(filepath.FromSlash(p))
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(dir, abs)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 // checkVersion aceita só OpenAPI 3.0 e 3.1. A biblioteca carrega Swagger 2.0

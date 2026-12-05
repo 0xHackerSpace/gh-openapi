@@ -59,7 +59,7 @@ principal antes de dividir.
   `cmd/show.go`. Verifica: teste de tabela de `TypeName`; `show` sobre
   `testdata/openapi31.yaml` mostra `string|null` nos dois parâmetros. ·
   _(SPEC-001-03)_
-- [ ] **T05** — Leitor com política de origem: `ReadFromURIFunc` próprio
+- [x] **T05** — Leitor com política de origem: `ReadFromURIFunc` próprio
   sobre `ReadFromURIs(ReadFromHTTP(cliente), ReadFromFile)`, sem
   `DefaultReadFromURI`; cliente HTTP com timeout de 30 s, sem header de
   autenticação, `CheckRedirect` só para a mesma origem. Remota: só mesma
@@ -72,7 +72,7 @@ principal antes de dividir.
   requisição chega com `Authorization`. Decisão do Ian: opção A, a
   política fica dentro de `spec.Load` (vale em todo uso). · _(SPEC-001-12, SPEC-001-24, SPEC-001-26,
   SPEC-001-29)_
-- [ ] **T06** — Instantâneo: a leitura devolve os bytes originais da raiz
+- [x] **T06** — Instantâneo: a leitura devolve os bytes originais da raiz
   quando nenhuma referência externa foi lida, ou `InternalizeRefs` +
   `json.Marshal` quando houve; função para abrir o instantâneo com
   `LoadFromData` e refs externas proibidas. Verifica: teste em que a spec

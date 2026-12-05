@@ -3,6 +3,8 @@ package spec
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +105,174 @@ func TestWarnings(t *testing.T) {
 		if strings.Contains(w, "\n") {
 			t.Errorf("aviso com mais de uma linha: %q", w)
 		}
+	}
+}
+
+// refSpec é uma spec com uma operação cuja resposta aponta para ref.
+func refSpec(ref string) string {
+	return `openapi: 3.1.0
+info: {title: x, version: "1"}
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '` + ref + `'
+`
+}
+
+const petSchema = "Pet:\n  type: object\n  properties:\n    name: {type: string}\n"
+
+// serve publica arquivos em memória e registra os caminhos pedidos e se
+// algum pedido chegou com Authorization.
+type serve struct {
+	*httptest.Server
+	files map[string]string
+	paths []string
+	auth  bool
+}
+
+func newServe(t *testing.T, files map[string]string) *serve {
+	s := &serve{files: files}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.paths = append(s.paths, r.URL.Path)
+		if r.Header.Get("Authorization") != "" {
+			s.auth = true
+		}
+		body, ok := s.files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
+	t.Setenv("GH_TOKEN", "tok-falso")
+	sentinela := filepath.Join(t.TempDir(), "sentinela.yaml")
+	os.WriteFile(sentinela, []byte(petSchema), 0o600)
+	outro := newServe(t, map[string]string{"/pet.yaml": petSchema})
+
+	for name, ref := range map[string]string{
+		"file":       "file://" + sentinela + "#/Pet",
+		"outro host": outro.URL + "/pet.yaml#/Pet",
+	} {
+		src := newServe(t, map[string]string{"/spec.yaml": refSpec(ref)})
+		_, _, err := Read(src.URL + "/spec.yaml")
+		if err == nil || !strings.Contains(err.Error(), "referência externa recusada") || !strings.Contains(err.Error(), strings.TrimSuffix(ref, "#/Pet")) {
+			t.Errorf("%s: esperava recusa com a referência, veio %v", name, err)
+		}
+		if src.auth {
+			t.Errorf("%s: leitura com Authorization", name)
+		}
+	}
+	if len(outro.paths) != 0 {
+		t.Errorf("outro host recebeu %v", outro.paths)
+	}
+
+	// Caminho absoluto numa spec remota: a biblioteca o trata como arquivo, e
+	// a política recusa antes de ler o disco, apontando a referência.
+	src := newServe(t, map[string]string{"/spec.yaml": refSpec(sentinela + "#/Pet")})
+	_, _, err := Read(src.URL + "/spec.yaml")
+	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+sentinela) {
+		t.Errorf("caminho absoluto: esperava recusa com a referência, veio %v", err)
+	}
+	if len(src.paths) != 1 {
+		t.Errorf("caminho absoluto: requisições inesperadas %v", src.paths)
+	}
+}
+
+func TestReadRemotaMesmaOrigemEInstantaneo(t *testing.T) {
+	src := newServe(t, map[string]string{
+		"/api/spec.yaml":        refSpec("schemas/pet.yaml#/Pet"),
+		"/api/schemas/pet.yaml": petSchema,
+	})
+	doc, data, err := Read(src.URL + "/api/spec.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.auth {
+		t.Error("leitura com Authorization")
+	}
+	src.Close()
+	snap, err := LoadSnapshot(data)
+	if err != nil {
+		t.Fatalf("instantâneo não abre com a origem fechada: %v", err)
+	}
+	if len(Operations(snap)) != len(Operations(doc)) {
+		t.Errorf("operações: %d, esperava %d", len(Operations(snap)), len(Operations(doc)))
+	}
+}
+
+func TestReadRecusaRedirecionamentoParaOutraOrigem(t *testing.T) {
+	outro := newServe(t, map[string]string{"/spec.yaml": refSpec("#/x")})
+	src := httptest.NewServer(http.RedirectHandler(outro.URL+"/spec.yaml", http.StatusFound))
+	defer src.Close()
+	if _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirecionamento recusado") {
+		t.Errorf("esperava recusa do redirecionamento: %v", err)
+	}
+	if len(outro.paths) != 0 {
+		t.Errorf("outra origem recebeu %v", outro.paths)
+	}
+}
+
+func TestReadLocal(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "api", "sub"), 0o700)
+	os.WriteFile(filepath.Join(dir, "api", "pet.yaml"), []byte(petSchema), 0o600)
+	os.WriteFile(filepath.Join(dir, "api", "sub", "pet.yaml"), []byte(petSchema), 0o600)
+	os.WriteFile(filepath.Join(dir, "fora.yaml"), []byte(petSchema), 0o600)
+	srv := newServe(t, map[string]string{"/pet.yaml": petSchema})
+
+	write := func(ref string) string {
+		p := filepath.Join(dir, "api", "spec.yaml")
+		os.WriteFile(p, []byte(refSpec(ref)), 0o600)
+		return p
+	}
+	for _, ref := range []string{"pet.yaml#/Pet", "sub/pet.yaml#/Pet"} {
+		p := write(ref)
+		doc, data, err := Read(p)
+		if err != nil {
+			t.Fatalf("%s: %v", ref, err)
+		}
+		alvo := filepath.Join(dir, "api", strings.TrimSuffix(ref, "#/Pet"))
+		os.Remove(alvo)
+		snap, err := LoadSnapshot(data)
+		if err != nil || len(Operations(snap)) != len(Operations(doc)) {
+			t.Errorf("%s: instantâneo sem o arquivo referenciado: %v", ref, err)
+		}
+		os.WriteFile(alvo, []byte(petSchema), 0o600)
+	}
+	for _, ref := range []string{"../fora.yaml#/Pet", srv.URL + "/pet.yaml#/Pet", "file://" + filepath.Join(dir, "fora.yaml") + "#/Pet"} {
+		if _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
+			t.Errorf("%s: esperava recusa, veio %v", ref, err)
+		}
+	}
+	if len(srv.paths) != 0 {
+		t.Errorf("spec local fez requisição: %v", srv.paths)
+	}
+}
+
+func TestReadSemRefExternaGuardaBytesOriginais(t *testing.T) {
+	raw, _ := os.ReadFile("../../testdata/openapi31.yaml")
+	_, data, err := Read("../../testdata/openapi31.yaml")
+	if err != nil || string(data) != string(raw) {
+		t.Fatalf("instantâneo difere do original: %v", err)
+	}
+}
+
+func TestLoadSnapshotRecusaRefExterna(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "pet.yaml")
+	os.WriteFile(p, []byte(petSchema), 0o600)
+	if _, err := LoadSnapshot([]byte(refSpec(p + "#/Pet"))); err == nil {
+		t.Error("instantâneo com $ref externo deveria ser recusado")
 	}
 }
