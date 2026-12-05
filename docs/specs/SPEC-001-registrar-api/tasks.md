@@ -88,31 +88,31 @@ principal antes de dividir.
 
 ### Registro (`internal/registry`)
 
-- [ ] **T08** — `Entry` (campos do plano, sem credencial) e armazenamento
+- [x] **T08** — `Entry` (campos do plano, sem credencial) e armazenamento
   em `<config.ConfigDir()>/openapi/apis/<nome>.json`: pasta `0700`,
   arquivo `0600`, gravação por temporário + `os.Rename`; `Get`, `List`,
   `Remove`, `Save`. Verifica: teste de ida e volta; permissões; falha
   simulada antes do `rename` não deixa arquivo final nem altera o
   anterior; `t.Chdir` para outra pasta e `Get` devolve a mesma entrada. ·
   _(SPEC-001-07, SPEC-001-11, SPEC-001-12)_
-- [ ] **T09** — `ValidName`: `^[a-z][a-z0-9-]*$` e reservados `list`,
+- [x] **T09** — `ValidName`: `^[a-z][a-z0-9-]*$` e reservados `list`,
   `show`, `call`, `help`, `api`; a mensagem mostra o formato. Verifica:
   teste de tabela do plano (aceitos e recusados). · _(SPEC-001-08,
   SPEC-001-09)_
-- [ ] **T10** — Regras de origem e base: recusar URL com `User` antes de
+- [x] **T10** — Regras de origem e base: recusar URL com `User` antes de
   ler; base por `--server`, primeiro `servers` absoluto, `servers` relativo
   resolvido contra a origem, ou esquema+host+porta da origem; origem em
   arquivo sem base absoluta e sem `--server` dá erro; função que diz se a
   origem é `http://` (para o aviso). Verifica: teste de tabela dos cinco
   casos de base; URL com credencial recusada sem requisição ao `httptest`. ·
   _(SPEC-001-12, SPEC-001-25, SPEC-001-28)_
-- [ ] **T11** — `Prepare(nome, origem, server)`: valida nome e origem, lê
+- [x] **T11** — `Prepare(nome, origem, server)`: valida nome e origem, lê
   com o leitor de T05, monta a `Entry` com instantâneo e metadados, e
   devolve os avisos; não grava. Verifica: teste com `httptest` confere
   todos os campos; arquivo ausente, servidor fechado, 404 e YAML inválido
   dão erro com motivo e a pasta de registros fica vazia. ·
   _(SPEC-001-06, SPEC-001-07, SPEC-001-21)_
-- [ ] **T12** — `Resolve(arg) (doc, base, *Entry, error)` na ordem do plano:
+- [x] **T12** — `Resolve(arg) (doc, base, *Entry, error)` na ordem do plano:
   nome válido registrado; URL `http(s)://`; arquivo existente; nome válido
   sem registro dá "API `x` não está registrada; veja `gh openapi api
   list`"; o resto, o erro de leitura atual. Registro abre pelo
