@@ -38,23 +38,23 @@ principal antes de dividir.
 
 ### Abrir OpenAPI 3.1 (`internal/spec`)
 
-- [ ] **T01** — Subir `github.com/getkin/kin-openapi` para v0.153.0
+- [x] **T01** — Subir `github.com/getkin/kin-openapi` para v0.153.0
   (`go get` + `go mod tidy`); nenhuma dependência direta nova. Verifica:
   `make vet test build` passa sem mudar asserção dos testes atuais; o diff
   de `go.mod` só tem a troca e as indiretas listadas em Conformidade do
   plano. · _(SPEC-001-01, SPEC-001-02, SPEC-001-04)_
-- [ ] **T02** — Criar `testdata/openapi31.yaml`: `openapi: 3.1.0`, sem
+- [x] **T02** — Criar `testdata/openapi31.yaml`: `openapi: 3.1.0`, sem
   `servers`, um `exclusiveMinimum` numérico, um parâmetro
   `type: [string, "null"]`, um com `anyOf: [{type: string}, {type: "null"}]`
   e um exemplo inválido. Verifica: `list`, `show` e `call --dry-run
   --server http://x` sobre ele passam em teste de `cmd`. ·
   _(SPEC-001-01, SPEC-001-03, SPEC-001-32)_
-- [ ] **T03** — Checagem de versão depois do carregamento: aceitar só
+- [x] **T03** — Checagem de versão depois do carregamento: aceitar só
   `3.0` e `3.1`; para Swagger 2.0 (campo `swagger` em `doc.Extensions`) e
   outras (3.2), erro que nomeia a versão. Verifica: teste em
   `internal/spec/spec_test.go` com specs inline de 2.0 e 3.2.0; o erro
   contém a versão e não contém `goroutine`/`panic`. · _(SPEC-001-05)_
-- [ ] **T04** — `spec.TypeName(*openapi3.SchemaRef) string` (junta
+- [x] **T04** — `spec.TypeName(*openapi3.SchemaRef) string` (junta
   `Type.Slice()` com `|`; se vazio, `anyOf`/`oneOf` recursivo) e uso em
   `cmd/show.go`. Verifica: teste de tabela de `TypeName`; `show` sobre
   `testdata/openapi31.yaml` mostra `string|null` nos dois parâmetros. ·
@@ -80,7 +80,7 @@ principal antes de dividir.
   instantâneo abre com o mesmo número de operações; um instantâneo com
   `$ref` externo é recusado sem ler disco nem rede. Depende de T05. ·
   _(SPEC-001-17, SPEC-001-29)_
-- [ ] **T07** — Avisos de validação: `Validate(ctx, EnableMultiError())`
+- [x] **T07** — Avisos de validação: `Validate(ctx, EnableMultiError())`
   vira lista de avisos (primeira linha de cada erro, no máximo 5 mais o
   total); nunca impede a leitura. Só chamada por `api add/refresh`.
   Verifica: teste com `testdata/openapi31.yaml` devolve ao menos um aviso;
@@ -123,7 +123,7 @@ principal antes de dividir.
 
 ### CLI (`cmd`)
 
-- [ ] **T13** — Isolar os testes atuais de `cmd`: `TestMain` ou helper que
+- [x] **T13** — Isolar os testes atuais de `cmd`: `TestMain` ou helper que
   define `GH_CONFIG_DIR` temporário. Verifica: `go test ./cmd` passa com um
   registro qualquer presente no diretório real do usuário. · _(SPEC-001-04,
   SPEC-001-15)_

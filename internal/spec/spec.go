@@ -2,6 +2,8 @@
 package spec
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -23,10 +25,81 @@ type Operation struct {
 func Load(ref string) (*openapi3.T, error) {
 	loader := openapi3.NewLoader()
 	loader.IsExternalRefsAllowed = true
-	if u, err := url.Parse(ref); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
-		return loader.LoadFromURI(u)
+	var doc *openapi3.T
+	var err error
+	if u, perr := url.Parse(ref); perr == nil && (u.Scheme == "http" || u.Scheme == "https") {
+		doc, err = loader.LoadFromURI(u)
+	} else {
+		doc, err = loader.LoadFromFile(ref)
 	}
-	return loader.LoadFromFile(ref)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkVersion(doc); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// checkVersion aceita só OpenAPI 3.0 e 3.1. A biblioteca carrega Swagger 2.0
+// sem erro e deixa o campo "swagger" em Extensions.
+func checkVersion(doc *openapi3.T) error {
+	switch doc.OpenAPIMajorMinor() {
+	case "3.0", "3.1":
+		return nil
+	}
+	if v, ok := doc.Extensions["swagger"]; ok {
+		return fmt.Errorf("versão não suportada: swagger %v (aceitas: OpenAPI 3.0 e 3.1)", v)
+	}
+	if doc.OpenAPI == "" {
+		return errors.New("versão não encontrada: o documento não tem o campo openapi (aceitas: OpenAPI 3.0 e 3.1)")
+	}
+	return fmt.Errorf("versão não suportada: openapi %s (aceitas: OpenAPI 3.0 e 3.1)", doc.OpenAPI)
+}
+
+// TypeName devolve o tipo do schema de forma legível: os tipos juntados por
+// "|" (ex.: "string|null"); sem tipo direto, os de anyOf/oneOf.
+func TypeName(s *openapi3.SchemaRef) string {
+	if s == nil || s.Value == nil {
+		return ""
+	}
+	if t := s.Value.Type.Slice(); len(t) > 0 {
+		return strings.Join(t, "|")
+	}
+	var names []string
+	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
+		if n := TypeName(sub); n != "" {
+			names = append(names, n)
+		}
+	}
+	return strings.Join(names, "|")
+}
+
+// maxWarnings é quantos avisos de validação Warnings devolve.
+const maxWarnings = 5
+
+// Warnings valida a spec e devolve a primeira linha de até maxWarnings
+// desvios e o total deles. Validação nunca impede o uso da spec.
+func Warnings(ctx context.Context, doc *openapi3.T) ([]string, int) {
+	var all []string
+	var collect func(error)
+	collect = func(err error) {
+		var me openapi3.MultiError
+		if errors.As(err, &me) {
+			for _, e := range me {
+				collect(e)
+			}
+			return
+		}
+		all = append(all, strings.SplitN(err.Error(), "\n", 2)[0])
+	}
+	if err := doc.Validate(ctx, openapi3.EnableMultiError()); err != nil {
+		collect(err)
+	}
+	if len(all) > maxWarnings {
+		return all[:maxWarnings], len(all)
+	}
+	return all, len(all)
 }
 
 // Operations devolve todas as operações, ordenadas por caminho e método.

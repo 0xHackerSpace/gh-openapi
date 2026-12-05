@@ -4,11 +4,28 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
 
-const petstore = "../testdata/petstore.yaml"
+const (
+	petstore  = "../testdata/petstore.yaml"
+	openapi31 = "../testdata/openapi31.yaml"
+)
+
+// TestMain isola os testes do diretório de configuração real do usuário
+// (registros de APIs ficam em GH_CONFIG_DIR).
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "gh-openapi-test-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("GH_CONFIG_DIR", dir)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
@@ -103,5 +120,25 @@ func TestCallErroHTTP(t *testing.T) {
 	defer srv.Close()
 	if _, err := run(t, "call", petstore, "getPet", "--server", srv.URL, "-p", "petId=1"); err == nil {
 		t.Error("esperava erro para HTTP 404")
+	}
+}
+
+func TestOpenAPI31(t *testing.T) {
+	out, err := run(t, "list", openapi31)
+	if err != nil || !strings.Contains(out, "listRecipes") || !strings.Contains(out, "getRecipe") {
+		t.Fatalf("list: %q %v", out, err)
+	}
+	out, err = run(t, "show", openapi31, "listRecipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"search", "orderBy"} {
+		if !strings.Contains(out, p+strings.Repeat(" ", 20-len(p))+" query   string|null") {
+			t.Errorf("tipo de %s não é string|null: %q", p, out)
+		}
+	}
+	out, err = run(t, "call", openapi31, "getRecipe", "-p", "slug=bolo", "--server", "http://x", "--dry-run")
+	if err != nil || !strings.Contains(out, "GET http://x/recipes/bolo") {
+		t.Fatalf("dry-run: %q %v", out, err)
 	}
 }
