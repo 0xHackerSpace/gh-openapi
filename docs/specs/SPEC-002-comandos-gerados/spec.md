@@ -64,6 +64,7 @@ menos uma palavra de recurso.
 | PATCH | item | `patch` |
 | DELETE | item | `delete` |
 | PUT, PATCH, DELETE | coleção, quando o mesmo método existe no item dela | `bulk-update`, `bulk-patch`, `bulk-delete` |
+| PUT, PATCH, DELETE | fora de item, sem o mesmo método no item (ex.: `foods merge update`) | `update`, `patch`, `delete` |
 
 Nomes usam só letras minúsculas, dígitos e hífen; partes do caminho com
 outros caracteres (ex.: `validate.txt` no Mealie) são normalizadas da mesma
@@ -315,7 +316,9 @@ Nenhuma. As nove dúvidas do rascunho foram decididas em 2026-12-05: o Ian
 aprovou as recomendações sem mudanças, ciente de que a confirmação do
 DELETE e a validação mudam o `call` atual (SPEC-002-41 a 49 e os ajustes em
 11, 17, 25, 33 a 35, 37 e 38). Depois, no plano, o Ian decidiu que campo
-`string|null` conta como escalar e vira flag (SPEC-002-47).
+`string|null` conta como escalar e vira flag (SPEC-002-47), e que PUT, PATCH
+ou DELETE fora de item, sem o mesmo método no item, recebe o verbo simples
+(tabela de verbos).
 
 ## Notas de estado
 
