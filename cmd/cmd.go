@@ -13,16 +13,30 @@ Uso:
   gh openapi list <spec> [--tag T] [--filter TEXTO]
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
+  gh openapi api <add|list|show|remove|refresh> ...
   gh openapi help
 
-<spec> é um arquivo local ou uma URL http(s) (JSON ou YAML, OpenAPI 3.x).
+<spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
+(JSON ou YAML, OpenAPI 3.0 ou 3.1). Um nome registrado vence um arquivo de
+mesmo nome; use ./nome para o arquivo. Referências externas ($ref) só são
+seguidas dentro da origem da spec.
+
+api (registro por nome, guardado na configuração do gh):
+  api add <nome> <origem> [--server URL] [--force]
+                           registra a spec e fixa o endereço base das chamadas
+  api list                 lista as APIs registradas
+  api show <nome>          mostra os detalhes de uma API
+  api remove <nome>        remove o registro
+  api refresh <nome> [--yes]
+                           relê a origem e mostra o que mudou antes de gravar;
+                           mudança de host do endereço base pede confirmação
 
 call:
   -p, --param nome=valor   parâmetro de path, query ou header (repetível)
   -f, --field chave=valor  campo do corpo JSON (repetível; valor JSON ou texto)
       --input arquivo      corpo da requisição de um arquivo ('-' = stdin)
   -H, --header K:V         header extra (repetível)
-      --server URL         sobrescreve o servidor da spec
+      --server URL         sobrescreve o servidor (da spec ou do registro) só nesta chamada
       --dry-run            mostra a requisição sem enviar
 
 A autenticação do gh é usada automaticamente quando o host do servidor é um
@@ -43,6 +57,8 @@ func Run(args []string, out io.Writer) error {
 		return show(rest, out)
 	case "call":
 		return call(rest, out)
+	case "api":
+		return apiCmd(rest, out)
 	case "help", "-h", "--help":
 		_, err := fmt.Fprint(out, usageText)
 		return err

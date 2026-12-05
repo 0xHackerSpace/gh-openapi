@@ -6,6 +6,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/spf13/pflag"
 )
@@ -20,7 +21,7 @@ func list(args []string, out io.Writer) error {
 	if fs.NArg() != 1 {
 		return fmt.Errorf("uso: gh openapi list <spec> [--tag T] [--filter TEXTO]")
 	}
-	doc, err := spec.Load(fs.Arg(0))
+	doc, _, _, err := registry.Resolve(fs.Arg(0))
 	if err != nil {
 		return err
 	}

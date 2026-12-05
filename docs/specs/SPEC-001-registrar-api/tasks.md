@@ -127,7 +127,7 @@ principal antes de dividir.
   define `GH_CONFIG_DIR` temporário. Verifica: `go test ./cmd` passa com um
   registro qualquer presente no diretório real do usuário. · _(SPEC-001-04,
   SPEC-001-15)_
-- [ ] **T14** — `list`, `show` e `call` trocam `spec.Load` por
+- [x] **T14** — `list`, `show` e `call` trocam `spec.Load` por
   `registry.Resolve`; em `call` a base é `--server`, senão a do registro,
   senão `servers[0]` como hoje. Verifica, em `cmd/api_test.go`: saída igual
   por nome e por caminho (13); `call --dry-run` por nome de spec sem
@@ -138,7 +138,7 @@ principal antes de dividir.
   fica igual (30); arquivo e registro de mesmo nome (31). Depende de T12,
   T13. · _(SPEC-001-13, SPEC-001-14, SPEC-001-15, SPEC-001-16,
   SPEC-001-17, SPEC-001-23, SPEC-001-30, SPEC-001-31)_
-- [ ] **T15** — `cmd/api.go` com `api add <nome> <origem> [--server URL]
+- [x] **T15** — `cmd/api.go` com `api add <nome> <origem> [--server URL]
   [--force]`, `api list`, `api show <nome>`, `api remove <nome>`; caso
   `api` em `Run`; ajuda descreve o registro. `add` mostra os campos de 06,
   o aviso de `http://` e os avisos de validação. Verifica: `add` mostra e
@@ -156,7 +156,7 @@ principal antes de dividir.
   dá erro de uso (33). · _(SPEC-001-06, SPEC-001-07, SPEC-001-10,
   SPEC-001-11, SPEC-001-12, SPEC-001-18, SPEC-001-19, SPEC-001-20,
   SPEC-001-25, SPEC-001-26, SPEC-001-32, SPEC-001-33)_
-- [ ] **T16** — `api refresh <nome> [--yes]`: `Prepare` com a origem (e a
+- [x] **T16** — `api refresh <nome> [--yes]`: `Prepare` com a origem (e a
   base, se `base_from` for `informado`); mostra antes/depois de base,
   operações e versão da API; host da base mudou exige `--yes` ou `s/N` com
   stdin e stdout em terminal (`term` do `go-gh`); sem isso recusa e não
@@ -166,7 +166,7 @@ principal antes de dividir.
   com `--yes` grava (22, 23); saída sem o token falso (26); avisos de
   validação mostrados (32). · _(SPEC-001-21, SPEC-001-22, SPEC-001-23,
   SPEC-001-26, SPEC-001-32, SPEC-001-33)_
-- [ ] **T17** — Teste de uso direto com `$ref` externo fora da origem
+- [x] **T17** — Teste de uso direto com `$ref` externo fora da origem
   (`list <URL httptest>` cuja spec aponta para outro `httptest`). Decisão
   do Ian: opção A, espera recusa com a mensagem de T05. · _(SPEC-001-15, SPEC-001-24)_
 

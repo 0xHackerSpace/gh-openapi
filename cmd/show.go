@@ -5,6 +5,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 )
 
@@ -12,7 +13,7 @@ func show(args []string, out io.Writer) error {
 	if len(args) != 2 {
 		return fmt.Errorf(`uso: gh openapi show <spec> <operationId | "METHOD /path">`)
 	}
-	doc, err := spec.Load(args[0])
+	doc, _, _, err := registry.Resolve(args[0])
 	if err != nil {
 		return err
 	}
