@@ -257,7 +257,8 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   `call`). Verifica: `TestSemArgumentosMostraAjuda` e `TestApiUsoEAjuda`
   verdes; leitura do `revisor`. · _(SPEC-002-03, SPEC-002-24,
   SPEC-002-25, SPEC-002-34)_
-  Texto e README feitos; testes verdes. Falta a leitura do `revisor`.
+  Texto e README feitos; testes verdes. Segue para a leitura do
+  `revisor`, que é o que falta para marcar.
 - [x] **T18** — Compatibilidade: suíte completa; o diff nos testes que já
   existiam só tem `testTransport` → `invoke.Transport` (T01) e, se
   aparecer, ajuste por validação ou DELETE, anotado no PR (na leitura do
@@ -290,17 +291,17 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   verde no PR. · _(SPEC-002-01, SPEC-002-07, SPEC-002-08, SPEC-002-11,
   SPEC-002-12, SPEC-002-15, SPEC-002-25, SPEC-002-39, SPEC-002-40,
   SPEC-002-41, SPEC-002-42, SPEC-002-43, SPEC-002-44)_
-  Teste escrito (`TestComandosGeradosNoMealie`); só compilado e vetado
-  localmente (`go vet -tags e2e`). Falta o job `e2e` do CI verde: as
-  asserções de nome são a primeira conferência na `v3.32.0`.
+  Job `e2e` do CI verde contra Mealie `v3.32.0` no commit `11f7d2c` (run
+  47484094003). O retrabalho seguinte (`5ed434a`) não toca nomes nem o
+  fluxo do e2e, mas ainda não rodou no CI.
 
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha): por unit, sim; 39 e 40 e as
-      asserções na spec real dependem do job `e2e` do CI
+- [x] Todo critério de aceitação da spec foi exercitado (tabela de
+      cobertura do plano, linha a linha): unit (`go test ./...`) e e2e no
+      CI (`11f7d2c`, run 47484094003; 39, 40 e os nomes na spec real)
 - [ ] Pergunta de confirmação num terminal real: um DELETE com resposta
       `n` e outro com `s` (manual, SPEC-002-33): não feito
 - [x] `status` e `verificacao` da spec atualizados para o valor real

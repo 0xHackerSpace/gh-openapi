@@ -360,11 +360,19 @@ controle (ajuda, `list`, `show`, `api add/list/show`, erro de validação,
 headers do `--dry-run`); `--x=false` na ajuda; parâmetro do path item
 redefinido pela operação vai uma vez; `application/json; charset=utf-8`
 conta como JSON; GET e DELETE com corpo não JSON opcional e sem corpo são
-enviados (SPEC-002-32, decisão do Ian).
+enviados (SPEC-002-32, decisão do Ian), e a ajuda deles diz isso em vez de
+"recusa o envio"; parâmetro opcional não informado não bloqueia a
+validação, mesmo com style que a biblioteca não decodifica (deepObject em
+array, o `expand` do Stripe; fixture `testdata/deepobject.yaml`), e
+obrigatório ausente e parâmetros informados seguem validados como antes
+(commit `5ed434a`, ainda sem run do CI).
 
 **CI (2026-12-05, commit `11f7d2c`, run 47484094003):** `test` e `e2e`
 verdes contra Mealie `v3.32.0`, incluindo `TestComandosGeradosNoMealie`
 (SPEC-002-39 e 40 e as asserções de nome na spec real).
+
+Status `parcial` só pelo item manual abaixo; T17 aguarda a leitura do
+`revisor`.
 
 Não exercitado ou não feito:
 
@@ -374,6 +382,8 @@ Não exercitado ou não feito:
 Limites conhecidos (a lista da issue #10 não foi lida aqui: o
 `implementador` trabalha sem acesso ao GitHub; conferir contra ela):
 
+- Parâmetro informado com style que a `kin-openapi` não decodifica (ex.:
+  deepObject em array) segue recusado: o suporte não foi ampliado.
 - Pattern não RE2 sob `not` ou `oneOf`: o pattern trocado aceita tudo, e
   isso ainda pode recusar um valor válido (`shortcut:` em
   `internal/invoke/invoke.go`).
