@@ -52,7 +52,7 @@ func (f *falsoGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// enviaToken faz GET em u pelo cliente de Client, com redirect para destino
+// enviaToken faz GET em u pelo cliente de client, com redirect para destino
 // (se houver), e devolve o Authorization visto em cada URL e o erro.
 func enviaToken(t *testing.T, u, destino string) (map[string]string, error) {
 	t.Helper()
@@ -60,7 +60,7 @@ func enviaToken(t *testing.T, u, destino string) (map[string]string, error) {
 	Transport = f
 	t.Cleanup(func() { Transport = nil })
 	req, _ := http.NewRequest("GET", u, nil)
-	c, err := Client(req.URL)
+	c, err := client(req.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

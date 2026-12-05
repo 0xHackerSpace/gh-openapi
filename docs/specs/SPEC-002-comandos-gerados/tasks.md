@@ -145,7 +145,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Núcleo: montar, validar e enviar (`internal/invoke`)
 
-- [ ] **T10** — `internal/invoke/invoke.go`: `Input`, `Base` (regra de
+- [x] **T10** — `internal/invoke/invoke.go`: `Input`, `Base` (regra de
   hoje em `call`, movida), `Prepare` sem a validação ainda (recusa de
   corpo `unsupported` nomeando o formato; parâmetro inexistente; URL com
   `url.PathEscape` e `Add`; headers dos parâmetros, depois `-H`;
@@ -156,7 +156,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   requisição); `Base` com `--server`, registro, `servers[0]` e relativo;
   os testes atuais de `call` sem mudança de asserção. ·
   _(SPEC-002-26, SPEC-002-27, SPEC-002-31, SPEC-002-32)_
-- [ ] **T11** — Validação em `Prepare`: `openapi3filter.ValidateRequest`
+- [x] **T11** — Validação em `Prepare`: `openapi3filter.ValidateRequest`
   sobre um clone, `Route` montada à mão, `PathParams` com os valores,
   opções do plano (`MultiError`, `SkipSettingDefaults`,
   `NoopAuthenticationFunc`); `*ValidationError{Problems}` com `In`,

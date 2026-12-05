@@ -21,12 +21,12 @@ var Transport http.RoundTripper
 // github.com; qualquer outro *.github.com fica sem ele.
 var githubHosts = []string{"github.com", "api.github.com", "uploads.github.com", "codeload.github.com"}
 
-// Client devolve o cliente do go-gh com o token do gh só quando a URL é
+// client devolve o cliente do go-gh com o token do gh só quando a URL é
 // https e o host é um de githubHosts (token de github.com) ou, exatamente, um
 // host que o gh conhece (configurado ou GH_HOST), sem normalizar subdomínio.
 // Para qualquer outro host não consulta o gh: com GH_ENTERPRISE_TOKEN o go-gh
 // devolveria esse token para qualquer host.
-func Client(u *url.URL) (*http.Client, error) {
+func client(u *url.URL) (*http.Client, error) {
 	plain := &http.Client{Transport: Transport}
 	h := strings.ToLower(u.Hostname())
 	key, hosts := h, []string{h}

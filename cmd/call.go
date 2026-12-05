@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 
@@ -43,46 +42,11 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// --server vale só nesta chamada; depois a base do registro; depois a spec.
-	base := *server
-	if base == "" {
-		base = regBase
+	base, err := invoke.Base(doc, regBase, *server)
+	if err != nil {
+		return err
 	}
-	if base == "" && len(doc.Servers) > 0 {
-		base = doc.Servers[0].URL
-	}
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		return fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
-	}
-
-	path := op.Path
-	query := url.Values{}
 	extra := http.Header{}
-	used := map[string]bool{}
-	for _, p := range op.Params {
-		name, in := p.Value.Name, p.Value.In
-		v, ok := values[name]
-		if !ok {
-			if p.Value.Required {
-				return fmt.Errorf("parâmetro obrigatório %q (%s) ausente: use -p %s=valor", name, in, name)
-			}
-			continue
-		}
-		used[name] = true
-		switch in {
-		case "path":
-			path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
-		case "query":
-			query.Add(name, v)
-		case "header":
-			extra.Set(name, v)
-		}
-	}
-	for k := range values {
-		if !used[k] {
-			return fmt.Errorf("parâmetro %q não existe nesta operação (veja 'gh openapi show')", k)
-		}
-	}
 	for _, h := range *headers {
 		k, v, ok := strings.Cut(h, ":")
 		if !ok {
@@ -90,27 +54,19 @@ func call(args []string, out io.Writer) error {
 		}
 		extra.Set(strings.TrimSpace(k), strings.TrimSpace(v))
 	}
-
 	body, err := buildBody(*fields, *input)
 	if err != nil {
 		return err
 	}
-
-	full := strings.TrimRight(base, "/") + path
-	if len(query) > 0 {
-		full += "?" + query.Encode()
+	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra}
+	for k, v := range values {
+		in.Params[k] = []string{v}
 	}
-	req, err := http.NewRequest(op.Method, full, bytes.NewReader(body))
+
+	req, body, err := invoke.Prepare(doc, op, base, in)
 	if err != nil {
 		return err
 	}
-	if len(body) > 0 {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for k, vs := range extra {
-		req.Header[k] = vs
-	}
-
 	if *dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
 		for k, vs := range req.Header {
@@ -122,16 +78,7 @@ func call(args []string, out io.Writer) error {
 		return nil
 	}
 
-	client, err := invoke.Client(req.URL)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
+	status, code, data, err := invoke.Send(req, body)
 	if err != nil {
 		return err
 	}
@@ -140,8 +87,8 @@ func call(args []string, out io.Writer) error {
 		data = pretty.Bytes()
 	}
 	fmt.Fprintln(out, strings.TrimRight(string(data), "\n"))
-	if resp.StatusCode >= 400 {
-		return fmt.Errorf("HTTP %s", resp.Status)
+	if code >= 400 {
+		return fmt.Errorf("HTTP %s", status)
 	}
 	return nil
 }
