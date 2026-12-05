@@ -36,7 +36,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Movimento da regra de token (isolado)
 
-- [ ] **T01** — Criar `internal/invoke/token.go` com `ghClient`,
+- [x] **T01** — Criar `internal/invoke/token.go` com `ghClient`,
   `githubHosts`, `semTokenFora` e o gancho `testTransport` copiados de
   `cmd/call.go` **sem mudar uma linha de lógica**; só os nomes mudam:
   `ghClient` → `Client` (exportado por enquanto, porque `call` ainda o
