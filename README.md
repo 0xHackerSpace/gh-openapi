@@ -23,12 +23,14 @@ de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
 (repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec.
 
 **Autenticação:** o token do `gh` só é enviado por `https` e só para o host
-exato dele: `github.com` e `api.github.com` (usam o login de `github.com`) ou
-um host que o `gh` conhece (configurado no `gh` ou em `GH_HOST`), cada um com o
-próprio token. Subdomínio, outro host, `http` e redirect para eles não recebem
-o token, mesmo com `GH_ENTERPRISE_TOKEN` no ambiente, e `--dry-run` não o
-mostra. Para qualquer outra API a requisição vai sem credencial; use
-`-H "Authorization: ..."`, que é enviado como informado.
+dele, normalizado como o `gh` faz: `github.com` e seus subdomínios (ex.:
+`api.github.com`, `uploads.github.com`, com o login de `github.com`) ou um host
+que o `gh` conhece (configurado no `gh` ou em `GH_HOST`), cada um com o
+próprio token. `http` e outros hosts não recebem o token, mesmo com
+`GH_ENTERPRISE_TOKEN` no ambiente, e `--dry-run` não o mostra. Um redirect que
+levaria o token para `http`, outro host ou subdomínio não é seguido: o `call`
+falha com o destino. Para qualquer outra API a requisição vai sem credencial;
+use `-H "Authorization: ..."`, que é enviado como informado.
 
 ## Desenvolvimento
 

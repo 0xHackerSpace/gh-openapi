@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,7 +13,9 @@ import (
 	"strings"
 
 	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/auth"
+	"github.com/cli/go-gh/v2/pkg/config"
 	"github.com/spf13/pflag"
 )
 
@@ -118,10 +121,9 @@ func call(args []string, out io.Writer) error {
 		return nil
 	}
 
-	// O token do gh só vai por https e só para o host dele (veja ghAuth).
-	client := &http.Client{Transport: transport}
-	if host, token := ghToken(req.URL); token != "" {
-		client.Transport = ghAuth{host: host, token: token}
+	client, err := ghClient(req.URL)
+	if err != nil {
+		return err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -143,40 +145,51 @@ func call(args []string, out io.Writer) error {
 	return nil
 }
 
-// transport é o transporte HTTP de todas as chamadas; os testes o trocam.
-var transport http.RoundTripper = http.DefaultTransport
+// testTransport fica nil em produção (o go-gh resolve http_unix_socket);
+// os testes o trocam para aceitar o certificado do servidor de teste.
+var testTransport http.RoundTripper
 
-// ghToken devolve o token do gh para a URL quando ela é https e o host é
-// github.com, api.github.com ou um host que o gh conhece (configurado ou
-// GH_HOST). Para qualquer outro host não consulta o gh: com
+// ghClient devolve o cliente do go-gh com o token do gh só quando a URL é
+// https e o host, normalizado como o gh faz (api.github.com e outros
+// subdomínios viram github.com), é github.com ou um host que o gh conhece
+// (configurado ou GH_HOST). Para qualquer outro host não consulta o gh: com
 // GH_ENTERPRISE_TOKEN o go-gh devolveria esse token para qualquer host.
-func ghToken(u *url.URL) (host, token string) {
-	host = strings.ToLower(u.Hostname())
-	key := host
-	if key == "api.github.com" {
-		key = "github.com" // o gh guarda o token sob o host web
-	}
+func ghClient(u *url.URL) (*http.Client, error) {
+	key := auth.NormalizeHostname(u.Hostname())
 	known := key == "github.com" || slices.ContainsFunc(auth.KnownHosts(), func(h string) bool {
 		return strings.EqualFold(h, key)
 	})
-	if u.Scheme != "https" || !known {
-		return "", ""
+	if u.Scheme == "https" && known {
+		if token, _ := auth.TokenForHost(key); token != "" {
+			return api.NewHTTPClient(api.ClientOptions{
+				Host: key, AuthToken: token, Transport: testTransport,
+				CheckRedirect: semTokenFora(u.Hostname(), key),
+			})
+		}
 	}
-	token, _ = auth.TokenForHost(key)
-	return host, token
+	return &http.Client{Transport: testTransport}, nil
 }
 
-// ghAuth põe o token em cada requisição https para exatamente o host dele,
-// sem subdomínio. Cada redirect passa de novo por aqui, então o token não
-// segue para outro host nem para http. Authorization vindo de -H é mantido.
-type ghAuth struct{ host, token string }
-
-func (a ghAuth) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.Scheme == "https" && strings.EqualFold(req.URL.Hostname(), a.host) && req.Header.Get("Authorization") == "" {
-		req = req.Clone(req.Context()) // um RoundTripper não altera a requisição recebida
-		req.Header.Set("Authorization", "token "+a.token)
+// semTokenFora recusa o redirect que levaria o token para http, outro host ou
+// subdomínio. O headerRoundTripper do go-gh recoloca o token a cada salto em
+// todo host igual a key, subdomínio dele ou o api_host configurado; só o
+// salto https para o mesmo host da requisição original passa com o token.
+func semTokenFora(origem, key string) func(*http.Request, []*http.Request) error {
+	apiHost := ""
+	if cfg, _ := config.Read(nil); cfg != nil {
+		apiHost, _ = cfg.Get([]string{"hosts", key, "api_host"})
 	}
-	return transport.RoundTrip(req)
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("parou após 10 redirects")
+		}
+		h := strings.ToLower(req.URL.Hostname())
+		recebe := h == key || strings.HasSuffix(h, "."+key) || strings.EqualFold(h, apiHost)
+		if recebe && (req.URL.Scheme != "https" || !strings.EqualFold(h, origem)) {
+			return fmt.Errorf("redirect para %s não seguido: levaria o token do gh", req.URL.Redacted())
+		}
+		return nil
+	}
 }
 
 func parsePairs(items []string, sep string) (map[string]string, error) {
