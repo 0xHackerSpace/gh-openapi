@@ -305,8 +305,8 @@ Executada após a última tarefa, antes de declarar a spec implementada:
       cobertura do plano, linha a linha)
 - [ ] Pergunta de confirmação num terminal real: um DELETE com resposta
       `n` e outro com `s` (manual, SPEC-002-33)
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. a medição na `v3.32.0`)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado

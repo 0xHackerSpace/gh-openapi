@@ -1,12 +1,23 @@
 ---
 id: SPEC-002
 titulo: Comandos e flags gerados da especificação, com apelidos
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
 atualizado_em: 2026-12-05
-implementado_por: []
+implementado_por:
+  - internal/catalog/names.go
+  - internal/catalog/catalog.go
+  - internal/catalog/aliases.go
+  - internal/invoke/invoke.go
+  - internal/invoke/token.go
+  - internal/spec/spec.go
+  - internal/registry/registry.go
+  - cmd/generated.go
+  - cmd/call.go
+  - cmd/api.go
+  - cmd/cmd.go
 ---
 
 # SPEC-002 — Comandos e flags gerados da especificação, com apelidos
@@ -322,7 +333,28 @@ ou DELETE fora de item, sem o mesmo método no item, recebe o verbo simples
 
 ## Notas de estado
 
-Aprovada; nada implementado.
+**Implementação (2026-12-05, `implementador`, ramo `docs/spec-fatia-2`):
+parcial.** Exercitado por teste unitário (`go test ./...`, fixture
+`testdata/nomes.yaml`): 01 a 03, 05 a 11, 13 a 38 (17 sem o `show`), 41 a 49 (12, 42, 43 e
+44 nas formas reproduzidas na fixture; 33 com terminal simulado).
+
+Não exercitado ou não feito:
+
+- **SPEC-002-04** e a parte de `show` de 17 (`show` mostra o nome do
+  comando ou o apelido): não implementado.
+  Contradiz SPEC-001-13 ("`show` por nome com o mesmo resultado de passar
+  a spec registrada", teste `TestUsoPeloNome`), que SPEC-002-38 manda
+  manter. Aguarda decisão do dono (T16).
+- **SPEC-002-39 e 40, e as asserções de nome de 07, 08, 11, 12, 42 a 44 na
+  spec real:** teste `TestComandosGeradosNoMealie` escrito, só compilado
+  e vetado localmente; depende do job `e2e` do CI. A medição na
+  `v3.32.0` continua não feita.
+- **SPEC-002-33 em terminal real:** a pergunta foi testada com terminal e
+  entrada simulados; o teste manual (`n` e `s`) não foi feito.
+- Mensagens de validação: os testes conferem campo, parâmetro e regra, não
+  a frase inteira, que vem da `kin-openapi`.
+- Operações HEAD, OPTIONS e TRACE (fora da tabela de verbos) usam o método
+  como verbo; não existem no Mealie.
 
 **Medição (2026-12-05, `produto`).** Spec pública de `demo.mealie.io`
 (`openapi: 3.1.0`, `info.version: nightly`, não a `v3.32.0` fixada no CI),
