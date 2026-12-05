@@ -90,7 +90,11 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		var b strings.Builder
 		b.WriteString("valores inválidos para a spec; nada foi enviado:")
 		for _, p := range ve.Problems {
-			fmt.Fprintf(&b, "\n  - %s: %s", line(label(p)), line(p.Reason))
+			name := label(p)
+			if p.In == "header" && in.Header.Get(p.Name) != "" {
+				name = "-H " + p.Name // o valor validado é o do -H, que vence
+			}
+			fmt.Fprintf(&b, "\n  - %s: %s", line(name), line(p.Reason))
 		}
 		return errors.New(b.String())
 	}

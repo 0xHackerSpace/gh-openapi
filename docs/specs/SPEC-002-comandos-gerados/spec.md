@@ -365,14 +365,24 @@ enviados (SPEC-002-32, decisão do Ian), e a ajuda deles diz isso em vez de
 validação, mesmo com style que a biblioteca não decodifica (deepObject em
 array, o `expand` do Stripe; fixture `testdata/deepobject.yaml`), e
 obrigatório ausente e parâmetros informados seguem validados como antes
-(commit `5ed434a`, ainda sem run do CI).
+(commit `5ed434a`). Header da spec enviado só por `-H` conta como
+informado e é validado, no `call` e no comando gerado (nome sem caixa;
+com `-H` repetido vale o último; o erro nomeia `-H <nome>`): antes,
+opcional inválido via `-H` passava. Query embutida no caminho do `call`
+não acha operação, então não abre o mesmo buraco.
+
+**Matriz com specs reais (2026-12-05):** `invoke.Prepare` sem rede sobre
+Mealie, NetBox, Stripe e Immich, comparando `4fe5706`, `4811a10` e esta
+versão (parâmetros de path, query e header por `-p` e `-H`, válidos,
+inválidos e ausentes, e corpo). Sem regressão; o único caso que mudou é
+o header opcional inválido via `-H` (Immich), que volta a ser recusado.
 
 **CI (2026-12-05, commit `11f7d2c`, run 47484094003):** `test` e `e2e`
 verdes contra Mealie `v3.32.0`, incluindo `TestComandosGeradosNoMealie`
-(SPEC-002-39 e 40 e as asserções de nome na spec real).
+(SPEC-002-39 e 40 e as asserções de nome na spec real). O CI de
+`4811a10` (run 47484738082) também passou.
 
-Status `parcial` só pelo item manual abaixo; T17 aguarda a leitura do
-`revisor`.
+Status `parcial` só pelo item manual abaixo.
 
 Não exercitado ou não feito:
 
@@ -384,6 +394,11 @@ Limites conhecidos (a lista da issue #10 não foi lida aqui: o
 
 - Parâmetro informado com style que a `kin-openapi` não decodifica (ex.:
   deepObject em array) segue recusado: o suporte não foi ampliado.
+  Parâmetro deepObject obrigatório (Stripe: `scope`, `filter`) também
+  não tem como ser enviado.
+- Parâmetro de query com tipo `["array", "null"]` (Immich `tagIds`) é
+  recusado mesmo com valor válido ("schema has non primitive type null",
+  da `kin-openapi`).
 - Pattern não RE2 sob `not` ou `oneOf`: o pattern trocado aceita tudo, e
   isso ainda pode recusar um valor válido (`shortcut:` em
   `internal/invoke/invoke.go`).

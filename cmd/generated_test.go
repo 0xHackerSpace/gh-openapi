@@ -527,3 +527,38 @@ func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
 		}
 	}
 }
+
+// -H com header da spec é validado pelo call e pelo comando gerado.
+func TestHeaderPorHCLI(t *testing.T) {
+	isolate(t)
+	f := arquivo(t, `{"openapi": "3.0.3", "info": {"title": "x", "version": "1"}, "servers": [{"url": "http://x"}],
+"paths": {"/q": {"get": {"operationId": "q", "parameters": [
+  {"name": "X-N", "in": "header", "schema": {"type": "integer"}},
+  {"name": "x-mode", "in": "header", "schema": {"type": "string", "enum": ["a", "b"]}},
+  {"name": "X-Req", "in": "header", "required": true, "schema": {"type": "integer"}}],
+ "responses": {"200": {"description": "ok"}}}}}}`)
+	mustRun(t, "api", "add", "hd", f)
+	for _, pre := range [][]string{{"call", "hd", "q"}, {"hd", "q", "get"}} {
+		cmd := func(a ...string) []string { return append(append(append([]string{}, pre...), a...), "--dry-run") }
+		for _, c := range []struct {
+			args []string
+			want string
+		}{
+			{cmd("-H", "X-N: banana", "-H", "X-Req: 1"), "-H X-N"},
+			{cmd("-H", "x-mode: zzz", "-H", "X-Req: 1"), "a, b"},
+			{cmd("-H", "x-req: abc"), "-H X-Req"},
+			{cmd("-H", "X-Req: 1", "-H", "X-Req: abc"), "-H X-Req"},
+			{cmd(), "x-req"},
+		} {
+			if out, err := run(t, c.args...); err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(c.want)) || out != "" {
+				t.Errorf("%v: %q %v", c.args, out, err)
+			}
+		}
+		out := mustRun(t, cmd("-H", "x-req: 1", "-H", "X-N: 2", "-H", "X-Mode: a")...)
+		contem(t, out, "X-Req: 1", "X-N: 2", "X-Mode: a")
+	}
+	// Query embutida no caminho não acha operação: não há como contornar.
+	if _, err := run(t, "call", "hd", "GET /q?x=1", "--dry-run"); err == nil || !strings.Contains(err.Error(), "não encontrada") {
+		t.Errorf("query no caminho: %v", err)
+	}
+}

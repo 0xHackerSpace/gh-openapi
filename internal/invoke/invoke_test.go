@@ -461,3 +461,39 @@ func TestOpcionalNaoInformado(t *testing.T) {
 		t.Errorf("só o obrigatório deveria aparecer: %+v", ve.Problems)
 	}
 }
+
+// Header da spec enviado por -H (Input.Header) é informado e validado.
+func TestHeaderPorH(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.0.3
+info: {title: x, version: '1'}
+paths:
+  /q:
+    get:
+      parameters:
+        - {name: X-N, in: header, schema: {type: integer}}
+        - {name: x-mode, in: header, schema: {type: string, enum: [a, b]}}
+        - {name: X-Req, in: header, required: true, schema: {type: integer}}
+      responses: {'200': {description: ok}}
+`)
+	o := spec.Operations(doc)[0]
+	h := func(kv ...string) Input {
+		in := Input{Header: http.Header{}}
+		for i := 0; i < len(kv); i += 2 {
+			in.Header[kv[i]] = []string{kv[i+1]} // como chegar, sem canonizar
+		}
+		return in
+	}
+	_, _, err := Prepare(doc, o, "http://x", h("X-N", "banana", "X-Req", "1"))
+	problema(t, err, "header", "X-N", "invalid integer")
+	_, _, err = Prepare(doc, o, "http://x", h("X-Mode", "zzz", "X-Req", "1"))
+	problema(t, err, "header", "x-mode", "a, b")
+	_, _, err = Prepare(doc, o, "http://x", h("x-req", "abc"))
+	problema(t, err, "header", "X-Req", "invalid integer")
+	_, _, err = Prepare(doc, o, "http://x", h())
+	problema(t, err, "header", "X-Req", "obrigatório")
+	for _, in := range []Input{h("X-Req", "1"), h("X-N", "2", "X-Mode", "a", "X-Req", "1")} {
+		if _, _, err := Prepare(doc, o, "http://x", in); err != nil {
+			t.Errorf("%v: %v", in.Header, err)
+		}
+	}
+}

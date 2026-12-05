@@ -69,7 +69,8 @@ opcional vão sem corpo quando nenhum é informado.
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o
-que falhou. Não há como pular a validação. Campo `readOnly` não é exigido
+que falhou. Não há como pular a validação: um header da spec enviado por
+`-H` também é validado. Campo `readOnly` não é exigido
 na requisição, e um `pattern` que o regexp do Go não aceita (ex.: lookahead)
 fica sem conferência, com aviso no stderr. DELETE, no comando gerado e em
 `call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é

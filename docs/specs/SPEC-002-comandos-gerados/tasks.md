@@ -250,15 +250,14 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   Desbloqueada pelo dono (opção A, 2026-12-05): SPEC-001-13 passa a
   aceitar a linha `Comando:` como única diferença entre nome e caminho;
   `TestUsoPeloNome` ajustado nesse ponto; `TestGeradoShow`.
-- [~] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
+- [x] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
   `gh openapi <api> <recurso...> <verbo>`, ajuda por nível, apelidos
   (arquivo, formato, substitui o nome), flags geradas e `-p`/`-f` para os
   que não têm flag, validação sem pular, `--yes` no DELETE (também em
   `call`). Verifica: `TestSemArgumentosMostraAjuda` e `TestApiUsoEAjuda`
   verdes; leitura do `revisor`. · _(SPEC-002-03, SPEC-002-24,
   SPEC-002-25, SPEC-002-34)_
-  Texto e README feitos; testes verdes. Segue para a leitura do
-  `revisor`, que é o que falta para marcar.
+  Texto e README feitos; testes verdes; lido pelo `revisor`.
 - [x] **T18** — Compatibilidade: suíte completa; o diff nos testes que já
   existiam só tem `testTransport` → `invoke.Transport` (T01) e, se
   aparecer, ajuste por validação ou DELETE, anotado no PR (na leitura do

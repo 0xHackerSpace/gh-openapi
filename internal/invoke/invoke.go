@@ -140,7 +140,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		}
 	}
 	for k, vs := range in.Header {
-		extra[k] = vs
+		extra[http.CanonicalHeaderKey(k)] = vs // o validador busca pela forma canônica
 	}
 
 	full := strings.TrimRight(base, "/") + path
@@ -161,7 +161,23 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		req.Header[k] = vs
 	}
 
-	if err := validate(doc, op, req, pathParams, in.Body, used); err != nil {
+	// Header da spec enviado por -H também é informado: ele vai na
+	// requisição, então é validado (nome comparado sem caixa).
+	informed := map[string]bool{}
+	for k := range used {
+		informed[k] = true
+	}
+	for _, p := range op.Params {
+		if p.Value == nil || p.Value.In != "header" {
+			continue
+		}
+		for k := range in.Header {
+			if strings.EqualFold(k, p.Value.Name) {
+				informed[p.Value.Name] = true
+			}
+		}
+	}
+	if err := validate(doc, op, req, pathParams, in.Body, informed); err != nil {
 		return nil, nil, err
 	}
 	return req, in.Body, nil
