@@ -1,7 +1,7 @@
 ---
 id: SPEC-001
 titulo: Abrir OpenAPI 3.1 e registrar uma API por nome
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-05
@@ -68,7 +68,7 @@ explícita.
 registrada vem do registro, fixado e mostrado no momento em que a pessoa
 registrou ou atualizou, e não de uma releitura silenciosa da spec remota.
 A spec registrada não usa referências (`$ref`) a recursos fora da origem
-permitida (ver questões em aberto). URL de origem com credencial embutida
+permitida (SPEC-001-24 e SPEC-001-29). URL de origem com credencial embutida
 é recusada.
 
 O comportamento atual de autenticação (token do `gh` só para o host que
@@ -105,7 +105,7 @@ o `gh` conhece) não muda nesta fatia.
   e hífen, começando por letra; outro formato é recusado com mensagem que
   mostra o formato aceito.
 - **SPEC-001-09** — Nomes que coincidem com comandos da extensão (`list`,
-  `show`, `call`, `help` e os comandos de gestão desta spec) são recusados.
+  `show`, `call`, `help` e `api`) são recusados.
 - **SPEC-001-10** — Registrar um nome que já existe não altera o registro
   existente, salvo pedido explícito de substituição.
 - **SPEC-001-11** — O registro sobrevive ao fim do processo e vale em
@@ -157,6 +157,22 @@ o `gh` conhece) não muda nesta fatia.
   no registro e nos detalhes da API.
 - **SPEC-001-26** — Nenhuma saída de registro, listagem, detalhes ou erro
   imprime credencial (do `gh` ou de qualquer header).
+- **SPEC-001-28** — O endereço base registrado é o informado pela pessoa; se
+  não informado, o primeiro `servers` absoluto da spec; se faltar ou for
+  relativo, o derivado da URL de origem. Origem em arquivo sem `servers`
+  absoluto e sem endereço informado é recusada.
+- **SPEC-001-29** — `$ref` externo só é aceito, e resolvido no registro,
+  quando aponta para a mesma origem (esquema, host e porta) numa spec remota,
+  ou para arquivo sob a pasta da spec numa spec local.
+- **SPEC-001-30** — `--server` em `call` com API registrada troca o endereço
+  só naquela chamada, sem alterar o registro. (A fatia 3 deve garantir que a
+  credencial da API não acompanha host diferente do registrado.)
+- **SPEC-001-31** — Quando um nome registrado coincide com um arquivo da
+  pasta atual, vale o registro; `./nome` usa o arquivo.
+- **SPEC-001-32** — Uma spec 3.1 utilizável, mas com desvios de validação, é
+  registrada e os avisos são mostrados.
+- **SPEC-001-33** — A gestão de registros é feita por `gh openapi api add`,
+  `list`, `show`, `remove` e `refresh`.
 
 ### Mealie real
 
@@ -182,72 +198,8 @@ o `gh` conhece) não muda nesta fatia.
 
 ## Questões em aberto
 
-**[PRECISA ESCLARECER] De onde vem o endereço base (o host que vai
-receber credencial na fatia 3).** O Mealie, como app FastAPI, pode publicar
-a spec sem `servers` absoluto. Alternativas:
-(a) sempre informado pela pessoa no registro;
-(b) o primeiro `servers` absoluto da spec; se faltar ou for relativo,
-derivado da URL de origem; se a origem for arquivo, obrigatório informar;
-(c) só da spec, e falha se não houver absoluto.
-(a) é o mais explícito, mas pesa no caso comum; (c) não serve ao Mealie.
-**Recomendação: (b)**, com o endereço sempre mostrado no registro
-(SPEC-001-06) e fixado nele (SPEC-001-23), e opção de informar
-explicitamente para sobrescrever.
-
-**[PRECISA ESCLARECER] Guardar cópia da spec ou só a referência.**
-(a) Guardar cópia no registro: uso offline, rápido, e a spec remota não
-muda o comportamento sem atualização explícita; custa espaço e pode ficar
-desatualizada.
-(b) Guardar só a origem e reler a cada uso: sempre atual, mas depende de
-rede e deixa a spec remota trocar operações e `servers` sem a pessoa ver.
-**Recomendação: (a)**. SPEC-001-17, SPEC-001-21 e SPEC-001-22 assumem
-essa escolha.
-
-**[PRECISA ESCLARECER] Referências externas (`$ref`).** Hoje a extensão
-segue `$ref` externos livremente, o que deixa uma spec remota apontar para
-arquivo local ou outro host. Alternativas:
-(a) spec remota só referencia a mesma origem (esquema, host e porta);
-spec local só referencia arquivos sob a pasta dela; tudo resolvido no
-registro;
-(b) proibir qualquer `$ref` externo;
-(c) manter como está.
-(b) quebra specs divididas em vários arquivos; (c) permite ler arquivo
-local a partir de spec remota. **Recomendação: (a)**, que é o que
-SPEC-001-24 descreve.
-
-**[PRECISA ESCLARECER] `--server` em `call` com API registrada.** Hoje
-`--server` troca o servidor. Com nome registrado:
-(a) continua permitido, e na fatia 3 a credencial da API nunca acompanha
-um host diferente do registrado;
-(b) proibido para APIs registradas;
-(c) permitido sem restrição.
-(c) vaza o token na fatia 3; (b) atrapalha testar outro ambiente.
-**Recomendação: (a)**, registrando já aqui que a fatia 3 deve cumprir essa
-regra.
-
-**[PRECISA ESCLARECER] Ambiguidade entre nome e arquivo.** Se existir um
-arquivo chamado `mealie` na pasta atual e também uma API registrada
-`mealie`, qual vale? (a) o registro sempre vence; (b) o arquivo vence;
-(c) erro pedindo `./mealie` ou outro desambiguador.
-**Recomendação: (a)**, porque o nome é a forma principal de uso; para o
-arquivo basta `./mealie`.
-
-**[PRECISA ESCLARECER] Origem `http://`.** O Mealie de teste (CI e
-firepanda) roda sem TLS. (a) aceitar com aviso; (b) aceitar só para
-`localhost` e rede privada; (c) recusar. **Recomendação: (a)**, como em
-SPEC-001-25; endurecer na fatia 3, quando houver credencial, se for o caso.
-
-**[PRECISA ESCLARECER] Spec 3.1 com erros de validação.** Specs reais
-costumam ter pequenos desvios do padrão. (a) registrar se a spec é
-utilizável e mostrar os avisos; (b) recusar qualquer spec que não passe
-na validação completa. **Recomendação: (a)**; (b) arrisca recusar o
-próprio Mealie.
-
-**[PRECISA ESCLARECER] Nome dos comandos de gestão.** Opções:
-(a) um grupo `gh openapi api add|list|show|remove|refresh`, no estilo de
-`gh alias`; (b) comandos soltos `register`, `apis`, `unregister`,
-`refresh`. **Recomendação: (a)**: reserva só um nome (`api`) contra
-SPEC-001-09 e deixa espaço para a fatia 2 usar `gh openapi <nome> ...`.
+Nenhuma. As oito dúvidas do rascunho foram decididas em 2026-12-05: o Ian
+aprovou as recomendações sem mudanças (SPEC-001-23 a 25 e 28 a 33).
 
 ## Notas de estado
 
