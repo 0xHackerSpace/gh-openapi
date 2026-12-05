@@ -270,7 +270,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Ponta a ponta
 
-- [ ] **T19** — Em `e2e/mealie_test.go`, com `GH_CONFIG_DIR` temporário,
+- [~] **T19** — Em `e2e/mealie_test.go`, com `GH_CONFIG_DIR` temporário,
   `api add mealie $MEALIE_URL/openapi.json` (mesma URL do teste atual) e
   `-H "Authorization: Bearer $MEALIE_TOKEN"`:
   1. Nomes sobre a spec real: `catalog.Build` com 288 (ou o total da
@@ -293,6 +293,9 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   verde no PR. · _(SPEC-002-01, SPEC-002-07, SPEC-002-08, SPEC-002-11,
   SPEC-002-12, SPEC-002-15, SPEC-002-25, SPEC-002-39, SPEC-002-40,
   SPEC-002-41, SPEC-002-42, SPEC-002-43, SPEC-002-44)_
+  Teste escrito (`TestComandosGeradosNoMealie`); só compilado e vetado
+  localmente (`go vet -tags e2e`). Falta o job `e2e` do CI verde: as
+  asserções de nome são a primeira conferência na `v3.32.0`.
 
 ## Verificação final
 
