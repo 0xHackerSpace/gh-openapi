@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: Nomes
+  version: "1.0"
+# Fixture da SPEC-002: cada caminho exercita uma regra de nome, de flag ou
+# de validação. O nome esperado está no comentário de cada operação.
+servers:
+  - url: http://nomes.example
+paths:
+  /api/recipes:
+    get: # recipes list (existe o GET do item)
+      operationId: listRecipes
+      summary: Lista receitas
+      parameters:
+        - name: perPage
+          in: query
+          description: itens por página
+          schema: {type: integer, minimum: 1}
+        - name: orderDirection
+          in: query
+          schema:
+            anyOf:
+              - {$ref: '#/components/schemas/Direction'}
+              - {type: "null"}
+        - name: tags
+          in: query
+          schema: {type: array, items: {type: string}}
+        - name: input
+          in: query
+          description: igual a uma flag fixa
+          schema: {type: string}
+        - name: accept-language
+          in: header
+          schema: {type: string}
+      responses:
+        "200": {description: ok}
+    post: # recipes create (folha e grupo)
+      operationId: createRecipe
+      summary: Cria uma receita
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Recipe'}
+      responses:
+        "201": {description: criado}
+    put: # recipes bulk-update (corpo array)
+      operationId: updateManyRecipes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: '#/components/schemas/Recipe'}
+      responses:
+        "200": {description: ok}
+    patch: # recipes bulk-patch
+      operationId: patchManyRecipes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {type: object}
+      responses:
+        "200": {description: ok}
+    delete: # recipes bulk-delete
+      operationId: deleteManyRecipes
+      responses:
+        "200": {description: ok}
+  /api/recipes/create/url:
+    post: # recipes create url create
+      operationId: createRecipeFromUrl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "201": {description: criado}
+  /api/recipes/exports:
+    get: # recipes exports get
+      operationId: getExportFormats
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {type: object}
+  /api/recipes/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        description: identificador da receita
+        schema: {type: string}
+    get: # recipes get
+      operationId: getRecipe
+      summary: Detalha uma receita
+      responses:
+        "200": {description: ok}
+    put: # recipes update (campo slug igual ao parâmetro)
+      operationId: updateRecipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Recipe'}
+      responses:
+        "200": {description: ok}
+    patch: # recipes patch
+      operationId: patchRecipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                slug: {type: string}
+                description:
+                  anyOf:
+                    - {type: string}
+                    - {type: "null"}
+      responses:
+        "200": {description: ok}
+    delete: # recipes delete
+      operationId: deleteRecipe
+      summary: Apaga uma receita
+      responses:
+        "200": {description: ok}
+  /api/recipes/{slug}/exports:
+    get: # recipes exports get-by-slug
+      operationId: getRecipeExports
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: ok}
+  /api/recipes/{slug}/image:
+    post: # recipes image create (multipart)
+      operationId: uploadRecipeImage
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image: {type: string, format: binary}
+      responses:
+        "200": {description: ok}
+  /api/auth/token:
+    post: # auth token create (urlencoded)
+      operationId: getToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                username: {type: string}
+                password: {type: string}
+      responses:
+        "200": {description: ok}
+  /api/foods:
+    get: # foods list (resposta array)
+      operationId: listFoods
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: object}
+  /api/foods/merge:
+    put: # foods merge update (fora de item, D1)
+      operationId: mergeFoods
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fromFood: {type: string}
+                toFood: {type: string}
+      responses:
+        "200": {description: ok}
+  /api/units:
+    get: # units list (página)
+      operationId: listUnits
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Page'}
+  /api/app/about:
+    get: # app about get (objeto único)
+      operationId: getAbout
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: string}
+  /api/households/preferences:
+    patch: # households preferences patch (fora de item, D1)
+      operationId: patchPreferences
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: ok}
+  /api/mealplans/ical:
+    delete: # mealplans ical delete (fora de item, D1)
+      operationId: deleteIcal
+      responses:
+        "200": {description: ok}
+  /api/media/docker/validate.txt:
+    get: # media docker validate-txt get
+      operationId: validateTxt
+      responses:
+        "200": {description: ok}
+  /api/shopping/items:
+    get: # shopping items list (existe o GET do item)
+      operationId: listItems
+      responses:
+        "200": {description: ok}
+  /api/shopping/items/{item_id}:
+    parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string}}
+    get: # shopping items get
+      operationId: getItem
+      responses:
+        "200": {description: ok}
+    delete: # shopping items delete
+      operationId: deleteItem
+      responses:
+        "200": {description: ok}
+  /api/tools/run:
+    post: # tools run create
+      operationId: runTools
+      responses:
+        "200": {description: ok}
+  /api/tools/{id}/run:
+    post: # tools run create-by-id
+      operationId: runTool
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: ok}
+  /api/{id}/tools/run:
+    post: # tools run create-by-id-2 (sufixo numérico)
+      operationId: runToolsOf
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: ok}
+  /api/a-b/c:
+    get: # a-b c get (forma MCP a_b_c_get)
+      operationId: getABC
+      responses:
+        "200": {description: ok}
+  /api/a/b-c:
+    get: # a b-c get-2 (mesma forma MCP)
+      operationId: getAB_C
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    Direction:
+      type: string
+      enum: [asc, desc]
+    Page:
+      type: object
+      properties:
+        page: {type: integer}
+        items:
+          type: array
+          items: {type: object}
+    Recipe:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, description: nome da receita}
+        slug: {type: string}
+        description:
+          anyOf:
+            - {type: string}
+            - {type: "null"}
+        servings: {type: integer, minimum: 1}
+        scale: {type: number, exclusiveMinimum: 0}
+        status: {type: string, enum: [draft, published]}
+        server: {type: string, description: igual a uma flag fixa}
+        settings:
+          type: object
+          properties:
+            public: {type: boolean}
+        tags:
+          type: array
+          items: {type: string}
+        extra:
+          anyOf:
+            - {type: object}
+            - {type: "null"}

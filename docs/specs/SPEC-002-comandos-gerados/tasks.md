@@ -68,7 +68,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Núcleo: catálogo (`internal/catalog`)
 
-- [ ] **T04** — Criar `testdata/nomes.yaml` (OpenAPI 3.1.0), conforme a
+- [x] **T04** — Criar `testdata/nomes.yaml` (OpenAPI 3.1.0), conforme a
   linha de Artefatos do plano: prefixo comum `/api`; item e coleção com
   `bulk-*` (PUT, PATCH, DELETE); PUT, PATCH e DELETE fora de item sem o
   item (verbo simples, D1); GET de coleção `list` por item, por resposta
@@ -84,7 +84,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   `exclusiveMinimum`, `enum` e `required` no corpo; um DELETE de item.
   Verifica: `spec.Load` abre sem erro e `gh openapi list` sobre ele lista
   todas as operações. · _(apoio a SPEC-002-07 a 15, 22 a 32, 42 a 47)_
-- [ ] **T05** — `internal/catalog/names.go`: `norm` (camelCase com hífen,
+- [x] **T05** — `internal/catalog/names.go`: `norm` (camelCase com hífen,
   minúsculas, fora de `[a-z0-9]` vira `-`, sem `-` nas pontas, vazio
   descartado); prefixo comum recuando até toda operação ter uma palavra;
   verbo pela tabela da spec, incluindo a linha de D1 e o `list`/`get` de
@@ -96,7 +96,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   `validate.txt` → `validate-txt`; `perPage` → `per-page`, `item_id` →
   `item-id`. · _(SPEC-002-07, SPEC-002-08, SPEC-002-09, SPEC-002-42,
   SPEC-002-43, SPEC-002-46)_
-- [ ] **T06** — Desempate em `names.go` e `ToolName(words []string)
+- [x] **T06** — Desempate em `names.go` e `ToolName(words []string)
   string` (palavras unidas por `_`, `-` → `_`), usado como chave de
   colisão: passos 1 a 3 do plano, tudo ordenado antes de decidir.
   Verifica: casos de `-by-<parâmetro>`, sufixo numérico em ordem de
@@ -105,7 +105,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   ordem dá o mesmo mapa; 20 construções seguidas iguais; `ToolName` único
   no catálogo. · _(SPEC-002-10, SPEC-002-11, SPEC-002-12, SPEC-002-13,
   SPEC-002-14, SPEC-002-44, SPEC-002-45)_
-- [ ] **T07** — `internal/catalog/catalog.go`: `Build(doc, aliases)`
+- [x] **T07** — `internal/catalog/catalog.go`: `Build(doc, aliases)`
   (ainda sem apelidos: `nil`), `Catalog` com uma entrada por operação
   (`spec.Operation`, palavras do nome final, nome gerado), `Find(words)`
   (nome mais longo que é prefixo das palavras; devolve a entrada e a
@@ -114,7 +114,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   devolve a mesma operação sem sobra; folha e grupo: `Find` acha os dois,
   `Children` marca a palavra como comando e grupo; palavra inexistente
   não acha. · _(SPEC-002-01, SPEC-002-10, SPEC-002-15)_
-- [ ] **T08** — `internal/catalog/aliases.go`: leitura do formato de linha
+- [x] **T08** — `internal/catalog/aliases.go`: leitura do formato de linha
   do plano (`<apelido> = <operationId | METHOD /path>`, `#` e vazias
   ignoradas, corte no primeiro ` = `), alvo por `spec.Find`, recusas com
   `Problem{Line, Text, Reason}` (formato, alvo inexistente, apelido
@@ -127,7 +127,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   acha; nenhuma entrada aponta para operação diferente da do alvo
   (conferido para todas as entradas aceitas). · _(SPEC-002-09,
   SPEC-002-11, SPEC-002-16, SPEC-002-17, SPEC-002-18, SPEC-002-19)_
-- [ ] **T09** — Entradas no catálogo: `Params` (path, query, header; nome
+- [x] **T09** — Entradas no catálogo: `Params` (path, query, header; nome
   original, `in`, schema, obrigatório, descrição, `enum` via `spec.Enum`,
   nome de flag `norm`, vazio quando colide com flag fixa — `header`,
   `input`, `field`, `param`, `server`, `dry-run`, `yes`, `help` — ou com
