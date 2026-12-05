@@ -145,7 +145,12 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 - `Base`: a regra que hoje está em `call` (`--server`, senão base do
   registro, senão `servers[0]`; precisa ser absoluta).
 - `Prepare`, nesta ordem, sem rede:
-  1. Corpo `unsupported`: erro que nomeia os media types (32).
+  1. Corpo `unsupported`: erro que nomeia os media types (32), salvo GET e
+     DELETE com corpo opcional e nada informado, que seguem sem corpo
+     (decisão do Ian). `pattern` que o RE2 não compila: um compilador
+     próprio (`Options.RegexCompiler` e `SetSchemaRegexCompiler`) o troca
+     por um que aceita tudo e avisa por `invoke.Warn`; a CLI mostra no
+     stderr.
   2. Parâmetro informado que não existe na operação: erro (como hoje).
   3. Monta URL (path com `url.PathEscape`, query com `Add` para cada
      valor), headers dos parâmetros, depois `-H` (como hoje, `-H` vence), e
@@ -335,7 +340,7 @@ de `tasks.md` que escreve o teste. Os 49 critérios estão aqui (01 a 49).
 | SPEC-002-29 | `Prepare` passo 4 sobre o corpo | Unit (T11): obrigatório ausente, tipo, `enum`, `minimum` e `exclusiveMinimum` (validador antigo e 2020-12); `Name` é o campo |
 | SPEC-002-30 | Validação sobre o corpo final, antes do `--dry-run` | Unit (T14): corpo inválido por flag de campo, por `-f` e por `--input`, cada um com e sem `--dry-run`; nada impresso como requisição e nada enviado |
 | SPEC-002-31 | Envio dos bytes originais; `SkipSettingDefaults` | Unit (T11): `Prepare` devolve os bytes recebidos, byte a byte (espaçamento, `1.50`, ordem de chaves); query sem default acrescentado. Unit (T15): o `httptest` recebe o corpo de `--input` igual ao arquivo |
-| SPEC-002-32 | `Body unsupported` recusado em `Prepare` antes de montar | Unit (T09): `Body` de multipart e urlencoded é `unsupported` com os media types. Unit (T10): `Prepare` recusa nomeando o formato. Unit (T13): comando e ajuda existem; envio e `--dry-run` recusados, `httptest` sem requisição |
+| SPEC-002-32 | `Body unsupported` recusado em `Prepare` antes de montar, salvo GET e DELETE opcional sem corpo (Unit: `TestCorpoNaoJSONOpcional`, `TestCorpoNaoJSONOpcionalCLI`) | Unit (T09): `Body` de multipart e urlencoded é `unsupported` com os media types. Unit (T10): `Prepare` recusa nomeando o formato. Unit (T13): comando e ajuda existem; envio e `--dry-run` recusados, `httptest` sem requisição |
 | SPEC-002-48 | `call` usa `execute` | Unit (T12): os casos de 28 a 30 por `call` dão o mesmo erro (mesmo `ValidationError`; muda só o nome mostrado: `-p nome` em vez da flag). Unit (T15): mesma operação inválida por `call` e pelo gerado, ambas recusadas sem requisição |
 | SPEC-002-49 | `Prepare` sem opção de pular | Unit (T11): `Prepare` não tem parâmetro nem campo de `Input` para isso (assinatura). Unit (T14): ajuda de comando gerado e de `call` sem flag de pular. Revisão (`revisor`) |
 | SPEC-002-33 | `confirm` no DELETE, com terminal e stdin trocáveis em teste | Unit (T12, T15): com terminal simulado, a pergunta contém `DELETE` e a URL; resposta `n`, vazia ou outra que não `s`/`sim` não envia; `s` envia. Terminal real: manual (ver Lacunas) |

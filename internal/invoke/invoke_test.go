@@ -365,3 +365,79 @@ paths:
 		t.Errorf(".a recusado: %v", err)
 	}
 }
+
+// GET e DELETE com corpo não JSON opcional vão sem corpo; o resto recusa
+// (SPEC-002-32, decisão do dono).
+func TestCorpoNaoJSONOpcional(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /opt:
+    get:
+      requestBody: {content: {text/plain: {schema: {type: string}}}}
+      responses: {'200': {description: ok}}
+    delete:
+      requestBody: {content: {multipart/form-data: {schema: {type: object}}}}
+      responses: {'200': {description: ok}}
+    post:
+      requestBody: {content: {application/x-www-form-urlencoded: {schema: {type: object}}}}
+      responses: {'200': {description: ok}}
+  /req:
+    get:
+      requestBody: {required: true, content: {text/plain: {schema: {type: string}}}}
+      responses: {'200': {description: ok}}
+`)
+	for _, c := range []struct {
+		key  string
+		body string
+		ok   bool
+	}{
+		{"GET /opt", "", true},
+		{"DELETE /opt", "", true},
+		{"GET /opt", "x", false},
+		{"DELETE /opt", "{}", false},
+		{"POST /opt", "", false},
+		{"GET /req", "", false},
+	} {
+		o, err := spec.Find(doc, c.key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b []byte
+		if c.body != "" {
+			b = []byte(c.body)
+		}
+		req, _, err := Prepare(doc, o, "http://x", Input{Body: b})
+		var ue *UnsupportedBodyError
+		if c.ok && (err != nil || req.Header.Get("Content-Type") != "") {
+			t.Errorf("%s sem corpo: %v", c.key, err)
+		}
+		if !c.ok && !errors.As(err, &ue) {
+			t.Errorf("%s corpo %q: esperava recusa, veio %v", c.key, c.body, err)
+		}
+	}
+}
+
+func TestSegmentoMontado(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /x/{a}{b}/y:
+    get:
+      parameters:
+        - {name: a, in: path, required: true, schema: {type: string}}
+        - {name: b, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	o := spec.Operations(doc)[0]
+	for _, ab := range [][2]string{{".", ""}, {".", "."}, {"", ".."}} {
+		req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"a": {ab[0]}, "b": {ab[1]}}})
+		if req != nil {
+			t.Errorf("%v aceito: %s", ab, req.URL)
+		}
+		problema(t, err, "path", "a", "não é aceito")
+	}
+	if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"a": {"."}, "b": {"x"}}}); err != nil {
+		t.Errorf(".x recusado: %v", err)
+	}
+}

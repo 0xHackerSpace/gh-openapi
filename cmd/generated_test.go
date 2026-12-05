@@ -430,3 +430,57 @@ func TestAvisoDePatternNoStderr(t *testing.T) {
 	}
 	contem(t, buf.String(), "aviso: pattern", "não foi conferido")
 }
+
+// Pelo call e pelo comando gerado: GET opcional sem corpo vai; POST só
+// não JSON recusa (SPEC-002-32).
+func TestCorpoNaoJSONOpcionalCLI(t *testing.T) {
+	isolate(t)
+	a := novoAlvo(t, 200)
+	f := newFakeAPI(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /busca:
+    get:
+      operationId: busca
+      requestBody: {content: {text/plain: {schema: {type: string}}}}
+      responses: {'200': {description: ok}}
+    post:
+      operationId: envia
+      requestBody: {content: {multipart/form-data: {schema: {type: object}}}}
+      responses: {'200': {description: ok}}
+`)
+	mustRun(t, "api", "add", "nj", f.spec(), "--server", a.URL)
+	mustRun(t, "call", "nj", "busca")
+	mustRun(t, "nj", "busca", "get")
+	if a.n() != 2 || a.last() != "GET /busca " {
+		t.Errorf("GET opcional: %d %q", a.n(), a.last())
+	}
+	for _, args := range [][]string{{"call", "nj", "envia"}, {"nj", "busca", "create"}, {"call", "nj", "busca", "-f", "x=1"}} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "não é suportado") && !strings.Contains(err.Error(), "só JSON") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if a.n() != 2 {
+		t.Error("recusa enviou")
+	}
+}
+
+func TestSemControleEmErroEApi(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, "openapi: 3.1.0\ninfo: {title: \"t\\e[31m\", version: \"v\\e[1m\"}\nservers: [{url: 'http://x'}]\npaths:\n"+
+		"  /a:\n    get:\n      operationId: op\n      parameters:\n"+
+		"        - {name: \"q\\e[2J\", in: query, schema: {type: string, enum: [\"v\\e[1m\"]}}\n"+
+		"        - {name: \"h\\e[2J\", in: header, schema: {type: string}}\n"+
+		"      responses: {'200': {description: ok}}\n")
+	for _, args := range [][]string{{"api", "add", "ctl", f.spec()}, {"api", "list"}, {"api", "show", "ctl"},
+		{"call", "ctl", "op", "-p", "h\x1b[2J=1", "--dry-run"}} {
+		out := mustRun(t, args...)
+		if strings.ContainsAny(out, "\x1b") {
+			t.Errorf("%v com ESC: %q", args, out)
+		}
+	}
+	_, err := run(t, "call", "ctl", "op", "-p", "q\x1b[2J=z", "--dry-run")
+	if err == nil || strings.ContainsAny(err.Error(), "\x1b") {
+		t.Errorf("erro de validação com ESC: %v", err)
+	}
+}

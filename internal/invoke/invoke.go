@@ -85,8 +85,14 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	mt := ""
 	if rb := op.Op.RequestBody; rb != nil && rb.Value != nil && len(rb.Value.Content) > 0 {
 		var all []string
+		// Corpo só não JSON: recusado (SPEC-002-32), salvo GET e DELETE em
+		// que ele é opcional e nada foi informado; esses vão sem corpo.
 		if mt, all = spec.JSONMediaType(rb.Value.Content); mt == "" {
-			return nil, nil, &UnsupportedBodyError{MediaTypes: all}
+			optional := !rb.Value.Required && len(in.Body) == 0 &&
+				(op.Method == http.MethodGet || op.Method == http.MethodDelete)
+			if !optional {
+				return nil, nil, &UnsupportedBodyError{MediaTypes: all}
+			}
 		}
 	}
 
@@ -105,11 +111,6 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		switch where {
 		case "path":
 			v := vs[len(vs)-1]
-			// url.PathEscape não escapa "." e ".."; viram outro caminho.
-			if v == "." || v == ".." {
-				return nil, nil, &ValidationError{Problems: []Problem{{In: "path", Name: name,
-					Reason: fmt.Sprintf("%q não é aceito em parâmetro de caminho", v)}}}
-			}
 			path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
 			pathParams[name] = v
 		case "query":
@@ -123,6 +124,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				extra.Set(name, vs[len(vs)-1])
 			}
 		}
+	}
+	if err := dotSegments(op.Path, path); err != nil {
+		return nil, nil, err
 	}
 	for k := range in.Params {
 		if !used[k] {
@@ -381,6 +385,9 @@ type matchAll struct{}
 
 func (matchAll) MatchString(string) bool { return true }
 
+// shortcut: o pattern não conferido casa com tudo; sob not ou oneOf isso
+// ainda pode recusar um valor válido. Rever se aparecer em API real.
+//
 // lenientRegex compila o pattern com o regexp do Go (RE2). Um pattern que o
 // RE2 não aceita (ex.: lookahead) não pode recusar valor: fica sem
 // conferência e gera aviso; o resto da validação continua.
@@ -394,4 +401,23 @@ func lenientRegex(expr string) (openapi3.RegexMatcher, error) {
 		return matchAll{}, nil
 	}
 	return re, nil
+}
+
+// dotSegments recusa segmento "." ou ".." no caminho montado que veio de um
+// parâmetro: url.PathEscape não os escapa e eles viram outro caminho. O
+// segmento é conferido já montado (ex.: "{a}{b}" com "." e "").
+func dotSegments(template, built string) error {
+	tsegs, bsegs := strings.Split(template, "/"), strings.Split(built, "/")
+	if len(tsegs) != len(bsegs) {
+		return nil // não acontece: PathEscape escapa "/"
+	}
+	for i, b := range bsegs {
+		if (b == "." || b == "..") && strings.Contains(tsegs[i], "{") {
+			name := tsegs[i][strings.Index(tsegs[i], "{")+1:]
+			name, _, _ = strings.Cut(name, "}")
+			return &ValidationError{Problems: []Problem{{In: "path", Name: name,
+				Reason: fmt.Sprintf("o segmento de caminho %q não é aceito", b)}}}
+		}
+	}
+	return nil
 }

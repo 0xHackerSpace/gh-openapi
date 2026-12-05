@@ -299,9 +299,10 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 Executada após a última tarefa, antes de declarar a spec implementada:
 
 - [ ] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha)
+      cobertura do plano, linha a linha): por unit, sim; 39 e 40 e as
+      asserções na spec real dependem do job `e2e` do CI
 - [ ] Pergunta de confirmação num terminal real: um DELETE com resposta
-      `n` e outro com `s` (manual, SPEC-002-33)
+      `n` e outro com `s` (manual, SPEC-002-33): não feito
 - [x] `status` e `verificacao` da spec atualizados para o valor real
 - [x] `implementado_por` lista os arquivos que de fato a realizam
 - [x] Seção "Notas de estado" da spec preenchida com o que foi e o que

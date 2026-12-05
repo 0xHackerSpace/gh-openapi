@@ -63,7 +63,8 @@ ajuda do comando diz qual. As flags fixas são as de `call` (`-p`, `-f`,
 booleana: `--x` envia `true` e `--x=false` envia `false`. `show` de uma API
 registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Operações
 com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
-comando e ajuda, mas recusam o envio.
+comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
+opcional vão sem corpo quando nenhum é informado.
 
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as

@@ -90,9 +90,13 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		var b strings.Builder
 		b.WriteString("valores inválidos para a spec; nada foi enviado:")
 		for _, p := range ve.Problems {
-			fmt.Fprintf(&b, "\n  - %s: %s", label(p), p.Reason)
+			fmt.Fprintf(&b, "\n  - %s: %s", line(label(p)), line(p.Reason))
 		}
 		return errors.New(b.String())
+	}
+	var ue *invoke.UnsupportedBodyError
+	if errors.As(err, &ue) {
+		return errors.New(line(err.Error()))
 	}
 	if err != nil {
 		return err
@@ -105,7 +109,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			fmt.Fprintf(out, "%s: %s\n", k, strings.Join(req.Header[k], ", "))
+			fmt.Fprintf(out, "%s: %s\n", line(k), line(strings.Join(req.Header[k], ", ")))
 		}
 		if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)

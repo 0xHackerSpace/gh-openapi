@@ -88,7 +88,7 @@ func apiList(args []string, out io.Writer) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "NOME\tTÍTULO\tORIGEM\tENDEREÇO BASE")
 	for _, e := range entries {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Name, e.Title, e.Source, e.Base)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Name, line(e.Title), line(e.Source), line(e.Base))
 	}
 	return w.Flush()
 }
@@ -153,9 +153,9 @@ func apiRefresh(args []string, out io.Writer) error {
 			fmt.Fprintf(w, "%s:\t%s -> %s\n", label, a, b)
 		}
 	}
-	diff("Endereço base", old.Base, e.Base)
+	diff("Endereço base", line(old.Base), line(e.Base))
 	diff("Operações", fmt.Sprint(old.Operations), fmt.Sprint(e.Operations))
-	diff("Versão da API", old.APIVersion, e.APIVersion)
+	diff("Versão da API", line(old.APIVersion), line(e.APIVersion))
 	w.Flush()
 
 	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost && !*yes {
@@ -187,12 +187,12 @@ func host(base string) string {
 func printEntry(out io.Writer, e *registry.Entry) {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintf(w, "Nome:\t%s\n", e.Name)
-	fmt.Fprintf(w, "Origem:\t%s\n", e.Source)
-	fmt.Fprintf(w, "OpenAPI:\t%s\n", e.OpenAPI)
-	fmt.Fprintf(w, "Título:\t%s\n", e.Title)
-	fmt.Fprintf(w, "Versão da API:\t%s\n", e.APIVersion)
+	fmt.Fprintf(w, "Origem:\t%s\n", line(e.Source))
+	fmt.Fprintf(w, "OpenAPI:\t%s\n", line(e.OpenAPI))
+	fmt.Fprintf(w, "Título:\t%s\n", line(e.Title))
+	fmt.Fprintf(w, "Versão da API:\t%s\n", line(e.APIVersion))
 	fmt.Fprintf(w, "Operações:\t%d\n", e.Operations)
-	fmt.Fprintf(w, "Endereço base:\t%s (%s)\n", e.Base, e.BaseFrom)
+	fmt.Fprintf(w, "Endereço base:\t%s (%s)\n", line(e.Base), e.BaseFrom)
 	fmt.Fprintf(w, "Atualizado em:\t%s\n", e.UpdatedAt.Local().Format(time.DateTime))
 	w.Flush()
 	if registry.Insecure(e.Source) {
@@ -206,7 +206,7 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 	}
 	fmt.Fprintf(out, "\nAvisos de validação (%d de %d; a spec foi registrada mesmo assim):\n", len(warnings), total)
 	for _, w := range warnings {
-		fmt.Fprintf(out, "  - %s\n", w)
+		fmt.Fprintf(out, "  - %s\n", line(w))
 	}
 }
 

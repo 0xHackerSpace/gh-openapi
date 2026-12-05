@@ -119,7 +119,10 @@ requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
 parâmetros e o corpo JSON são conferidos contra o schema da operação:
 obrigatórios presentes, tipo, `enum` e as restrições do schema. Se algo não
 confere, nada é enviado e a mensagem diz qual parâmetro ou campo falhou e
-por quê. Não há como pular a validação nesta fatia.
+por quê. Não há como pular a validação nesta fatia. Um `pattern` que o
+regexp do Go (RE2) não compila (ex.: lookahead) é a única regra ignorada:
+esse pattern não recusa valor, um aviso diz que o formato não foi
+conferido, e o resto da validação continua (decisão do Ian, 2026-12-05).
 
 **Confirmação ao apagar** (decisão do briefing). Um comando gerado de
 método DELETE (`delete`, `bulk-delete`) e `call` de uma operação DELETE
@@ -131,7 +134,12 @@ perguntar.
 **Corpo que não é JSON.** Operações cujo corpo só aceita outro formato
 (no Mealie: 10 `multipart/form-data` e 1 `application/x-www-form-urlencoded`,
 o login em `/api/auth/token`) têm comando e ajuda, mas recusam o envio com
-mensagem que diz o formato não suportado, sem enviar nada.
+mensagem que diz o formato não suportado, sem enviar nada. Exceção (decisão
+do Ian, 2026-12-05): GET e DELETE cujo corpo não JSON é opcional são
+enviados sem corpo quando nenhum corpo é informado (o DELETE continua
+pedindo confirmação). Corpo não JSON obrigatório, POST, PUT e PATCH só não
+JSON e qualquer corpo informado para operação só não JSON seguem
+recusados, até a fatia 6.
 
 ## Critérios de aceitação
 
@@ -256,14 +264,17 @@ mensagem que diz o formato não suportado, sem enviar nada.
 - **SPEC-002-29** — Corpo JSON que não confere com o schema da operação
   (campo obrigatório ausente, tipo errado, valor fora do `enum`, outras
   restrições do schema) é recusado antes de qualquer requisição, com
-  mensagem que aponta o campo e a regra violada.
+  mensagem que aponta o campo e a regra violada. Um `pattern` que o regexp
+  do Go não compila não recusa valor e gera aviso (vale também para
+  parâmetros, SPEC-002-28).
 - **SPEC-002-30** — A validação vale para o corpo vindo de flags, de `-f` e
   de `--input`, e também com `--dry-run`.
 - **SPEC-002-31** — Valores válidos não são alterados pela validação: a
   requisição enviada tem os mesmos valores informados.
 - **SPEC-002-32** — Operação cujo corpo só aceita formato diferente de JSON
   tem comando e ajuda, e recusa o envio com mensagem que nomeia o formato,
-  sem enviar nada.
+  sem enviar nada. Exceção: GET e DELETE com corpo não JSON opcional, sem
+  corpo informado, são enviados sem corpo (no comando gerado e em `call`).
 - **SPEC-002-48** — `call` aplica a mesma validação de SPEC-002-28 a 30, com
   o mesmo resultado que o comando gerado da mesma operação.
 - **SPEC-002-49** — Não existe flag nem configuração que pule a validação.
@@ -340,33 +351,45 @@ reproduzidas na fixture; 33 com terminal simulado). SPEC-002-04 e o `show`
 de 17 entraram com a exceção registrada em SPEC-001-13 (decisão do Ian,
 opção A).
 
-Retrabalho 1 (revisão): pattern fora do RE2 não recusa valor (aviso no
+Retrabalhos da revisão: pattern fora do RE2 não recusa valor (aviso no
 stderr); campo `readOnly` obrigatório omitido não bloqueia em 3.1; header
 array vai como `a,b`; palavra de apelido começa por letra ou dígito;
-inteiro `+5` ou `007` nomeia a flag; `.` e `..` em parâmetro de caminho
-recusados; texto da spec sem caracteres de controle; `--x=false` na
-ajuda; parâmetro do path item redefinido pela operação vai uma vez;
-`application/json; charset=utf-8` conta como JSON.
+inteiro `+5` ou `007` nomeia a flag; segmento `.` ou `..` montado a partir
+de parâmetro de caminho é recusado; texto da spec sai sem caracteres de
+controle (ajuda, `list`, `show`, `api add/list/show`, erro de validação,
+headers do `--dry-run`); `--x=false` na ajuda; parâmetro do path item
+redefinido pela operação vai uma vez; `application/json; charset=utf-8`
+conta como JSON; GET e DELETE com corpo não JSON opcional e sem corpo são
+enviados (SPEC-002-32, decisão do Ian).
 
 Não exercitado ou não feito:
 
-- **GET/DELETE com corpo não JSON opcional e sem corpo informado** (pedido
-  da revisão: enviar, como o `call` antigo): não feito. Contradiz o texto
-  de SPEC-002-32 ("Operação cujo corpo só aceita formato diferente de JSON
-  [...] recusa o envio [...] sem enviar nada"). Aguarda decisão do dono;
-  hoje toda operação com corpo só não JSON recusa.
 - **SPEC-002-39 e 40, e as asserções de nome de 07, 08, 11, 12, 42 a 44 na
   spec real:** teste `TestComandosGeradosNoMealie` escrito, só compilado
   e vetado localmente; depende do job `e2e` do CI. A medição na
   `v3.32.0` continua não feita.
 - **SPEC-002-33 em terminal real:** a pergunta foi testada com terminal e
   entrada simulados; o teste manual (`n` e `s`) não foi feito.
-- Mensagens de validação: os testes conferem campo, parâmetro e regra, não
-  a frase inteira, que vem da `kin-openapi`.
+
+Limites conhecidos (a lista da issue #10 não foi lida aqui: o
+`implementador` trabalha sem acesso ao GitHub; conferir contra ela):
+
+- Pattern não RE2 sob `not` ou `oneOf`: o pattern trocado aceita tudo, e
+  isso ainda pode recusar um valor válido (`shortcut:` em
+  `internal/invoke/invoke.go`).
 - O aviso de pattern sai uma vez por processo e por pattern: a
-  `kin-openapi` guarda o pattern compilado num cache global.
-- Operações HEAD, OPTIONS e TRACE (fora da tabela de verbos) usam o método
-  como verbo; não existem no Mealie.
+  `kin-openapi` guarda o pattern compilado num cache global; num processo
+  longo (MCP, fatia 4) ele não se repete.
+- `readOnly` ausente é ignorado só quando o campo é achado por
+  `properties` e `items` a partir do schema do corpo; sob `allOf`,
+  `anyOf` ou `oneOf` o validador 2020-12 ainda o exige.
+- Mensagens de validação vêm da `kin-openapi` (frases em inglês, formato
+  diferente entre 3.0 e 2020-12); os testes conferem campo e regra.
+- "Página" é objeto com `items` array; APIs com `results` ou `data` dão
+  `get` em vez de `list`.
+- Operações HEAD, OPTIONS e TRACE usam o método como verbo.
+- Cada comando abre o instantâneo e monta o catálogo; desempenho com specs
+  grandes (NetBox) não medido.
 
 **Medição (2026-12-05, `produto`).** Spec pública de `demo.mealie.io`
 (`openapi: 3.1.0`, `info.version: nightly`, não a `v3.32.0` fixada no CI),
