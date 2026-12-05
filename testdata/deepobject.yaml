@@ -1,0 +1,42 @@
+openapi: 3.0.0
+info: {title: Stripe mínimo, version: "1"}
+servers:
+  - url: https://api.stripe.example
+# Fixture da SPEC-002: parâmetro opcional com style deepObject (o expand do
+# Stripe) não pode bloquear a chamada quando não é informado.
+paths:
+  /v1/customers:
+    get:
+      operationId: GetCustomers
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer}
+        - name: expand
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            type: array
+            items: {type: string, maxLength: 5000}
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {}}
+      responses:
+        "200": {description: ok}
+  /v1/customers/{customer}:
+    get:
+      operationId: GetCustomersCustomer
+      parameters:
+        - {name: customer, in: path, required: true, schema: {type: string, maxLength: 5}}
+        - name: expand
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        "200": {description: ok}

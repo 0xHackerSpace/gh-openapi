@@ -6,6 +6,8 @@ package e2e
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/IanOliv/gh-openapi/cmd"
+	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 )
@@ -99,5 +102,143 @@ func TestRegistroDoMealie(t *testing.T) {
 	runCmd(t, "show", copia, "get_app_info_api_app_about_get")
 	if out := runCmd(t, "call", copia, "get_app_info_api_app_about_get", "--server", base, "--dry-run"); !strings.HasPrefix(out, "GET "+base+"/api/app/about") {
 		t.Errorf("dry-run da cópia: %q", out)
+	}
+}
+
+func runErr(args ...string) (string, error) {
+	var out bytes.Buffer
+	err := cmd.Run(args, &out)
+	return out.String(), err
+}
+
+// TestComandosGeradosNoMealie confere SPEC-002-01, 07, 08, 11, 12, 15, 25,
+// 39 a 44 contra a spec e o Mealie de teste. Se os nomes da v3.32.0
+// divergirem da nightly medida na spec, corrigir as asserções, não a regra.
+func TestComandosGeradosNoMealie(t *testing.T) {
+	base, token := strings.TrimRight(os.Getenv("MEALIE_URL"), "/"), os.Getenv("MEALIE_TOKEN")
+	if base == "" || token == "" {
+		t.Fatal("defina MEALIE_URL e MEALIE_TOKEN")
+	}
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	runCmd(t, "api", "add", "mealie", base+"/openapi.json")
+	auth := []string{"-H", "Authorization: Bearer " + token}
+
+	// 1. Nomes sobre a spec real.
+	doc, _, _, err := registry.Resolve("mealie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := catalog.Build(doc, nil)
+	if len(c.Entries) != 288 {
+		t.Errorf("%d operações, esperava 288", len(c.Entries))
+	}
+	byKey := map[string]string{}
+	tools := map[string]bool{}
+	var bulk []string
+	for _, e := range c.Entries {
+		k := e.Op.Method + " " + e.Op.Path
+		byKey[k] = e.Name()
+		if tools[catalog.ToolName(e.Words)] {
+			t.Errorf("forma MCP repetida: %s", e.Name())
+		}
+		tools[catalog.ToolName(e.Words)] = true
+		if got, rest := c.Find(e.Words); got != e || len(rest) != 0 {
+			t.Errorf("Find(%s) não devolve %s", e.Name(), k)
+		}
+		if e.Words[0] == "api" {
+			t.Errorf("nome com o prefixo api: %s", e.Name())
+		}
+		if strings.HasPrefix(e.Words[len(e.Words)-1], "bulk-") {
+			bulk = append(bulk, k)
+		}
+	}
+	wantBulk := []string{"PUT /api/recipes", "PATCH /api/recipes", "PUT /api/households/cookbooks",
+		"PUT /api/households/shopping/items", "DELETE /api/households/shopping/items"}
+	if len(bulk) != len(wantBulk) {
+		t.Errorf("bulk-*: %v, esperava %v", bulk, wantBulk)
+	}
+	for _, k := range wantBulk {
+		if !strings.Contains(byKey[k], "bulk-") {
+			t.Errorf("%s: %q, esperava bulk-*", k, byKey[k])
+		}
+	}
+	for k, want := range map[string]string{
+		"GET /api/app/about":              "app about get",
+		"GET /api/recipes":                "recipes list",
+		"POST /api/recipes":               "recipes create",
+		"GET /api/recipes/exports":        "recipes exports get",
+		"GET /api/recipes/{slug}/exports": "recipes exports get-by-slug",
+	} {
+		if byKey[k] != want {
+			t.Errorf("%s: %q, esperava %q", k, byKey[k], want)
+		}
+	}
+	for _, par := range [][2]string{
+		{"POST /api/groups/ai-providers/providers/test", "POST /api/groups/ai-providers/providers/{provider_id}/test"},
+		{"POST /api/households/shopping/lists/{item_id}/recipe", "POST /api/households/shopping/lists/{item_id}/recipe/{recipe_id}"},
+		{"GET /api/recipes/exports", "GET /api/recipes/{slug}/exports"},
+	} {
+		if byKey[par[0]] == "" || byKey[par[1]] == "" || byKey[par[0]] == byKey[par[1]] {
+			t.Errorf("par de colisão: %q e %q", byKey[par[0]], byKey[par[1]])
+		}
+	}
+	if e, rest := c.Find([]string{"recipes", "create"}); e == nil || len(rest) != 0 {
+		t.Error("recipes create não existe")
+	}
+	url := false
+	for _, ch := range c.Children([]string{"recipes", "create"}) {
+		url = url || ch.Word == "url"
+	}
+	if !url {
+		t.Error("recipes create url não existe")
+	}
+
+	// 2. CLI.
+	if out := runCmd(t, "mealie", "recipes", "list", "--dry-run"); !strings.HasPrefix(out, "GET "+base+"/api/recipes") {
+		t.Errorf("recipes list --dry-run: %q", out)
+	}
+	if out := runCmd(t, "mealie", "recipes", "update", "--help"); !strings.Contains(out, "-f slug=VALOR") {
+		t.Errorf("ajuda de recipes update sem slug por -f:\n%s", out)
+	}
+
+	// 3. Fluxo: criar, listar, ler, alterar e apagar só por comandos gerados.
+	count := func() int {
+		out := runCmd(t, append([]string{"mealie", "recipes", "list", "--per-page", "1"}, auth...)...)
+		var page struct{ Total int }
+		if err := json.Unmarshal([]byte(out), &page); err != nil {
+			t.Fatalf("recipes list: %v\n%s", err, out)
+		}
+		return page.Total
+	}
+	antes := count()
+	if out, err := runErr(append([]string{"mealie", "recipes", "create"}, auth...)...); err == nil {
+		t.Errorf("create sem --name aceito: %q", out)
+	}
+	if count() != antes {
+		t.Error("create recusado mudou a contagem")
+	}
+	name := fmt.Sprintf("e2e gh-openapi %d", os.Getpid())
+	var slug string
+	out := runCmd(t, append([]string{"mealie", "recipes", "create", "--name", name}, auth...)...)
+	if err := json.Unmarshal([]byte(out), &slug); err != nil || slug == "" {
+		t.Fatalf("create: %q %v", out, err)
+	}
+	if out := runCmd(t, append([]string{"mealie", "recipes", "list", "--search", name}, auth...)...); !strings.Contains(out, slug) {
+		t.Errorf("list não achou %s", slug)
+	}
+	if out := runCmd(t, append([]string{"mealie", "recipes", "get", "--slug", slug}, auth...)...); !strings.Contains(out, name) {
+		t.Errorf("get: %q", out)
+	}
+	runCmd(t, append([]string{"mealie", "recipes", "patch", "--slug", slug, "--description", "alterada pelo e2e"}, auth...)...)
+	if out := runCmd(t, append([]string{"mealie", "recipes", "get", "--slug", slug}, auth...)...); !strings.Contains(out, "alterada pelo e2e") {
+		t.Errorf("patch não alterou: %q", out)
+	}
+	if _, err := runErr(append([]string{"mealie", "recipes", "delete", "--slug", slug}, auth...)...); err == nil || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("delete sem --yes: %v", err)
+	}
+	runCmd(t, append([]string{"mealie", "recipes", "get", "--slug", slug}, auth...)...)
+	runCmd(t, append([]string{"mealie", "recipes", "delete", "--slug", slug, "--yes"}, auth...)...)
+	if _, err := runErr(append([]string{"mealie", "recipes", "get", "--slug", slug}, auth...)...); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+		t.Errorf("get depois do delete: %v", err)
 	}
 }

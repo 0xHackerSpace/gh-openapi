@@ -76,6 +76,24 @@ func file(name string) string {
 	return filepath.Join(Dir(), name+".json")
 }
 
+// AliasFile é o arquivo de apelidos da API, editado pela pessoa.
+func AliasFile(name string) string {
+	return filepath.Join(Dir(), name+".aliases")
+}
+
+// Aliases devolve o conteúdo do arquivo de apelidos, ou nil sem erro quando
+// ele não existe.
+func Aliases(name string) ([]byte, error) {
+	if err := ValidName(name); err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(AliasFile(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return b, err
+}
+
 // Get lê o registro de uma API.
 func Get(name string) (*Entry, error) {
 	if err := ValidName(name); err != nil {
@@ -120,7 +138,8 @@ func List() ([]*Entry, error) {
 	return out, nil
 }
 
-// Remove apaga o registro de uma API.
+// Remove apaga o registro de uma API e, se existir, o arquivo de apelidos
+// dela, para que um novo registro do mesmo nome não os reviva.
 func Remove(name string) error {
 	if err := ValidName(name); err != nil {
 		return err
@@ -129,7 +148,13 @@ func Remove(name string) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return notRegistered(name)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(AliasFile(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // rename é trocável em teste para simular falha antes da troca do arquivo.

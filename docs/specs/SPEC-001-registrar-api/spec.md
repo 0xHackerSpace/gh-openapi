@@ -130,7 +130,9 @@ registrada.
 ### Usar pelo nome
 
 - **SPEC-001-13** — `list`, `show` e `call` aceitam o nome registrado no
-  lugar da spec, com o mesmo resultado de passar a spec registrada.
+  lugar da spec, com o mesmo resultado de passar a spec registrada. Única
+  exceção, desde a SPEC-002 (decisão do Ian, 2026-12-05): `show` por nome
+  mostra também a linha `Comando: gh openapi <api> <nome>` (SPEC-002-04).
 - **SPEC-001-14** — Com o nome do Mealie registrado, `call --dry-run` de
   uma operação mostra a URL formada pelo endereço base do registro mais o
   caminho da operação.

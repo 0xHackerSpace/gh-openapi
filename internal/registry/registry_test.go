@@ -308,3 +308,40 @@ func TestPrepareBaseRelativaAposRedirecionamento(t *testing.T) {
 		t.Fatalf("base %q origem %q %v", e.Base, e.Source, err)
 	}
 }
+
+func TestAliases(t *testing.T) {
+	isolate(t)
+	if b, err := Aliases("a"); b != nil || err != nil {
+		t.Fatalf("sem arquivo: %q %v", b, err)
+	}
+	if err := Save(&Entry{Name: "a", Spec: specOK}); err != nil {
+		t.Fatal(err)
+	}
+	if AliasFile("a") != filepath.Join(Dir(), "a.aliases") {
+		t.Errorf("AliasFile: %s", AliasFile("a"))
+	}
+	if err := os.WriteFile(AliasFile("a"), []byte("x = listRecipes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := Aliases("a"); string(b) != "x = listRecipes\n" || err != nil {
+		t.Errorf("com arquivo: %q %v", b, err)
+	}
+	if l, err := List(); err != nil || len(l) != 1 {
+		t.Errorf("List contou o .aliases: %v %v", l, err)
+	}
+	if err := Remove("a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(AliasFile("a")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Remove deixou o .aliases: %v", err)
+	}
+	if err := Save(&Entry{Name: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Remove("b"); err != nil {
+		t.Errorf("Remove sem .aliases: %v", err)
+	}
+	if _, err := Aliases("A"); err == nil {
+		t.Error("nome inválido aceito")
+	}
+}

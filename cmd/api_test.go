@@ -267,7 +267,17 @@ func TestUsoPeloNome(t *testing.T) {
 		{{"call", "r31", "getRecipe", "-p", "slug=x", "--dry-run"}, {"call", path, "getRecipe", "-p", "slug=x", "--server", "http://base.example", "--dry-run"}},
 	}
 	for _, p := range pairs {
-		if a, b := mustRun(t, p[0]...), mustRun(t, p[1]...); a != b {
+		a, b := mustRun(t, p[0]...), mustRun(t, p[1]...)
+		if p[0][0] == "show" {
+			// Única diferença permitida (SPEC-001-13, SPEC-002-04): a linha do
+			// comando gerado, só por nome.
+			cmd := "Comando: gh openapi r31 recipes list\n"
+			if !strings.Contains(a, cmd) {
+				t.Errorf("show por nome sem %q: %s", cmd, a)
+			}
+			a = strings.Replace(a, cmd, "", 1)
+		}
+		if a != b {
 			t.Errorf("%v difere:\n%s\n%s", p[0], a, b)
 		}
 	}

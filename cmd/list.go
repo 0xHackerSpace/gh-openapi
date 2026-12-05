@@ -34,7 +34,7 @@ func list(args []string, out io.Writer) error {
 		if *filter != "" && !strings.Contains(hay, strings.ToLower(*filter)) {
 			continue
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", o.ID, o.Method, o.Path, o.Op.Summary)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", line(o.ID), o.Method, line(o.Path), line(o.Op.Summary))
 	}
 	return w.Flush()
 }
