@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -404,5 +405,41 @@ func TestUsoDiretoNaoMostraSenha(t *testing.T) {
 	out, err := run(t, "list", u)
 	if err == nil || strings.Contains(out+err.Error(), "s3gr3d0") {
 		t.Errorf("senha na saída: %q %v", out, err)
+	}
+}
+
+// A base do registro passa pela mesma regra de token que --server.
+func TestCallPorNomeNaoEnviaTokenForaDaRegra(t *testing.T) {
+	cases := []struct {
+		name, ghHost string
+		tls          bool
+		host         string // como a base é escrita no registro
+		want         string
+	}{
+		{"http em host conhecido", "127.0.0.1", false, "127.0.0.1", ""},
+		{"https em host desconhecido", "", true, "127.0.0.1", ""},
+		{"controle: https em host conhecido", "localhost", true, "localhost", "token falso"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ambienteGh(t, c.ghHost)
+			var got string
+			srv := servidor(&got, c.tls)
+			defer srv.Close()
+			if c.tls {
+				confiaEm(t, srv)
+			}
+			u, _ := url.Parse(srv.URL)
+			base := u.Scheme + "://" + c.host + ":" + u.Port()
+			if _, err := run(t, "api", "add", "rec", openapi31, "--server", base); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := run(t, "call", "rec", "getRecipe", "-p", "slug=x"); err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("Authorization %q, esperava %q", got, c.want)
+			}
+		})
 	}
 }

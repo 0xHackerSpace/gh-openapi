@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"bytes"
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -140,5 +143,251 @@ func TestOpenAPI31(t *testing.T) {
 	out, err = run(t, "call", openapi31, "getRecipe", "-p", "slug=bolo", "--server", "http://x", "--dry-run")
 	if err != nil || !strings.Contains(out, "GET http://x/recipes/bolo") {
 		t.Fatalf("dry-run: %q %v", out, err)
+	}
+}
+
+// ambienteGh isola o teste da configuração real do gh e põe um token falso
+// em GH_ENTERPRISE_TOKEN, que o go-gh devolve para qualquer host não-GitHub.
+func ambienteGh(t *testing.T, ghHost string) {
+	t.Helper()
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	t.Setenv("GH_PATH", "/nao/existe/gh")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("GITHUB_ENTERPRISE_TOKEN", "")
+	t.Setenv("GH_ENTERPRISE_TOKEN", "falso")
+	t.Setenv("GH_HOST", ghHost)
+}
+
+// servidor grava o header Authorization recebido em *auth.
+func servidor(auth *string, comTLS bool) *httptest.Server {
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*auth = r.Header.Get("Authorization")
+		w.Write([]byte(`{}`))
+	})
+	if comTLS {
+		return httptest.NewTLSServer(h)
+	}
+	return httptest.NewServer(h)
+}
+
+// confiaEm faz o transporte aceitar o certificado autoassinado dos servidores
+// de teste, inclusive acessados como "localhost".
+func confiaEm(t *testing.T, _ *httptest.Server) {
+	t.Helper()
+	testTransport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+	t.Cleanup(func() { testTransport = nil })
+}
+
+func TestCallNaoEnviaTokenParaHostDesconhecido(t *testing.T) {
+	ambienteGh(t, "")
+	var got string
+	srv := servidor(&got, true)
+	defer srv.Close()
+	confiaEm(t, srv)
+	if _, err := run(t, "call", petstore, "listPets", "--server", srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if got != "" {
+		t.Error("token enviado a host que o gh não conhece")
+	}
+}
+
+func TestCallNaoEnviaTokenSemHTTPS(t *testing.T) {
+	ambienteGh(t, "127.0.0.1")
+	var got string
+	srv := servidor(&got, false)
+	defer srv.Close()
+	if _, err := run(t, "call", petstore, "listPets", "--server", srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if got != "" {
+		t.Error("token enviado por http")
+	}
+}
+
+func TestCallEnviaTokenParaHostConhecido(t *testing.T) {
+	ambienteGh(t, "127.0.0.1")
+	var got string
+	srv := servidor(&got, true)
+	defer srv.Close()
+	confiaEm(t, srv)
+	if _, err := run(t, "call", petstore, "listPets", "--server", srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if got != "token falso" {
+		t.Error("token do host conhecido não foi enviado")
+	}
+	// Authorization passado com -H continua valendo.
+	if _, err := run(t, "call", petstore, "listPets", "--server", srv.URL, "-H", "Authorization: Bearer meu"); err != nil {
+		t.Fatal(err)
+	}
+	if got != "Bearer meu" {
+		t.Error("o -H Authorization foi trocado")
+	}
+}
+
+func TestCallRedirectNaoLevaToken(t *testing.T) {
+	ambienteGh(t, "127.0.0.1")
+	var gotHTTP, gotOutro, gotOrigem string
+	semTLS := servidor(&gotHTTP, false)
+	defer semTLS.Close()
+	outro := servidor(&gotOutro, true) // mesmo processo, acessado como "localhost"
+	defer outro.Close()
+	destino := ""
+	origem := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotOrigem = r.Header.Get("Authorization")
+		if r.URL.Path == "/fim" {
+			w.Write([]byte(`{}`))
+			return
+		}
+		http.Redirect(w, r, destino, http.StatusFound)
+	}))
+	defer origem.Close()
+	confiaEm(t, origem)
+
+	// http para o mesmo host: o go-gh recolocaria o token, então não segue.
+	destino, gotHTTP = semTLS.URL+"/x", ""
+	if _, err := run(t, "call", petstore, "listPets", "--server", origem.URL); err == nil || !strings.Contains(err.Error(), "não seguido") {
+		t.Errorf("redirect para http deveria ser recusado: %v", err)
+	}
+	if gotHTTP != "" {
+		t.Error("token seguiu para http")
+	}
+	// Outro host: segue, sem o token.
+	destino, gotOutro = strings.Replace(outro.URL, "127.0.0.1", "localhost", 1)+"/x", "x"
+	if _, err := run(t, "call", petstore, "listPets", "--server", origem.URL); err != nil {
+		t.Fatal(err)
+	}
+	if gotOutro != "" {
+		t.Error("token seguiu para outro host")
+	}
+	// Mesmo host por https: segue com o token.
+	destino, gotOrigem = origem.URL+"/fim", ""
+	if _, err := run(t, "call", petstore, "listPets", "--server", origem.URL); err != nil || gotOrigem != "token falso" {
+		t.Errorf("redirect no mesmo host deveria levar o token: %v", err)
+	}
+}
+
+// falsoGitHub responde 302 para destino na primeira requisição e grava o
+// Authorization que o cliente do go-gh mandou para cada URL.
+type falsoGitHub struct {
+	destino string
+	auth    map[string]string
+}
+
+func (f *falsoGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.auth[r.URL.String()] = r.Header.Get("Authorization")
+	resp := &http.Response{StatusCode: 200, Header: http.Header{}, Body: http.NoBody, Request: r}
+	if len(f.auth) == 1 && f.destino != "" {
+		resp.StatusCode = http.StatusFound
+		resp.Header.Set("Location", f.destino)
+	}
+	return resp, nil
+}
+
+// enviaToken faz GET em u pelo cliente de ghClient, com redirect para destino
+// (se houver), e devolve o Authorization visto em cada URL e o erro.
+func enviaToken(t *testing.T, u, destino string) (map[string]string, error) {
+	t.Helper()
+	f := &falsoGitHub{destino: destino, auth: map[string]string{}}
+	testTransport = f
+	t.Cleanup(func() { testTransport = nil })
+	req, _ := http.NewRequest("GET", u, nil)
+	c, err := ghClient(req.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Do(req)
+	return f.auth, err
+}
+
+func TestGhClientTokenSoNoHostCerto(t *testing.T) {
+	ambienteGh(t, "")
+	t.Setenv("GH_TOKEN", "falso")
+	for u, quer := range map[string]bool{
+		"https://api.github.com/x":          true, // token de github.com
+		"https://API.GitHub.com/x":          true,
+		"https://uploads.github.com/x":      true,
+		"https://codeload.github.com/x":     true,
+		"https://github.com/x":              true,
+		"https://eu@api.github.com/x":       false, // userinfo vira Basic no http.Client; o go-gh não sobrescreve
+		"https://gist.github.com/x":         false,
+		"https://foo.api.github.com/x":      false,
+		"http://api.github.com/x":           false,
+		"https://api.github.com./x":         false,
+		"https://api.github.com@evil.com/x": false,
+		"https://api.github.com.evil.com/x": false,
+		"https://evilgithub.com/x":          false,
+		"https://ghe.corp/api/v3":           false, // GH_ENTERPRISE_TOKEN, host desconhecido
+		"https://foo.ghe.com/x":             false,
+	} {
+		got, _ := enviaToken(t, u, "")
+		if (got[u] == "token falso") != quer {
+			t.Errorf("%s: token enviado=%v, queria %v", u, !quer, quer)
+		}
+	}
+}
+
+// Hosts conhecidos fora do GitHub público: só o host exato, sem subdomínio.
+func TestGhClientHostConhecidoExato(t *testing.T) {
+	for _, c := range []struct{ ghHost, sim, nao string }{
+		{"ghe.corp", "https://ghe.corp/api/v3", "https://api.ghe.corp/x"},
+		{"t.ghe.com", "https://t.ghe.com/x", "https://api.t.ghe.com/x"},
+		{"github.localhost", "https://github.localhost/x", "https://api.github.localhost/x"},
+	} {
+		ambienteGh(t, c.ghHost)
+		t.Setenv("GH_TOKEN", "falso") // tenancy e github.localhost usam GH_TOKEN
+		if got, _ := enviaToken(t, c.sim, ""); got[c.sim] != "token falso" {
+			t.Errorf("%s: deveria receber o token", c.sim)
+		}
+		if got, _ := enviaToken(t, c.nao, ""); got[c.nao] != "" {
+			t.Errorf("%s: não deveria receber o token", c.nao)
+		}
+		// Redirect para o subdomínio: o go-gh recolocaria o token, então falha.
+		got, err := enviaToken(t, c.sim, c.nao)
+		if err == nil || got[c.nao] != "" {
+			t.Errorf("%s -> %s: redirect deveria ser recusado (%v)", c.sim, c.nao, err)
+		}
+	}
+}
+
+// Prova com o cliente real do go-gh que o token só segue redirect https entre
+// os hosts de githubHosts e nunca para http, outro subdomínio ou outro host.
+func TestGhClientRedirect(t *testing.T) {
+	ambienteGh(t, "")
+	t.Setenv("GH_TOKEN", "falso")
+	for destino, segue := range map[string]bool{
+		"https://api.github.com/y":      true,
+		"https://API.github.com/y":      true,
+		"https://codeload.github.com/y": true, // tarball e zipball
+		"https://uploads.github.com/y":  true,
+		"https://github.com/y":          true,
+		"http://api.github.com/y":       false,
+		"http://codeload.github.com/y":  false,
+		"https://gist.github.com/y":     false,
+		"https://evil.com/y":            true, // segue, mas o go-gh não põe o token
+		"http://evil.com/y":             true,
+		"https://api.github.com./y":     true, // outro nome para o go-gh: sem token
+	} {
+		got, err := enviaToken(t, "https://api.github.com/x", destino)
+		if (err == nil) != segue {
+			t.Errorf("%s: seguiu=%v, queria %v (%v)", destino, err == nil, segue, err)
+		}
+		for u, a := range got {
+			pu, _ := url.Parse(u)
+			pode := pu.Scheme == "https" && slices.Contains(githubHosts, strings.ToLower(pu.Hostname()))
+			if (a == "token falso") != pode {
+				t.Errorf("%s: token em %s=%v, queria %v", destino, u, a != "", pode)
+			}
+		}
+	}
+}
+
+func TestCallDryRunNaoMostraToken(t *testing.T) {
+	ambienteGh(t, "localhost")
+	out, err := run(t, "call", petstore, "listPets", "--server", "https://localhost", "--dry-run")
+	if err != nil || strings.Contains(out, "falso") || strings.Contains(out, "Authorization") {
+		t.Fatalf("dry-run expôs credencial: %v", err)
 	}
 }

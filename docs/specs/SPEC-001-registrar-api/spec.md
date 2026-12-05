@@ -72,8 +72,11 @@ A spec registrada não usa referências (`$ref`) a recursos fora da origem
 permitida (SPEC-001-24 e SPEC-001-29). URL de origem com credencial embutida
 é recusada.
 
-O comportamento atual de autenticação (token do `gh` só para o host que
-o `gh` conhece) não muda nesta fatia.
+A regra de autenticação vigente (PR #7: token do `gh` só por `https`, o de
+`github.com` só para `github.com`, `api.github.com`, `uploads.github.com` e
+`codeload.github.com`, e outro host que o `gh` conhece só no host exato)
+não muda nesta fatia e vale também para o endereço base de uma API
+registrada.
 
 ## Critérios de aceitação
 
