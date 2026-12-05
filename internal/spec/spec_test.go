@@ -1,0 +1,341 @@
+package spec
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+func writeSpec(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "spec.yaml")
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestLoadAbre31(t *testing.T) {
+	doc, err := Load("../../testdata/openapi31.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.OpenAPIMajorMinor() != "3.1" || len(Operations(doc)) != 2 {
+		t.Errorf("versão %q, %d operações", doc.OpenAPI, len(Operations(doc)))
+	}
+}
+
+func TestLoadRecusaVersao(t *testing.T) {
+	cases := map[string]string{
+		"2.0":   "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
+		"3.2.0": "openapi: 3.2.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
+	}
+	for want, body := range cases {
+		_, err := Load(writeSpec(t, body))
+		if err == nil {
+			t.Errorf("%s: esperava erro", want)
+			continue
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, want) || strings.Contains(msg, "goroutine") || strings.Contains(msg, "panic") {
+			t.Errorf("%s: mensagem %q", want, msg)
+		}
+	}
+	if _, err := Load(writeSpec(t, "openapi: 3.0.3\ninfo: {title: x, version: \"1\"}\npaths: {}\n")); err != nil {
+		t.Errorf("3.0.3 recusada: %v", err)
+	}
+}
+
+func TestTypeName(t *testing.T) {
+	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
+	null := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"null"}}}
+	cases := []struct {
+		name string
+		in   *openapi3.SchemaRef
+		want string
+	}{
+		{"nil", nil, ""},
+		{"simples", str, "string"},
+		{"lista", &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string", "null"}}}, "string|null"},
+		{"anyOf", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}, "string|null"},
+		{"oneOf", &openapi3.SchemaRef{Value: &openapi3.Schema{OneOf: openapi3.SchemaRefs{null, str}}}, "null|string"},
+		{"aninhado", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{
+			{Value: &openapi3.Schema{OneOf: openapi3.SchemaRefs{str}}}, null}}}, "string|null"},
+		{"sem tipo", &openapi3.SchemaRef{Value: &openapi3.Schema{}}, ""},
+	}
+	for _, c := range cases {
+		if got := TypeName(c.in); got != c.want {
+			t.Errorf("%s: %q, esperava %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestWarnings(t *testing.T) {
+	ctx := context.Background()
+	doc, err := Load("../../testdata/openapi31.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws, total := Warnings(ctx, doc); len(ws) == 0 || total != len(ws) {
+		t.Errorf("esperava ao menos um aviso: %q %d", ws, total)
+	}
+
+	// 7 caminhos, cada um com um exemplo inválido (a biblioteca junta erros por caminho).
+	var b strings.Builder
+	b.WriteString("openapi: 3.0.3\ninfo: {title: x, version: \"1\"}\npaths:\n")
+	for i := range 7 {
+		fmt.Fprintf(&b, "  /x%d:\n    get:\n      parameters:\n        - {name: p, in: query, schema: {type: integer}, example: abc}\n      responses: {\"200\": {description: ok}}\n", i)
+	}
+	doc, err = Load(writeSpec(t, b.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws, total := Warnings(ctx, doc)
+	if len(ws) != 5 || total != 7 {
+		t.Fatalf("esperava 5 de 7, veio %d de %d: %q", len(ws), total, ws)
+	}
+	for _, w := range ws {
+		if strings.Contains(w, "\n") {
+			t.Errorf("aviso com mais de uma linha: %q", w)
+		}
+	}
+}
+
+// refSpec é uma spec com uma operação cuja resposta aponta para ref.
+func refSpec(ref string) string {
+	return `openapi: 3.1.0
+info: {title: x, version: "1"}
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '` + ref + `'
+`
+}
+
+const petSchema = "Pet:\n  type: object\n  properties:\n    name: {type: string}\n"
+
+// serve publica arquivos em memória e registra os caminhos pedidos e se
+// algum pedido chegou com Authorization.
+type serve struct {
+	*httptest.Server
+	files map[string]string
+	paths []string
+	auth  bool
+}
+
+func newServe(t *testing.T, files map[string]string) *serve {
+	s := &serve{files: files}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.paths = append(s.paths, r.URL.Path)
+		if r.Header.Get("Authorization") != "" {
+			s.auth = true
+		}
+		body, ok := s.files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
+	t.Setenv("GH_TOKEN", "tok-falso")
+	sentinela := filepath.Join(t.TempDir(), "sentinela.yaml")
+	os.WriteFile(sentinela, []byte(petSchema), 0o600)
+	outro := newServe(t, map[string]string{"/pet.yaml": petSchema})
+
+	for name, ref := range map[string]string{
+		"file":       "file://" + sentinela + "#/Pet",
+		"outro host": outro.URL + "/pet.yaml#/Pet",
+	} {
+		src := newServe(t, map[string]string{"/spec.yaml": refSpec(ref)})
+		_, _, _, err := Read(src.URL + "/spec.yaml")
+		if err == nil || !strings.Contains(err.Error(), "referência externa recusada") || !strings.Contains(err.Error(), strings.TrimSuffix(ref, "#/Pet")) {
+			t.Errorf("%s: esperava recusa com a referência, veio %v", name, err)
+		}
+		if src.auth {
+			t.Errorf("%s: leitura com Authorization", name)
+		}
+	}
+	if len(outro.paths) != 0 {
+		t.Errorf("outro host recebeu %v", outro.paths)
+	}
+
+	// Caminho absoluto numa spec remota: a biblioteca o trata como arquivo, e
+	// a política recusa antes de ler o disco, apontando a referência.
+	src := newServe(t, map[string]string{"/spec.yaml": refSpec(sentinela + "#/Pet")})
+	_, _, _, err := Read(src.URL + "/spec.yaml")
+	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+sentinela) {
+		t.Errorf("caminho absoluto: esperava recusa com a referência, veio %v", err)
+	}
+	if len(src.paths) != 1 {
+		t.Errorf("caminho absoluto: requisições inesperadas %v", src.paths)
+	}
+}
+
+func TestReadRemotaMesmaOrigemEInstantaneo(t *testing.T) {
+	src := newServe(t, map[string]string{
+		"/api/spec.yaml":        refSpec("schemas/pet.yaml#/Pet"),
+		"/api/schemas/pet.yaml": petSchema,
+	})
+	doc, data, _, err := Read(src.URL + "/api/spec.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.auth {
+		t.Error("leitura com Authorization")
+	}
+	src.Close()
+	snap, err := LoadSnapshot(data)
+	if err != nil {
+		t.Fatalf("instantâneo não abre com a origem fechada: %v", err)
+	}
+	if len(Operations(snap)) != len(Operations(doc)) {
+		t.Errorf("operações: %d, esperava %d", len(Operations(snap)), len(Operations(doc)))
+	}
+}
+
+func TestReadRecusaRedirecionamentoParaOutraOrigem(t *testing.T) {
+	outro := newServe(t, map[string]string{"/spec.yaml": refSpec("#/x")})
+	src := httptest.NewServer(http.RedirectHandler(outro.URL+"/spec.yaml", http.StatusFound))
+	defer src.Close()
+	if _, _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirecionamento recusado") {
+		t.Errorf("esperava recusa do redirecionamento: %v", err)
+	}
+	if len(outro.paths) != 0 {
+		t.Errorf("outra origem recebeu %v", outro.paths)
+	}
+}
+
+func TestReadLocal(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "api", "sub"), 0o700)
+	os.WriteFile(filepath.Join(dir, "api", "pet.yaml"), []byte(petSchema), 0o600)
+	os.WriteFile(filepath.Join(dir, "api", "sub", "pet.yaml"), []byte(petSchema), 0o600)
+	os.WriteFile(filepath.Join(dir, "fora.yaml"), []byte(petSchema), 0o600)
+	srv := newServe(t, map[string]string{"/pet.yaml": petSchema})
+
+	write := func(ref string) string {
+		p := filepath.Join(dir, "api", "spec.yaml")
+		os.WriteFile(p, []byte(refSpec(ref)), 0o600)
+		return p
+	}
+	for _, ref := range []string{"pet.yaml#/Pet", "sub/pet.yaml#/Pet"} {
+		p := write(ref)
+		doc, data, _, err := Read(p)
+		if err != nil {
+			t.Fatalf("%s: %v", ref, err)
+		}
+		alvo := filepath.Join(dir, "api", strings.TrimSuffix(ref, "#/Pet"))
+		os.Remove(alvo)
+		snap, err := LoadSnapshot(data)
+		if err != nil || len(Operations(snap)) != len(Operations(doc)) {
+			t.Errorf("%s: instantâneo sem o arquivo referenciado: %v", ref, err)
+		}
+		os.WriteFile(alvo, []byte(petSchema), 0o600)
+	}
+	for _, ref := range []string{"../fora.yaml#/Pet", srv.URL + "/pet.yaml#/Pet", "file://" + filepath.Join(dir, "fora.yaml") + "#/Pet"} {
+		if _, _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
+			t.Errorf("%s: esperava recusa, veio %v", ref, err)
+		}
+	}
+	if len(srv.paths) != 0 {
+		t.Errorf("spec local fez requisição: %v", srv.paths)
+	}
+}
+
+func TestReadSemRefExternaGuardaBytesOriginais(t *testing.T) {
+	raw, _ := os.ReadFile("../../testdata/openapi31.yaml")
+	_, data, _, err := Read("../../testdata/openapi31.yaml")
+	if err != nil || string(data) != string(raw) {
+		t.Fatalf("instantâneo difere do original: %v", err)
+	}
+}
+
+func TestLoadSnapshotRecusaRefExterna(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "pet.yaml")
+	os.WriteFile(p, []byte(petSchema), 0o600)
+	if _, err := LoadSnapshot([]byte(refSpec(p + "#/Pet"))); err == nil {
+		t.Error("instantâneo com $ref externo deveria ser recusado")
+	}
+}
+
+func TestTypeNameCiclico(t *testing.T) {
+	s := &openapi3.Schema{}
+	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
+	s.OneOf = openapi3.SchemaRefs{{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{{Value: s}}}}}
+	if got := TypeName(&openapi3.SchemaRef{Value: s}); got != "string" {
+		t.Errorf("ciclo: %q", got)
+	}
+}
+
+func TestReadNaoMostraSenha(t *testing.T) {
+	for _, status := range []int{401, 404, 500} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "x", status)
+		}))
+		u := strings.Replace(srv.URL, "http://", "http://user:s3gr3d0@", 1) + "/spec.json"
+		_, _, _, err := Read(u)
+		srv.Close()
+		if err == nil || strings.Contains(err.Error(), "s3gr3d0") || !strings.Contains(err.Error(), "user:xxxxx@") {
+			t.Errorf("%d: %v", status, err)
+		}
+	}
+}
+
+func TestReadResolveContraURLFinal(t *testing.T) {
+	src := newServe(t, map[string]string{
+		"/novo/spec.yaml": refSpec("pet.yaml#/Pet"),
+		"/novo/pet.yaml":  petSchema,
+	})
+	src.Config.Handler = func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/velho/spec.yaml" {
+				http.Redirect(w, r, "/novo/spec.yaml", http.StatusFound)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}(src.Config.Handler)
+	// /velho/pet.yaml não existe: abrir prova que o $ref resolveu contra /novo.
+	_, _, final, err := Read(src.URL + "/velho/spec.yaml")
+	if err != nil || final != src.URL+"/novo/spec.yaml" {
+		t.Fatalf("redirecionamento na mesma origem: %q %v", final, err)
+	}
+}
+
+func TestVersaoPatchNaoListado(t *testing.T) {
+	raw, _ := os.ReadFile("../../testdata/openapi31.yaml")
+	doc, _ := Load("../../testdata/openapi31.yaml")
+	_, want := Warnings(context.Background(), doc)
+	for _, v := range []string{"3.1.9", "3.0.9"} {
+		doc, err := Load(writeSpec(t, strings.Replace(string(raw), "openapi: 3.1.0", "openapi: "+v, 1)))
+		if err != nil {
+			t.Errorf("%s recusada: %v", v, err)
+			continue
+		}
+		if _, got := Warnings(context.Background(), doc); v == "3.1.9" && got != want {
+			t.Errorf("%s: %d avisos, esperava %d como em 3.1.0", v, got, want)
+		}
+	}
+	if _, err := Load(writeSpec(t, "openapi: 3.10.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n")); err == nil {
+		t.Error("3.10.0 aceita")
+	}
+}

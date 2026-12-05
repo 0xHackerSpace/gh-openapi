@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info:
+  title: Receitas 3.1
+  version: 0.1.0
+# sem servers: o endereço vem de --server ou do registro
+paths:
+  /recipes:
+    get:
+      operationId: listRecipes
+      summary: Lista receitas
+      parameters:
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+          # exemplo inválido de propósito: gera aviso de validação
+          example: muitos
+        - name: search
+          in: query
+          schema:
+            type: [string, "null"]
+        - name: orderBy
+          in: query
+          schema:
+            anyOf:
+              - type: string
+              - type: "null"
+      responses:
+        "200":
+          description: ok
+  /recipes/{slug}:
+    get:
+      operationId: getRecipe
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok

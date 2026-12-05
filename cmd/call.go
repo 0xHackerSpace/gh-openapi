@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/auth"
@@ -33,7 +34,7 @@ func call(args []string, out io.Writer) error {
 	if fs.NArg() != 2 {
 		return fmt.Errorf(`uso: gh openapi call <spec> <operationId | "METHOD /path"> [flags]`)
 	}
-	doc, err := spec.Load(fs.Arg(0))
+	doc, regBase, _, err := registry.Resolve(fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -46,7 +47,11 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// --server vale só nesta chamada; depois a base do registro; depois a spec.
 	base := *server
+	if base == "" {
+		base = regBase
+	}
 	if base == "" && len(doc.Servers) > 0 {
 		base = doc.Servers[0].URL
 	}
