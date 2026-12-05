@@ -253,14 +253,15 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   Desbloqueia: decisão do dono entre aceitar a diferença em SPEC-001-13
   ou tirar SPEC-002-04. `api show`, `refresh`, `add --force` e `remove`
   estão feitos e testados (`TestApiApelidos`).
-- [ ] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
+- [~] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
   `gh openapi <api> <recurso...> <verbo>`, ajuda por nível, apelidos
   (arquivo, formato, substitui o nome), flags geradas e `-p`/`-f` para os
   que não têm flag, validação sem pular, `--yes` no DELETE (também em
   `call`). Verifica: `TestSemArgumentosMostraAjuda` e `TestApiUsoEAjuda`
   verdes; leitura do `revisor`. · _(SPEC-002-03, SPEC-002-24,
   SPEC-002-25, SPEC-002-34)_
-- [ ] **T18** — Compatibilidade: suíte completa; o diff nos testes que já
+  Texto e README feitos; testes verdes. Falta a leitura do `revisor`.
+- [x] **T18** — Compatibilidade: suíte completa; o diff nos testes que já
   existiam só tem `testTransport` → `invoke.Transport` (T01) e, se
   aparecer, ajuste por validação ou DELETE, anotado no PR (na leitura do
   `planejador` nenhum é esperado). `go.mod` sem dependência direta nova.

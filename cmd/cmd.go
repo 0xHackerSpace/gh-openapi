@@ -13,6 +13,7 @@ import (
 const usageText = `gh openapi — consulta APIs descritas por uma especificação OpenAPI
 
 Uso:
+  gh openapi <api> <recurso...> <verbo> [flags]
   gh openapi list <spec> [--tag T] [--filter TEXTO]
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
@@ -34,6 +35,23 @@ api (registro por nome, guardado na configuração do gh):
                            relê a origem e mostra o que mudou antes de gravar;
                            mudança de host do endereço base pede confirmação
 
+Comandos gerados (só para API registrada): cada operação vira um comando
+com as palavras do caminho mais um verbo (list, get, create, update, patch,
+delete; bulk-<verbo> na coleção), ex.: gh openapi mealie recipes list.
+  gh openapi <api> [<recurso...>] --help   lista os comandos de cada nível
+  gh openapi <api> <comando> --help        operação, flags e campos do corpo
+Cada parâmetro e campo escalar do corpo vira flag (perPage -> --per-page);
+os sem flag (igual a flag fixa, objeto, lista) vão por -p nome=valor e
+-f chave=valor. As flags fixas são as de call, mais --yes e --help.
+Apelidos: <config do gh>/openapi/apis/<api>.aliases, uma linha por
+apelido, "<palavras> = <operationId | METHOD /path>"; o apelido substitui o
+nome gerado. api show mostra o arquivo e as entradas recusadas.
+
+Valores de parâmetros e corpo são validados contra a spec antes do envio,
+também em --dry-run, nos comandos gerados e em call; não há como pular.
+DELETE pede confirmação no terminal; --yes envia sem perguntar e, sem
+terminal, é obrigatório.
+
 call:
   -p, --param nome=valor   parâmetro de path, query ou header (repetível)
   -f, --field chave=valor  campo do corpo JSON (repetível; valor JSON ou texto)
@@ -41,6 +59,7 @@ call:
   -H, --header K:V         header extra (repetível)
       --server URL         sobrescreve o servidor (da spec ou do registro) só nesta chamada
       --dry-run            mostra a requisição sem enviar
+      --yes                envia DELETE sem perguntar
 
 O token do gh vai só por https. O de github.com vai só para github.com,
 api.github.com, uploads.github.com e codeload.github.com; outro host que o gh
