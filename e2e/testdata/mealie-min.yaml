@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info: {title: Mealie (mínimo para o CI), version: "1"}
+paths:
+  /api/users/self:
+    get:
+      operationId: whoami
+      responses:
+        "200": {description: ok}

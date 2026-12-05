@@ -41,7 +41,9 @@ Estrutura:
 - `cmd/` — comandos `list`, `show` e `call` (testáveis sem subir o processo)
 - `internal/spec/` — carga da spec e busca de operações
 - `testdata/` — spec de exemplo usada nos testes
-- `.github/workflows/ci.yml` — vet e testes em PR e na `main`
+- `e2e/` e `scripts/mealie-ci.sh` — testes contra um Mealie descartável (`make e2e`)
+- `docs/specs/` — especificações; regras de trabalho em `CLAUDE.md`
+- `.github/workflows/ci.yml` — vet, testes e e2e em PR e na `main`
 - `.github/workflows/release.yml` — a cada tag `v*`, publica binários
   pré-compilados (`cli/gh-extension-precompile`)
 
