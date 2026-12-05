@@ -36,8 +36,11 @@ construído aqui.
   para a mesma origem (`CheckRedirect`).
   Com `ReadFromURIFunc` definido a biblioteca ignora `IsExternalRefsAllowed`
   (documentado na v0.153.0), então a política fica toda nessa função.
-- **Versão.** Depois de carregar, aceitar só `OpenAPIMajorMinor()` igual a
-  `3.0` ou `3.1`. Fora disso, erro que nomeia a versão encontrada: o campo
+- **Versão.** Depois de carregar, aceitar qualquer `3.0.x` e `3.1.x`
+  (`^3\.[01](\.\d+)?$`), inclusive patches que a biblioteca não lista.
+  Limite: um patch 3.1 não listado é carregado pela biblioteca com a
+  semântica da 3.0; os avisos de validação passam `IsOpenAPI31OrLater()`.
+  Fora disso, erro que nomeia a versão encontrada: o campo
   `openapi`, ou `swagger: 2.0` (a v0.153.0 carrega Swagger 2.0 sem erro e
   deixa `swagger` em `doc.Extensions`; conferido). 3.2 também é recusada.
 - **Instantâneo.** A leitura devolve também o texto a guardar no registro:
@@ -77,9 +80,12 @@ construído aqui.
 - **Nome.** `^[a-z][a-z0-9-]*$`; recusados `list`, `show`, `call`, `help` e
   `api`. A mensagem mostra o formato aceito.
 - **Endereço base** (SPEC-001-28): `--server` informado; senão o primeiro
-  `servers` absoluto; senão o `servers` relativo resolvido contra a URL de
-  origem, ou, sem `servers`, esquema+host+porta da origem. Origem em arquivo
-  sem base absoluta e sem `--server`: erro.
+  `servers` absoluto; senão o `servers` relativo resolvido contra a URL
+  final da origem (depois de redirecionamento na mesma origem), ou, sem
+  `servers`, esquema+host+porta da origem. `url: ""` (NetBox) vale `/`;
+  `//host` ganha o esquema da origem. Variáveis (`{region}`) são trocadas
+  pelo `default`; variável sem `default` é erro que pede `--server`. Origem
+  em arquivo sem base absoluta e sem `--server`: erro.
 - **Origem.** URL com `User` (credencial embutida) é recusada antes de
   qualquer leitura. `http://` é aceito; a CLI mostra o aviso a partir de
   `source`, sem gravar nada a mais.
@@ -296,8 +302,8 @@ desbloqueadas em `tasks.md`.
   muda o dry-run.
 - **Origem com segredo na query** (`?api_key=...`) é gravada e mostrada;
   SPEC-001-12 só cobre `user:senha@`. Sinal: alguém registrar assim.
-- **`servers` com variáveis** (`{host}`) não são tratados como absolutos e
-  caem na regra seguinte. Atalho; resolver quando aparecer API que precise.
+- **`servers` com variáveis** usam o `default` de cada variável; não há
+  como escolher outro valor além de `--server`.
 - **Link simbólico** sob a pasta da spec local pode apontar para fora;
   a checagem é por caminho, não por `EvalSymlinks`.
 - **Specs grandes:** a da API do GitHub (14 MB) leva cerca de 0,9 s para

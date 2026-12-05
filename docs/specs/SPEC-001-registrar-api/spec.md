@@ -1,12 +1,21 @@
 ---
 id: SPEC-001
 titulo: Abrir OpenAPI 3.1 e registrar uma API por nome
-status: aprovada
-verificacao: ausente
+status: implementada
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
 atualizado_em: 2026-12-05
-implementado_por: []
+implementado_por:
+  - internal/spec/spec.go
+  - internal/registry/registry.go
+  - cmd/api.go
+  - cmd/cmd.go
+  - cmd/list.go
+  - cmd/show.go
+  - cmd/call.go
+  - e2e/mealie_test.go
+  - testdata/openapi31.yaml
 ---
 
 # SPEC-001 — Abrir OpenAPI 3.1 e registrar uma API por nome
@@ -211,7 +220,27 @@ aprovou as recomendações sem mudanças (SPEC-001-23 a 25 e 28 a 33).
 
 ## Notas de estado
 
-Ainda não implementada. Fatos sobre o Mealie (288 operações, OpenAPI 3.1,
-falha em `exclusiveMinimum` com a biblioteca atual) vêm do briefing e não
-foram reconferidos nesta spec; a ausência de `servers` absoluto na spec do
-Mealie é suposição, a confirmar pelo `especialista-openapi`.
+Implementada em 2026-12-05 (ramo `docs/spec-fatia-1`). Todos os critérios
+têm teste automático (`go test ./...`), exceto o que segue.
+
+- **Mealie `v3.32.0` (01, 02, 03, 13, 14, 27).** O e2e rodou no CI contra o
+  Mealie `v3.32.0` no commit `c07758d`, segundo a sessão principal (não
+  conferido pelo `implementador`). Os commits seguintes, a partir do
+  `5450090`, ainda dependem do CI final. Localmente, o mesmo teste passou
+  contra a spec `nightly` de `demo.mealie.io` servida por `http.server`:
+  288 operações, `openapi: 3.1.0`, sem `servers`, nenhum tipo vazio em
+  `show`.
+- **SPEC-001-04, API REST do GitHub:** conferido só localmente: a descrição
+  3.0 (14 MB, do `main` de `github/rest-api-description`) abre e lista
+  1.288 operações. Sem teste automático.
+- **SPEC-001-22, pergunta `s/N`:** exercitada só num pseudo-terminal
+  (`script`): `N` não grava, `s` grava. Não testada num terminal operado
+  por pessoa. Recusa sem terminal e `--yes` têm teste automático.
+- **SPEC-001-24, caminho absoluto em spec remota:** a biblioteca o trata
+  como arquivo; a política recusa antes de ler o disco, com a referência na
+  mensagem.
+- **SPEC-001-05, patch não listado pela kin-openapi** (ex.: `3.1.9`): é
+  aceito, mas a biblioteca o carrega com a semântica da 3.0; os avisos de
+  validação usam as regras da 3.1.
+- Não exercitados: Windows e macOS; redirecionamento entre origens só em
+  teste unitário. Pendências registradas na issue #6.

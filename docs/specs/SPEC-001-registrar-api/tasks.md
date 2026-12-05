@@ -172,7 +172,7 @@ principal antes de dividir.
 
 ### Ponta a ponta e fechamento
 
-- [ ] **T18** — `e2e/mealie_test.go`, com `GH_CONFIG_DIR` em `t.TempDir()`:
+- [x] **T18** — `e2e/mealie_test.go`, com `GH_CONFIG_DIR` em `t.TempDir()`:
   `api add mealie $MEALIE_URL/openapi.json`; `list mealie` com 288 linhas e
   igual a `list $MEALIE_URL/openapi.json`; `call mealie
   get_app_info_api_app_about_get --dry-run` começa por `GET
@@ -180,14 +180,16 @@ principal antes de dividir.
   `spec.TypeName` não vazio para todo parâmetro com schema; cópia da spec
   baixada para `t.TempDir()` abre em `list`, `show` e `call --dry-run
   --server $MEALIE_URL`. O teste atual com `mealie-min.yaml` fica.
-  Verifica: job `e2e` do CI verde no PR. Teste escrito; ainda não rodou no
-  CI. Rodado localmente contra a spec `nightly` de `demo.mealie.io` servida
+  Verifica: job `e2e` do CI verde no PR. Rodou no CI contra o Mealie
+  `v3.32.0` no commit `c07758d` (informado pela sessão principal); o CI dos
+  commits seguintes fica para a conferência final. Rodado localmente contra a spec `nightly` de `demo.mealie.io` servida
   por `http.server`: passa (288 operações, nenhum tipo vazio). · _(SPEC-001-01, SPEC-001-02,
   SPEC-001-03, SPEC-001-13, SPEC-001-14, SPEC-001-27)_
-- [ ] **T19** — Conferências manuais, com o resultado registrado no PR:
+- [~] **T19** — Conferências manuais, com o resultado registrado no PR:
   `gh openapi list` sobre a descrição 3.0 da API REST do GitHub (abre e
   lista); `api refresh` com mudança de host num terminal real (pergunta
   `s/N`, `N` não grava, `s` grava). · _(SPEC-001-04, SPEC-001-22)_
+  **Parcial:** falta o `s/N` num terminal real, que um agente não opera.
   Feito pelo `implementador` em 2026-12-05, falta registrar no PR: a
   descrição da API do GitHub (14 MB, baixada do `main`) abre e lista 1.288
   operações; a pergunta `s/N` foi exercitada num pseudo-terminal (`script`),
@@ -238,9 +240,10 @@ principal antes de dividir.
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] Todo critério de aceitação da spec foi exercitado (SPEC-001-22 em
+      terminal só por pseudo-terminal; ver Notas de estado)
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incluir T19 manual e a spec do Mealie exata)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado
