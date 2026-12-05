@@ -25,8 +25,10 @@ call:
       --server URL         sobrescreve o servidor da spec
       --dry-run            mostra a requisição sem enviar
 
-A autenticação do gh é usada automaticamente quando o host do servidor é um
-host conhecido do gh (ex.: api.github.com).
+O token do gh vai só por https e só para o host dele: github.com e
+api.github.com (token de github.com) ou um host que o gh conhece (configurado
+no gh ou em GH_HOST). Subdomínio, outro host, http ou redirect para eles não
+recebem o token. Para outra API, use -H "Authorization: ...".
 `
 
 // Run executa a extensão com os argumentos (sem o nome do binário).
