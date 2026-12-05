@@ -267,7 +267,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Ponta a ponta
 
-- [~] **T19** — Em `e2e/mealie_test.go`, com `GH_CONFIG_DIR` temporário,
+- [x] **T19** — Em `e2e/mealie_test.go`, com `GH_CONFIG_DIR` temporário,
   `api add mealie $MEALIE_URL/openapi.json` (mesma URL do teste atual) e
   `-H "Authorization: Bearer $MEALIE_TOKEN"`:
   1. Nomes sobre a spec real: `catalog.Build` com 288 (ou o total da

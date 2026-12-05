@@ -362,12 +362,12 @@ redefinido pela operação vai uma vez; `application/json; charset=utf-8`
 conta como JSON; GET e DELETE com corpo não JSON opcional e sem corpo são
 enviados (SPEC-002-32, decisão do Ian).
 
+**CI (2026-12-05, commit `11f7d2c`, run 47484094003):** `test` e `e2e`
+verdes contra Mealie `v3.32.0`, incluindo `TestComandosGeradosNoMealie`
+(SPEC-002-39 e 40 e as asserções de nome na spec real).
+
 Não exercitado ou não feito:
 
-- **SPEC-002-39 e 40, e as asserções de nome de 07, 08, 11, 12, 42 a 44 na
-  spec real:** teste `TestComandosGeradosNoMealie` escrito, só compilado
-  e vetado localmente; depende do job `e2e` do CI. A medição na
-  `v3.32.0` continua não feita.
 - **SPEC-002-33 em terminal real:** a pergunta foi testada com terminal e
   entrada simulados; o teste manual (`n` e `s`) não foi feito.
 
