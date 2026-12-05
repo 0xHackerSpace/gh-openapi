@@ -139,38 +139,97 @@ o workflow não muda. O teste atual com `mealie-min.yaml` fica.
 
 ## Cobertura dos critérios
 
-Iniciada pelo `arquiteto`; o `planejador` completa e ajusta.
+Iniciada pelo `arquiteto`; completada pelo `planejador`. Todos os 33
+critérios têm linha. "Unit" = `go test ./...` (job `test` do CI); "e2e" =
+`make e2e` contra o Mealie `v3.32.0` do CI. Os testes de `cmd` e de
+`registry` rodam com `GH_CONFIG_DIR` em `t.TempDir()` (nunca o diretório
+real do usuário) e servem specs por `httptest`. A tarefa de cada linha está
+em `tasks.md`.
 
 | Critério | Como é satisfeito | Como é verificado |
 |---|---|---|
-| SPEC-001-01 | kin-openapi v0.153.0 | e2e (URL); teste com `testdata/openapi31.yaml` (arquivo) |
-| SPEC-001-02 | idem | e2e conta 288 |
-| SPEC-001-03 | `spec.TypeName` em `show` | teste unitário; e2e roda `show` em toda operação |
-| SPEC-001-04 | testes atuais; política de `$ref` não afeta specs sem `$ref` externo | `go test ./...`; API do GitHub: manual |
-| SPEC-001-05 | checagem de versão em `spec.Load` | teste com Swagger 2.0 e 3.2 |
-| SPEC-001-06 | `api add` | `cmd/api_test.go` |
-| SPEC-001-07 | `Prepare` antes de `Save`; gravação atômica | teste: origem ausente, 404, inválida |
-| SPEC-001-08 | `ValidName` | teste de tabela |
-| SPEC-001-09 | lista de reservados | teste de tabela |
-| SPEC-001-10 | `--force` | teste |
-| SPEC-001-11 | `config.ConfigDir()` | teste muda o diretório de trabalho |
-| SPEC-001-12 | `Entry` sem campo de credencial; recusa de `User` na URL | teste |
-| SPEC-001-13 | `registry.Resolve` | teste de saída igual; e2e |
-| SPEC-001-14 | base do registro em `call` | e2e |
-| SPEC-001-15 | ordem do `Resolve` | testes atuais com `petstore.yaml` |
-| SPEC-001-16 | erro do `Resolve` | teste |
-| SPEC-001-17 | instantâneo com refs externas proibidas | teste: servidor `httptest` desligado após o registro |
-| SPEC-001-18 a 22 | `api list/show/remove/refresh` | `cmd/api_test.go` |
-| SPEC-001-23 | base só muda em `add`, `--force` ou `refresh` confirmado | teste com spec remota que muda `servers` |
-| SPEC-001-24, 29 | `ReadFromURIFunc` com política | `internal/spec/spec_test.go` |
-| SPEC-001-25 | aviso a partir do esquema da origem | teste |
-| SPEC-001-26 | nada de credencial no registro; dry-run fora do escopo (ver Riscos) | teste procura o token de teste na saída |
-| SPEC-001-28 | regra de base em `registry` | teste de tabela |
-| SPEC-001-30 | `--server` vence a base só na chamada | teste |
-| SPEC-001-31 | ordem do `Resolve` | teste com arquivo e registro de mesmo nome |
-| SPEC-001-32 | validação vira aviso | teste com `testdata/openapi31.yaml` |
-| SPEC-001-33 | `cmd/api.go` | testes |
-| SPEC-001-27 | `e2e/mealie_test.go` | job `e2e` do CI |
+| SPEC-001-01 | kin-openapi v0.153.0 | e2e: `list`, `show` e `call --dry-run` pela URL `$MEALIE_URL/openapi.json` **e** por cópia baixada para `t.TempDir()` (a cópia não tem `servers`: o `call` passa `--server`). Unit: os mesmos três comandos sobre `testdata/openapi31.yaml` |
+| SPEC-001-02 | idem | e2e: `list` pela URL tem 288 linhas |
+| SPEC-001-03 | `spec.TypeName` em `show` | Unit: tabela de `TypeName` (tipo simples, lista `["string","null"]`, `anyOf`/`oneOf` com `null`, aninhado). e2e: `show` em cada uma das 288 operações sem erro, e `spec.TypeName` não vazio para todo parâmetro com schema (o pacote `e2e` importa `internal/spec`, mesmo módulo) |
+| SPEC-001-04 | Testes atuais; a política de `$ref` não afeta specs sem `$ref` externo | Unit: testes atuais de `cmd` sem mudança de asserção. API REST do GitHub: **manual** (`list` sobre a descrição 3.0 publicada, registrado no PR); não há teste automático, para não baixar 14 MB no CI |
+| SPEC-001-05 | Checagem de versão depois do `Load` | Unit: Swagger 2.0 e `openapi: 3.2.0` recusados; o erro contém a versão (`2.0`, `3.2.0`) e não contém `goroutine` nem `panic` |
+| SPEC-001-06 | `Prepare` + `Save` + saída de `api add` | Unit (`cmd/api_test.go`): `api add` de spec servida por `httptest`; a saída tem nome, origem, versão OpenAPI, título, versão da API, operações e endereço base, e `registry.Get` devolve a entrada |
+| SPEC-001-07 | `Prepare` antes de `Save`; gravação atômica | Unit: arquivo ausente, servidor `httptest` fechado (rede fora), 404 e YAML inválido; para cada um, a pasta de registros continua vazia e a mensagem tem o motivo. Também com registro prévio e `--force`: o arquivo fica byte a byte igual |
+| SPEC-001-08 | `ValidName` | Unit: tabela (`mealie`, `a1-b` aceitos; `Mealie`, `1a`, `-a`, `a_b`, `a.b`, `./a`, vazio recusados); a mensagem mostra o formato |
+| SPEC-001-09 | Lista de reservados em `ValidName` | Unit: `list`, `show`, `call`, `help`, `api` recusados |
+| SPEC-001-10 | `--force` | Unit: segundo `add` sem `--force` falha e o arquivo fica igual (bytes e `updated_at`); com `--force` muda |
+| SPEC-001-11 | Arquivo em `config.ConfigDir()` | Unit: registra, faz `t.Chdir` para outra pasta e usa o nome; a leitura vem do disco (nova chamada de `Run`, sem estado em memória). "Fim do processo" é coberto porque nada fica em memória entre chamadas; o e2e também usa o registro gravado |
+| SPEC-001-12 | `Entry` sem campo de credencial; recusa de URL com `User` antes de qualquer leitura | Unit: `https://user:senha@host/x` recusada e o `httptest` não recebe requisição; com `GH_TOKEN` falso no ambiente, o JSON gravado não contém o token nem `Authorization`; o servidor `httptest` confere que a leitura da spec chega sem `Authorization` |
+| SPEC-001-13 | `registry.Resolve` em `list`, `show`, `call` | Unit: saída de `list` e `show` igual por nome e por caminho; `call --dry-run` igual por nome e por caminho com `--server` igual à base do registro. e2e: `list` igual por nome e por URL |
+| SPEC-001-14 | Base do registro em `call` | Unit: spec sem `servers` registrada por URL `httptest`; `call --dry-run` começa por `GET <origem>/<caminho>`. e2e: `call mealie get_app_info_api_app_about_get --dry-run` começa por `GET $MEALIE_URL/api/app/about` |
+| SPEC-001-15 | Ordem do `Resolve` | Unit: testes atuais com `../testdata/petstore.yaml` passam sem `GH_CONFIG_DIR` com registros; novo teste com URL `httptest` não registrada. Ver "Decisão pendente" sobre o que muda para specs com `$ref` externo |
+| SPEC-001-16 | Erro do `Resolve` | Unit: `list naoexiste` dá erro que contém "não está registrada" e `gh openapi api list` |
+| SPEC-001-17 | Instantâneo aberto com refs externas proibidas | Unit: registra por `httptest`, fecha o servidor, e `list`/`show`/`call --dry-run` pelo nome funcionam. Idem com spec local: apagar o arquivo de origem (e o arquivo referenciado, ver 29) depois do registro |
+| SPEC-001-18 | `api list` | Unit: dois registros; cada linha tem nome, título, origem e base |
+| SPEC-001-19 | `api show` | Unit: a saída tem os campos de SPEC-001-06 e `updated_at`; nome inexistente dá o erro de 16 |
+| SPEC-001-20 | `api remove` apaga o arquivo | Unit: com `a` e `b`, remove `a`; `list`/`show`/`call` com `a` dão o erro de 16 e `b` continua funcionando |
+| SPEC-001-21 | `api refresh` com `Prepare` e diff antes de `Save` | Unit: o servidor muda número de operações e `info.version`; a saída mostra antes e depois de cada um. Com o servidor fechado ou devolvendo 500, o arquivo fica byte a byte igual |
+| SPEC-001-22 | Confirmação se o host da base muda | Unit: `servers` muda de host; sem `--yes`, em teste (stdin/stdout não são terminal), a atualização é recusada e o arquivo não muda; com `--yes`, grava. Pergunta `s/N` em terminal real: **manual** |
+| SPEC-001-23 | Base só muda em `add`, `add --force` ou `refresh` confirmado | Unit: registra, o servidor passa a devolver outro `servers`; `call --dry-run` pelo nome segue com a base antiga até um `refresh --yes` |
+| SPEC-001-24 | `ReadFromURIFunc` com política | Unit (`internal/spec`): spec remota com `$ref` para `file:///…`, para caminho absoluto do disco e para outro `httptest` (outra porta = outra origem) é recusada no registro; a mensagem contém a referência; nenhum arquivo de teste fora da origem é lido (arquivo sentinela em `t.TempDir()`). Ver nota sobre caminho absoluto em spec remota |
+| SPEC-001-25 | Aviso a partir do esquema de `source` | Unit: `api add` e `api show` de origem `http://` mostram o aviso; origem `https://` (`httptest.NewTLSServer`) e arquivo não mostram |
+| SPEC-001-26 | Nada de credencial no registro nem no cliente de leitura | Unit: com `GH_TOKEN` e `GH_ENTERPRISE_TOKEN` falsos no ambiente, as saídas e erros de `api add/list/show/remove/refresh` não contêm o token. Fora: `call --dry-run` (ver Riscos) |
+| SPEC-001-27 | `e2e/mealie_test.go` | Job `e2e` do CI no PR; não roda sem Mealie |
+| SPEC-001-28 | Regra de base em `registry` | Unit: tabela com `--server`; `servers` absoluto; `servers` relativo (`/api`) com origem URL; sem `servers` com origem URL; origem arquivo sem `servers` absoluto e sem `--server` (erro) |
+| SPEC-001-29 | `ReadFromURIFunc` com política; instantâneo internalizado | Unit: spec remota com `$ref` relativo na mesma origem e spec local com `$ref` para arquivo na mesma pasta ou subpasta são aceitas; `../fora.yaml` é recusado; depois do registro a fonte do `$ref` é removida e o nome continua funcionando |
+| SPEC-001-30 | `--server` vence a base só na chamada | Unit: `call nome --server http://outro --dry-run` usa `outro`; em seguida `api show` mostra a base original e o arquivo não mudou |
+| SPEC-001-31 | Ordem do `Resolve` | Unit: `t.Chdir` para pasta com arquivo `mealie` e registro `mealie`; `list mealie` usa o registro e `list ./mealie` usa o arquivo (specs com operações diferentes) |
+| SPEC-001-32 | Validação vira aviso em `add` e `refresh` | Unit: `api add` de `testdata/openapi31.yaml` (tem exemplo inválido) grava e mostra ao menos um aviso; com mais de 5 desvios mostra 5 e o total |
+| SPEC-001-33 | `cmd/api.go` e caso `api` em `Run` | Unit: os cinco subcomandos existem (cobertos pelos testes acima); `gh openapi help` cita `api`; `api xyz` dá erro de uso |
+
+### Lacunas e verificações fracas
+
+Apontadas pelo `planejador`; nenhuma muda a abordagem.
+
+- **SPEC-001-01, 02, 03, 27 dependem do e2e.** Só o job `e2e` do CI os
+  confere contra o Mealie de verdade; localmente `make e2e` exige um Mealie.
+  O plano original só verificava 01 pela URL; a cópia em arquivo foi
+  incluída acima. Para a cópia, `call --dry-run` precisa de `--server`,
+  porque a spec do Mealie não traz `servers` (suposição a confirmar).
+- **SPEC-001-03 "nunca vazio".** `TypeName` cobre `type` direto e
+  `anyOf`/`oneOf`; schema sem tipo nenhum (`{}`, só `allOf`, `$ref` para
+  objeto sem `type`) ainda sai vazio. Conferido vazio zero só no Mealie e na
+  API do GitHub (segundo o `arquiteto`). Se o e2e achar vazio, incluir
+  `allOf` na mesma função; não decidido aqui.
+- **SPEC-001-04, API do GitHub:** só manual.
+- **SPEC-001-22, confirmação em terminal:** `Run(args, out)` não recebe
+  stdin, e os testes não têm terminal; só o caminho de recusa e o `--yes`
+  são automatizados. A pergunta `s/N` fica manual.
+- **SPEC-001-24, caminho absoluto em spec remota.** Com o novo leitor, um
+  `$ref: /etc/x.yaml` dentro de spec remota é resolvido contra a URL
+  (`http://origem/etc/x.yaml`, mesma origem) e não lê o disco; o erro
+  seria o da leitura HTTP (404), não "referência externa recusada". O
+  teste deve exigir que o disco não seja lido; se a mensagem tiver de
+  apontar a referência também nesse caso, a política precisa recusar
+  antes de resolver. O implementador confere qual dos dois acontece e
+  registra no PR.
+- **SPEC-001-26:** não cobre `call --dry-run`, que segue imprimindo headers
+  passados por `-H` (ver Riscos). É o texto da spec, não lacuna do plano.
+- **Testes atuais de `cmd`:** hoje não isolam `GH_CONFIG_DIR`. Com o
+  `Resolve`, passam a ler o diretório de registros: precisam do
+  isolamento (tarefa própria), senão um registro real do desenvolvedor
+  pode mudar o resultado.
+
+### Decisão pendente: política de `$ref` nos usos diretos
+
+Do Ian; o plano não decide. A recomendação do `arquiteto` é a opção A.
+
+| | A — política em toda leitura (recomendada) | B — política só em `api add` e `api refresh` |
+|---|---|---|
+| `list/show/call <caminho\|URL>` | Spec com `$ref` para outro host, para `file:` ou fora da pasta passa a ser recusada | Igual a hoje: `IsExternalRefsAllowed = true`, qualquer `$ref` é seguido |
+| Coerência com a spec | Vai além do texto: SPEC-001-24 fala em "recusada no registro" e o Comportamento diz que caminho/URL "continua funcionando como hoje" (SPEC-001-15). Pela regra do processo, pede ajuste na spec (ex.: estender 24 aos usos diretos) | Segue o texto atual sem mudança |
+| Segurança | Uma spec remota aberta direto não lê o disco nem outro host | Uma spec remota aberta direto ainda pode ler arquivo local (o caso conferido pelo `arquiteto`) |
+| Código | `spec.Load(ref)` sempre com o leitor próprio | `Load` ganha um modo (ex.: `LoadForRegistry` com a política e `Load` como hoje, mas sem o cache global) |
+| Tarefas | T05 aplica a política dentro de `Load`; T17 tem um teste de uso direto recusado | T05 cria só o caminho do registro; T17 tem um teste de uso direto que **continua** seguindo `$ref` externo |
+| Fatias 2 e 4 | Herdam a política sem mudança | Precisam escolher o modo de novo quando abrirem spec sem registro |
+
+Nenhuma outra tarefa muda. Até a decisão, T05 e T17 ficam marcadas como
+dependentes dela em `tasks.md`; o resto pode avançar.
 
 ## Conformidade com o briefing
 
@@ -228,7 +287,8 @@ Iniciada pelo `arquiteto`; o `planejador` completa e ajusta.
 - **Política de `$ref` também nos usos diretos.** O plano aplica a mesma
   leitura em `list/show/call <caminho|URL>`. Uma spec que hoje abre com
   `$ref` para outro host ou fora da pasta passaria a ser recusada.
-  Alternativa: política só em `api add/refresh`. **Decisão do Ian.**
+  Alternativa: política só em `api add/refresh`. **Decisão do Ian**; ver
+  "Decisão pendente" em Cobertura dos critérios.
 - **`call --dry-run` mostra `-H Authorization: ...`** como hoje. A spec
   limita SPEC-001-26 a registro, listagem, detalhes e erro; o plano não
   muda o dry-run.
