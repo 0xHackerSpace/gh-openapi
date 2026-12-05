@@ -22,15 +22,22 @@ A operação é indicada pelo `operationId` ou por `"METHOD /path"`. Parâmetros
 de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
 (repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec.
 
-**Autenticação:** o token do `gh` só é enviado por `https` e só para o host
-dele, normalizado como o `gh` faz: `github.com` e seus subdomínios (ex.:
-`api.github.com`, `uploads.github.com`, com o login de `github.com`) ou um host
-que o `gh` conhece (configurado no `gh` ou em `GH_HOST`), cada um com o
-próprio token. `http` e outros hosts não recebem o token, mesmo com
-`GH_ENTERPRISE_TOKEN` no ambiente, e `--dry-run` não o mostra. Um redirect que
-levaria o token para `http`, outro host ou subdomínio não é seguido: o `call`
-falha com o destino. Para qualquer outra API a requisição vai sem credencial;
-use `-H "Authorization: ..."`, que é enviado como informado.
+**Autenticação:** o token do `gh` só é enviado por `https`:
+
+- o login de `github.com` vai só para `github.com`, `api.github.com`,
+  `uploads.github.com` e `codeload.github.com`, inclusive em redirect `https`
+  entre eles (ex.: tarball e zipball); qualquer outro `*.github.com` fica sem
+  token;
+- outro host que o `gh` conhece (configurado no `gh` ou em `GH_HOST`, como um
+  GitHub Enterprise, `*.ghe.com` ou `github.localhost`) recebe o próprio token
+  só no host exato, sem subdomínio; um `api_host` diferente do host fica sem
+  token, e a porta não é conferida;
+- `http` e qualquer outro host nunca recebem o token, mesmo com
+  `GH_ENTERPRISE_TOKEN` no ambiente. Um redirect que levaria o token para eles
+  não é seguido: o `call` falha com o destino. `--dry-run` não mostra o token.
+
+Para qualquer outra API a requisição vai sem credencial; use
+`-H "Authorization: ..."`, que é enviado como informado.
 
 ## Desenvolvimento
 

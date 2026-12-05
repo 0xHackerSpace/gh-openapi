@@ -25,11 +25,12 @@ call:
       --server URL         sobrescreve o servidor da spec
       --dry-run            mostra a requisição sem enviar
 
-O token do gh vai só por https e só para o host dele: github.com e seus
-subdomínios (ex.: api.github.com, com o token de github.com) ou um host que o
-gh conhece (configurado no gh ou em GH_HOST). http e outros hosts não recebem
-o token; um redirect que o levaria para http, outro host ou subdomínio não é
-seguido. Para outra API, use -H "Authorization: ...".
+O token do gh vai só por https. O de github.com vai só para github.com,
+api.github.com, uploads.github.com e codeload.github.com; outro host que o gh
+conhece (configurado no gh ou em GH_HOST) recebe o próprio token só no host
+exato, sem subdomínio. http e qualquer outro host nunca recebem o token; um
+redirect que o levaria para eles não é seguido. Para outra API, use
+-H "Authorization: ...".
 `
 
 // Run executa a extensão com os argumentos (sem o nome do binário).
