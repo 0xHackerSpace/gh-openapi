@@ -378,3 +378,20 @@ components:
 		t.Errorf("ciclo: %s", got)
 	}
 }
+
+func TestJSONMediaType(t *testing.T) {
+	for want, types := range map[string][]string{
+		"application/json; charset=utf-8": {"application/json; charset=utf-8", "text/plain"},
+		"Application/JSON":                {"Application/JSON"},
+		"application/vnd.x+json":          {"application/vnd.x+json", "multipart/form-data"},
+		"":                                {"multipart/form-data"},
+	} {
+		c := openapi3.Content{}
+		for _, ty := range types {
+			c[ty] = &openapi3.MediaType{}
+		}
+		if got, _ := JSONMediaType(c); got != want {
+			t.Errorf("%v: %q, esperava %q", types, got, want)
+		}
+	}
+}

@@ -371,3 +371,62 @@ func TestApiApelidos(t *testing.T) {
 		t.Errorf("remove sem arquivo citou apelidos: %q", out)
 	}
 }
+
+func TestGeradoInteiroEBooleano(t *testing.T) {
+	a, _ := registra(t)
+	for _, v := range []string{"+5", "007", "1.0", "x"} {
+		_, err := run(t, "nm", "recipes", "create", "--name", "a", "--servings", v, "--dry-run")
+		if err == nil || !strings.Contains(err.Error(), "--servings") {
+			t.Errorf("--servings %s: %v", v, err)
+		}
+	}
+	contem(t, mustRun(t, "nm", "recipes", "create", "--name", "a", "--servings", "12", "--public", "--dry-run"), `"public":true`)
+	contem(t, mustRun(t, "nm", "recipes", "create", "--name", "a", "--public=false", "--dry-run"), `"public":false`)
+	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "--public[=false]", "--x=false envia false")
+	if a.n() != 0 {
+		t.Error("enviou")
+	}
+}
+
+func TestGeradoShow(t *testing.T) {
+	registra(t)
+	contem(t, mustRun(t, "show", "nm", "createRecipe"), "Comando: gh openapi nm recipes create\n")
+	if out := mustRun(t, "show", nomes, "createRecipe"); strings.Contains(out, "Comando:") {
+		t.Errorf("show por caminho com Comando: %q", out)
+	}
+	os.WriteFile(registry.AliasFile("nm"), []byte("receitas listar = GET /api/recipes\n"), 0o600)
+	contem(t, mustRun(t, "show", "nm", "listRecipes"), "Comando: gh openapi nm receitas listar (apelido de recipes list)\n")
+}
+
+// Texto da spec não leva caracteres de controle ao terminal.
+func TestSemCaracteresDeControle(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, "openapi: 3.1.0\ninfo: {title: x, version: '1'}\nservers: [{url: 'http://x'}]\npaths:\n"+
+		"  /a:\n    get:\n      operationId: op\n      summary: \"resumo\\e[31m vermelho\\r\"\n"+
+		"      description: \"linha1\\nlinha2\\e]0;titulo\\a\"\n"+
+		"      parameters:\n        - {name: q, in: query, description: \"d\\e[2J\", schema: {type: string, enum: [\"v\\e[1m\"]}}\n"+
+		"      responses: {'200': {description: ok}}\n")
+	mustRun(t, "api", "add", "ctl", f.spec())
+	for _, args := range [][]string{{"ctl"}, {"ctl", "a", "get", "--help"}, {"show", "ctl", "op"}, {"list", "ctl"}} {
+		out := mustRun(t, args...)
+		if strings.ContainsAny(out, "\x1b\r\a") {
+			t.Errorf("%v com caractere de controle: %q", args, out)
+		}
+	}
+	contem(t, mustRun(t, "show", "ctl", "op"), "linha1\nlinha2")
+}
+
+func TestAvisoDePatternNoStderr(t *testing.T) {
+	isolate(t)
+	var buf strings.Builder
+	stderr = &buf
+	t.Cleanup(func() { stderr = os.Stderr })
+	f := newFakeAPI(t, "openapi: 3.1.0\ninfo: {title: x, version: '1'}\nservers: [{url: 'http://x'}]\npaths:\n"+
+		"  /a:\n    get:\n      parameters:\n        - {name: q, in: query, schema: {type: string, pattern: '^(?!cmdteste)'}}\n"+
+		"      responses: {'200': {description: ok}}\n")
+	mustRun(t, "api", "add", "pat", f.spec())
+	if out := mustRun(t, "pat", "a", "get", "--q", "cmdteste", "--dry-run"); !strings.HasPrefix(out, "GET http://x/a?q=cmdteste") {
+		t.Errorf("pattern fora do RE2 recusou: %q", out)
+	}
+	contem(t, buf.String(), "aviso: pattern", "não foi conferido")
+}

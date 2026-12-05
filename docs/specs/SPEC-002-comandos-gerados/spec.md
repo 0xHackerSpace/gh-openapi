@@ -335,16 +335,26 @@ ou DELETE fora de item, sem o mesmo método no item, recebe o verbo simples
 
 **Implementação (2026-12-05, `implementador`, ramo `docs/spec-fatia-2`):
 parcial.** Exercitado por teste unitário (`go test ./...`, fixture
-`testdata/nomes.yaml`): 01 a 03, 05 a 11, 13 a 38 (17 sem o `show`), 41 a 49 (12, 42, 43 e
-44 nas formas reproduzidas na fixture; 33 com terminal simulado).
+`testdata/nomes.yaml`): 01 a 38 e 41 a 49 (12, 42, 43 e 44 nas formas
+reproduzidas na fixture; 33 com terminal simulado). SPEC-002-04 e o `show`
+de 17 entraram com a exceção registrada em SPEC-001-13 (decisão do Ian,
+opção A).
+
+Retrabalho 1 (revisão): pattern fora do RE2 não recusa valor (aviso no
+stderr); campo `readOnly` obrigatório omitido não bloqueia em 3.1; header
+array vai como `a,b`; palavra de apelido começa por letra ou dígito;
+inteiro `+5` ou `007` nomeia a flag; `.` e `..` em parâmetro de caminho
+recusados; texto da spec sem caracteres de controle; `--x=false` na
+ajuda; parâmetro do path item redefinido pela operação vai uma vez;
+`application/json; charset=utf-8` conta como JSON.
 
 Não exercitado ou não feito:
 
-- **SPEC-002-04** e a parte de `show` de 17 (`show` mostra o nome do
-  comando ou o apelido): não implementado.
-  Contradiz SPEC-001-13 ("`show` por nome com o mesmo resultado de passar
-  a spec registrada", teste `TestUsoPeloNome`), que SPEC-002-38 manda
-  manter. Aguarda decisão do dono (T16).
+- **GET/DELETE com corpo não JSON opcional e sem corpo informado** (pedido
+  da revisão: enviar, como o `call` antigo): não feito. Contradiz o texto
+  de SPEC-002-32 ("Operação cujo corpo só aceita formato diferente de JSON
+  [...] recusa o envio [...] sem enviar nada"). Aguarda decisão do dono;
+  hoje toda operação com corpo só não JSON recusa.
 - **SPEC-002-39 e 40, e as asserções de nome de 07, 08, 11, 12, 42 a 44 na
   spec real:** teste `TestComandosGeradosNoMealie` escrito, só compilado
   e vetado localmente; depende do job `e2e` do CI. A medição na
@@ -353,6 +363,8 @@ Não exercitado ou não feito:
   entrada simulados; o teste manual (`n` e `s`) não foi feito.
 - Mensagens de validação: os testes conferem campo, parâmetro e regra, não
   a frase inteira, que vem da `kin-openapi`.
+- O aviso de pattern sai uma vez por processo e por pattern: a
+  `kin-openapi` guarda o pattern compilado num cache global.
 - Operações HEAD, OPTIONS e TRACE (fora da tabela de verbos) usam o método
   como verbo; não existem no Mealie.
 

@@ -307,6 +307,7 @@ components:
         scale: {type: number, exclusiveMinimum: 0}
         status: {type: string, enum: [draft, published]}
         server: {type: string, description: igual a uma flag fixa}
+        public: {type: boolean}
         settings:
           type: object
           properties:

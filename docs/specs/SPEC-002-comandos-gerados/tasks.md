@@ -117,7 +117,8 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 - [x] **T08** — `internal/catalog/aliases.go`: leitura do formato de linha
   do plano (`<apelido> = <operationId | METHOD /path>`, `#` e vazias
   ignoradas, corte no primeiro ` = `), alvo por `spec.Find`, recusas com
-  `Problem{Line, Text, Reason}` (formato, alvo inexistente, apelido
+  `Problem{Line, Text, Reason}` (formato, incluindo palavra que não começa
+  por letra ou dígito, alvo inexistente, apelido
   repetido, operação com segundo apelido, forma MCP igual a nome gerado
   de outra operação ou a outro apelido aceito). Apelido aceito
   substitui o nome gerado em `Find`; o desempate roda só sobre os gerados.
@@ -237,7 +238,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   outros métodos nunca perguntam. · _(SPEC-002-26, SPEC-002-27,
   SPEC-002-31, SPEC-002-33, SPEC-002-34, SPEC-002-35, SPEC-002-36,
   SPEC-002-37, SPEC-002-48)_
-- [!] **T16** — `show` com nome registrado mostra `Comando: gh openapi
+- [x] **T16** — `show` com nome registrado mostra `Comando: gh openapi
   <api> <nome>` (e "apelido de <gerado>"); `api show` mostra a linha
   `Apelidos:` e os problemas; `api refresh` e `api add --force` avisam
   entradas recusadas depois de gravar; `api remove` diz se apagou o
@@ -246,13 +247,9 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   `refresh` com operação sumida mantém o arquivo e avisa a linha; `add
   --force` idem; `remove` apaga e um novo `add` do mesmo nome não tem
   apelidos. · _(SPEC-002-04, SPEC-002-17, SPEC-002-20, SPEC-002-21)_
-  **Bloqueada só na parte do `show`** (2026-12-05, `implementador`): a
-  linha `Comando:` só quando o argumento é nome registrado quebra
-  SPEC-001-13 ("`show` por nome com o mesmo resultado de passar a spec
-  registrada", teste `TestUsoPeloNome`), que SPEC-002-38 manda manter.
-  Desbloqueia: decisão do dono entre aceitar a diferença em SPEC-001-13
-  ou tirar SPEC-002-04. `api show`, `refresh`, `add --force` e `remove`
-  estão feitos e testados (`TestApiApelidos`).
+  Desbloqueada pelo dono (opção A, 2026-12-05): SPEC-001-13 passa a
+  aceitar a linha `Comando:` como única diferença entre nome e caminho;
+  `TestUsoPeloNome` ajustado nesse ponto; `TestGeradoShow`.
 - [~] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
   `gh openapi <api> <recurso...> <verbo>`, ajuda por nível, apelidos
   (arquivo, formato, substitui o nome), flags geradas e `-p`/`-f` para os

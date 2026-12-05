@@ -271,6 +271,7 @@ receitas nova = createRecipe
 sem igual
 Receitas x = getRecipe
 receitas_y = getRecipe
+-x y = getRecipe
 r = naoExiste
 receitas listar = getAbout
 outro = GET /api/recipes
@@ -284,12 +285,13 @@ x = GET  /api/units
 		4:  "formato inválido",
 		5:  `palavra "Receitas"`,
 		6:  `palavra "receitas_y"`,
-		7:  "não encontrada",
-		8:  "apelido repetido",
-		9:  "já tem o apelido",
-		10: `igual ao nome gerado "foods list"`,
-		11: "na forma MCP",
-		13: "não encontrada",
+		7:  `palavra "-x"`,
+		8:  "não encontrada",
+		9:  "apelido repetido",
+		10: "já tem o apelido",
+		11: `igual ao nome gerado "foods list"`,
+		12: "na forma MCP",
+		14: "não encontrada",
 	}
 	if len(probs) != len(want) {
 		t.Errorf("%d problemas, esperava %d: %v", len(probs), len(want), probs)

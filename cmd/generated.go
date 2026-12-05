@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
@@ -99,9 +101,9 @@ func groupHelp(out io.Writer, api string, c *catalog.Catalog, prefix []string, p
 	for _, ch := range c.Children(prefix) {
 		switch {
 		case ch.Command != nil && ch.Group:
-			fmt.Fprintf(w, "  %s\t%s %s\t%s (também grupo de comandos)\n", ch.Word, ch.Command.Op.Method, ch.Command.Op.Path, ch.Command.Op.Op.Summary)
+			fmt.Fprintf(w, "  %s\t%s %s\t%s (também grupo de comandos)\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
 		case ch.Command != nil:
-			fmt.Fprintf(w, "  %s\t%s %s\t%s\n", ch.Word, ch.Command.Op.Method, ch.Command.Op.Path, ch.Command.Op.Op.Summary)
+			fmt.Fprintf(w, "  %s\t%s %s\t%s\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
 		default:
 			fmt.Fprintf(w, "  %s\t(grupo)\t\n", ch.Word)
 		}
@@ -283,7 +285,8 @@ func fieldValue(s *openapi3.SchemaRef, v string) (json.RawMessage, error) {
 	case t["string"]:
 		return json.Marshal(v)
 	}
-	if t["integer"] {
+	// json.Valid recusa "+5" e "007", que ParseInt aceitaria.
+	if t["integer"] && json.Valid([]byte(v)) {
 		if _, err := strconv.ParseInt(v, 10, 64); err == nil {
 			return json.RawMessage(v), nil
 		}
@@ -343,14 +346,14 @@ func describe(typ string, required bool, desc string, enum []any) string {
 	if required {
 		parts = append(parts, "obrigatório")
 	}
-	s := strings.Join(parts, ", ")
+	s := line(strings.Join(parts, ", "))
 	if desc != "" {
-		s += ". " + strings.ReplaceAll(strings.TrimSpace(desc), "\n", " ")
+		s += ". " + line(strings.TrimSpace(desc))
 	}
 	if len(enum) > 0 {
 		vals := make([]string, len(enum))
 		for i, v := range enum {
-			vals[i] = fmt.Sprint(v)
+			vals[i] = line(fmt.Sprint(v))
 		}
 		s += " (valores: " + strings.Join(vals, ", ") + ")"
 	}
@@ -367,13 +370,15 @@ const fixedFlagsHelp = `Flags fixas:
       --yes                envia DELETE sem perguntar
   -h, --help               esta ajuda
 
+Flag booleana: --x envia true; --x=false envia false.
+
 Os valores são validados contra a spec antes do envio; não há como pular.
 `
 
 func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
-	fmt.Fprintf(out, "%s [flags]\n\n%s %s\n", prog(api, e.Words), e.Op.Method, e.Op.Path)
+	fmt.Fprintf(out, "%s [flags]\n\n%s %s\n", prog(api, e.Words), e.Op.Method, line(e.Op.Path))
 	if s := e.Op.Op.Summary; s != "" {
-		fmt.Fprintln(out, s)
+		fmt.Fprintln(out, line(s))
 	}
 	if e.Alias {
 		fmt.Fprintf(out, "Apelido (de %s); o nome gerado %q não vale.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
@@ -384,32 +389,32 @@ func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry
 		for _, p := range e.Params {
 			d := describe(spec.TypeName(p.Schema), p.Required, p.Description, p.Enum)
 			if p.Flag != "" {
-				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", p.Flag, p.In, p.Name, d)
+				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
 			} else {
-				fmt.Fprintf(w, "  -p %s=VALOR\t%s %s: %s; sem flag: %s\n", p.Name, p.In, p.Name, d, p.NoFlag)
+				fmt.Fprintf(w, "  -p %s=VALOR\t%s %s: %s; sem flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
 		}
 	}
 	switch e.Body.Kind {
 	case catalog.BodyUnsupported:
-		fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", strings.Join(e.Body.MediaTypes, ", "))
+		fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 	case catalog.BodyJSON:
 		req := ""
 		if e.Body.Required {
 			req = ", obrigatório"
 		}
-		fmt.Fprintf(w, "\nCorpo (%s%s):\n", e.Body.MediaType, req)
+		fmt.Fprintf(w, "\nCorpo (%s%s):\n", line(e.Body.MediaType), req)
 		if len(e.Fields) == 0 {
 			fmt.Fprintf(w, "  %s: use --input (ou -f quando for objeto)\n", spec.TypeName(e.Body.Schema))
 		}
 		for _, f := range e.Fields {
 			if f.Flag != "" {
-				fmt.Fprintf(w, "  --%s\tcampo %s: %s\n", f.Flag, f.Name, describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
+				fmt.Fprintf(w, "  --%s\tcampo %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
 			}
 		}
 		for _, f := range e.Fields {
 			if f.Flag == "" {
-				fmt.Fprintf(w, "  -f %s=VALOR\tcampo %s: %s; sem flag: %s\n", f.Name, f.Name, describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), f.NoFlag)
+				fmt.Fprintf(w, "  -f %s=VALOR\tcampo %s: %s; sem flag: %s\n", line(f.Name), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
 			}
 		}
 	}
@@ -424,5 +429,47 @@ func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry
 	writeProblems(out, api, problems)
 	if len(problems) > 0 {
 		fmt.Fprintln(out)
+	}
+}
+
+// line tira de um texto vindo da spec os caracteres de controle (inclusive
+// quebras de linha e ESC), para ele não mexer no terminal nem no layout.
+func line(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// text é line para texto de várias linhas: mantém só as quebras de linha.
+func text(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// flagForm mostra a flag booleana com a forma que desliga (--x=false).
+func flagForm(flag string, s *openapi3.SchemaRef) string {
+	if typeSet(s)["boolean"] {
+		return flag + "[=false]"
+	}
+	return flag
+}
+
+// stderr recebe os avisos da validação; trocável em teste.
+var stderr io.Writer = os.Stderr
+
+func init() {
+	seen := map[string]bool{}
+	invoke.Warn = func(msg string) {
+		if !seen[msg] {
+			seen[msg] = true
+			fmt.Fprintln(stderr, "aviso: "+msg)
+		}
 	}
 }

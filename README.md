@@ -59,14 +59,18 @@ ou lista, corpos que não são objeto, e parâmetros ou campos com o nome de uma
 flag fixa (ou o campo com o nome de um parâmetro, como `slug` em
 `recipes update`) vão por `-p nome=valor`, `-f chave=valor` ou `--input`; a
 ajuda do comando diz qual. As flags fixas são as de `call` (`-p`, `-f`,
-`--input`, `-H`, `--server`, `--dry-run`) mais `--yes` e `--help`. Operações
+`--input`, `-H`, `--server`, `--dry-run`) mais `--yes` e `--help`. Flag
+booleana: `--x` envia `true` e `--x=false` envia `false`. `show` de uma API
+registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Operações
 com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
 comando e ajuda, mas recusam o envio.
 
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o
-que falhou. Não há como pular a validação. DELETE, no comando gerado e em
+que falhou. Não há como pular a validação. Campo `readOnly` não é exigido
+na requisição, e um `pattern` que o regexp do Go não aceita (ex.: lookahead)
+fica sem conferência, com aviso no stderr. DELETE, no comando gerado e em
 `call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
 obrigatório sem terminal.
 

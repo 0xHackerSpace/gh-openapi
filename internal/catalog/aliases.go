@@ -20,7 +20,8 @@ func (p Problem) String() string {
 	return fmt.Sprintf("linha %d: %q: %s", p.Line, p.Text, p.Reason)
 }
 
-var wordRe = regexp.MustCompile(`^[a-z0-9-]+$`)
+// wordRe: começa por letra ou dígito, para a palavra não virar flag.
+var wordRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 // applyAliases lê o arquivo de apelidos: uma entrada por linha,
 // "<apelido> = <operationId | METHOD /path>"; vazias e começadas por "#"
@@ -53,7 +54,7 @@ func (c *Catalog) applyAliases(doc *openapi3.T, data []byte) []Problem {
 			continue
 		}
 		if w := firstBad(words); w != "" {
-			bad("palavra %q inválida: use só letras minúsculas, dígitos e hífen", w)
+			bad("palavra %q inválida: use letras minúsculas, dígitos e hífen, começando por letra ou dígito", w)
 			continue
 		}
 		o, err := spec.Find(doc, target)

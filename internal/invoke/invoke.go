@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/IanOliv/gh-openapi/internal/spec"
@@ -104,6 +105,11 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		switch where {
 		case "path":
 			v := vs[len(vs)-1]
+			// url.PathEscape não escapa "." e ".."; viram outro caminho.
+			if v == "." || v == ".." {
+				return nil, nil, &ValidationError{Problems: []Problem{{In: "path", Name: name,
+					Reason: fmt.Sprintf("%q não é aceito em parâmetro de caminho", v)}}}
+			}
 			path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
 			pathParams[name] = v
 		case "query":
@@ -111,7 +117,11 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				query.Add(name, v)
 			}
 		case "header":
-			extra.Set(name, vs[len(vs)-1])
+			if strings.Contains(spec.TypeName(p.Value.Schema), "array") {
+				extra.Set(name, strings.Join(vs, ",")) // style simple
+			} else {
+				extra.Set(name, vs[len(vs)-1])
+			}
 		}
 	}
 	for k := range in.Params {
@@ -166,13 +176,56 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 			MultiError:          true,
 			SkipSettingDefaults: true,
 			AuthenticationFunc:  openapi3filter.NoopAuthenticationFunc,
+			RegexCompiler:       lenientRegex, // corpo
+			// parâmetros: o filtro só repassa estas opções
+			SchemaValidationOptions: []openapi3.SchemaValidationOption{openapi3.SetSchemaRegexCompiler(lenientRegex)},
 		},
 	}
 	err := openapi3filter.ValidateRequest(context.Background(), input)
 	if err == nil {
 		return nil
 	}
-	return &ValidationError{Problems: problems(err)}
+	var keep []Problem
+	for _, p := range problems(err) {
+		if !readOnlyMissing(op, p) {
+			keep = append(keep, p)
+		}
+	}
+	if len(keep) == 0 {
+		return nil
+	}
+	return &ValidationError{Problems: keep}
+}
+
+// readOnlyMissing diz se o problema é um campo readOnly obrigatório ausente
+// no corpo. Na requisição ele não é exigido: o validador 3.0 já o ignora; o
+// 2020-12 (3.1) não, e este filtro iguala os dois.
+func readOnlyMissing(op spec.Operation, p Problem) bool {
+	if p.In != "body" || p.Name == "" || !strings.Contains(p.Reason, "missing propert") {
+		return false
+	}
+	rb := op.Op.RequestBody
+	if rb == nil || rb.Value == nil {
+		return false
+	}
+	mt, _ := spec.JSONMediaType(rb.Value.Content)
+	if mt == "" {
+		return false
+	}
+	s := rb.Value.Content[mt].Schema
+	for _, seg := range strings.Split(p.Name, "/") {
+		if s == nil || s.Value == nil {
+			return false
+		}
+		if prop, ok := s.Value.Properties[seg]; ok {
+			s = prop
+		} else if _, err := strconv.Atoi(seg); err == nil && s.Value.Items != nil {
+			s = s.Value.Items
+		} else {
+			return false
+		}
+	}
+	return s != nil && s.Value != nil && s.Value.ReadOnly
 }
 
 // problems achata os erros da biblioteca em (in, nome, regra).
@@ -242,33 +295,42 @@ func schemaProblems(err error) []Problem {
 			return schemaProblems(inner)
 		}
 		name := strings.Join(se.JSONPointer(), "/")
-		reason := se.Reason
 		if name == "" {
-			name = fieldFrom(reason)
+			return fromText(se.Reason)
 		}
-		return []Problem{{Name: name, Reason: clean(reason)}}
+		return []Problem{{Name: name, Reason: clean(se.Reason)}}
 	}
-	msg := err.Error()
-	return []Problem{{Name: fieldFrom(msg), Reason: clean(msg)}}
+	return fromText(err.Error())
+}
+
+// fromText tira o campo do texto do validador 2020-12: "at '/x'", e cada
+// propriedade de "missing properties 'a', 'b'" vira um problema.
+func fromText(msg string) []Problem {
+	reason := clean(msg)
+	parent := ""
+	if m := atRe.FindStringSubmatch(msg); m != nil {
+		parent = m[1]
+	}
+	if m := missingRe.FindStringSubmatch(msg); m != nil {
+		var out []Problem
+		for _, q := range quotedRe.FindAllStringSubmatch(m[0], -1) {
+			name := q[1]
+			if parent != "" {
+				name = parent + "/" + name
+			}
+			out = append(out, Problem{Name: name, Reason: "missing property '" + q[1] + "'"})
+		}
+		return out
+	}
+	return []Problem{{Name: parent, Reason: reason}}
 }
 
 var (
 	atRe      = regexp.MustCompile(`at '/([^']*)'`)
-	missingRe = regexp.MustCompile(`missing propert(?:y|ies) '([^']*)'`)
+	missingRe = regexp.MustCompile(`missing propert(?:y|ies) ('[^']*'(?:, '[^']*')*)`)
+	quotedRe  = regexp.MustCompile(`'([^']*)'`)
 	prefixRe  = regexp.MustCompile(`^(?:[Ee]rror at "[^"]*":\s*)?(?:at '[^']*':\s*)?`)
 )
-
-// fieldFrom acha o campo no texto do validador 2020-12 ("at '/x'" ou
-// "missing property 'x'").
-func fieldFrom(msg string) string {
-	if m := atRe.FindStringSubmatch(msg); m != nil && m[1] != "" {
-		return m[1]
-	}
-	if m := missingRe.FindStringSubmatch(msg); m != nil {
-		return m[1]
-	}
-	return ""
-}
 
 var schemaURLRe = regexp.MustCompile(`jsonschema validation failed with '[^']*'\s*-?\s*`)
 
@@ -307,4 +369,29 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 		return "", 0, nil, err
 	}
 	return r.Status, r.StatusCode, data, nil
+}
+
+// Warn recebe os avisos da validação (ex.: pattern não conferido). Nil em
+// produção do pacote: quem chama decide onde mostrar.
+var Warn func(msg string)
+
+var uEscapeRe = regexp.MustCompile(`\\u([0-9A-Fa-f]{4})`)
+
+type matchAll struct{}
+
+func (matchAll) MatchString(string) bool { return true }
+
+// lenientRegex compila o pattern com o regexp do Go (RE2). Um pattern que o
+// RE2 não aceita (ex.: lookahead) não pode recusar valor: fica sem
+// conferência e gera aviso; o resto da validação continua.
+func lenientRegex(expr string) (openapi3.RegexMatcher, error) {
+	// \uXXXX vira \x{XXXX}, como a kin-openapi faz com o compilador padrão.
+	re, err := regexp.Compile(uEscapeRe.ReplaceAllString(expr, `\x{$1}`))
+	if err != nil {
+		if Warn != nil {
+			Warn(fmt.Sprintf("pattern %q não foi conferido: o regexp do Go não o aceita (%v)", expr, err))
+		}
+		return matchAll{}, nil
+	}
+	return re, nil
 }

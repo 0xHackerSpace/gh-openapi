@@ -85,7 +85,8 @@ receitas nova = create_one_api_recipes_post
 
 - Linhas vazias e começadas por `#` são ignoradas. A linha é cortada no
   primeiro ` = `; o apelido são palavras separadas por espaço, cada uma
-  `^[a-z0-9-]+$`; o alvo é resolvido por `spec.Find`.
+  `^[a-z0-9][a-z0-9-]*$` (começa por letra ou dígito: uma palavra que
+  começa por `-` seria lida como flag); o alvo é resolvido por `spec.Find`.
 - Formato próprio em vez de JSON ou YAML: com `encoding/json` uma chave
   repetida passa calada (o último vence), o que quebra SPEC-002-19; YAML
   exigiria dependência direta nova. Linha também dá onde apontar o erro.
@@ -305,7 +306,7 @@ de `tasks.md` que escreve o teste. Os 49 critérios estão aqui (01 a 49).
 | SPEC-002-41 | Palavras iniciais sem `-` + `Find` | Unit (T13): `gh openapi <api> recipes list --dry-run` imprime o `GET` de `/recipes`. e2e (T19): `mealie recipes list --dry-run` começa com `GET $MEALIE_URL/api/recipes` |
 | SPEC-002-07 | `names.go`: palavras literais + verbo da tabela (com a linha de D1) | Unit (T05): tabela operação → nome sobre `nomes.yaml`, uma linha por linha da tabela de verbos. e2e (T19): os nomes citados na spec |
 | SPEC-002-08 | `bulk-*` só com o mesmo método no item correspondente | Unit (T05): PUT, PATCH e DELETE de coleção com e sem o item. e2e (T19): exatamente os 5 do Mealie são `bulk-*` |
-| SPEC-002-09 | `norm` nos nomes; regex `^[a-z0-9-]+$` no apelido | Unit (T05): todo nome do catálogo casa a regex por palavra; `validate.txt` → `validate-txt`. Unit (T08): apelido com maiúscula, `_` ou acento recusado |
+| SPEC-002-09 | `norm` nos nomes; regex `^[a-z0-9][a-z0-9-]*$` no apelido | Unit (T05): todo nome do catálogo casa a regex por palavra; `validate.txt` → `validate-txt`. Unit (T08): apelido com maiúscula, `_`, acento ou começando por `-` recusado |
 | SPEC-002-10 | Tudo ordenado antes de decidir; nada depende da ordem do mapa | Unit (T06): `nomes.yaml` com caminhos e métodos reordenados (YAML reescrito em outra ordem) dá o mesmo mapa `METHOD /path` → nome; 20 construções seguidas iguais |
 | SPEC-002-11 | Chave de colisão na forma MCP (`ToolName`) | Unit (T06): caso `a-b c` × `a b-c` sai distinto; em todo catálogo de teste `ToolName` é único. Unit (T08): apelido igual na forma MCP recusado. e2e (T19): 288 `ToolName` únicos |
 | SPEC-002-42 | Prefixo literal comum removido enquanto toda operação mantém uma palavra | Unit (T05): spec com prefixo removível, e spec em que remover deixaria operação sem palavra (prefixo fica). e2e (T19): nenhum nome começa por `api` |

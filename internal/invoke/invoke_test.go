@@ -252,3 +252,116 @@ func TestSend(t *testing.T) {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func loadDoc(t *testing.T, body string) *openapi3.T {
+	t.Helper()
+	doc, err := openapi3.NewLoader().LoadFromData([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// Pattern que o RE2 não compila não recusa valor; avisa e o resto valida.
+// A kin-openapi guarda o pattern compilado num cache global: cada versão
+// usa um pattern próprio para o aviso aparecer.
+func TestPatternForaDoRE2(t *testing.T) {
+	var avisos []string
+	Warn = func(m string) { avisos = append(avisos, m) }
+	t.Cleanup(func() { Warn = nil })
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /x:
+    post:
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 3, pattern: '^(?!abc`+v+`).*$'}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                n: {type: string, pattern: '^(?=a`+v+`)', maxLength: 2}
+      responses: {'200': {description: ok}}
+`)
+		o := spec.Operations(doc)[0]
+		avisos = nil
+		if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abc"}}, Body: []byte(`{"n":"zz"}`)}); err != nil {
+			t.Errorf("%s: pattern fora do RE2 recusou: %v", v, err)
+		}
+		if len(avisos) == 0 || !strings.Contains(strings.Join(avisos, "\n"), "não foi conferido") {
+			t.Errorf("%s: sem aviso: %v", v, avisos)
+		}
+		_, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abcd"}}, Body: []byte(`{"n":"zzz"}`)})
+		problema(t, err, "query", "q", "")
+		problema(t, err, "body", "n", "")
+	}
+}
+
+// readOnly obrigatório e omitido não bloqueia, em 3.0 e em 3.1.
+func TestReadOnlyObrigatorio(t *testing.T) {
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		typ := "{type: string, readOnly: true}"
+		if v == "3.1.0" {
+			typ = "{type: [string, 'null'], readOnly: true}"
+		}
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /x:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name]
+              properties:
+                id: `+typ+`
+                name: {type: string}
+      responses: {'200': {description: ok}}
+`)
+		o := spec.Operations(doc)[0]
+		if _, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{"name":"a"}`)}); err != nil {
+			t.Errorf("%s: readOnly ausente recusado: %v", v, err)
+		}
+		_, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{}`)})
+		problema(t, err, "body", "name", "missing")
+	}
+}
+
+func TestHeaderArrayEPontos(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /x/{id}:
+    parameters:
+      - {name: q, in: query, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      parameters:
+        - {name: h, in: header, schema: {type: array, items: {type: string}}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	o := spec.Operations(doc)[0]
+	if len(o.Params) != 3 {
+		t.Errorf("parâmetro repetido entre path item e operação: %d", len(o.Params))
+	}
+	req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"h": {"a", "b"}, "id": {"abc"}, "q": {"1"}}})
+	if err != nil || req.Header.Get("h") != "a,b" || req.URL.RawQuery != "q=1" {
+		t.Fatalf("header array: %v %v", req, err)
+	}
+	for _, v := range []string{".", ".."} {
+		req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"id": {v}}})
+		if req != nil {
+			t.Errorf("%q aceito", v)
+		}
+		problema(t, err, "path", "id", "não é aceito")
+	}
+	if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"id": {".a"}}}); err != nil {
+		t.Errorf(".a recusado: %v", err)
+	}
+}
