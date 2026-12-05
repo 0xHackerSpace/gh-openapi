@@ -13,3 +13,17 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      mealie:
+        image: ghcr.io/mealie-recipes/mealie:v3.32.0
+        ports:
+          - 9000:9000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: ./scripts/mealie-ci.sh
+      - run: make e2e

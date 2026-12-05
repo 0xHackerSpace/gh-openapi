@@ -1,0 +1,26 @@
+# Especificações
+
+Uma pasta por fatia ou capacidade: `SPEC-NNN-<slug>/`, com `spec.md` (O QUÊ),
+`plan.md` (COMO) e `tasks.md` (ORDEM). Modelos em [`templates/`](./templates/).
+
+## Etapas e portões
+
+| Etapa | Agente | Portão |
+|---|---|---|
+| Especificar | `produto` | Todas as seções; critérios numerados e verificáveis |
+| Esclarecer | `produto` | Nenhum `[PRECISA ESCLARECER]`; **Ian aprova** e o `status` vira `aprovada` |
+| Planejar | `arquiteto`, `planejador` | Todo critério na tabela de cobertura; **Ian aprova** |
+| Tarefas | `planejador` | Todo critério referenciado por uma tarefa |
+| Implementar | `implementador` | Notas de estado dizem o que foi e o que não foi exercitado |
+
+Especificação diz o QUÊ, nunca o COMO. Dúvida que muda o resultado vira
+`[PRECISA ESCLARECER]`. Mudança de comportamento altera a spec existente.
+Números não são reutilizados.
+
+`status`: `rascunho`, `aprovada`, `implementada`, `parcial`, `substituida`.
+`verificacao`: `automatizada`, `manual`, `ausente`.
+
+## Índice
+
+| ID | Título | Status | Verificação |
+|---|---|---|---|
