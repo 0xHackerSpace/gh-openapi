@@ -1,0 +1,72 @@
+package invoke
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/cli/go-gh/v2/pkg/api"
+	"github.com/cli/go-gh/v2/pkg/auth"
+	"github.com/cli/go-gh/v2/pkg/config"
+)
+
+// Transport fica nil em produção (o go-gh resolve http_unix_socket);
+// os testes o trocam para aceitar o certificado do servidor de teste.
+var Transport http.RoundTripper
+
+// githubHosts são os únicos hosts do GitHub público que recebem o token de
+// github.com; qualquer outro *.github.com fica sem ele.
+var githubHosts = []string{"github.com", "api.github.com", "uploads.github.com", "codeload.github.com"}
+
+// client devolve o cliente do go-gh com o token do gh só quando a URL é
+// https e o host é um de githubHosts (token de github.com) ou, exatamente, um
+// host que o gh conhece (configurado ou GH_HOST), sem normalizar subdomínio.
+// Para qualquer outro host não consulta o gh: com GH_ENTERPRISE_TOKEN o go-gh
+// devolveria esse token para qualquer host.
+func client(u *url.URL) (*http.Client, error) {
+	plain := &http.Client{Transport: Transport}
+	h := strings.ToLower(u.Hostname())
+	key, hosts := h, []string{h}
+	if slices.Contains(githubHosts, h) {
+		key, hosts = "github.com", githubHosts
+	} else if auth.NormalizeHostname(h) != h || !slices.ContainsFunc(auth.KnownHosts(), func(k string) bool {
+		return strings.EqualFold(k, h)
+	}) {
+		return plain, nil
+	}
+	if u.Scheme != "https" {
+		return plain, nil
+	}
+	token, _ := auth.TokenForHost(key)
+	if token == "" {
+		return plain, nil
+	}
+	return api.NewHTTPClient(api.ClientOptions{
+		Host: key, AuthToken: token, Transport: Transport,
+		CheckRedirect: semTokenFora(key, hosts),
+	})
+}
+
+// semTokenFora recusa o redirect que levaria o token para fora de hosts ou
+// para http. O headerRoundTripper do go-gh recoloca o token a cada salto em
+// todo host igual a key, subdomínio dele ou o api_host configurado.
+func semTokenFora(key string, hosts []string) func(*http.Request, []*http.Request) error {
+	apiHost := ""
+	if cfg, _ := config.Read(nil); cfg != nil {
+		apiHost, _ = cfg.Get([]string{"hosts", key, "api_host"})
+	}
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("parou após 10 redirects")
+		}
+		h := strings.ToLower(req.URL.Hostname())
+		recebe := h == key || strings.HasSuffix(h, "."+key) || strings.EqualFold(h, apiHost)
+		if recebe && (req.URL.Scheme != "https" || !slices.Contains(hosts, h)) {
+			return fmt.Errorf("redirect para %s não seguido: levaria o token do gh", req.URL.Redacted())
+		}
+		return nil
+	}
+}

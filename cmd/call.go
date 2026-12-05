@@ -1,22 +1,22 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
-	"slices"
+	"sort"
 	"strings"
 
+	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
-	"github.com/cli/go-gh/v2/pkg/api"
-	"github.com/cli/go-gh/v2/pkg/auth"
-	"github.com/cli/go-gh/v2/pkg/config"
+	"github.com/cli/go-gh/v2/pkg/term"
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/spf13/pflag"
 )
 
@@ -28,6 +28,7 @@ func call(args []string, out io.Writer) error {
 	headers := fs.StringArrayP("header", "H", nil, "header K:V")
 	server := fs.String("server", "", "sobrescreve o servidor da spec")
 	dry := fs.Bool("dry-run", false, "mostra a requisição sem enviar")
+	yes := fs.Bool("yes", false, "envia DELETE sem perguntar")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -47,95 +48,90 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// --server vale só nesta chamada; depois a base do registro; depois a spec.
-	base := *server
-	if base == "" {
-		base = regBase
+	base, err := invoke.Base(doc, regBase, *server)
+	if err != nil {
+		return err
 	}
-	if base == "" && len(doc.Servers) > 0 {
-		base = doc.Servers[0].URL
+	extra, err := parseHeaders(*headers)
+	if err != nil {
+		return err
 	}
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		return fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
-	}
-
-	path := op.Path
-	query := url.Values{}
-	extra := http.Header{}
-	used := map[string]bool{}
-	for _, p := range op.Params {
-		name, in := p.Value.Name, p.Value.In
-		v, ok := values[name]
-		if !ok {
-			if p.Value.Required {
-				return fmt.Errorf("parâmetro obrigatório %q (%s) ausente: use -p %s=valor", name, in, name)
-			}
-			continue
-		}
-		used[name] = true
-		switch in {
-		case "path":
-			path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
-		case "query":
-			query.Add(name, v)
-		case "header":
-			extra.Set(name, v)
-		}
-	}
-	for k := range values {
-		if !used[k] {
-			return fmt.Errorf("parâmetro %q não existe nesta operação (veja 'gh openapi show')", k)
-		}
-	}
-	for _, h := range *headers {
-		k, v, ok := strings.Cut(h, ":")
-		if !ok {
-			return fmt.Errorf("header inválido %q, use K:V", h)
-		}
-		extra.Set(strings.TrimSpace(k), strings.TrimSpace(v))
-	}
-
 	body, err := buildBody(*fields, *input)
 	if err != nil {
 		return err
 	}
-
-	full := strings.TrimRight(base, "/") + path
-	if len(query) > 0 {
-		full += "?" + query.Encode()
+	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra}
+	for k, v := range values {
+		in.Params[k] = []string{v}
 	}
-	req, err := http.NewRequest(op.Method, full, bytes.NewReader(body))
+
+	return execute(out, doc, op, base, in, *dry, *yes, callLabel)
+}
+
+// callLabel nomeia no erro de validação o que a pessoa usou em call.
+func callLabel(p invoke.Problem) string {
+	switch {
+	case p.In != "body":
+		return "-p " + p.Name
+	case p.Name == "":
+		return "corpo"
+	default:
+		return fmt.Sprintf("campo %s (-f %s=...)", p.Name, p.Name)
+	}
+}
+
+// execute é o envio comum a call e aos comandos gerados: valida (também em
+// --dry-run), mostra ou pergunta antes do DELETE, envia e imprime a
+// resposta. label dá o nome que a pessoa usou para cada problema.
+func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in invoke.Input, dry, yes bool, label func(invoke.Problem) string) error {
+	req, body, err := invoke.Prepare(doc, op, base, in)
+	var ve *invoke.ValidationError
+	if errors.As(err, &ve) {
+		var b strings.Builder
+		b.WriteString("valores inválidos para a spec; nada foi enviado:")
+		for _, p := range ve.Problems {
+			name := label(p)
+			if p.In == "header" && in.Header.Get(p.Name) != "" {
+				name = "-H " + p.Name // o valor validado é o do -H, que vence
+			}
+			fmt.Fprintf(&b, "\n  - %s: %s", line(name), line(p.Reason))
+		}
+		return errors.New(b.String())
+	}
+	var ue *invoke.UnsupportedBodyError
+	if errors.As(err, &ue) {
+		return errors.New(line(err.Error()))
+	}
 	if err != nil {
 		return err
 	}
-	if len(body) > 0 {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for k, vs := range extra {
-		req.Header[k] = vs
-	}
-
-	if *dry {
+	if dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
-		for k, vs := range req.Header {
-			fmt.Fprintf(out, "%s: %s\n", k, strings.Join(vs, ", "))
+		keys := make([]string, 0, len(req.Header))
+		for k := range req.Header {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Fprintf(out, "%s: %s\n", line(k), line(strings.Join(req.Header[k], ", ")))
 		}
 		if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}
 		return nil
 	}
+	if req.Method == http.MethodDelete && !yes {
+		target := "DELETE " + req.URL.Redacted()
+		ok, err := confirm(out, "Enviar "+target+"?")
+		if err != nil {
+			return fmt.Errorf("%s não foi enviado: confirme com --yes (sem terminal para perguntar)", target)
+		}
+		if !ok {
+			return fmt.Errorf("%s cancelado; nada foi enviado", target)
+		}
+	}
 
-	client, err := ghClient(req.URL)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
+	status, code, data, err := invoke.Send(req, body)
 	if err != nil {
 		return err
 	}
@@ -144,68 +140,30 @@ func call(args []string, out io.Writer) error {
 		data = pretty.Bytes()
 	}
 	fmt.Fprintln(out, strings.TrimRight(string(data), "\n"))
-	if resp.StatusCode >= 400 {
-		return fmt.Errorf("HTTP %s", resp.Status)
+	if code >= 400 {
+		return fmt.Errorf("HTTP %s", status)
 	}
 	return nil
 }
 
-// testTransport fica nil em produção (o go-gh resolve http_unix_socket);
-// os testes o trocam para aceitar o certificado do servidor de teste.
-var testTransport http.RoundTripper
+// isTerminal e stdin são trocáveis em teste, como invoke.Transport.
+var (
+	isTerminal           = func() bool { return term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stdout) }
+	stdin      io.Reader = os.Stdin
+)
 
-// githubHosts são os únicos hosts do GitHub público que recebem o token de
-// github.com; qualquer outro *.github.com fica sem ele.
-var githubHosts = []string{"github.com", "api.github.com", "uploads.github.com", "codeload.github.com"}
+var errNoTerminal = errors.New("sem terminal")
 
-// ghClient devolve o cliente do go-gh com o token do gh só quando a URL é
-// https e o host é um de githubHosts (token de github.com) ou, exatamente, um
-// host que o gh conhece (configurado ou GH_HOST), sem normalizar subdomínio.
-// Para qualquer outro host não consulta o gh: com GH_ENTERPRISE_TOKEN o go-gh
-// devolveria esse token para qualquer host.
-func ghClient(u *url.URL) (*http.Client, error) {
-	plain := &http.Client{Transport: testTransport}
-	h := strings.ToLower(u.Hostname())
-	key, hosts := h, []string{h}
-	if slices.Contains(githubHosts, h) {
-		key, hosts = "github.com", githubHosts
-	} else if auth.NormalizeHostname(h) != h || !slices.ContainsFunc(auth.KnownHosts(), func(k string) bool {
-		return strings.EqualFold(k, h)
-	}) {
-		return plain, nil
+// confirm pergunta msg com [s/N] e diz se a resposta foi sim. Sem terminal
+// interativo não pergunta e devolve errNoTerminal.
+func confirm(out io.Writer, msg string) (bool, error) {
+	if !isTerminal() {
+		return false, errNoTerminal
 	}
-	if u.Scheme != "https" {
-		return plain, nil
-	}
-	token, _ := auth.TokenForHost(key)
-	if token == "" {
-		return plain, nil
-	}
-	return api.NewHTTPClient(api.ClientOptions{
-		Host: key, AuthToken: token, Transport: testTransport,
-		CheckRedirect: semTokenFora(key, hosts),
-	})
-}
-
-// semTokenFora recusa o redirect que levaria o token para fora de hosts ou
-// para http. O headerRoundTripper do go-gh recoloca o token a cada salto em
-// todo host igual a key, subdomínio dele ou o api_host configurado.
-func semTokenFora(key string, hosts []string) func(*http.Request, []*http.Request) error {
-	apiHost := ""
-	if cfg, _ := config.Read(nil); cfg != nil {
-		apiHost, _ = cfg.Get([]string{"hosts", key, "api_host"})
-	}
-	return func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 {
-			return errors.New("parou após 10 redirects")
-		}
-		h := strings.ToLower(req.URL.Hostname())
-		recebe := h == key || strings.HasSuffix(h, "."+key) || strings.EqualFold(h, apiHost)
-		if recebe && (req.URL.Scheme != "https" || !slices.Contains(hosts, h)) {
-			return fmt.Errorf("redirect para %s não seguido: levaria o token do gh", req.URL.Redacted())
-		}
-		return nil
-	}
+	fmt.Fprintf(out, "%s [s/N] ", msg)
+	line, _ := bufio.NewReader(stdin).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "s" || a == "sim", nil
 }
 
 func parsePairs(items []string, sep string) (map[string]string, error) {

@@ -1,18 +1,14 @@
 package cmd
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
-	"os"
-	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/IanOliv/gh-openapi/internal/registry"
-	"github.com/cli/go-gh/v2/pkg/term"
 	"github.com/spf13/pflag"
 )
 
@@ -74,7 +70,7 @@ func apiAdd(args []string, out io.Writer) error {
 	fmt.Fprintf(out, "API `%s` registrada.\n\n", e.Name)
 	printEntry(out, e)
 	printWarnings(out, warnings, total)
-	return nil
+	return warnAliases(out, e.Name)
 }
 
 func apiList(args []string, out io.Writer) error {
@@ -92,7 +88,7 @@ func apiList(args []string, out io.Writer) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "NOME\tTÍTULO\tORIGEM\tENDEREÇO BASE")
 	for _, e := range entries {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Name, e.Title, e.Source, e.Base)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Name, line(e.Title), line(e.Source), line(e.Base))
 	}
 	return w.Flush()
 }
@@ -106,17 +102,24 @@ func apiShow(args []string, out io.Writer) error {
 		return err
 	}
 	printEntry(out, e)
-	return nil
+	return printAliases(out, e.Name)
 }
 
 func apiRemove(args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("uso: gh openapi api remove <nome>")
 	}
+	aliases, err := registry.Aliases(args[0])
+	if err != nil {
+		return err
+	}
 	if err := registry.Remove(args[0]); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "API `%s` removida.\n", args[0])
+	if aliases != nil {
+		fmt.Fprintf(out, "Arquivo de apelidos %s apagado.\n", registry.AliasFile(args[0]))
+	}
 	return nil
 }
 
@@ -150,19 +153,18 @@ func apiRefresh(args []string, out io.Writer) error {
 			fmt.Fprintf(w, "%s:\t%s -> %s\n", label, a, b)
 		}
 	}
-	diff("Endereço base", old.Base, e.Base)
+	diff("Endereço base", line(old.Base), line(e.Base))
 	diff("Operações", fmt.Sprint(old.Operations), fmt.Sprint(e.Operations))
-	diff("Versão da API", old.APIVersion, e.APIVersion)
+	diff("Versão da API", line(old.APIVersion), line(e.APIVersion))
 	w.Flush()
 
 	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost && !*yes {
 		msg := fmt.Sprintf("o host do endereço base muda de %s para %s", oldHost, newHost)
-		if !term.IsTerminal(os.Stdin) || !term.IsTerminal(os.Stdout) {
+		ok, err := confirm(out, "\nAtenção: "+msg+". Gravar?")
+		if err != nil {
 			return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
 		}
-		fmt.Fprintf(out, "\nAtenção: %s. Gravar? [s/N] ", msg)
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(line)); a != "s" && a != "sim" {
+		if !ok {
 			return errors.New("atualização cancelada; nada foi gravado")
 		}
 	}
@@ -171,7 +173,7 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "\nAPI `%s` atualizada.\n", e.Name)
 	printWarnings(out, warnings, total)
-	return nil
+	return warnAliases(out, e.Name)
 }
 
 func host(base string) string {
@@ -185,12 +187,12 @@ func host(base string) string {
 func printEntry(out io.Writer, e *registry.Entry) {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintf(w, "Nome:\t%s\n", e.Name)
-	fmt.Fprintf(w, "Origem:\t%s\n", e.Source)
-	fmt.Fprintf(w, "OpenAPI:\t%s\n", e.OpenAPI)
-	fmt.Fprintf(w, "Título:\t%s\n", e.Title)
-	fmt.Fprintf(w, "Versão da API:\t%s\n", e.APIVersion)
+	fmt.Fprintf(w, "Origem:\t%s\n", line(e.Source))
+	fmt.Fprintf(w, "OpenAPI:\t%s\n", line(e.OpenAPI))
+	fmt.Fprintf(w, "Título:\t%s\n", line(e.Title))
+	fmt.Fprintf(w, "Versão da API:\t%s\n", line(e.APIVersion))
 	fmt.Fprintf(w, "Operações:\t%d\n", e.Operations)
-	fmt.Fprintf(w, "Endereço base:\t%s (%s)\n", e.Base, e.BaseFrom)
+	fmt.Fprintf(w, "Endereço base:\t%s (%s)\n", line(e.Base), e.BaseFrom)
 	fmt.Fprintf(w, "Atualizado em:\t%s\n", e.UpdatedAt.Local().Format(time.DateTime))
 	w.Flush()
 	if registry.Insecure(e.Source) {
@@ -204,6 +206,50 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 	}
 	fmt.Fprintf(out, "\nAvisos de validação (%d de %d; a spec foi registrada mesmo assim):\n", len(warnings), total)
 	for _, w := range warnings {
-		fmt.Fprintf(out, "  - %s\n", w)
+		fmt.Fprintf(out, "  - %s\n", line(w))
 	}
+}
+
+// printAliases diz se há arquivo de apelidos, onde fica, quantos valem e
+// quais entradas foram recusadas (SPEC-002-20).
+func printAliases(out io.Writer, name string) error {
+	file := registry.AliasFile(name)
+	if data, err := registry.Aliases(name); err != nil || data == nil {
+		fmt.Fprintf(out, "Apelidos:       nenhum (crie %s)\n", file)
+		return err
+	}
+	_, _, c, problems, err := apiCatalog(name)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, e := range c.Entries {
+		if e.Alias {
+			n++
+		}
+	}
+	fmt.Fprintf(out, "Apelidos:       %s (%d válidos)\n", file, n)
+	writeProblems(out, name, problems)
+	if len(problems) > 0 {
+		fmt.Fprintln(out)
+	}
+	return nil
+}
+
+// warnAliases avisa, depois de gravar o registro, as entradas de apelido
+// que a spec nova recusa (SPEC-002-21). O arquivo não é alterado.
+func warnAliases(out io.Writer, name string) error {
+	if data, err := registry.Aliases(name); err != nil || data == nil {
+		return err
+	}
+	_, _, _, problems, err := apiCatalog(name)
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		fmt.Fprint(out, "\nAviso:")
+		writeProblems(out, name, problems)
+		fmt.Fprintln(out)
+	}
+	return nil
 }

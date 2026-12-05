@@ -35,6 +35,63 @@ gh openapi api list | api show mealie | api remove mealie
 gh openapi api refresh mealie        # relê a origem; mudança de host pede confirmação (--yes)
 ```
 
+**Comandos gerados:** cada operação de uma API registrada vira um comando,
+montado em tempo de execução a partir da spec gravada (nenhum código é
+gerado). O nome são as palavras do caminho, sem o prefixo comum a todos (no
+Mealie, `/api`), mais um verbo: `list`, `get`, `create`, `update`, `patch`,
+`delete`, e `bulk-<verbo>` para PUT, PATCH e DELETE na coleção quando o item
+tem o mesmo método. Colisões recebem `-by-<parâmetro>` e, se preciso, um
+sufixo numérico.
+
+```bash
+gh openapi mealie --help                         # recursos
+gh openapi mealie recipes --help                 # comandos do recurso
+gh openapi mealie recipes list --per-page 10     # GET /api/recipes?perPage=10
+gh openapi mealie recipes create --name Bolo -H "Authorization: Bearer $T"
+gh openapi mealie recipes patch --slug bolo --description "de cenoura"
+gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
+```
+
+Cada parâmetro de path, query e header vira uma flag em minúsculas com hífen
+(`perPage` vira `--per-page`), e cada campo escalar de primeiro nível do
+corpo JSON também (inclusive `string|null`; `null` vira nulo). Campos objeto
+ou lista, corpos que não são objeto, e parâmetros ou campos com o nome de uma
+flag fixa (ou o campo com o nome de um parâmetro, como `slug` em
+`recipes update`) vão por `-p nome=valor`, `-f chave=valor` ou `--input`; a
+ajuda do comando diz qual. As flags fixas são as de `call` (`-p`, `-f`,
+`--input`, `-H`, `--server`, `--dry-run`) mais `--yes` e `--help`. Flag
+booleana: `--x` envia `true` e `--x=false` envia `false`. `show` de uma API
+registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Operações
+com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
+comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
+opcional vão sem corpo quando nenhum é informado.
+
+Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
+são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
+demais restrições); se algo não confere, nada é enviado e a mensagem diz o
+que falhou. Não há como pular a validação: um header da spec enviado por
+`-H` também é validado. Campo `readOnly` não é exigido
+na requisição, e um `pattern` que o regexp do Go não aceita (ex.: lookahead)
+fica sem conferência, com aviso no stderr. DELETE, no comando gerado e em
+`call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
+obrigatório sem terminal.
+
+**Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
+dá outro nome a uma operação, e esse nome **substitui** o gerado:
+
+```
+# <apelido> = <operationId | METHOD /path>
+receitas listar = GET /api/recipes
+receitas nova = create_one_api_recipes_post
+```
+
+Palavras só com letras minúsculas, dígitos e hífen. Entrada com formato
+inválido, alvo inexistente, apelido repetido, segunda entrada para a mesma
+operação ou nome igual ao gerado de outra operação é recusada com o número
+da linha (`api show`, a ajuda e os erros a listam) e a operação fica com o
+nome gerado. `api refresh` e `api add --force` mantêm o arquivo e avisam as
+entradas que deixaram de valer; `api remove` apaga o arquivo.
+
 O endereço base é o `--server` informado; senão o primeiro `servers`
 absoluto da spec; senão o derivado da URL de origem. Um nome registrado vence
 um arquivo de mesmo nome (`./nome` usa o arquivo). Referências `$ref`
@@ -71,10 +128,15 @@ gh openapi help
 Estrutura:
 
 - `main.go` — ponto de entrada, só repassa os argumentos
-- `cmd/` — comandos `list`, `show`, `call` e `api` (testáveis sem subir o processo)
+- `cmd/` — comandos `list`, `show`, `call`, `api` e os gerados por API
+  registrada (testáveis sem subir o processo)
 - `internal/spec/` — carga da spec (política de `$ref`, versão, instantâneo,
   avisos de validação) e busca de operações
-- `internal/registry/` — APIs registradas por nome
+- `internal/registry/` — APIs registradas por nome e arquivo de apelidos
+- `internal/catalog/` — nome de cada operação (verbos, desempate, apelidos,
+  forma MCP) e as entradas dela (parâmetros, campos do corpo)
+- `internal/invoke/` — monta, valida contra o schema e envia a requisição,
+  com a regra de token do `gh`
 - `testdata/` — specs de exemplo usadas nos testes
 - `e2e/` e `scripts/mealie-ci.sh` — testes contra um Mealie descartável (`make e2e`)
 - `docs/specs/` — especificações; regras de trabalho em `CLAUDE.md`

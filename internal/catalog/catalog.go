@@ -1,0 +1,277 @@
+// Package catalog dá a cada operação de uma spec o nome do comando (e da
+// tool MCP da fatia 4) e as entradas dela: parâmetros, campos do corpo e o
+// formato do corpo. Não fala com rede nem com terminal.
+package catalog
+
+import (
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// Formatos de corpo.
+const (
+	BodyNone        = "none"
+	BodyJSON        = "json"
+	BodyUnsupported = "unsupported"
+)
+
+// fixedFlags são as flags fixas dos comandos gerados; nenhum parâmetro ou
+// campo fica com o nome delas.
+var fixedFlags = map[string]bool{
+	"header": true, "input": true, "field": true, "param": true,
+	"server": true, "dry-run": true, "yes": true, "help": true,
+}
+
+// Param é um parâmetro de path, query ou header.
+type Param struct {
+	Name        string // nome original
+	In          string
+	Required    bool
+	Description string
+	Schema      *openapi3.SchemaRef
+	Enum        []any
+	Flag        string // nome da flag; vazio: só por -p nome=valor
+	NoFlag      string // motivo de não ter flag
+}
+
+// Field é um campo de primeiro nível de corpo JSON objeto.
+type Field struct {
+	Name        string
+	Required    bool
+	Description string
+	Schema      *openapi3.SchemaRef
+	Enum        []any
+	Flag        string // vazio: só por -f ou --input
+	NoFlag      string // motivo de não ter flag
+}
+
+// Body descreve o corpo da operação.
+type Body struct {
+	Kind       string // BodyNone, BodyJSON ou BodyUnsupported
+	MediaType  string // o JSON escolhido
+	MediaTypes []string
+	Required   bool
+	Schema     *openapi3.SchemaRef
+}
+
+// Entry é uma operação com o nome final.
+type Entry struct {
+	Op        spec.Operation
+	Words     []string // nome final (o apelido, quando há)
+	Generated []string // nome gerado
+	Alias     bool
+	Params    []Param
+	Fields    []Field
+	Body      Body
+}
+
+// Name é o nome em palavras separadas por espaço.
+func (e *Entry) Name() string { return strings.Join(e.Words, " ") }
+
+// Catalog são as entradas de uma spec, em ordem de caminho e método.
+type Catalog struct {
+	Entries []*Entry
+}
+
+// Build monta o catálogo da spec. aliases é o conteúdo do arquivo de
+// apelidos, ou nil. Entradas de apelido recusadas voltam em problems e não
+// valem.
+func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
+	ops := spec.Operations(doc)
+	names := generatedNames(ops)
+	c := &Catalog{}
+	for i, o := range ops {
+		e := &Entry{Op: o, Words: names[i], Generated: names[i]}
+		e.Params = params(o)
+		e.Body = body(o.Op)
+		e.Fields = fields(e.Body, e.Params)
+		c.Entries = append(c.Entries, e)
+	}
+	return c, c.applyAliases(doc, aliases)
+}
+
+func hasPrefix(words, prefix []string) bool {
+	if len(prefix) > len(words) {
+		return false
+	}
+	for i, w := range prefix {
+		if words[i] != w {
+			return false
+		}
+	}
+	return true
+}
+
+// Find acha o comando de nome mais longo que é prefixo de words e devolve a
+// sobra; nil quando nenhum é.
+func (c *Catalog) Find(words []string) (*Entry, []string) {
+	var best *Entry
+	for _, e := range c.Entries {
+		if hasPrefix(words, e.Words) && (best == nil || len(e.Words) > len(best.Words)) {
+			best = e
+		}
+	}
+	if best == nil {
+		return nil, words
+	}
+	return best, words[len(best.Words):]
+}
+
+// Child é uma próxima palavra depois de um prefixo.
+type Child struct {
+	Word    string
+	Command *Entry // o comando que a palavra fecha, se fecha
+	Group   bool   // há comandos mais longos por ela
+}
+
+// Children lista as palavras que seguem prefix, em ordem alfabética.
+func (c *Catalog) Children(prefix []string) []Child {
+	by := map[string]*Child{}
+	for _, e := range c.Entries {
+		if len(e.Words) <= len(prefix) || !hasPrefix(e.Words, prefix) {
+			continue
+		}
+		w := e.Words[len(prefix)]
+		ch := by[w]
+		if ch == nil {
+			ch = &Child{Word: w}
+			by[w] = ch
+		}
+		if len(e.Words) == len(prefix)+1 {
+			ch.Command = e
+		} else {
+			ch.Group = true
+		}
+	}
+	out := make([]Child, 0, len(by))
+	for _, ch := range by {
+		out = append(out, *ch)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Word < out[j].Word })
+	return out
+}
+
+func params(o spec.Operation) []Param {
+	var out []Param
+	count := map[string]int{}
+	for _, p := range o.Params {
+		if p.Value == nil || (p.Value.In != "path" && p.Value.In != "query" && p.Value.In != "header") {
+			continue
+		}
+		v := p.Value
+		out = append(out, Param{Name: v.Name, In: v.In, Required: v.Required, Description: v.Description,
+			Schema: v.Schema, Enum: spec.Enum(v.Schema), Flag: norm(v.Name)})
+		count[norm(v.Name)]++
+	}
+	for i := range out {
+		f := out[i].Flag
+		switch {
+		case f == "":
+			out[i].NoFlag = "nome sem letras nem dígitos"
+		case fixedFlags[f]:
+			out[i].Flag, out[i].NoFlag = "", "igual à flag fixa --"+f
+		case count[f] > 1:
+			out[i].Flag, out[i].NoFlag = "", "nome de flag igual ao de outro parâmetro"
+		}
+	}
+	return out
+}
+
+func body(op *openapi3.Operation) Body {
+	rb := op.RequestBody
+	if rb == nil || rb.Value == nil || len(rb.Value.Content) == 0 {
+		return Body{Kind: BodyNone}
+	}
+	mt, all := spec.JSONMediaType(rb.Value.Content)
+	if mt == "" {
+		return Body{Kind: BodyUnsupported, MediaTypes: all, Required: rb.Value.Required}
+	}
+	return Body{Kind: BodyJSON, MediaType: mt, MediaTypes: all, Required: rb.Value.Required,
+		Schema: rb.Value.Content[mt].Schema}
+}
+
+var scalarTypes = map[string]bool{"string": true, "number": true, "integer": true, "boolean": true, "null": true}
+
+// Scalar diz se o schema aceita só tipos escalares ou null: tipo direto, ou
+// anyOf/oneOf só de tipos, todos escalares (D2).
+func Scalar(s *openapi3.SchemaRef) bool {
+	if s == nil || s.Value == nil {
+		return false
+	}
+	v := s.Value
+	only := func(t *openapi3.Types) bool {
+		ts := t.Slice()
+		if len(ts) == 0 {
+			return false
+		}
+		for _, x := range ts {
+			if !scalarTypes[x] {
+				return false
+			}
+		}
+		return true
+	}
+	if len(v.AllOf) > 0 || v.Not != nil {
+		return false
+	}
+	if v.Type != nil && len(v.Type.Slice()) > 0 {
+		return only(v.Type) && len(v.AnyOf) == 0 && len(v.OneOf) == 0
+	}
+	subs := append(append(openapi3.SchemaRefs{}, v.AnyOf...), v.OneOf...)
+	if len(subs) == 0 {
+		return false
+	}
+	for _, sub := range subs {
+		if sub == nil || sub.Value == nil || len(sub.Value.AnyOf)+len(sub.Value.OneOf)+len(sub.Value.AllOf) > 0 || !only(sub.Value.Type) {
+			return false
+		}
+	}
+	return true
+}
+
+func fields(b Body, ps []Param) []Field {
+	if b.Kind != BodyJSON || b.Schema == nil || b.Schema.Value == nil || len(b.Schema.Value.Properties) == 0 {
+		return nil
+	}
+	s := b.Schema.Value
+	paramFlag := map[string]string{}
+	for _, p := range ps {
+		paramFlag[norm(p.Name)] = p.Name
+	}
+	var names []string
+	count := map[string]int{}
+	for n := range s.Properties {
+		names = append(names, n)
+		count[norm(n)]++
+	}
+	sort.Strings(names)
+	var out []Field
+	for _, n := range names {
+		ref := s.Properties[n]
+		f := Field{Name: n, Schema: ref, Enum: spec.Enum(ref), Required: slices.Contains(s.Required, n)}
+		if ref.Value != nil {
+			f.Description = ref.Value.Description
+		}
+		flag := norm(n)
+		switch {
+		case !Scalar(ref):
+			f.NoFlag = "objeto, lista ou composição"
+		case flag == "":
+			f.NoFlag = "nome sem letras nem dígitos"
+		case paramFlag[flag] != "":
+			f.NoFlag = "mesmo nome do parâmetro " + paramFlag[flag]
+		case fixedFlags[flag]:
+			f.NoFlag = "igual à flag fixa --" + flag
+		case count[flag] > 1:
+			f.NoFlag = "nome de flag igual ao de outro campo"
+		default:
+			f.Flag = flag
+		}
+		out = append(out, f)
+	}
+	return out
+}

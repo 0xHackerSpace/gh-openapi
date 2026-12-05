@@ -25,7 +25,7 @@ type Operation struct {
 	Method string
 	Path   string
 	Op     *openapi3.Operation
-	Params openapi3.Parameters // parâmetros do path item + da operação
+	Params openapi3.Parameters // parâmetros do path item (sem os que a operação redefine) + da operação
 }
 
 // Load lê a spec de um arquivo local ou de uma URL http(s), com a política
@@ -234,6 +234,54 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 	return strings.Join(names, "|")
 }
 
+// Enum devolve os valores permitidos do schema: o enum direto (já com $ref
+// resolvido) ou, sem ele, os de anyOf/oneOf juntados; nil sem enum.
+func Enum(s *openapi3.SchemaRef) []any {
+	return enum(s, map[*openapi3.Schema]bool{})
+}
+
+// enum guarda os schemas já visitados, como typeName.
+func enum(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) []any {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return nil
+	}
+	seen[s.Value] = true
+	if len(s.Value.Enum) > 0 {
+		return s.Value.Enum
+	}
+	var vals []any
+	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
+		vals = append(vals, enum(sub, seen)...)
+	}
+	return vals
+}
+
+// JSONMediaType escolhe o media type JSON de um conteúdo: application/json
+// (com ou sem parâmetros, como charset), senão o primeiro (em ordem
+// alfabética) terminado em +json. Devolve também
+// todos os media types, ordenados; mt fica vazio quando nenhum é JSON.
+func JSONMediaType(content openapi3.Content) (mt string, all []string) {
+	for t := range content {
+		all = append(all, t)
+	}
+	sort.Strings(all)
+	base := func(t string) string {
+		b, _, _ := strings.Cut(t, ";")
+		return strings.ToLower(strings.TrimSpace(b))
+	}
+	for _, t := range all {
+		if base(t) == "application/json" {
+			return t, all
+		}
+	}
+	for _, t := range all {
+		if strings.HasSuffix(base(t), "+json") {
+			return t, all
+		}
+	}
+	return "", all
+}
+
 // maxWarnings é quantos avisos de validação Warnings devolve.
 const maxWarnings = 5
 
@@ -275,7 +323,13 @@ func Operations(doc *openapi3.T) []Operation {
 			if id == "" {
 				id = method + " " + path
 			}
-			params := append(openapi3.Parameters{}, item.Parameters...)
+			// O da operação substitui o do path item de mesmo nome e in.
+			var params openapi3.Parameters
+			for _, p := range item.Parameters {
+				if p.Value == nil || op.Parameters.GetByInAndName(p.Value.In, p.Value.Name) == nil {
+					params = append(params, p)
+				}
+			}
 			params = append(params, op.Parameters...)
 			ops = append(ops, Operation{ID: id, Method: method, Path: path, Op: op, Params: params})
 		}
