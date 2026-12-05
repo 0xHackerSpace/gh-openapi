@@ -191,7 +191,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   envia; `--dry-run` não pergunta; GET/POST/PUT/PATCH sem terminal
   enviam; `TestApiRefresh` inalterado. · _(SPEC-002-33, SPEC-002-34,
   SPEC-002-35, SPEC-002-36, SPEC-002-37, SPEC-002-38, SPEC-002-48)_
-- [ ] **T13** — Despacho e comandos gerados (`cmd/generated.go`): `Run`
+- [x] **T13** — Despacho e comandos gerados (`cmd/generated.go`): `Run`
   manda para `runAPI` quando `args[0]` é nome válido registrado; `runAPI`
   abre o instantâneo, `catalog.Build` com `registry.Aliases`, separa as
   palavras, `Find`; erro de 05 (nomeia a palavra, cita `gh openapi <api>
@@ -210,7 +210,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   tem `.json` (e o `.aliases` do teste). · _(SPEC-002-01, SPEC-002-02,
   SPEC-002-03, SPEC-002-05, SPEC-002-06, SPEC-002-15, SPEC-002-16,
   SPEC-002-17, SPEC-002-19, SPEC-002-32, SPEC-002-41)_
-- [ ] **T14** — Flags geradas: um `pflag.FlagSet` por comando com as
+- [x] **T14** — Flags geradas: um `pflag.FlagSet` por comando com as
   fixas, `--yes`, `-h/--help`, `-p` e uma flag de texto por entrada com
   nome de flag (`StringArray` para `array`; booleana com `NoOptDefVal`);
   flag desconhecida com dica de `--help`; mesmo parâmetro por flag e
@@ -226,7 +226,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   imprimir requisição; nenhuma flag de pular validação na ajuda. ·
   _(SPEC-002-22, SPEC-002-23, SPEC-002-24, SPEC-002-25, SPEC-002-28,
   SPEC-002-30, SPEC-002-46, SPEC-002-47, SPEC-002-49)_
-- [ ] **T15** — Comandos gerados enviam por `execute`. Verifica: `--dry-run`
+- [x] **T15** — Comandos gerados enviam por `execute`. Verifica: `--dry-run`
   do gerado == `call --dry-run` para GET com query, POST com corpo e
   DELETE, com os mesmos valores; resposta indentada e erro em HTTP 404;
   `--input` chega byte a byte no `httptest`; token: host desconhecido não
@@ -237,7 +237,7 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   outros métodos nunca perguntam. · _(SPEC-002-26, SPEC-002-27,
   SPEC-002-31, SPEC-002-33, SPEC-002-34, SPEC-002-35, SPEC-002-36,
   SPEC-002-37, SPEC-002-48)_
-- [ ] **T16** — `show` com nome registrado mostra `Comando: gh openapi
+- [!] **T16** — `show` com nome registrado mostra `Comando: gh openapi
   <api> <nome>` (e "apelido de <gerado>"); `api show` mostra a linha
   `Apelidos:` e os problemas; `api refresh` e `api add --force` avisam
   entradas recusadas depois de gravar; `api remove` diz se apagou o
@@ -246,6 +246,13 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
   `refresh` com operação sumida mantém o arquivo e avisa a linha; `add
   --force` idem; `remove` apaga e um novo `add` do mesmo nome não tem
   apelidos. · _(SPEC-002-04, SPEC-002-17, SPEC-002-20, SPEC-002-21)_
+  **Bloqueada só na parte do `show`** (2026-12-05, `implementador`): a
+  linha `Comando:` só quando o argumento é nome registrado quebra
+  SPEC-001-13 ("`show` por nome com o mesmo resultado de passar a spec
+  registrada", teste `TestUsoPeloNome`), que SPEC-002-38 manda manter.
+  Desbloqueia: decisão do dono entre aceitar a diferença em SPEC-001-13
+  ou tirar SPEC-002-04. `api show`, `refresh`, `add --force` e `remove`
+  estão feitos e testados (`TestApiApelidos`).
 - [ ] **T17** — Texto de uso em `cmd/cmd.go` e `README.md`: forma
   `gh openapi <api> <recurso...> <verbo>`, ajuda por nível, apelidos
   (arquivo, formato, substitui o nome), flags geradas e `-p`/`-f` para os

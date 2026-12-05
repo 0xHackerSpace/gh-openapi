@@ -70,7 +70,7 @@ func apiAdd(args []string, out io.Writer) error {
 	fmt.Fprintf(out, "API `%s` registrada.\n\n", e.Name)
 	printEntry(out, e)
 	printWarnings(out, warnings, total)
-	return nil
+	return warnAliases(out, e.Name)
 }
 
 func apiList(args []string, out io.Writer) error {
@@ -102,17 +102,24 @@ func apiShow(args []string, out io.Writer) error {
 		return err
 	}
 	printEntry(out, e)
-	return nil
+	return printAliases(out, e.Name)
 }
 
 func apiRemove(args []string, out io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("uso: gh openapi api remove <nome>")
 	}
+	aliases, err := registry.Aliases(args[0])
+	if err != nil {
+		return err
+	}
 	if err := registry.Remove(args[0]); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "API `%s` removida.\n", args[0])
+	if aliases != nil {
+		fmt.Fprintf(out, "Arquivo de apelidos %s apagado.\n", registry.AliasFile(args[0]))
+	}
 	return nil
 }
 
@@ -166,7 +173,7 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "\nAPI `%s` atualizada.\n", e.Name)
 	printWarnings(out, warnings, total)
-	return nil
+	return warnAliases(out, e.Name)
 }
 
 func host(base string) string {
@@ -201,4 +208,48 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 	for _, w := range warnings {
 		fmt.Fprintf(out, "  - %s\n", w)
 	}
+}
+
+// printAliases diz se há arquivo de apelidos, onde fica, quantos valem e
+// quais entradas foram recusadas (SPEC-002-20).
+func printAliases(out io.Writer, name string) error {
+	file := registry.AliasFile(name)
+	if data, err := registry.Aliases(name); err != nil || data == nil {
+		fmt.Fprintf(out, "Apelidos:       nenhum (crie %s)\n", file)
+		return err
+	}
+	_, _, c, problems, err := apiCatalog(name)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, e := range c.Entries {
+		if e.Alias {
+			n++
+		}
+	}
+	fmt.Fprintf(out, "Apelidos:       %s (%d válidos)\n", file, n)
+	writeProblems(out, name, problems)
+	if len(problems) > 0 {
+		fmt.Fprintln(out)
+	}
+	return nil
+}
+
+// warnAliases avisa, depois de gravar o registro, as entradas de apelido
+// que a spec nova recusa (SPEC-002-21). O arquivo não é alterado.
+func warnAliases(out io.Writer, name string) error {
+	if data, err := registry.Aliases(name); err != nil || data == nil {
+		return err
+	}
+	_, _, _, problems, err := apiCatalog(name)
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		fmt.Fprint(out, "\nAviso:")
+		writeProblems(out, name, problems)
+		fmt.Fprintln(out)
+	}
+	return nil
 }

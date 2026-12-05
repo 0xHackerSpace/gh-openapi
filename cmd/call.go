@@ -52,13 +52,9 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	extra := http.Header{}
-	for _, h := range *headers {
-		k, v, ok := strings.Cut(h, ":")
-		if !ok {
-			return fmt.Errorf("header inválido %q, use K:V", h)
-		}
-		extra.Set(strings.TrimSpace(k), strings.TrimSpace(v))
+	extra, err := parseHeaders(*headers)
+	if err != nil {
+		return err
 	}
 	body, err := buildBody(*fields, *input)
 	if err != nil {

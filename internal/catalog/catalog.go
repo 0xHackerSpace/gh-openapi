@@ -158,8 +158,14 @@ func (c *Catalog) Children(prefix []string) []Child {
 func params(o spec.Operation) []Param {
 	var out []Param
 	count := map[string]int{}
-	for _, p := range o.Params {
+	for i, p := range o.Params {
 		if p.Value == nil || (p.Value.In != "path" && p.Value.In != "query" && p.Value.In != "header") {
+			continue
+		}
+		// O parâmetro da operação substitui o do path item de mesmo nome e in.
+		if slices.ContainsFunc(o.Params[i+1:], func(q *openapi3.ParameterRef) bool {
+			return q.Value != nil && q.Value.Name == p.Value.Name && q.Value.In == p.Value.In
+		}) {
 			continue
 		}
 		v := p.Value

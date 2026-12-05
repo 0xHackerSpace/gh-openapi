@@ -3,8 +3,11 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
+
+	"github.com/IanOliv/gh-openapi/internal/registry"
 )
 
 const usageText = `gh openapi — consulta APIs descritas por uma especificação OpenAPI
@@ -67,6 +70,17 @@ func Run(args []string, out io.Writer) error {
 		_, err := fmt.Fprint(out, usageText)
 		return err
 	default:
+		// Uma API registrada vira grupo de comandos; caminho ou URL nunca é
+		// nome válido (SPEC-002-06).
+		if registry.ValidName(args[0]) == nil {
+			_, err := registry.Get(args[0])
+			if err == nil {
+				return runAPI(args[0], rest, out)
+			}
+			if !errors.Is(err, registry.ErrNotRegistered) {
+				return err
+			}
+		}
 		return fmt.Errorf("comando desconhecido %q (use 'gh openapi help')", args[0])
 	}
 }
