@@ -93,7 +93,8 @@ flag do comando, em minúsculas com hífen (`perPage` vira `--per-page`,
 `item_id` vira `--item-id`), com o nome original, o tipo, a
 obrigatoriedade, os valores permitidos (`enum`) e a descrição da spec na
 ajuda. Os campos escalares de primeiro nível do corpo JSON também viram
-flags; campos objeto, lista ou composição, e corpos que não são objeto, vêm
+flags (inclusive os que aceitam escalar ou `null`); campos objeto, lista ou
+outra composição, e corpos que não são objeto, vêm
 por `-f chave=valor` ou `--input`. Quando um parâmetro e um campo do corpo
 têm o mesmo nome, o parâmetro fica com a flag e o campo vai por `-f`. Os
 comandos gerados aceitam as mesmas flags fixas de `call` que valem para
@@ -230,8 +231,10 @@ mensagem que diz o formato não suportado, sem enviar nada.
   minúsculas com hífen (no Mealie, `perPage` é `--per-page` e `item_id` é
   `--item-id`).
 - **SPEC-002-47** — Os campos escalares de primeiro nível do corpo JSON são
-  flags do comando; campos objeto, lista ou composição, e corpos que não
-  são objeto, são informáveis por `-f` ou `--input`.
+  flags do comando; um campo que aceita um escalar ou `null` (ex.:
+  `string|null`) conta como escalar. Campos objeto, lista ou outra
+  composição, e corpos que não são objeto, são informáveis por `-f` ou
+  `--input`.
 
 ### Validação antes do envio
 
@@ -311,7 +314,8 @@ mensagem que diz o formato não suportado, sem enviar nada.
 Nenhuma. As nove dúvidas do rascunho foram decididas em 2026-12-05: o Ian
 aprovou as recomendações sem mudanças, ciente de que a confirmação do
 DELETE e a validação mudam o `call` atual (SPEC-002-41 a 49 e os ajustes em
-11, 17, 25, 33 a 35, 37 e 38).
+11, 17, 25, 33 a 35, 37 e 38). Depois, no plano, o Ian decidiu que campo
+`string|null` conta como escalar e vira flag (SPEC-002-47).
 
 ## Notas de estado
 
