@@ -339,3 +339,42 @@ func TestVersaoPatchNaoListado(t *testing.T) {
 		t.Error("3.10.0 aceita")
 	}
 }
+
+func TestEnum(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromData([]byte(`openapi: 3.1.0
+info: {title: x, version: "1"}
+paths: {}
+components:
+  schemas:
+    Dir: {type: string, enum: [asc, desc]}
+    Direto: {type: string, enum: [a, b]}
+    PorRef: {$ref: '#/components/schemas/Dir'}
+    AnyOf:
+      anyOf:
+        - {$ref: '#/components/schemas/Dir'}
+        - {type: "null"}
+    OneOf:
+      oneOf:
+        - {type: integer, enum: [1, 2]}
+        - {type: "null"}
+    Sem: {type: string}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"Direto": "[a b]", "PorRef": "[asc desc]", "AnyOf": "[asc desc]", "OneOf": "[1 2]", "Sem": "[]",
+	} {
+		if got := fmt.Sprint(Enum(doc.Components.Schemas[name])); got != want {
+			t.Errorf("%s: %s, esperava %s", name, got, want)
+		}
+	}
+	if Enum(doc.Components.Schemas["Sem"]) != nil || Enum(nil) != nil {
+		t.Error("sem enum deveria dar nil")
+	}
+	s := &openapi3.Schema{}
+	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Enum: []any{"x"}}}}
+	if got := fmt.Sprint(Enum(&openapi3.SchemaRef{Value: s})); got != "[x]" {
+		t.Errorf("ciclo: %s", got)
+	}
+}

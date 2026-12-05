@@ -53,12 +53,12 @@ de o resto entrar. Revisão do PR: `revisor`, `verificador`,
 
 ### Núcleo: spec e registro
 
-- [ ] **T02** — `spec.Enum(*openapi3.SchemaRef) []any` ao lado de
+- [x] **T02** — `spec.Enum(*openapi3.SchemaRef) []any` ao lado de
   `TypeName`: `enum` direto, de `$ref` resolvido e de dentro de
   `anyOf`/`oneOf` (recursivo, com o mesmo controle de ciclo de
   `typeName`). Verifica: teste de tabela em `internal/spec/spec_test.go`
   com os três casos e schema sem `enum` (nil). · _(SPEC-002-03)_
-- [ ] **T03** — Em `internal/registry`: `AliasFile(name)`
+- [x] **T03** — Em `internal/registry`: `AliasFile(name)`
   (`<Dir()>/<nome>.aliases`), `Aliases(name) ([]byte, error)` (nil sem
   erro quando não existe) e `Remove` apagando também o `.aliases` se
   existir. `List` segue só com `*.json`. Verifica: testes em

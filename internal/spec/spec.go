@@ -234,6 +234,28 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 	return strings.Join(names, "|")
 }
 
+// Enum devolve os valores permitidos do schema: o enum direto (já com $ref
+// resolvido) ou, sem ele, os de anyOf/oneOf juntados; nil sem enum.
+func Enum(s *openapi3.SchemaRef) []any {
+	return enum(s, map[*openapi3.Schema]bool{})
+}
+
+// enum guarda os schemas já visitados, como typeName.
+func enum(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) []any {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return nil
+	}
+	seen[s.Value] = true
+	if len(s.Value.Enum) > 0 {
+		return s.Value.Enum
+	}
+	var vals []any
+	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
+		vals = append(vals, enum(sub, seen)...)
+	}
+	return vals
+}
+
 // maxWarnings é quantos avisos de validação Warnings devolve.
 const maxWarnings = 5
 
