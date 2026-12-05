@@ -397,7 +397,11 @@ func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry
 	}
 	switch e.Body.Kind {
 	case catalog.BodyUnsupported:
-		fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+		if invoke.OptionalNonJSON(e.Op) {
+			fmt.Fprintf(w, "\nCorpo %s (opcional): formato não suportado; sem corpo informado a operação vai sem corpo, com corpo (-f, --input) é recusada.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+		} else {
+			fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+		}
 	case catalog.BodyJSON:
 		req := ""
 		if e.Body.Required {

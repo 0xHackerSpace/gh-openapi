@@ -79,6 +79,14 @@ func (e *UnsupportedBodyError) Error() string {
 	return fmt.Sprintf("o corpo desta operação é %s; só JSON é suportado: nada foi enviado", strings.Join(e.MediaTypes, ", "))
 }
 
+// OptionalNonJSON diz se a operação é GET ou DELETE com corpo não JSON
+// opcional: sem corpo informado ela vai sem corpo; com corpo, é recusada.
+func OptionalNonJSON(op spec.Operation) bool {
+	rb := op.Op.RequestBody
+	return rb != nil && rb.Value != nil && !rb.Value.Required &&
+		(op.Method == http.MethodGet || op.Method == http.MethodDelete)
+}
+
 // Prepare monta a requisição e a valida contra o schema, sem rede. Devolve a
 // requisição e os bytes originais do corpo, que são os enviados.
 func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.Request, []byte, error) {
@@ -88,9 +96,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		// Corpo só não JSON: recusado (SPEC-002-32), salvo GET e DELETE em
 		// que ele é opcional e nada foi informado; esses vão sem corpo.
 		if mt, all = spec.JSONMediaType(rb.Value.Content); mt == "" {
-			optional := !rb.Value.Required && len(in.Body) == 0 &&
-				(op.Method == http.MethodGet || op.Method == http.MethodDelete)
-			if !optional {
+			if len(in.Body) > 0 || !OptionalNonJSON(op) {
 				return nil, nil, &UnsupportedBodyError{MediaTypes: all}
 			}
 		}
@@ -155,7 +161,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		req.Header[k] = vs
 	}
 
-	if err := validate(doc, op, req, pathParams, in.Body); err != nil {
+	if err := validate(doc, op, req, pathParams, in.Body, used); err != nil {
 		return nil, nil, err
 	}
 	return req, in.Body, nil
@@ -163,7 +169,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 
 // validate confere a requisição contra o schema numa cópia dela: a
 // validação lê o corpo, e o envio usa os bytes originais.
-func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte) error {
+func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool) error {
 	clone := req.Clone(context.Background())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
 	if len(body) == 0 {
@@ -191,7 +197,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	}
 	var keep []Problem
 	for _, p := range problems(err) {
-		if !readOnlyMissing(op, p) {
+		if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
 			keep = append(keep, p)
 		}
 	}
@@ -199,6 +205,22 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		return nil
 	}
 	return &ValidationError{Problems: keep}
+}
+
+// optionalAbsent diz se o problema é de um parâmetro opcional que não foi
+// informado. Ele não vai na requisição, então não pode bloqueá-la; o filtro
+// ainda reclama de alguns (ex.: style deepObject em array, o expand do
+// Stripe). Obrigatório ausente e os informados seguem validados.
+func optionalAbsent(op spec.Operation, p Problem, informed map[string]bool) bool {
+	if p.In == "body" || p.In == "" || informed[p.Name] {
+		return false
+	}
+	for _, q := range op.Params {
+		if q.Value != nil && q.Value.In == p.In && q.Value.Name == p.Name {
+			return !q.Value.Required
+		}
+	}
+	return false
 }
 
 // readOnlyMissing diz se o problema é um campo readOnly obrigatório ausente

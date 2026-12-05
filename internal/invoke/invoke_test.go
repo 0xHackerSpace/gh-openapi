@@ -441,3 +441,23 @@ paths:
 		t.Errorf(".x recusado: %v", err)
 	}
 }
+
+// Parâmetro opcional não informado não bloqueia, mesmo com style que a
+// biblioteca não decodifica (deepObject em array, o expand do Stripe).
+func TestOpcionalNaoInformado(t *testing.T) {
+	const f = "../../testdata/deepobject.yaml"
+	req, _, err := prepare(t, f, "GetCustomers", Input{Params: map[string][]string{"limit": {"3"}}})
+	if err != nil || req.URL.String() != "http://x/base/v1/customers?limit=3" {
+		t.Fatalf("limit=3: %v %v", req, err)
+	}
+	_, _, err = prepare(t, f, "GetCustomers", Input{Params: map[string][]string{"limit": {"x"}}})
+	problema(t, err, "query", "limit", "invalid integer")
+	_, _, err = prepare(t, f, "GetCustomers", Input{Params: map[string][]string{"expand": {"a"}}})
+	problema(t, err, "query", "expand", "deepObject")
+	_, _, err = prepare(t, f, "GetCustomersCustomer", Input{})
+	problema(t, err, "path", "customer", "obrigatório")
+	var ve *ValidationError
+	if errors.As(err, &ve) && len(ve.Problems) != 1 {
+		t.Errorf("só o obrigatório deveria aparecer: %+v", ve.Problems)
+	}
+}

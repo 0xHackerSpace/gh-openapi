@@ -484,3 +484,46 @@ func TestSemControleEmErroEApi(t *testing.T) {
 		t.Errorf("erro de validação com ESC: %v", err)
 	}
 }
+
+// SPEC-002-22, retrabalho: opcional não informado não bloqueia (deepObject).
+func TestOpcionalNaoInformadoCLI(t *testing.T) {
+	isolate(t)
+	const f = "../testdata/deepobject.yaml"
+	want := "GET https://api.stripe.example/v1/customers?limit=3\n"
+	if out := mustRun(t, "call", f, "GET /v1/customers", "-p", "limit=3", "--dry-run"); out != want {
+		t.Errorf("call: %q", out)
+	}
+	cwd, _ := os.Getwd()
+	mustRun(t, "api", "add", "stripe", filepath.Join(cwd, f))
+	if out := mustRun(t, "stripe", "customers", "list", "--limit", "3", "--dry-run"); out != want {
+		t.Errorf("gerado: %q", out)
+	}
+	for _, args := range [][]string{
+		{"call", f, "GetCustomersCustomer", "--dry-run"},
+		{"stripe", "customers", "get", "--dry-run"},
+	} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "customer") {
+			t.Errorf("%v: obrigatório ausente aceito: %v", args, err)
+		}
+	}
+	if _, err := run(t, "stripe", "customers", "list", "--limit", "x", "--dry-run"); err == nil || !strings.Contains(err.Error(), "--limit") {
+		t.Errorf("informado inválido aceito: %v", err)
+	}
+	// Ajuda do corpo não JSON opcional (GET) não diz que recusa o envio.
+	out := mustRun(t, "stripe", "customers", "list", "--help")
+	contem(t, out, "sem corpo informado a operação vai sem corpo", "com corpo (-f, --input) é recusada")
+	if strings.Contains(out, "recusa o envio") {
+		t.Errorf("ajuda de GET opcional diz que recusa: %s", out)
+	}
+}
+
+func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
+	registra(t)
+	for _, args := range [][]string{{"nm", "recipes", "image", "create", "--help"}, {"nm", "auth", "token", "create", "--help"}} {
+		out := mustRun(t, args...)
+		contem(t, out, "o comando recusa o envio")
+		if strings.Contains(out, "vai sem corpo") {
+			t.Errorf("%v: %s", args, out)
+		}
+	}
+}
