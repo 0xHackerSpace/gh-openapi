@@ -56,7 +56,8 @@ nunca contém credencial.
 **Usar pelo nome.** Em `list`, `show` e `call`, onde hoje vai a spec,
 pode ir o nome registrado. O resultado é o mesmo que passar a spec
 registrada diretamente, com o endereço base do registro. Passar caminho
-ou URL continua funcionando como hoje.
+ou URL continua funcionando como hoje, com a mesma regra de `$ref` do
+registro (SPEC-001-24 e SPEC-001-29).
 
 **Gerir registros.** A pessoa lista as APIs registradas, vê os detalhes de
 uma, remove uma e atualiza uma a partir da origem. Na atualização, a
@@ -122,7 +123,10 @@ o `gh` conhece) não muda nesta fatia.
   uma operação mostra a URL formada pelo endereço base do registro mais o
   caminho da operação.
 - **SPEC-001-15** — Passar caminho de arquivo ou URL continua funcionando
-  em `list`, `show` e `call`, sem exigir registro.
+  em `list`, `show` e `call`, sem exigir registro. A regra de `$ref`
+  externo de SPEC-001-24 e SPEC-001-29 vale também nesse uso: uma spec com
+  `$ref` fora da origem permitida é recusada, com mensagem que aponta a
+  referência.
 - **SPEC-001-16** — Um nome não registrado, que também não é arquivo nem
   URL, gera erro que diz que a API não está registrada e como listar as
   registradas.
@@ -152,7 +156,8 @@ o `gh` conhece) não muda nesta fatia.
   silenciosa na spec remota.
 - **SPEC-001-24** — Uma spec remota com `$ref` para arquivo local
   (`file:` ou caminho do disco) ou para host diferente da origem é recusada
-  no registro, com mensagem que aponta a referência.
+  no registro e no uso direto por caminho ou URL (SPEC-001-15), com mensagem
+  que aponta a referência.
 - **SPEC-001-25** — Origem `http://` (sem TLS) é aceita, com aviso visível
   no registro e nos detalhes da API.
 - **SPEC-001-26** — Nenhuma saída de registro, listagem, detalhes ou erro

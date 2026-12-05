@@ -162,7 +162,7 @@ em `tasks.md`.
 | SPEC-001-12 | `Entry` sem campo de credencial; recusa de URL com `User` antes de qualquer leitura | Unit: `https://user:senha@host/x` recusada e o `httptest` não recebe requisição; com `GH_TOKEN` falso no ambiente, o JSON gravado não contém o token nem `Authorization`; o servidor `httptest` confere que a leitura da spec chega sem `Authorization` |
 | SPEC-001-13 | `registry.Resolve` em `list`, `show`, `call` | Unit: saída de `list` e `show` igual por nome e por caminho; `call --dry-run` igual por nome e por caminho com `--server` igual à base do registro. e2e: `list` igual por nome e por URL |
 | SPEC-001-14 | Base do registro em `call` | Unit: spec sem `servers` registrada por URL `httptest`; `call --dry-run` começa por `GET <origem>/<caminho>`. e2e: `call mealie get_app_info_api_app_about_get --dry-run` começa por `GET $MEALIE_URL/api/app/about` |
-| SPEC-001-15 | Ordem do `Resolve` | Unit: testes atuais com `../testdata/petstore.yaml` passam sem `GH_CONFIG_DIR` com registros; novo teste com URL `httptest` não registrada. Ver "Decisão pendente" sobre o que muda para specs com `$ref` externo |
+| SPEC-001-15 | Ordem do `Resolve` | Unit: testes atuais com `../testdata/petstore.yaml` passam sem `GH_CONFIG_DIR` com registros; novo teste com URL `httptest` não registrada. Com a opção A, spec direta com `$ref` fora da origem é recusada (T17) |
 | SPEC-001-16 | Erro do `Resolve` | Unit: `list naoexiste` dá erro que contém "não está registrada" e `gh openapi api list` |
 | SPEC-001-17 | Instantâneo aberto com refs externas proibidas | Unit: registra por `httptest`, fecha o servidor, e `list`/`show`/`call --dry-run` pelo nome funcionam. Idem com spec local: apagar o arquivo de origem (e o arquivo referenciado, ver 29) depois do registro |
 | SPEC-001-18 | `api list` | Unit: dois registros; cada linha tem nome, título, origem e base |
@@ -215,9 +215,11 @@ Apontadas pelo `planejador`; nenhuma muda a abordagem.
   isolamento (tarefa própria), senão um registro real do desenvolvedor
   pode mudar o resultado.
 
-### Decisão pendente: política de `$ref` nos usos diretos
+### Decisão (resolvida: opção A): política de `$ref` nos usos diretos
 
-Do Ian; o plano não decide. A recomendação do `arquiteto` é a opção A.
+Decidida pelo Ian em 2026-12-05: **opção A**, a recomendação do
+`arquiteto`. A regra vale em todo uso (registro e caminho ou URL direto);
+SPEC-001-15 e SPEC-001-24 foram ajustadas na spec.
 
 | | A — política em toda leitura (recomendada) | B — política só em `api add` e `api refresh` |
 |---|---|---|
@@ -228,8 +230,8 @@ Do Ian; o plano não decide. A recomendação do `arquiteto` é a opção A.
 | Tarefas | T05 aplica a política dentro de `Load`; T17 tem um teste de uso direto recusado | T05 cria só o caminho do registro; T17 tem um teste de uso direto que **continua** seguindo `$ref` externo |
 | Fatias 2 e 4 | Herdam a política sem mudança | Precisam escolher o modo de novo quando abrirem spec sem registro |
 
-Nenhuma outra tarefa muda. Até a decisão, T05 e T17 ficam marcadas como
-dependentes dela em `tasks.md`; o resto pode avançar.
+Nenhuma outra tarefa muda. T05 e T17 seguem a opção A e estão
+desbloqueadas em `tasks.md`.
 
 ## Conformidade com o briefing
 
@@ -287,8 +289,8 @@ dependentes dela em `tasks.md`; o resto pode avançar.
 - **Política de `$ref` também nos usos diretos.** O plano aplica a mesma
   leitura em `list/show/call <caminho|URL>`. Uma spec que hoje abre com
   `$ref` para outro host ou fora da pasta passaria a ser recusada.
-  Alternativa: política só em `api add/refresh`. **Decisão do Ian**; ver
-  "Decisão pendente" em Cobertura dos critérios.
+  Alternativa descartada: política só em `api add/refresh`. **Decidido
+  pelo Ian: opção A**; ver "Decisão" em Cobertura dos critérios.
 - **`call --dry-run` mostra `-H Authorization: ...`** como hoje. A spec
   limita SPEC-001-26 a registro, listagem, detalhes e erro; o plano não
   muda o dry-run.

@@ -59,7 +59,7 @@ principal antes de dividir.
   `cmd/show.go`. Verifica: teste de tabela de `TypeName`; `show` sobre
   `testdata/openapi31.yaml` mostra `string|null` nos dois parâmetros. ·
   _(SPEC-001-03)_
-- [!] **T05** — Leitor com política de origem: `ReadFromURIFunc` próprio
+- [ ] **T05** — Leitor com política de origem: `ReadFromURIFunc` próprio
   sobre `ReadFromURIs(ReadFromHTTP(cliente), ReadFromFile)`, sem
   `DefaultReadFromURI`; cliente HTTP com timeout de 30 s, sem header de
   autenticação, `CheckRedirect` só para a mesma origem. Remota: só mesma
@@ -69,11 +69,8 @@ principal antes de dividir.
   `file:///`, caminho absoluto, outro host (recusados, com a referência na
   mensagem e arquivo sentinela não lido), mesma origem e mesma pasta
   (aceitos), `../fora.yaml` (recusado); o servidor confere que nenhuma
-  requisição chega com `Authorization`. **Bloqueada pela decisão do Ian**
-  (plano, "Decisão pendente"): na opção A a política fica dentro de
-  `spec.Load`; na B, num caminho só do registro, e `Load` mantém a regra
-  atual. Os testes desta tarefa valem nos dois casos; o desenho pode ser
-  feito em paralelo. · _(SPEC-001-12, SPEC-001-24, SPEC-001-26,
+  requisição chega com `Authorization`. Decisão do Ian: opção A, a
+  política fica dentro de `spec.Load` (vale em todo uso). · _(SPEC-001-12, SPEC-001-24, SPEC-001-26,
   SPEC-001-29)_
 - [ ] **T06** — Instantâneo: a leitura devolve os bytes originais da raiz
   quando nenhuma referência externa foi lida, ou `InternalizeRefs` +
@@ -169,11 +166,9 @@ principal antes de dividir.
   com `--yes` grava (22, 23); saída sem o token falso (26); avisos de
   validação mostrados (32). · _(SPEC-001-21, SPEC-001-22, SPEC-001-23,
   SPEC-001-26, SPEC-001-32, SPEC-001-33)_
-- [!] **T17** — Teste de uso direto com `$ref` externo fora da origem
-  (`list <URL httptest>` cuja spec aponta para outro `httptest`).
-  **Bloqueada pela decisão do Ian**: na opção A espera recusa com a
-  mensagem de T05; na B espera o comportamento de hoje (a referência é
-  seguida). · _(SPEC-001-15, SPEC-001-24)_
+- [ ] **T17** — Teste de uso direto com `$ref` externo fora da origem
+  (`list <URL httptest>` cuja spec aponta para outro `httptest`). Decisão
+  do Ian: opção A, espera recusa com a mensagem de T05. · _(SPEC-001-15, SPEC-001-24)_
 
 ### Ponta a ponta e fechamento
 
