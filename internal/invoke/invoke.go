@@ -259,6 +259,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	req.Body, req.ContentLength = io.NopCloser(bytes.NewReader(data)), int64(len(data))
 	req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
 	st.upload, st.format, st.parts = true, ctype, parts
+	for _, p := range parts {
+		st.withFile = st.withFile || p.File
+	}
 	if up.multipart {
 		st.format = "multipart/form-data" // sem o separador
 	}
@@ -383,7 +386,7 @@ func readOnlyMissing(op spec.Operation, p Problem) bool {
 	if rb == nil || rb.Value == nil {
 		return false
 	}
-	mt, _ := spec.JSONMediaType(rb.Value.Content)
+	mt := spec.Format(rb.Value.Content).JSON
 	if mt == "" {
 		return false
 	}
@@ -641,7 +644,7 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 	parent := req.Context()
 	st := stateOf(req)
-	upload := st != nil && st.upload
+	upload := st != nil && st.withFile // multipart só com texto segue a regra comum
 	var ctx context.Context
 	var timer *uploadTimer
 	if upload {

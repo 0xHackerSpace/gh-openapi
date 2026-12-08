@@ -275,6 +275,13 @@ com `{}` vai sem corpo), `cmd/execute_test.go` (`TestCallValida`),
 `TestTools`), e a assinatura de `ServeMCP` em `cmd/mcp_test.go`,
 `e2e/mcp_test.go` e `e2e/paginacao_test.go`.
 
+Retrabalho 1 (`revisor`): regra de tempo e redirect só com arquivo;
+respostas com a regra de JSON de antes; recusa por falta de pasta antes de
+outra validação na tool; `--max-upload` sem arquivo igual no gerado e no
+`call`; `--upload-dir ""` recusado; `os.SameFile` nos ancestrais; corpo
+vazio protegido em `bodyFiles`. Cada um com teste sem Mealie. E o helper
+`call` do e2e mantém erro local de uma linha (falha do job `e2e`).
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

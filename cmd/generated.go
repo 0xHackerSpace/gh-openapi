@@ -278,7 +278,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	maxUp, err := maxUploadFlag(g.fs, g.maxUpload)
+	maxUp, err := maxUploadFlag(g.fs, g.maxUpload, upFiles)
 	if err != nil {
 		return err
 	}
@@ -299,10 +299,14 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
 
-// maxUploadFlag lê o teto de upload em MiB (D1: de 1 a 1024).
-func maxUploadFlag(fs *pflag.FlagSet, name string) (int64, error) {
+// maxUploadFlag lê o teto de upload em MiB (D1: de 1 a 1024); informado
+// sem arquivo é recusado, igual no comando gerado e no call.
+func maxUploadFlag(fs *pflag.FlagSet, name string, up []invoke.File) (int64, error) {
 	if name == "" {
 		return 0, nil
+	}
+	if fs.Changed(name) && len(up) == 0 {
+		return 0, fmt.Errorf("--%s só vale com arquivo; nada foi enviado", name)
 	}
 	n, _ := fs.GetInt(name)
 	if n < 1 || int64(n) > invoke.MaxUploadLimit>>20 {

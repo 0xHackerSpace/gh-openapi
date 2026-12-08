@@ -648,7 +648,17 @@ Menores, sem mudar critério; anotados para o `revisor`:
   abre; o erro diz o tipo); a decisão segue no fstat do descritor.
 - Multipart sem campo nem arquivo informado vai sem corpo (como o JSON
   sem nada); corpo obrigatório é recusado pela validação.
-- `call --max-upload` sem arquivo é recusado.
+- `--max-upload` sem arquivo é recusado, no `call` e no comando gerado.
+- A regra nova de JSON (`text/json`, `*/*`, `application/*`) vale só para
+  o corpo da requisição (`spec.Format`); respostas (nome `list`,
+  paginação) seguem `spec.JSONMediaType` com a regra de antes (SPEC-006-39).
+- Multipart só com texto segue o tempo e o redirect das chamadas sem
+  arquivo; a regra do upload só vale quando há arquivo (SPEC-006-24/28).
+- Sem `--upload-dir`, a tool com arquivo recusa antes de qualquer outra
+  validação (inclusive parâmetro desconhecido ou campo de arquivo inválido).
+- `--upload-dir ""` é recusado; a recusa da pasta pessoal e da
+  configuração do `gh` compara também por `os.SameFile`, subindo pelos
+  ancestrais, além do texto.
 - O redirect recusado volta como `invoke.RedirectError`, sem o prefixo do
   `url.Error` (que traria a URL sem máscara).
 - A fixture 3.0 ganhou `POST /device-types` (NetBox, imagens opcionais):

@@ -85,12 +85,9 @@ func call(args []string, out io.Writer) error {
 			return err
 		}
 	}
-	maxUp, err := maxUploadFlag(fs, "max-upload")
+	maxUp, err := maxUploadFlag(fs, "max-upload", up)
 	if err != nil {
 		return err
-	}
-	if fs.Changed("max-upload") && len(up) == 0 {
-		return fmt.Errorf("--max-upload só vale com arquivo; nada foi enviado")
 	}
 	// Credencial de login ou variável só para API registrada (SPEC-003-23).
 	auth, err := effective(reg, doc)

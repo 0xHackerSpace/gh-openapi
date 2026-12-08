@@ -56,7 +56,8 @@ type Part struct {
 	File                               bool
 }
 
-// Upload diz se a requisição de Prepare leva arquivo e devolve o formato do
+// Upload diz se a requisição de Prepare tem corpo multipart ou de arquivo
+// inteiro (com ou sem arquivo) e devolve o formato do
 // corpo (multipart/form-data ou o tipo do corpo inteiro) e as partes.
 func Upload(req *http.Request) (format string, parts []Part, ok bool) {
 	st := stateOf(req)

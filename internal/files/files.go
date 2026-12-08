@@ -128,6 +128,10 @@ type Dirs struct {
 func NewDirs(dirs []string) (*Dirs, error) {
 	d := &Dirs{}
 	for _, dir := range dirs {
+		if strings.TrimSpace(dir) == "" {
+			d.Close()
+			return nil, fmt.Errorf(`--upload-dir "" recusada: caminho vazio`)
+		}
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			d.Close()
@@ -180,7 +184,7 @@ func refused(real string) string {
 		return "é a raiz do sistema"
 	}
 	home, err := os.UserHomeDir()
-	if err == nil && home != "" && within(real, resolved(home)) {
+	if err == nil && home != "" && (within(real, resolved(home)) || sameOrAbove(real, home)) {
 		return "é a pasta pessoal ou fica acima dela"
 	}
 	if runtime.GOOS != "windows" {
@@ -195,11 +199,33 @@ func refused(real string) string {
 		gh = append(gh, filepath.Join(home, ".config", "gh"))
 	}
 	for _, c := range gh {
-		if within(real, resolved(c)) {
+		if within(real, resolved(c)) || sameOrAbove(real, c) {
 			return "contém a configuração do gh (" + c + ")"
 		}
 	}
 	return ""
+}
+
+// sameOrAbove diz se dir é target ou um ancestral dele pela identidade
+// (os.SameFile), não pelo texto: pega o que o caminho esconde, como bind
+// mount ou outro nome para a mesma pasta.
+func sameOrAbove(dir, target string) bool {
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return false
+	}
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return false
+	}
+	for p := abs; ; p = filepath.Dir(p) {
+		if pi, err := os.Stat(p); err == nil && os.SameFile(fi, pi) {
+			return true
+		}
+		if filepath.Dir(p) == p {
+			return false
+		}
+	}
 }
 
 // Paths são as pastas autorizadas como informadas, para a ajuda e o aviso.

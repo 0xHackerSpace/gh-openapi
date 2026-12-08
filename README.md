@@ -239,9 +239,10 @@ CLI guarda a lista em memória: no pior caso, 100 páginas de até 10 MiB.
 
 **Tempo e tamanho:** toda requisição à API (comando gerado, `call`, tool,
 paginada ou não) tem tempo máximo de 30 s (upload com arquivo: regra
-própria, abaixo) e toda resposta, teto de 10 MiB lidos; acima, a chamada falha com o limite no erro, e nada é reenviado. Na
-tool, o corpo de uma resposta sem paginar acima de 256 KiB vira erro com o
-status e o tamanho (a requisição foi enviada; use filtros ou página menor).
+própria, abaixo) e toda resposta, teto de 10 MiB lidos; acima, a chamada
+falha com o limite no erro, e nada é reenviado. Na tool, o corpo de uma
+resposta sem paginar acima de 256 KiB vira erro com o status e o tamanho
+(a requisição foi enviada; use filtros ou página menor).
 Cancelar a chamada no cliente MCP, ou fechar a conexão, interrompe a
 requisição em andamento e nenhuma página seguinte é pedida; Ctrl-C faz o
 mesmo na CLI.
@@ -295,8 +296,9 @@ nada nem chamar a API. Caminho fora da pasta (absoluto, `..`, link
 simbólico que sai dela, ou link absoluto, mesmo apontando para dentro) é
 recusado com o mesmo erro exista ou não o arquivo; pasta, pipe, socket e
 dispositivo também são recusados, sem travar. `--upload-dir` recusa ao
-iniciar a raiz, a pasta pessoal e tudo acima dela, `/proc`, `/sys`, `/dev` e
-pasta que contém a configuração do `gh` (onde fica o token dele). A pasta é
+iniciar caminho vazio, a raiz, a pasta pessoal e tudo acima dela, `/proc`,
+`/sys`, `/dev` e pasta que contém a configuração do `gh` (onde fica o token
+dele), comparando o caminho e a identidade da pasta. A pasta é
 aberta ao iniciar: trocá-la por um link depois não muda o alvo. Hard link e
 ponto de montagem dentro da pasta não são detectados: autorize uma pasta só
 com o que pode ser enviado. Nenhuma entrada da tool muda pasta, teto ou
@@ -304,11 +306,13 @@ header.
 
 Tetos e tempo do upload: o total de arquivos de uma chamada tem teto de
 100 MiB na CLI (`--max-upload N`, em MiB, de 1 a 1024; `--openapi-max-upload`
-se a operação já tem esse nome) e 20 MiB fixos na tool; acima, nada é
-enviado. O corpo é montado em memória (cerca do tamanho dos arquivos). Com
-arquivo, o envio falha se ficar 30 s sem progresso; depois do envio, a
-resposta tem 30 s; a chamada inteira, 10 min; nada é reenviado. Upload nunca
-segue redirect, nem na mesma origem: a chamada falha com o destino. A
+se a operação já tem esse nome; só com arquivo) e 20 MiB fixos na tool;
+acima, nada é enviado. O corpo é montado em memória (cerca do tamanho dos
+arquivos). Com arquivo, o envio falha se ficar 30 s sem progresso; depois
+do envio, a resposta tem 30 s; a chamada inteira, 10 min; nada é
+reenviado. Upload com arquivo nunca segue redirect, nem na mesma origem: a
+chamada falha com o destino. Multipart só com texto segue o tempo e o
+redirect das outras chamadas. A
 credencial segue as regras de sempre (origem presa, token do `gh`).
 
 `mcp` é comando da extensão e não pode ser nome de API registrada; um

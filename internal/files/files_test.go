@@ -256,6 +256,8 @@ func TestNewDirsRecusa(t *testing.T) {
 		cfg:                           "configuração do gh",
 		arq:                           "não é pasta",
 		filepath.Join(base, "nada"):   "não existe",
+		"":                            "caminho vazio",
+		"  ":                          "caminho vazio",
 	} {
 		if _, err := NewDirs([]string{dir}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, esperava %q", dir, err, want)
@@ -270,4 +272,26 @@ func TestNewDirsRecusa(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Close()
+}
+
+// sameOrAbove compara pela identidade da pasta, não pelo texto: o alvo
+// por outro nome (link) ainda é reconhecido.
+func TestSameOrAbove(t *testing.T) {
+	base := shortDir(t)
+	home := filepath.Join(base, "casa")
+	os.MkdirAll(filepath.Join(home, "fotos"), 0o700)
+	os.MkdirAll(filepath.Join(base, "outra"), 0o700)
+	os.Symlink(home, filepath.Join(base, "apelido"))
+	alvo := filepath.Join(base, "apelido", "fotos")
+	for dir, want := range map[string]bool{
+		home:                         true,
+		base:                         true,
+		filepath.Join(home, "fotos"): true,
+		filepath.Join(base, "outra"): false,
+		filepath.Join(base, "nada"):  false,
+	} {
+		if got := sameOrAbove(dir, alvo); got != want {
+			t.Errorf("%s: %v", dir, got)
+		}
+	}
 }

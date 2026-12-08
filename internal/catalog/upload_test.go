@@ -1,6 +1,14 @@
 package catalog
 
-import "testing"
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/IanOliv/gh-openapi/internal/spec"
+)
 
 // SPEC-006-01, 06: corpo multipart e arquivo inteiro no catálogo; campos de
 // arquivo com flag (lista inclusive); campos de texto pelas regras de hoje.
@@ -64,5 +72,30 @@ func TestCatalogoUpload(t *testing.T) {
 	}
 	if entry(t, c30, "POST /pet/{petId}/uploadImage").Body.Kind != BodyFile {
 		t.Error("Petstore")
+	}
+}
+
+// SPEC-006-39: a regra nova de JSON é só do corpo da requisição. Resposta
+// */*, application/* ou text/json não vira lista nem página: nome e
+// paginação seguem a regra de antes.
+func TestRespostaJSONRegraAntiga(t *testing.T) {
+	var y strings.Builder
+	y.WriteString("openapi: 3.1.0\ninfo: {title: t, version: '1'}\npaths:\n")
+	tipos := map[string]string{"/a": "application/json", "/b": "*/*", "/c": "application/*", "/d": "text/json"}
+	for p, mt := range tipos {
+		fmt.Fprintf(&y, "  %s:\n    get:\n      responses:\n        '200':\n          description: ok\n          headers: {Link: {schema: {type: string}}}\n          content:\n            %q: {schema: {type: array, items: {type: object}}}\n", p, mt)
+	}
+	path := filepath.Join(t.TempDir(), "r.yaml")
+	if err := os.WriteFile(path, []byte(y.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := Build(load(t, path), nil)
+	for p, mt := range tipos {
+		e := entry(t, c, "GET "+p)
+		_, paged := spec.Pageable(e.Op)
+		lista := e.Words[len(e.Words)-1] == "list"
+		if json := mt == "application/json"; lista != json || paged != json {
+			t.Errorf("%s (%s): %v, paginável %v", p, mt, e.Words, paged)
+		}
 	}
 }

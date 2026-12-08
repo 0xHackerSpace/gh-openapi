@@ -23,7 +23,8 @@ type callState struct {
 	hNames     []string
 	docHeaders []string
 	warnings   []string // avisos desta chamada (Warnings)
-	upload     bool     // leva arquivo (SPEC-006): tempo e redirect próprios
+	upload     bool     // corpo multipart ou arquivo inteiro (SPEC-006), para o --dry-run
+	withFile   bool     // leva arquivo: tempo e redirect próprios (SPEC-006-24/28)
 	format     string   // formato do corpo do upload
 	parts      []Part
 }

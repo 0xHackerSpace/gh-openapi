@@ -232,3 +232,23 @@ func TestTools(t *testing.T) {
 		t.Errorf("search: %q", d)
 	}
 }
+
+// bodyFiles nunca indexa body vazio; lista vazia não é arquivo; caminho
+// inválido ainda diz que a chamada pede arquivo (SPEC-006-13).
+func TestBodyFilesBordas(t *testing.T) {
+	in := input{files: map[string]bool{"image": true}}
+	if b, up, m := bodyFiles(json.RawMessage{}, in); len(b) != 0 || up != nil || m != "" {
+		t.Errorf("vazio: %q %v %q", b, up, m)
+	}
+	if b, up, m := bodyFiles(json.RawMessage(`{"image":[],"x":1}`), in); string(b) != `{"x":1}` || up != nil || m != "" {
+		t.Errorf("lista vazia: %q %v %q", b, up, m)
+	}
+	for _, v := range []string{`{"image":5}`, `{"image":[5]}`} {
+		if _, up, m := bodyFiles(json.RawMessage(v), in); len(up) == 0 || m == "" {
+			t.Errorf("%s: %v %q", v, up, m)
+		}
+	}
+	if _, up, m := bodyFiles(json.RawMessage(`5`), input{wholeFile: true}); len(up) == 0 || m == "" {
+		t.Errorf("corpo inteiro: %v %q", up, m)
+	}
+}

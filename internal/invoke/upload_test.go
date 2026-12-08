@@ -442,6 +442,20 @@ func TestUploadTempo(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "não respondeu em 100ms (teto por requisição)") {
 		t.Errorf("sem arquivo: %v", err)
 	}
+	// Multipart só com texto: o prazo de hoje, não o do upload (SPEC-006-24),
+	// e o --dry-run ainda vê as partes.
+	doc, o = op(t, upload31, "createWithAI")
+	req, body, err = Prepare(doc, o, dorme.URL, Input{Body: []byte(`{"kind":"fast"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, parts, ok := Upload(req); !ok || f != "multipart/form-data" || len(parts) != 1 || parts[0].File {
+		t.Errorf("dry-run só com texto: %v %s %+v", ok, f, parts)
+	}
+	_, _, _, err = Send(req, body)
+	if err == nil || !strings.Contains(err.Error(), "não respondeu em 100ms (teto por requisição)") {
+		t.Errorf("multipart só com texto: %v", err)
+	}
 }
 
 // SPEC-006-26: a resposta de um upload tem o teto de hoje.
@@ -511,5 +525,19 @@ func TestUploadRedirect(t *testing.T) {
 	var re *RedirectError
 	if !errors.As(err, &re) || len(vistos) != 1 || strings.Contains(err.Error(), "falso") {
 		t.Errorf("gh: %v %v", err, vistos)
+	}
+
+	// Multipart só com texto: a regra de redirect de hoje (mesma origem
+	// segue no cliente do gh).
+	vistos = nil
+	Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		vistos = append(vistos, r.URL.String())
+		if len(vistos) == 1 {
+			return &http.Response{StatusCode: 307, Status: "307", Header: http.Header{"Location": {"https://ghe.corp/outro"}}, Body: http.NoBody, Request: r}, nil
+		}
+		return &http.Response{StatusCode: 200, Status: "200", Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}")), Request: r}, nil
+	})
+	if _, err := enviar(t, upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`)}, "https://ghe.corp"); err != nil || len(vistos) != 2 {
+		t.Errorf("gh só com texto: %v %v", err, vistos)
 	}
 }

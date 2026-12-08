@@ -285,6 +285,16 @@ func TestUploadCallEShow(t *testing.T) {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
+	// --max-upload sem arquivo: a mesma recusa no call e no gerado.
+	for _, args := range [][]string{
+		{"call", "up", "createTextJSON", "-f", "name=a", "--max-upload", "5"},
+		{"call", "up", "createWithAI", "-f", "kind=fast", "--max-upload", "5"},
+		{"up", "ai", "create", "--kind", "fast", "--openapi-max-upload", "5"},
+	} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "só vale com arquivo") || b.n() != n {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
 	// JSON puro: -f x=@y segue texto, como hoje.
 	mustRun(t, "call", "up", "createTextJSON", "-f", "name=@y")
 	if l := b.last(); l.Body != `{"name":"@y"}` || l.Header.Get("Content-Type") != "text/json" {
@@ -338,6 +348,15 @@ func TestUploadTool(t *testing.T) {
 	text, isErr := chamarTool(t, cs, "recipes_image_update", toolCorpo("x", map[string]any{"image": "foto.png", "extension": "png"}))
 	if !isErr || !strings.Contains(text, "--upload-dir") || a.n() != 0 {
 		t.Errorf("sem pasta: %q", text)
+	}
+	// A falta de pasta vem antes de qualquer outra validação.
+	for _, args := range []map[string]any{
+		{"slug": "x", "nada": 1, "body": map[string]any{"image": "foto.png"}},
+		{"slug": "x", "body": map[string]any{"image": 5, "extension": 7}},
+	} {
+		if text, isErr := chamarTool(t, cs, "recipes_image_update", args); !isErr || !strings.Contains(text, "--upload-dir") || a.n() != 0 {
+			t.Errorf("sem pasta, antes do resto: %q", text)
+		}
 	}
 	if text, isErr := chamarTool(t, cs, "textjson_create", map[string]any{"body": map[string]any{"name": "a"}}); isErr || a.n() != 1 {
 		t.Errorf("JSON depois: %q", text)
@@ -444,7 +463,7 @@ func TestMCPUploadDir(t *testing.T) {
 	registraUp(t, "up", upFixture)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	for _, d := range []string{"/", home, "/proc"} {
+	for _, d := range []string{"/", home, "/proc", ""} {
 		if _, err := run(t, "mcp", "up", "--upload-dir", d); err == nil || !strings.Contains(err.Error(), "recusada") {
 			t.Errorf("%s: %v", d, err)
 		}

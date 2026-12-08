@@ -172,6 +172,10 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 			}
 		}()
 		values, body, upFiles, paginate, msg := arguments(req.Params.Arguments, in)
+		if len(upFiles) > 0 && o.Files == nil {
+			// Sem pasta, o que falta é autorizar: antes de qualquer outra validação.
+			return errorResult(invoke.ErrNoUploadDir.Error()), nil
+		}
 		if msg != "" {
 			return errorResult(msg + "; nada foi enviado"), nil
 		}
@@ -252,7 +256,9 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 	for k := range args {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	// body primeiro: os arquivos que ele traz voltam mesmo com outro erro,
+	// para a recusa por falta de pasta vir antes (SPEC-006-13).
+	sort.Slice(keys, func(i, j int) bool { return keys[i] == bodyProp || keys[j] != bodyProp && keys[i] < keys[j] })
 	for _, k := range keys {
 		v := bytes.TrimSpace(args[k])
 		if k == bodyProp && in.schema["properties"].(map[string]any)[bodyProp] != nil {
@@ -261,7 +267,7 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 			}
 			var m string
 			if body, up, m = bodyFiles(v, in); m != "" {
-				return nil, nil, nil, false, m
+				return nil, nil, up, false, m
 			}
 			continue
 		}
@@ -271,20 +277,20 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 				paginate = true
 			case "false", "null":
 			default:
-				return nil, nil, nil, false, k + ": use true ou false"
+				return nil, nil, up, false, k + ": use true ou false"
 			}
 			continue
 		}
 		p, ok := in.params[k]
 		if !ok && in.paging == "" && k == pagingProp {
-			return nil, nil, nil, false, "a operação não é paginável (a spec não declara next nem Link)"
+			return nil, nil, up, false, "a operação não é paginável (a spec não declara next nem Link)"
 		}
 		if !ok {
-			return nil, nil, nil, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
+			return nil, nil, up, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
 		}
 		vs, ok := scalars(v)
 		if !ok {
-			return nil, nil, nil, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
+			return nil, nil, up, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
 		}
 		if len(vs) > 0 {
 			values[p.Name] = vs
@@ -307,11 +313,12 @@ func bodyFiles(v json.RawMessage, in input) ([]byte, []invoke.File, string) {
 	if in.wholeFile {
 		s, ok := path(v)
 		if !ok {
-			return nil, nil, bodyProp + ": informe o caminho do arquivo (texto)"
+			// O File vazio diz ao handler que a chamada pede arquivo.
+			return nil, []invoke.File{{}}, bodyProp + ": informe o caminho do arquivo (texto)"
 		}
 		return nil, []invoke.File{{Path: s}}, ""
 	}
-	if len(in.files) == 0 || v[0] != '{' {
+	if len(in.files) == 0 || len(v) == 0 || v[0] != '{' {
 		return v, nil, ""
 	}
 	var obj map[string]json.RawMessage
@@ -338,19 +345,19 @@ func bodyFiles(v json.RawMessage, in input) ([]byte, []invoke.File, string) {
 		case len(r) > 0 && r[0] == '[':
 			var items []json.RawMessage
 			if !in.files[k] || json.Unmarshal(r, &items) != nil {
-				return nil, nil, bad
+				return nil, append(up, invoke.File{Field: k}), bad
 			}
 			for _, it := range items {
 				s, ok := path(bytes.TrimSpace(it))
 				if !ok {
-					return nil, nil, bad
+					return nil, append(up, invoke.File{Field: k}), bad
 				}
 				up = append(up, invoke.File{Field: k, Path: s})
 			}
 		default:
 			s, ok := path(r)
 			if !ok {
-				return nil, nil, bad
+				return nil, append(up, invoke.File{Field: k}), bad
 			}
 			up = append(up, invoke.File{Field: k, Path: s})
 		}
