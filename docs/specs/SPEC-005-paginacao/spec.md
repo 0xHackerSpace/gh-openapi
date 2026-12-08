@@ -67,7 +67,10 @@ pedido, tudo funciona como antes: uma requisição, uma resposta.
 **Seguir.** A primeira requisição é a que o comando ou a tool montaria, com
 os parâmetros informados (ex.: `perPage`, filtros, `page` de início). A
 seguinte é a indicada pela API (campo `next` ou `Link rel="next"`); link
-relativo vale a partir do endereço da API. A busca termina quando a API não
+relativo vale a partir do endereço da API. Link relativo que começa com
+`/` e é só o fim do caminho pedido (o Mealie manda `/recipes?...` para
+`/api/recipes`) ganha o prefixo que falta; isso muda só o caminho, nunca
+a origem (emenda de 2026-12-08, D1 do plano). A busca termina quando a API não
 indica próxima página (`next` ausente, `null` ou vazio; sem `Link
 rel="next"`) ou quando uma página vem sem itens.
 
@@ -153,7 +156,12 @@ outra página.
   tamanho e número da página inicial, são respeitados.
 - **SPEC-005-11** — Cada página seguinte é pedida no endereço que a API
   indicou: o campo `next` do corpo ou o `Link rel="next"`; link relativo é
-  resolvido a partir do endereço da API.
+  resolvido a partir do endereço da API. Emenda (D1 do plano, aprovada
+  em 2026-12-08): link relativo que começa com `/`, não é o caminho
+  pedido e é o fim dele por segmentos inteiros (`/recipes` para
+  `/api/recipes`) é completado com o prefixo que falta (`/api`); a
+  completação muda só o caminho, nunca esquema, host ou porta, e a
+  origem é conferida depois dela, antes de cada página.
 - **SPEC-005-12** — A busca termina, sem erro, quando a última resposta
   não indica próxima página (`next` ausente, `null` ou texto vazio; sem
   `Link rel="next"`) ou vem sem itens.

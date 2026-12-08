@@ -39,13 +39,16 @@ foco em T02, T04, T07 e T09; lista no plano, parte 8) e
 do `next`).
 
 **Decisões do dono** (spec, 1 a 6, 2026-12-08): todas como recomendado.
-**D1 do plano:** pendente; depende da sonda (T01).
+**D1 e D2 do plano** (2026-12-08, depois da sonda): completar o prefixo
+do `next` relativo pelo caminho da operação, sempre na mesma origem
+(emenda da SPEC-005-11); aceitar o pior caso de memória da CLI, sem teto
+novo.
 
 ## Tarefas
 
 ### Antes de implementar
 
-- [ ] **T01** — Sonda do `next` no Mealie de teste
+- [x] **T01** — Sonda do `next` no Mealie de teste
   (`http://192.168.0.102:9925`), só leitura, pelo `testador-real` (plano,
   parte 7, passo 1): `GH_CONFIG_DIR` temporário, `api login` num pty com
   chaveiro isolado, `recipes list --per-page 1` e o mesmo com `--search`.
@@ -53,6 +56,9 @@ do `next`).
   com ou sem `/api`, se leva `search` e `orderBy`), sem token. Verifica:
   comentário `**[testador-real]**` na issue; a sessão principal leva o
   achado ao Ian para fechar D1. · _(SPEC-005-11, SPEC-005-35)_
+  Feito: `next` = `/recipes?orderDirection=desc&page=2&perPage=1`
+  (relativo, sem `/api`, com `search` e `orderBy`; `previous` igual),
+  registrado na issue #15.
 
 ### Núcleo
 
@@ -78,8 +84,8 @@ do `next`).
   · _(SPEC-005-01)_
 - [ ] **T04** — `internal/invoke/pages.go`: `Limits`, `CLILimits`,
   `ToolLimits`, `Pages`, `Paginate`, parser de `Link`, `List`, `Summary`,
-  `OK` (plano, parte 3, passos 1 a 10). Se D1 for (B), a âncora pelo
-  caminho da operação entra aqui, com `shortcut:` comentado e teste.
+  `OK` (plano, parte 3, passos 1 a 10), com a completação do prefixo do
+  D1 (comentada e com teste).
   Verifica, contra `httptest`: `next` absoluto, relativo com `/` e só
   query; `Link` com vários headers, vários valores e `rel="next last"`;
   fim por `next` nulo, ausente, `""`, sem `Link` e página vazia; página
@@ -185,7 +191,7 @@ do `next`).
   com o filtro; com `perPage=2`, gerado, `call` e tool → listas iguais,
   com as 7 e do tamanho do `total`; `--max-pages 2` → código 0, 4 itens,
   teto e `page=3` no stderr; `--dry-run --paginate`; toda saída por
-  `redact`. Depende de D1 se o `next` vier sem `/api`. Verifica: job
+  `redact`. Usa a completação do D1 (o `next` vem sem `/api`). Verifica: job
   `e2e` verde no PR. · _(SPEC-005-01, SPEC-005-35, SPEC-005-36,
   SPEC-005-37)_
 - [ ] **T12** — Compatibilidade e log: suíte inteira com `-race` em

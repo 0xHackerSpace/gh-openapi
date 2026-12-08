@@ -126,7 +126,11 @@ Laço, com `seen` = URLs absolutas já pedidas:
    separados por vírgula, `rel` com mais de um valor; sem o rel → fim).
 8. Resolver o link pela URL da página que o trouxe
    (`URL.ResolveReference`); para link que começa com `/` isso é a origem
-   da API, como a spec pede. Ver D1 (Mealie).
+   da API, como a spec pede. Depois, a completação do D1 (decidido): link
+   que começa com `/` (não `//`), cujo caminho não é o da primeira
+   requisição e é o fim dele (`/recipes` em `/api/recipes`), ganha o
+   prefixo que falta. Só o caminho muda; a origem é conferida no passo 9,
+   depois da completação.
 9. Recusas, antes de qualquer requisição ao link: esquema que não é
    `http`/`https`; usuário ou senha na URL; origem (`credential.Origin`)
    diferente da de `first` → `Err` `a API indicou a próxima página em
@@ -368,8 +372,9 @@ critérios estão aqui.
 
 ### Lacunas conhecidas
 
-- **Formato real do `next` do Mealie `v3.32.0`:** não conferido (D1). A
-  sonda (T01) e o passo 1 do e2e dizem.
+- **Formato real do `next` do Mealie `v3.32.0`:** conferido na sonda
+  (T01): relativo, sem `/api`, com os filtros; coberto pela completação
+  do D1. O passo 1 do e2e confere de novo no CI.
 - **NetBox:** só fixture no molde da spec; sem NetBox real nesta fatia
   (decisão de produto: NetBox vem depois). O `http://` atrás de proxy fica
   sem teste real.
@@ -378,30 +383,32 @@ critérios estão aqui.
 - **Ctrl-C na CLI:** comportamento padrão do Go, sem teste automatizado;
   só a observação do `testador-real`.
 - **Memória na CLI:** 100 páginas de até 10 MiB podem somar ~1 GB antes do
-  teto de itens; só os tetos decididos (Riscos).
+  teto de itens; aceito pelo dono (D2), sem teto novo.
 
-## Decisões técnicas para o dono (D1)
+## Decisões técnicas do dono (D1, D2)
 
-**D1 — `next` relativo do Mealie sem o prefixo `/api`.** Pela leitura do
-código do Mealie (de memória, **não conferido** no `v3.32.0`), o `next` é
-montado com `router.url_path_for("get_all")` do roteador de receitas, que
-não conhece o prefixo `/api` do app: viria como `/recipes?page=2&...`.
-Resolvido pela regra da spec (SPEC-005-11), daria
-`http://<mealie>/recipes?...`, que é a página web, não a API: a busca
-falha na página 2 e o e2e 35 não passa.
+Decididas pelo Ian em 2026-12-08, depois da sonda (T01).
 
-- (A) Seguir a spec ao pé da letra; o Mealie não pagina (contra a decisão
-  de produto: Mealie é o caso real).
-- (B) Âncora pelo caminho da operação: se o link é relativo (começa com
-  `/`), não é o caminho pedido e o caminho pedido **termina** nele por
-  segmentos inteiros (`/api/recipes` termina em `/recipes`), prefixar o
-  que falta (`/api`). Só dentro da origem, só link relativo, regra fixa;
-  NetBox e GitHub (absolutos) não mudam. Emenda a SPEC-005-11.
-- (C) Pedir ao Mealie que corrija; até lá, o Mealie fica sem paginação.
+**Sonda (T01, issue #15).** No Mealie `v3.32.0`, `recipes list
+--per-page 1` traz `next` = `/recipes?orderDirection=desc&page=2&perPage=1`:
+relativo, **sem** o prefixo `/api`, levando `search` e `orderBy` quando
+informados; `previous` tem a mesma forma. Sem `/api` o Mealie responde
+HTML (a página web); com `/api`, o JSON. Os filtros vêm no link, então o
+risco "`next` sem os filtros" não se confirmou.
 
-**Recomendação: rodar a sonda (T01) antes de aprovar o plano; se o
-`next` vier sem `/api`, (B) com emenda da SPEC-005-11.** Se vier com
-`/api` ou absoluto, D1 cai e nada muda.
+**D1 — `next` relativo sem o prefixo: completar pelo caminho da
+operação.** Link relativo que começa com `/` (não `//`), cujo caminho não
+é o da primeira requisição e é o fim dele por segmentos inteiros
+(`/api/recipes` termina em `/recipes`), ganha o prefixo que falta
+(`/api`). Regra fixa, só para link relativo, sempre na mesma origem: a
+completação muda só o caminho, e a origem é conferida depois dela, antes
+de cada página (passo 9). NetBox e GitHub (absolutos) não mudam. Emenda
+a SPEC-005-11. Descartados: seguir a spec ao pé da letra (o Mealie não
+paginaria) e esperar correção do Mealie.
+
+**D2 — memória da CLI: aceitar o pior caso.** 100 páginas de até 10 MiB
+podem somar ~1 GB antes do teto de itens; sem teto novo. Quem quer menos
+usa `--max-pages` ou página menor.
 
 ## Conformidade com o briefing
 
@@ -440,19 +447,19 @@ falha na página 2 e o e2e 35 não passa.
 
 ## Riscos
 
-- **`next` do Mealie (D1):** sinal: sonda (T01) ou e2e 35 falhando na
-  página 2 com corpo HTML.
-- **`next` do Mealie sem os filtros** (`search` fora do link): a lista
-  viria maior que o `total` filtrado. Sinal: sonda e e2e 35. Ação: voltar
-  à sessão principal (não remendar o link).
+- **`next` do Mealie (D1):** resolvido pela completação; sinal de
+  regressão: e2e 35 falhando na página 2 com corpo HTML.
+- **`next` do Mealie sem os filtros:** não se confirmou na sonda (o link
+  leva `search` e `orderBy`). Sinal se mudar: e2e 35 com lista maior que
+  o `total` filtrado.
 - **SDK não cancelar o handler** como lido no código: sinal T07 (32, 33).
   Ação: levar à sessão principal antes de contornar.
 - **`ServerOptions.Instructions` ignorado por clientes:** o teto ainda
   está na descrição das tools pagináveis e no erro; sinal no manual.
 - **Mensagens de erro mudam** com prazo e teto: só em caso novo; testes
   antigos devem passar (38).
-- **Memória da CLI** (Lacunas): sinal só em API real com páginas enormes;
-  ação: nova decisão do dono, não teto improvisado.
+- **Memória da CLI** (Lacunas, D2 aceito): sinal só em API real com
+  páginas enormes; ação: nova decisão do dono, não teto improvisado.
 - **Corte no meio da página com `Skip`:** API que muda a ordem entre
   chamadas faz a continuação pular ou repetir; já fora de escopo
   (consistência entre páginas), dito no resumo.
@@ -470,7 +477,6 @@ nas specs de referência: `next` do Mealie (`anyOf [string, null]`),
 
 ## Não conferido
 
-- Formato do `next` do Mealie `v3.32.0` e se leva os filtros (D1).
 - Se o `PaginatedDevice...List` do NetBox segue o mesmo molde do
   `PaginatedASNList` (a busca exata não achou o nome).
 - Comportamento real do SDK no cancelamento (só leitura de código).
