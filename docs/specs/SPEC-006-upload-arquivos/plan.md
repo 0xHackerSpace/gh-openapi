@@ -543,20 +543,20 @@ aqui.
 - **NetBox:** só fixture, como na SPEC-005.
 - **Ctrl-C** na CLI durante upload: padrão do Go, só observado no manual.
 
-## Decisões técnicas a aprovar (D1, D2)
+## Decisões técnicas (D1, D2): aprovadas pelo Ian em 2026-12-08
 
-**D1 — Corpo do upload em memória.** O corpo é montado inteiro em
-memória antes do envio (uma cópia: o arquivo vai direto para o
+**D1 — Corpo do upload em memória (A, aprovada).** O corpo é montado
+inteiro em memória antes do envio (uma cópia: o arquivo vai direto para o
 `multipart.Writer`). Assim `--dry-run`, validação, teto, equivalência e o
 `Send` de hoje (`body []byte`) seguem sem mudança. Custo: memória ≈ o
-total dos arquivos; com `--max-upload` alto, alto também. Recomendado:
-**A**, com `--max-upload` aceitando até 1024 MiB. Ver perguntas ao dono.
+total dos arquivos; com `--max-upload` alto, alto também. `--max-upload`
+aceita de 1 a 1024 MiB.
 
-**D2 — Recusas da pasta autorizada além de `/` e da home.** Também
-recusar pasta acima da home, `/proc`, `/sys`, `/dev` e pasta que contém a
+**D2 — Recusas da pasta autorizada além de `/` e da home (A, aprovada).**
+`--upload-dir` recusa a home e tudo acima dela, `/proc`, `/sys`, `/dev`
+(e o que estiver dentro deles) e qualquer pasta que contenha a
 configuração do `gh` (onde está o token do `gh` em `hosts.yml`). Sem isso,
 `--upload-dir ~/.config` deixaria o agente enviar o token do `gh` à API.
-Recomendado: **A** (recusar). Ver perguntas ao dono.
 
 ## Conformidade com o briefing
 
@@ -632,9 +632,21 @@ application/octet-stream` em todo campo de arquivo; `image`+`extension`;
 NetBox (`format: binary`, `image` obrigatório), ausência de
 `max-upload`/`upload-dir` e variantes.
 
+## Sonda no Mealie (T01, feita)
+
+Mealie `v3.32.0` de teste: `PUT /api/recipes/{slug}/image` com PNG e com
+JPEG responde 200 `{"image":"<4 caracteres>"}`; o campo `image` da receita
+muda a cada envio e `original.webp` passa a existir (o Mealie converte).
+Imagem com `application/octet-stream` é aceita; `extension` inválida dá
+400. `POST /api/recipes/{slug}/assets` responde 200 `{name, icon,
+fileName}` com `fileName = <name>.<extension>`, e o download é idêntico
+ao enviado. Nenhum redirect no caminho exato; com `/` no fim, 405 (não
+307). A conferência de 36 é a mudança do campo `image` e o anexo com o
+`fileName` esperado.
+
 ## Não conferido
 
-- Comportamento real do Mealie no upload (sonda T01).
+- Comportamento real do Mealie no upload pelo binário (manual, T14).
 - Se `syscall.O_NONBLOCK`/`O_NOCTTY` existem em todos os alvos do
   `gh-extension-precompile` (por isso o arquivo por sistema; T13 roda
   `GOOS=windows` e `GOOS=darwin go build`).

@@ -39,15 +39,16 @@ lista no plano, parte 10) e `especialista-openapi` (T02: formato e campo
 de arquivo em 3.0 e 3.1, `encoding`, curingas; T05: tipo de cada parte).
 
 **Decisões do dono** (spec, 1 a 7, 2026-12-08): todas como recomendado.
-**D1 e D2 do plano:** pendentes de aprovação do Ian (perguntas no relato
-do `planejador`). T05 e T07 dependem de D1 (limite de `--max-upload`);
-T04 e T09 dependem de D2 (recusas da pasta). O resto não depende.
+**D1 e D2 do plano:** aprovadas pelo Ian em 2026-12-08, opção A de cada
+uma: corpo em memória com `--max-upload` de 1 a 1024 MiB (D1);
+`--upload-dir` recusa a home e tudo acima, `/proc`, `/sys`, `/dev` e
+qualquer pasta que contenha a configuração do `gh` (D2).
 
 ## Tarefas
 
 ### Antes de implementar
 
-- [ ] **T01** — Sonda no Mealie de teste (`http://192.168.0.102:9925`),
+- [x] **T01** — Sonda no Mealie de teste (`http://192.168.0.102:9925`),
   pelo `testador-real` (plano, parte 9): `curl` com o header da
   credencial lido de arquivo 0600 na pasta de rascunho (`-H @arquivo`,
   apagado no fim), nunca impresso; chaveiro do desktop não é usado. Cria
@@ -59,7 +60,9 @@ T04 e T09 dependem de D2 (recusas da pasta). O resto não depende.
   fim dá 307, se a imagem com `application/octet-stream` é aceita.
   Verifica: comentário `**[testador-real]**` na issue, sem token nem
   conteúdo de arquivo; a sessão principal ajusta a conferência de T12 se
-  preciso. · _(SPEC-006-28, SPEC-006-36)_
+  preciso. Feita: resultado no plano ("Sonda no Mealie"); nenhum
+  redirect (com `/` no fim, 405), então T12 confere a mudança do campo
+  `image` e o `fileName` do anexo. · _(SPEC-006-28, SPEC-006-36)_
 
 ### Núcleo
 
