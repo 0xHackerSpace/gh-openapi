@@ -45,7 +45,22 @@ api (registro por nome, guardado na configuração do gh):
   api login <nome> [--scheme NOME]
                            guarda a credencial no chaveiro do sistema; o token
                            vem do terminal (sem eco) ou da entrada padrão
-  api logout <nome>        apaga a credencial do chaveiro
+  api login <nome> --web --client-id ID [--issuer URL | --auth-url URL
+            --token-url URL] [--scope ESCOPO]... [--scheme NOME]
+                           login pelo navegador (OAuth2 authorization code com
+                           PKCE, retorno em http://127.0.0.1:<porta>/callback);
+                           só cliente público (App Registration sem segredo).
+                           Endereços: as flags, senão o fluxo
+                           authorizationCode ou o openIdConnectUrl do
+                           esquema; da spec e fora da origem da API, pedem
+                           confirmação no terminal.
+                           Escopos: --scope, senão os do fluxo; offline_access
+                           entra se a descoberta o listar. O token é renovado
+                           sozinho antes do envio (CLI e MCP, nunca no
+                           --dry-run); se a renovação falhar, refaça o login.
+                           Exige o chaveiro do sistema
+  api logout <nome>        apaga a credencial do chaveiro (o login pelo
+                           navegador não é revogado no provedor)
   api status [<nome>]      de onde vem a credencial, esquema e origem (nunca o valor)
 
 Comandos gerados (só para API registrada): cada operação vira um comando

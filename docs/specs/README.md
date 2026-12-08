@@ -31,3 +31,4 @@ Números não são reutilizados.
 | [SPEC-005](./SPEC-005-paginacao/spec.md) | Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento | implementada | automatizada |
 | [SPEC-006](./SPEC-006-upload-arquivos/spec.md) | Upload de arquivos (multipart/form-data e corpo binário) | implementada | automatizada |
 | [SPEC-007](./SPEC-007-swagger-2/spec.md) | Swagger 2.0 | implementada | automatizada |
+| [SPEC-008](./SPEC-008-login-navegador/spec.md) | Login pelo navegador (OAuth2 e Entra ID) | parcial | automatizada |

@@ -323,7 +323,10 @@ principal (o texto da issue não foi lido por este agente):
 - Busca automática de todas as páginas (fatia 5): `page` e `perPage` são
   entradas comuns da tool.
 - Upload e corpo `multipart/form-data` (fatia 6); Swagger 2.0 (fatia 7);
-  login pelo navegador, OAuth2/Entra ID (fatia 8).
+  login pelo navegador, OAuth2/Entra ID (fatia 8). _Emenda de 2026-12-08
+  pela SPEC-008: o servidor renova o token de um login pelo navegador sem
+  abrir navegador nem perguntar (SPEC-008-31 a 33); nenhuma tool inicia
+  login._
 - Login por usuário e senha (SPEC-003, decisão 1).
 - Recarregar spec ou apelidos sem reiniciar o servidor.
 - Desempenho com NetBox (1.256 tools): teste de escala posterior.

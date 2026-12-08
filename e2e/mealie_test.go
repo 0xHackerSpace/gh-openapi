@@ -18,10 +18,8 @@ import (
 	"github.com/IanOliv/gh-openapi/cmd"
 	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
-	"github.com/zalando/go-keyring"
 )
 
 func TestChamadaAutenticadaNoMealie(t *testing.T) {
@@ -269,14 +267,7 @@ func TestLoginNoMealie(t *testing.T) {
 	const api, env = "e2e-login", "GH_OPENAPI_TOKEN_E2E_LOGIN"
 	t.Setenv("GH_CONFIG_DIR", t.TempDir())
 	t.Setenv(env, "")
-	if err := keystore.Probe(); err != nil {
-		// shortcut: sem chaveiro no runner, o fluxo roda com o mock; o chaveiro
-		// real fica como verificação manual (anotar no PR).
-		t.Logf("chaveiro: MOCK (o do sistema está indisponível: %v); SPEC-003-37 sem chaveiro real", err)
-		keyring.MockInit()
-	} else {
-		t.Log("chaveiro: REAL (Secret Service do sistema)")
-	}
+	chaveiroE2E(t)
 	runCmd(t, "api", "add", api, base+"/openapi.json")
 	t.Cleanup(func() { runErr("api", "logout", api) })
 

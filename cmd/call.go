@@ -90,7 +90,7 @@ func call(args []string, out io.Writer) error {
 		return err
 	}
 	// Credencial de login ou variável só para API registrada (SPEC-003-23).
-	auth, err := effective(reg, doc)
+	auth, err := effective(reg, doc, *dry)
 	if err != nil {
 		return err
 	}

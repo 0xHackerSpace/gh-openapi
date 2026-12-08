@@ -18,8 +18,20 @@ const sentinela = "SENTINELA-3f9c"
 // TestMain troca o chaveiro real pelo mock da biblioteca: nenhum teste
 // toca o chaveiro desta máquina.
 func TestMain(m *testing.M) {
+	if os.Getenv(helperEnv) != "" {
+		helperLock() // subprocesso do teste da trava
+		return
+	}
 	keyring.MockInit()
-	os.Exit(m.Run())
+	// As travas ficam na configuração do gh: nunca a desta máquina.
+	dir, err := os.MkdirTemp("", "gh-openapi-keystore-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("GH_CONFIG_DIR", dir)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 func mock(t *testing.T) {
