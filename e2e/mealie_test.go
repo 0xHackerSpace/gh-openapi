@@ -50,11 +50,14 @@ func runCmd(t *testing.T, args ...string) string {
 	return out.String()
 }
 
-// redact tira o token de teste de mensagens que vão para o log (make e2e
-// roda com -v; os argumentos podem ter -H "Authorization: Bearer ...").
+// redact tira os tokens de teste (Mealie e Gitea) de mensagens que vão
+// para o log (make e2e roda com -v; os argumentos podem ter -H
+// "Authorization: Bearer ...").
 func redact(s string) string {
-	if tok := os.Getenv("MEALIE_TOKEN"); tok != "" {
-		s = strings.ReplaceAll(s, tok, "***")
+	for _, env := range []string{"MEALIE_TOKEN", "GITEA_TOKEN"} {
+		if tok := os.Getenv(env); tok != "" {
+			s = strings.ReplaceAll(s, tok, "***")
+		}
 	}
 	return s
 }

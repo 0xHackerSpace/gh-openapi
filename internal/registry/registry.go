@@ -225,8 +225,11 @@ func Insecure(source string) bool {
 // primeiro servers absoluto; senão, com origem URL, o primeiro servers
 // relativo resolvido contra ela ("" vale "/", "//host" ganha o esquema da
 // origem) ou o esquema+host da origem. Variáveis de servers são trocadas
-// pelo default; sem default, é erro. Origem em arquivo sem base absoluta é
-// erro. source é o endereço final de onde a spec foi lida.
+// pelo default. Um item que não expande (variável sem default) ou não vira
+// URL válida é pulado; se nenhum servir, o erro é o do primeiro que falhou,
+// nunca a origem calada (SPEC-007-44, 45). Origem em arquivo sem base
+// absoluta é erro. Swagger 2.0 só com schemes ws/wss não tem base
+// (SPEC-007-09). source é o endereço final de onde a spec foi lida.
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
 		if !isURL(server) {
@@ -237,17 +240,31 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		}
 		return strings.TrimRight(server, "/"), BaseInformado, nil
 	}
+	if why := spec.NoBase(doc); why != "" {
+		return "", "", fmt.Errorf("%s; informe --server", why)
+	}
 	var relative *url.URL
+	var failed error
 	for _, s := range doc.Servers {
 		raw, err := expand(s)
-		if err != nil {
-			return "", "", err
-		}
-		if raw == "" {
+		if err == nil && raw == "" {
 			raw = "/" // servers url vazio (ex.: NetBox) é a raiz da origem
 		}
-		u, err := url.Parse(raw)
+		var u *url.URL
+		if err == nil {
+			if u, err = url.Parse(raw); err != nil {
+				var ue *url.Error
+				why := "URL inválida"
+				if errors.As(err, &ue) && ue.Err != nil {
+					why = ue.Err.Error() // sem a URL, que pode ter senha
+				}
+				err = fmt.Errorf("servers da spec: %s não vira uma URL válida (%s); informe --server", spec.Line(noUser(s.URL)), spec.Line(why))
+			}
+		}
 		if err != nil {
+			if failed == nil {
+				failed = err
+			}
 			continue
 		}
 		if isURL(raw) {
@@ -259,6 +276,9 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		if relative == nil && u.Scheme == "" {
 			relative = u
 		}
+	}
+	if relative == nil && failed != nil {
+		return "", "", failed
 	}
 	if !isURL(source) {
 		return "", "", fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
@@ -274,6 +294,12 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 
 var varRe = regexp.MustCompile(`\{([^}]*)\}`)
 
+var userRe = regexp.MustCompile(`//[^/?#@]*@`)
+
+// noUser tira usuário e senha de um item de servers para a mensagem (o
+// item pode não ser URL válida, então não passa por url.Parse).
+func noUser(s string) string { return userRe.ReplaceAllString(s, "//xxxxx@") }
+
 // expand troca as variáveis de um server pelo default.
 func expand(s *openapi3.Server) (string, error) {
 	var missing string
@@ -288,7 +314,7 @@ func expand(s *openapi3.Server) (string, error) {
 		return m
 	})
 	if missing != "" {
-		return "", fmt.Errorf("servers da spec usa a variável {%s} sem default (%s); informe --server", missing, s.URL)
+		return "", fmt.Errorf("servers da spec usa a variável {%s} sem default (%s); informe --server", missing, noUser(s.URL))
 	}
 	return out, nil
 }
@@ -323,7 +349,7 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 		Source:     source,
 		Base:       base,
 		BaseFrom:   from,
-		OpenAPI:    doc.OpenAPI,
+		OpenAPI:    spec.Version(doc),
 		Operations: len(spec.Operations(doc)),
 		UpdatedAt:  time.Now().UTC().Truncate(time.Second),
 		Spec:       string(data),
@@ -336,8 +362,8 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 
 // Resolve abre o que foi passado no lugar da spec (SPEC-001-31): nome
 // registrado (pelo instantâneo, sem ler a origem); URL http(s); arquivo
-// existente; nome válido sem registro dá erro. base e Entry só vêm quando
-// o argumento é um registro.
+// existente; nome válido sem registro dá erro. Entry só vem quando o
+// argumento é um registro; base vem do registro ou, por URL, de baseFor.
 func Resolve(arg string) (*openapi3.T, string, *Entry, error) {
 	if ValidName(arg) == nil {
 		e, err := Get(arg)
@@ -355,6 +381,20 @@ func Resolve(arg string) (*openapi3.T, string, *Entry, error) {
 			return nil, "", nil, err
 		}
 	}
-	doc, err := spec.Load(arg)
-	return doc, "", nil, err
+	if !isURL(arg) {
+		doc, err := spec.Load(arg)
+		return doc, "", nil, err
+	}
+	// Por URL, a base é a que o registro pela mesma URL daria: servers
+	// relativo e Swagger 2.0 sem host resolvem contra a URL final
+	// (SPEC-007-07, 41). Sem base, segue vazia: o call pede --server.
+	doc, _, final, err := spec.Read(arg)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	base, _, berr := baseFor(doc, final, "")
+	if berr != nil || checkURL("URL de origem", arg) != nil {
+		base = ""
+	}
+	return doc, base, nil, nil
 }

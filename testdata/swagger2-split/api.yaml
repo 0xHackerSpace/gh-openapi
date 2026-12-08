@@ -1,0 +1,64 @@
+swagger: "2.0"
+# Fixture da SPEC-007-14: a spec dividida em arquivos. swagger2-split-unico.yaml
+# é a mesma spec num arquivo só (com os nomes que a junção dá).
+info: {title: Dividida, version: "1"}
+host: dividida.example
+basePath: /v1
+definitions:
+  Pet: # outro Pet que o de defs.yaml: os dois ficam
+    type: object
+    properties:
+      apelido: {type: string}
+paths:
+  /animais:
+    get:
+      operationId: listAnimais
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: 'defs.yaml#/definitions/Animal'}
+  /binario:
+    post:
+      operationId: enviarBinario
+      consumes: [application/octet-stream]
+      parameters:
+        - {name: dados, in: body, required: true, schema: {$ref: 'defs.yaml#/definitions/Arquivo'}}
+      responses:
+        "200": {description: ok}
+  /nos:
+    get:
+      operationId: listNos
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: 'defs.yaml#/definitions/No'}
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - $ref: 'params.yaml#/Limite'
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: array
+            items: {$ref: 'defs.yaml#/definitions/Pet'}
+        "404": {$ref: 'responses.yaml#/NaoEncontrado'}
+    post:
+      operationId: createPet
+      parameters:
+        - $ref: 'params.yaml#/CorpoPet'
+      responses:
+        "201":
+          description: criado
+          schema: {$ref: '#/definitions/Pet'}
+  /pets/{id}/foto:
+    post:
+      operationId: uploadFoto
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: id, in: path, required: true, type: string}
+        - $ref: 'params.yaml#/Arquivo'
+        - $ref: 'params.yaml#/Legenda'
+      responses:
+        "200": {description: ok}

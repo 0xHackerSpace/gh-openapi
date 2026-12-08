@@ -1,0 +1,8 @@
+Limite: {name: limit, in: query, type: integer, maximum: 10}
+CorpoPet:
+  name: body
+  in: body
+  required: true
+  schema: {$ref: 'defs.yaml#/definitions/Pet'}
+Arquivo: {name: arquivo, in: formData, type: file, required: true}
+Legenda: {name: legenda, in: formData, type: string, maxLength: 20}

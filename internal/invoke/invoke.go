@@ -150,6 +150,10 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	extra := http.Header{}
 	pathParams := map[string]string{}
 	used := map[string]bool{}
+	// Lista de Swagger 2.0 vai pelo collectionFormat; a validação vê os
+	// itens juntados por vírgula (form/simple sem explode), a forma que o
+	// validador conhece (SPEC-007-20).
+	vfix := &fixes{query: url.Values{}, header: http.Header{}}
 	for _, p := range op.Params {
 		name, where := p.Value.Name, p.Value.In
 		vs, ok := in.Params[name]
@@ -157,19 +161,46 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			continue
 		}
 		used[name] = true
+		sep := spec.Separator(spec.Collection(p.Value))
+		if sep != "" {
+			// os itens que a API recebe: um valor já juntado (call -p
+			// tags=a,b) conta como a lista
+			vs = strings.Split(strings.Join(vs, sep), sep)
+		}
 		switch where {
 		case "path":
 			v := vs[len(vs)-1]
-			path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
+			escaped := url.PathEscape(v)
+			if sep != "" {
+				items := make([]string, len(vs))
+				for i, x := range vs {
+					items[i] = url.PathEscape(x)
+				}
+				join := url.PathEscape(sep)
+				if sep == "," {
+					join = sep // vírgula é permitida no segmento: csv vai como a,b
+				}
+				v, escaped = strings.Join(vs, ","), strings.Join(items, join)
+			}
+			path = strings.ReplaceAll(path, "{"+name+"}", escaped)
 			pathParams[name] = v
 		case "query":
+			if sep != "" {
+				query.Add(name, strings.Join(vs, sep))
+				vfix.query.Set(name, strings.Join(vs, ","))
+				break
+			}
 			for _, v := range vs {
 				query.Add(name, v)
 			}
 		case "header":
-			if strings.Contains(spec.TypeName(p.Value.Schema), "array") {
+			switch {
+			case sep != "":
+				extra.Set(name, strings.Join(vs, sep))
+				vfix.header.Set(name, strings.Join(vs, ","))
+			case strings.Contains(spec.TypeName(p.Value.Schema), "array"):
 				extra.Set(name, strings.Join(vs, ",")) // style simple
-			} else {
+			default:
 				extra.Set(name, vs[len(vs)-1])
 			}
 		}
@@ -240,7 +271,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 	st := stateOf(req)
 	st.warnings = append(st.warnings, patternWarnings(schemas)...)
-	if err := validate(doc, vop, req, pathParams, body, informed); err != nil {
+	if err := validate(doc, vop, req, pathParams, body, informed, vfix); err != nil {
 		var ve *ValidationError
 		if errors.As(err, &ve) {
 			ve.Warnings = append([]string(nil), st.warnings...)
@@ -278,13 +309,32 @@ func Warnings(req *http.Request) []string {
 	return nil
 }
 
+// fixes são os valores de query e header que a cópia validada leva no
+// lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula).
+type fixes struct {
+	query  url.Values
+	header http.Header
+}
+
 // validate confere a requisição contra o schema numa cópia dela: a
 // validação lê o corpo, e o envio usa os bytes originais.
-func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool) error {
+func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool, fix *fixes) error {
 	clone := req.Clone(context.Background())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
 	if len(body) == 0 {
 		clone.Body = http.NoBody
+	}
+	if fix != nil {
+		if len(fix.query) > 0 {
+			q := clone.URL.Query()
+			for k, vs := range fix.query {
+				q[k] = vs
+			}
+			clone.URL.RawQuery = q.Encode()
+		}
+		for k, vs := range fix.header {
+			clone.Header[k] = vs
+		}
 	}
 	input := &openapi3filter.RequestValidationInput{
 		Request:    clone,

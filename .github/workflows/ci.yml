@@ -20,12 +20,27 @@ jobs:
         image: ghcr.io/mealie-recipes/mealie:v3.32.0
         ports:
           - 9000:9000
+      # Swagger 2.0 real (SPEC-007, decisão 1): Gitea descartável, tag exata
+      # (nunca latest); só no runner, nada no firepanda.
+      gitea:
+        image: gitea/gitea:28.4.0
+        ports:
+          - 3000:3000
+        env:
+          GITEA__security__INSTALL_LOCK: "true"
+          GITEA__database__DB_TYPE: sqlite3
+          GITEA__server__ROOT_URL: http://localhost:3000/
+          GITEA__service__DISABLE_REGISTRATION: "true"
+          GITEA__api__ENABLE_SWAGGER: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - run: ./scripts/mealie-ci.sh
+      - run: ./scripts/gitea-ci.sh
+        env:
+          GITEA_CONTAINER: ${{ job.services.gitea.id }}
       # Chaveiro real (Secret Service) para o login do e2e (SPEC-003-37):
       # gnome-keyring numa sessão D-Bus própria, destravado com uma senha
       # aleatória gerada aqui e descartada no fim do job.

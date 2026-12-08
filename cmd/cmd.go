@@ -22,9 +22,15 @@ Uso:
   gh openapi help
 
 <spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
-(JSON ou YAML, OpenAPI 3.0 ou 3.1). Um nome registrado vence um arquivo de
-mesmo nome; use ./nome para o arquivo. Referências externas ($ref) só são
-seguidas dentro da origem da spec.
+(JSON ou YAML; Swagger 2.0, OpenAPI 3.0 ou 3.1). Um nome registrado vence um
+arquivo de mesmo nome; use ./nome para o arquivo. Referências externas
+($ref) só são seguidas dentro da origem da spec.
+
+Swagger 2.0: a base vem de host, basePath e schemes (https se listado,
+senão http; sem schemes, o esquema de onde a spec foi lida; sem host, a
+origem dela); ws e wss não contam. Lista em query, header, path e formData
+vai pelo collectionFormat (csv quando ausente). formData com arquivo é
+upload multipart; formData sem arquivo seria urlencoded e é recusado.
 
 api (registro por nome, guardado na configuração do gh):
   api add <nome> <origem> [--server URL] [--force] [--yes]
@@ -34,9 +40,8 @@ api (registro por nome, guardado na configuração do gh):
   api remove <nome>        remove o registro
   api refresh <nome> [--yes]
                            relê a origem e mostra o que mudou antes de gravar;
-                           mudança de host do endereço base, ou de origem
-                           com credencial de login (inclusive http -> https),
-                           pede confirmação e apaga a credencial
+                           mudança de origem do endereço base (esquema, host
+                           ou porta) pede confirmação e apaga a credencial
   api login <nome> [--scheme NOME]
                            guarda a credencial no chaveiro do sistema; o token
                            vem do terminal (sem eco) ou da entrada padrão

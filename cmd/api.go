@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/spf13/pflag"
 )
@@ -168,7 +168,7 @@ func apiRemove(args []string, out io.Writer) error {
 
 func apiRefresh(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api refresh", pflag.ContinueOnError)
-	yes := fs.Bool("yes", false, "confirma a mudança de host do endereço base e apagar a credencial de login")
+	yes := fs.Bool("yes", false, "confirma a mudança de origem (esquema, host ou porta) do endereço base e apagar a credencial de login")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -202,8 +202,10 @@ func apiRefresh(args []string, out io.Writer) error {
 	w.Flush()
 
 	var msgs []string
-	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost {
-		msgs = append(msgs, fmt.Sprintf("o host do endereço base muda de %s para %s", oldHost, newHost))
+	// Esquema, host ou porta: a origem inteira (SPEC-007-11, D1), em toda
+	// versão e com ou sem credencial.
+	if oldOrigin, newOrigin := credential.OriginOf(old.Base), credential.OriginOf(e.Base); oldOrigin != newOrigin {
+		msgs = append(msgs, fmt.Sprintf("a origem do endereço base muda de %s para %s", line(oldOrigin), line(newOrigin)))
 	}
 	credMsg, stale := staleCredential(old.Name, e.Base)
 	if stale {
@@ -228,14 +230,6 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	printWarnings(out, warnings, total)
 	return warnAliases(out, e.Name)
-}
-
-func host(base string) string {
-	u, err := url.Parse(base)
-	if err != nil {
-		return base
-	}
-	return u.Host
 }
 
 func printEntry(out io.Writer, e *registry.Entry) {

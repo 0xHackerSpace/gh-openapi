@@ -1,0 +1,3 @@
+NaoEncontrado:
+  description: não encontrado
+  schema: {$ref: 'defs.yaml#/definitions/Erro'}
