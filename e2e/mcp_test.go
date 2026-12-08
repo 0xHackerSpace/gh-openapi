@@ -88,7 +88,11 @@ func (s *sessao) call(key string, args any) (int, string, bool) {
 	text := b.String()
 	first, body, _ := strings.Cut(text, "\n")
 	code := 0
-	fmt.Sscanf(first, "HTTP %d", &code)
+	if _, err := fmt.Sscanf(first, "HTTP %d", &code); err != nil {
+		// Erro local (validação, caminho recusado): não há linha de status,
+		// e a mensagem pode ser uma linha só.
+		return 0, text, res.IsError
+	}
 	return code, body, res.IsError
 }
 
