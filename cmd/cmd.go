@@ -101,6 +101,8 @@ func Run(args []string, out io.Writer) error {
 		return call(rest, out)
 	case "api":
 		return apiCmd(rest, out)
+	case "mcp":
+		return mcpCmd(rest, out)
 	case "help", "-h", "--help":
 		_, err := fmt.Fprint(out, usageText)
 		return err

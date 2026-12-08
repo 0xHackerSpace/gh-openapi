@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -204,5 +205,36 @@ func TestChamadasSimultaneas(t *testing.T) {
 		if got := strings.Count(r.text, "aviso: pattern"); (got == 1) != aviso || got > 1 {
 			t.Errorf("%d: avisos %d em %q", i, got, r.text)
 		}
+	}
+}
+
+// T13: pânico no handler vira resultado de erro sem o valor dele, e o
+// servidor segue (SPEC-004-07, 25).
+func TestPanicoSemSegredo(t *testing.T) {
+	a := novaAPI(t)
+	var mu sync.Mutex
+	panico := true
+	auth := func() (*credential.Credential, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if panico {
+			panic("credencial " + sentinela)
+		}
+		return bearer(a.URL)()
+	}
+	cs, _ := conectar(t, mcpFixture, a.URL, auth, nil)
+	text, isErr := chamar(t, cs, "items_list", nil)
+	if !isErr || strings.Contains(text, sentinela) || !strings.Contains(text, "erro interno") {
+		t.Errorf("pânico: %q", text)
+	}
+	mu.Lock()
+	panico = false
+	mu.Unlock()
+	if text, isErr := chamar(t, cs, "items_list", nil); isErr || strings.Contains(text, sentinela) {
+		t.Errorf("depois do pânico: %q", text)
+	}
+	list, _ := cs.ListTools(context.Background(), nil)
+	if b, _ := json.Marshal(list); strings.Contains(string(b), sentinela) {
+		t.Error("sentinela na lista de tools")
 	}
 }

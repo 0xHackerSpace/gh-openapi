@@ -145,7 +145,7 @@ omite, então o critério 15 fica como está).
 
 ### CLI (`cmd`)
 
-- [ ] **T08** — `cmd/mcp.go`: `gh openapi mcp <api>` e `ServeMCP(ctx,
+- [x] **T08** — `cmd/mcp.go`: `gh openapi mcp <api>` e `ServeMCP(ctx,
   api, transport, stderr)` na ordem do plano (parte 5), `Auth` por
   `effective` sob `sync.Mutex`, `StdioTransport`, fim por sinal ou por
   fechamento do cliente, `out` nunca usado. Verifica: cliente em memória
@@ -157,7 +157,7 @@ omite, então o critério 15 fica como está).
   contador: zero requisições ao subir e listar; depois de `api refresh` e
   de mudar os apelidos, servidor novo mostra a mudança. · _(SPEC-004-01,
   SPEC-004-02, SPEC-004-03, SPEC-004-06)_
-- [ ] **T09** — Nome reservado: `registry.ValidNewName` com `mcp`;
+- [x] **T09** — Nome reservado: `registry.ValidNewName` com `mcp`;
   `api add` usa; `case "mcp"` em `Run`; avisos em `api list`, `api show` e
   em `gh openapi mcp <não registrado>` quando existe registro `mcp`;
   `gh openapi mcp mcp` conforme D2. Verifica: `api add mcp ...` recusado
@@ -180,12 +180,12 @@ omite, então o critério 15 fica como está).
   `string|null` na ajuda e no `show`; `tagIds` por flag repetida e por
   `call -p`. Registrar na tarefa os testes antigos que mudarem. ·
   _(SPEC-004-27, SPEC-004-28, SPEC-004-30, SPEC-004-31, SPEC-004-33)_
-- [ ] **T11** — Equivalência gerado × tool em `cmd/mcp_test.go`: o mesmo
+- [x] **T11** — Equivalência gerado × tool em `cmd/mcp_test.go`: o mesmo
   `httptest` grava a requisição do comando gerado e da tool com os mesmos
   valores (path, query repetida, header, corpo). Verifica: método, URL e
   headers iguais (exceto os que o cliente HTTP põe sozinho, se diferirem,
   listados no teste), corpo igual como JSON. · _(SPEC-004-17)_
-- [ ] **T12** — Credencial pelo servidor, com `MockInit` e variável:
+- [x] **T12** — Credencial pelo servidor, com `MockInit` e variável:
   login → `Bearer`; variável → idem; origem presa diferente da base →
   sem credencial e aviso no resultado; `security: []` → sem; redirect para
   outra origem recusado; host conhecido do `gh` sem credencial da API →
@@ -193,7 +193,7 @@ omite, então o critério 15 fica como está).
   seguinte; sem credencial, lista as tools e 401 do `httptest` vira
   `IsError` com `HTTP 401` e o corpo. Verifica: os casos acima com `-race`.
   · _(SPEC-004-22, SPEC-004-23, SPEC-004-24)_
-- [ ] **T13** — Varredura de sigilo: sentinelas distintos no chaveiro
+- [x] **T13** — Varredura de sigilo: sentinelas distintos no chaveiro
   (mock), na variável e no `gh` (`GH_ENTERPRISE_TOKEN`); JSON da lista de
   tools e de cada resultado (sucesso, validação, header inválido, redirect
   recusado, rede, 401, pânico provocado no handler por teste) e o `stderr`
