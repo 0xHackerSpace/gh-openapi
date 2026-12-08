@@ -17,7 +17,7 @@ Uso:
   gh openapi list <spec> [--tag T] [--filter TEXTO]
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
-  gh openapi api <add|list|show|remove|refresh> ...
+  gh openapi api <add|list|show|remove|refresh|login|logout|status> ...
   gh openapi help
 
 <spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
@@ -26,7 +26,7 @@ mesmo nome; use ./nome para o arquivo. Referências externas ($ref) só são
 seguidas dentro da origem da spec.
 
 api (registro por nome, guardado na configuração do gh):
-  api add <nome> <origem> [--server URL] [--force]
+  api add <nome> <origem> [--server URL] [--force] [--yes]
                            registra a spec e fixa o endereço base das chamadas
   api list                 lista as APIs registradas
   api show <nome>          mostra os detalhes de uma API
@@ -34,6 +34,11 @@ api (registro por nome, guardado na configuração do gh):
   api refresh <nome> [--yes]
                            relê a origem e mostra o que mudou antes de gravar;
                            mudança de host do endereço base pede confirmação
+  api login <nome> [--scheme NOME]
+                           guarda a credencial no chaveiro do sistema; o token
+                           vem do terminal (sem eco) ou da entrada padrão
+  api logout <nome>        apaga a credencial do chaveiro
+  api status [<nome>]      de onde vem a credencial, esquema e origem (nunca o valor)
 
 Comandos gerados (só para API registrada): cada operação vira um comando
 com as palavras do caminho mais um verbo (list, get, create, update, patch,
@@ -61,12 +66,21 @@ call:
       --dry-run            mostra a requisição sem enviar
       --yes                envia DELETE sem perguntar
 
-O token do gh vai só por https. O de github.com vai só para github.com,
-api.github.com, uploads.github.com e codeload.github.com; outro host que o gh
-conhece (configurado no gh ou em GH_HOST) recebe o próprio token só no host
-exato, sem subdomínio. http e qualquer outro host nunca recebem o token; um
-redirect que o levaria para eles não é seguido. Para outra API, use
--H "Authorization: ...".
+Credencial de uma API registrada: api login, ou a variável
+GH_OPENAPI_TOKEN_<NOME> (maiúsculas, "-" vira "_"), que vale sobre o chaveiro.
+Ela vai só para a origem (esquema, host e porta) do endereço base do login,
+nas operações cujo security a exige; por http, só a loopback ou com
+confirmação no login (a variável, nunca). Redirect para outra origem não é
+seguido. Por chamada vale uma credencial: -H no mesmo header, senão a da API,
+senão o token do gh. O header de credencial da spec não vira flag; no
+--dry-run aparece mascarado com a fonte (login, env, -H, gh).
+
+O token do gh (só sem credencial da API) vai só por https. O de github.com
+vai só para github.com, api.github.com, uploads.github.com e
+codeload.github.com; outro host que o gh conhece (configurado no gh ou em
+GH_HOST) recebe o próprio token só no host exato, sem subdomínio. http e
+qualquer outro host nunca recebem o token; um redirect que o levaria para
+eles não é seguido. Para outra API, use -H "Authorization: ...".
 `
 
 // Run executa a extensão com os argumentos (sem o nome do binário).

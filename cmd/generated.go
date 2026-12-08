@@ -22,22 +22,22 @@ import (
 
 // apiCatalog abre o instantâneo de uma API registrada e monta o catálogo
 // com o arquivo de apelidos dela.
-func apiCatalog(name string) (*openapi3.T, string, *catalog.Catalog, []catalog.Problem, error) {
-	doc, base, _, err := registry.Resolve(name)
+func apiCatalog(name string) (*openapi3.T, *registry.Entry, *catalog.Catalog, []catalog.Problem, error) {
+	doc, _, reg, err := registry.Resolve(name)
 	if err != nil {
-		return nil, "", nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	aliases, err := registry.Aliases(name)
 	if err != nil {
-		return nil, "", nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	c, problems := catalog.Build(doc, aliases)
-	return doc, base, c, problems, nil
+	return doc, reg, c, problems, nil
 }
 
 // runAPI executa gh openapi <api> <recurso...> <verbo> [flags].
 func runAPI(name string, args []string, out io.Writer) error {
-	doc, regBase, c, problems, err := apiCatalog(name)
+	doc, reg, c, problems, err := apiCatalog(name)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func runAPI(name string, args []string, out io.Writer) error {
 		}
 		return notFound(name, c, words, problems)
 	}
-	return runEntry(out, name, doc, regBase, c, e, rest, problems)
+	return runEntry(out, name, doc, reg, c, e, rest, problems)
 }
 
 func prog(api string, words []string) string {
@@ -175,14 +175,14 @@ func typeSet(s *openapi3.SchemaRef) map[string]bool {
 	return m
 }
 
-func runEntry(out io.Writer, api string, doc *openapi3.T, regBase string, c *catalog.Catalog, e *catalog.Entry, args []string, problems []catalog.Problem) error {
+func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c *catalog.Catalog, e *catalog.Entry, args []string, problems []catalog.Problem) error {
 	g := newFlags(e)
 	hint := fmt.Sprintf("veja %s --help", prog(api, e.Words))
 	if err := g.fs.Parse(args); err != nil {
 		return fmt.Errorf("%v; %s", err, hint)
 	}
 	if *g.help {
-		commandHelp(out, api, c, e, problems)
+		commandHelp(out, api, doc, c, e, problems)
 		return nil
 	}
 	if g.fs.NArg() > 0 {
@@ -206,6 +206,11 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, regBase string, c *cat
 		if !ok || k == "" {
 			return fmt.Errorf("argumento inválido %q, use -p nome=valor", it)
 		}
+		for _, p := range e.Params {
+			if p.Credential && strings.EqualFold(p.Name, k) {
+				return fmt.Errorf("-p %s recusado: %s", line(k), authHint(api, p.Name))
+			}
+		}
 		for flag, p := range g.paramFlag {
 			if p.Name == k && g.fs.Changed(flag) {
 				return fmt.Errorf("parâmetro %s informado por --%s e por -p; use um só", k, flag)
@@ -222,11 +227,15 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, regBase string, c *cat
 	if err != nil {
 		return err
 	}
-	base, err := invoke.Base(doc, regBase, *g.server)
+	base, err := invoke.Base(doc, reg.Base, *g.server)
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: params, Body: body, Header: extra}
+	auth, err := effective(reg, doc)
+	if err != nil {
+		return err
+	}
+	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, genLabel(e))
 }
 
@@ -310,6 +319,9 @@ func genLabel(e *catalog.Entry) func(invoke.Problem) string {
 				if q.Name == p.Name && q.In == p.In && q.Flag != "" {
 					return "--" + q.Flag
 				}
+				if q.Name == p.Name && q.Credential {
+					return "credencial " + p.Name
+				}
 			}
 			return "-p " + p.Name
 		}
@@ -328,10 +340,11 @@ func genLabel(e *catalog.Entry) func(invoke.Problem) string {
 
 func parseHeaders(items []string) (http.Header, error) {
 	h := http.Header{}
-	for _, it := range items {
+	for i, it := range items {
 		k, v, ok := strings.Cut(it, ":")
 		if !ok {
-			return nil, fmt.Errorf("header inválido %q, use K:V", it)
+			// Sem repetir o item: pode ser uma credencial sem o nome (SPEC-003-33).
+			return nil, fmt.Errorf("-H nº %d sem ':'; use -H \"Nome: valor\"", i+1)
 		}
 		h.Set(strings.TrimSpace(k), strings.TrimSpace(v))
 	}
@@ -375,7 +388,7 @@ Flag booleana: --x envia true; --x=false envia false.
 Os valores são validados contra a spec antes do envio; não há como pular.
 `
 
-func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
+func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
 	fmt.Fprintf(out, "%s [flags]\n\n%s %s\n", prog(api, e.Words), e.Op.Method, line(e.Op.Path))
 	if s := e.Op.Op.Summary; s != "" {
 		fmt.Fprintln(out, line(s))
@@ -388,9 +401,12 @@ func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry
 		fmt.Fprintln(w, "\nParâmetros:")
 		for _, p := range e.Params {
 			d := describe(spec.TypeName(p.Schema), p.Required, p.Description, p.Enum)
-			if p.Flag != "" {
+			switch {
+			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
-			} else {
+			case p.Credential:
+				fmt.Fprintf(w, "  (sem flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(authHint(api, p.Name)))
+			default:
 				fmt.Fprintf(w, "  -p %s=VALOR\t%s %s: %s; sem flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
 		}
@@ -428,6 +444,9 @@ func commandHelp(out io.Writer, api string, c *catalog.Catalog, e *catalog.Entry
 		for _, s := range subs {
 			fmt.Fprintf(out, "  %s (veja %s --help)\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)))
 		}
+	}
+	if s, ok := requiredScheme(doc, e.Op.Op); ok {
+		fmt.Fprintf(out, "\nAutenticação: %s.\n", authHint(api, s.Header))
 	}
 	fmt.Fprintf(out, "\n%s", fixedFlagsHelp)
 	writeProblems(out, api, problems)

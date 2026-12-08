@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -35,7 +34,7 @@ func call(args []string, out io.Writer) error {
 	if fs.NArg() != 2 {
 		return fmt.Errorf(`uso: gh openapi call <spec> <operationId | "METHOD /path"> [flags]`)
 	}
-	doc, regBase, _, err := registry.Resolve(fs.Arg(0))
+	doc, regBase, reg, err := registry.Resolve(fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -60,7 +59,12 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra}
+	// Credencial de login ou variável só para API registrada (SPEC-003-23).
+	auth, err := effective(reg, doc)
+	if err != nil {
+		return err
+	}
+	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth}
 	for k, v := range values {
 		in.Params[k] = []string{v}
 	}
@@ -107,13 +111,21 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	}
 	if dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
-		keys := make([]string, 0, len(req.Header))
-		for k := range req.Header {
+		// Header de credencial sai mascarado, com a fonte (SPEC-003-34).
+		lines := map[string]string{}
+		for k, vs := range req.Header {
+			lines[k] = line(strings.Join(vs, ", "))
+		}
+		for _, a := range invoke.AuthHeaders(req) {
+			lines[a.Name] = "*** (" + a.Source + ")"
+		}
+		keys := make([]string, 0, len(lines))
+		for k := range lines {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			fmt.Fprintf(out, "%s: %s\n", line(k), line(strings.Join(req.Header[k], ", ")))
+			fmt.Fprintf(out, "%s: %s\n", line(k), lines[k])
 		}
 		if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
@@ -146,11 +158,39 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	return nil
 }
 
-// isTerminal e stdin são trocáveis em teste, como invoke.Transport.
+// isTerminal e stdin são trocáveis em teste, como invoke.Transport. stdin
+// nil vale os.Stdin, resolvido na hora (o e2e troca os.Stdin).
 var (
 	isTerminal           = func() bool { return term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stdout) }
-	stdin      io.Reader = os.Stdin
+	stdin      io.Reader
 )
+
+func input() io.Reader {
+	if stdin != nil {
+		return stdin
+	}
+	return os.Stdin
+}
+
+// readLine lê uma linha byte a byte, para duas perguntas seguidas não
+// perderem resposta num buffer.
+func readLine(r io.Reader) string {
+	var b strings.Builder
+	buf := make([]byte, 1)
+	for {
+		n, err := r.Read(buf)
+		if n == 1 {
+			if buf[0] == '\n' {
+				break
+			}
+			b.WriteByte(buf[0])
+		}
+		if err != nil {
+			break
+		}
+	}
+	return b.String()
+}
 
 var errNoTerminal = errors.New("sem terminal")
 
@@ -161,8 +201,7 @@ func confirm(out io.Writer, msg string) (bool, error) {
 		return false, errNoTerminal
 	}
 	fmt.Fprintf(out, "%s [s/N] ", msg)
-	line, _ := bufio.NewReader(stdin).ReadString('\n')
-	a := strings.ToLower(strings.TrimSpace(line))
+	a := strings.ToLower(strings.TrimSpace(readLine(input())))
 	return a == "s" || a == "sim", nil
 }
 
