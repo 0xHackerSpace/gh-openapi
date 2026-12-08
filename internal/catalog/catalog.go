@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -36,7 +37,13 @@ type Param struct {
 	Enum        []any
 	Flag        string // nome da flag; vazio: só por -p nome=valor
 	NoFlag      string // motivo de não ter flag
+	// Credential: header no lugar da credencial de um esquema enviável da
+	// spec; sem flag e sem -p, vem do login, da variável ou de -H (SPEC-003-36).
+	Credential bool
 }
+
+// CredentialHint é o motivo de um parâmetro de credencial não ter flag.
+const CredentialHint = "credencial: use gh openapi api login, GH_OPENAPI_TOKEN_<API> ou -H"
 
 // Field é um campo de primeiro nível de corpo JSON objeto.
 type Field struct {
@@ -83,10 +90,11 @@ type Catalog struct {
 func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 	ops := spec.Operations(doc)
 	names := generatedNames(ops)
+	creds := credential.Headers(doc) // de todos os esquemas enviáveis (D1)
 	c := &Catalog{}
 	for i, o := range ops {
 		e := &Entry{Op: o, Words: names[i], Generated: names[i]}
-		e.Params = params(o)
+		e.Params = params(o, creds)
 		e.Body = body(o.Op)
 		e.Fields = fields(e.Body, e.Params)
 		c.Entries = append(c.Entries, e)
@@ -155,7 +163,7 @@ func (c *Catalog) Children(prefix []string) []Child {
 	return out
 }
 
-func params(o spec.Operation) []Param {
+func params(o spec.Operation, creds []string) []Param {
 	var out []Param
 	count := map[string]int{}
 	for _, p := range o.Params {
@@ -170,6 +178,8 @@ func params(o spec.Operation) []Param {
 	for i := range out {
 		f := out[i].Flag
 		switch {
+		case out[i].In == "header" && credential.HasFold(creds, out[i].Name):
+			out[i].Flag, out[i].NoFlag, out[i].Credential = "", CredentialHint, true
 		case f == "":
 			out[i].NoFlag = "nome sem letras nem dígitos"
 		case fixedFlags[f]:

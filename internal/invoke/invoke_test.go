@@ -224,7 +224,7 @@ func TestInputSemPular(t *testing.T) {
 	for i := 0; i < ty.NumField(); i++ {
 		got = append(got, ty.Field(i).Name)
 	}
-	if strings.Join(got, ",") != "Params,Body,Header" {
+	if strings.Join(got, ",") != "Params,Body,Header,Auth" { // Auth: SPEC-003, preenchido pelo código, nunca por tool
 		t.Errorf("campos de Input mudaram: %v", got)
 	}
 }

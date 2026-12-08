@@ -470,3 +470,41 @@ paths:
 		t.Errorf("media type +json: %+v", e.Body)
 	}
 }
+
+// Header no lugar da credencial de qualquer esquema enviável não vira flag
+// (SPEC-003-36, D1); os demais headers continuam com flag.
+func TestParametroDeCredencialSemFlag(t *testing.T) {
+	doc, err := spec.Load("../../testdata/auth.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := Build(doc, nil)
+	var e *Entry
+	for _, x := range c.Entries {
+		if x.Op.ID == "listItens" {
+			e = x
+		}
+	}
+	for _, p := range e.Params {
+		cred := p.Name == "Authorization" || p.Name == "X-API-Key"
+		if p.Credential != cred || (p.Flag == "") != cred || (cred && p.NoFlag != CredentialHint) {
+			t.Errorf("%s: %+v", p.Name, p)
+		}
+	}
+	// Sem securitySchemes, Authorization também é lugar de credencial (bearer padrão).
+	c, _ = Build(loadText(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /x:
+    get:
+      parameters:
+        - {name: authorization, in: header, schema: {type: string}}
+        - {name: authorization, in: query, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`), nil)
+	for _, p := range c.Entries[0].Params {
+		if p.Credential != (p.In == "header") {
+			t.Errorf("%s %s: %+v", p.In, p.Name, p)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/IanOliv/gh-openapi/internal/invoke"
+	"github.com/zalando/go-keyring"
 )
 
 const (
@@ -18,8 +19,10 @@ const (
 )
 
 // TestMain isola os testes do diretório de configuração real do usuário
-// (registros de APIs ficam em GH_CONFIG_DIR).
+// (registros de APIs ficam em GH_CONFIG_DIR) e do chaveiro real (mock da
+// go-keyring).
 func TestMain(m *testing.M) {
+	keyring.MockInit()
 	dir, err := os.MkdirTemp("", "gh-openapi-test-")
 	if err != nil {
 		panic(err)
@@ -272,7 +275,8 @@ func TestCallRedirectNaoLevaToken(t *testing.T) {
 func TestCallDryRunNaoMostraToken(t *testing.T) {
 	ambienteGh(t, "localhost")
 	out, err := run(t, "call", petstore, "listPets", "--server", "https://localhost", "--dry-run")
-	if err != nil || strings.Contains(out, "falso") || strings.Contains(out, "Authorization") {
-		t.Fatalf("dry-run expôs credencial: %v", err)
+	// SPEC-003-34: o Authorization do gh aparece, mascarado e com a fonte.
+	if err != nil || strings.Contains(out, "falso") || !strings.Contains(out, "Authorization: *** (gh)") {
+		t.Fatalf("dry-run expôs credencial ou não mostrou a fonte: %v", err)
 	}
 }

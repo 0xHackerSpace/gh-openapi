@@ -25,14 +25,15 @@ de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
 **Registro por nome:** registre a API uma vez e use o nome no lugar da spec.
 O registro guarda uma cópia da spec e o endereço base das chamadas, fixados
 no momento do registro, em `<config do gh>/openapi/apis/` (respeita
-`GH_CONFIG_DIR`). Nunca guarda credencial.
+`GH_CONFIG_DIR`). Nunca guarda credencial: ela fica no chaveiro do sistema
+(veja **Login** abaixo).
 
 ```bash
 gh openapi api add mealie https://mealie.exemplo/openapi.json   # mostra o que ficou valendo
 gh openapi list mealie
 gh openapi call mealie get_app_info_api_app_about_get --dry-run
 gh openapi api list | api show mealie | api remove mealie
-gh openapi api refresh mealie        # relê a origem; mudança de host pede confirmação (--yes)
+gh openapi api refresh mealie        # relê a origem; mudança de host, ou de origem com login, pede confirmação (--yes)
 ```
 
 **Comandos gerados:** cada operação de uma API registrada vira um comando,
@@ -47,7 +48,7 @@ sufixo numérico.
 gh openapi mealie --help                         # recursos
 gh openapi mealie recipes --help                 # comandos do recurso
 gh openapi mealie recipes list --per-page 10     # GET /api/recipes?perPage=10
-gh openapi mealie recipes create --name Bolo -H "Authorization: Bearer $T"
+gh openapi mealie recipes create --name Bolo     # autentica com o login (abaixo)
 gh openapi mealie recipes patch --slug bolo --description "de cenoura"
 gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
 ```
@@ -99,7 +100,55 @@ externas só são seguidas dentro da origem da spec (mesmo esquema, host e
 porta, ou arquivos sob a pasta da spec), também no uso direto por caminho ou
 URL.
 
-**Autenticação:** o token do `gh` só é enviado por `https`:
+**Login:** cada API registrada pode ter uma credencial própria, informada
+uma vez e guardada no chaveiro do sistema (nunca em arquivo):
+
+```bash
+gh openapi api login mealie                      # pede o token sem eco no terminal
+printf '%s' "$TOKEN" | gh openapi api login mealie   # scripts e CI: pela entrada padrão
+gh openapi api login minha-api --scheme chaveApi # spec com mais de um esquema
+gh openapi api status [mealie]                   # de onde vem, esquema e origem; nunca o valor
+gh openapi api logout mealie                     # apaga do chaveiro
+```
+
+O token nunca vai por flag nem argumento. A forma de envio vem dos
+`securitySchemes` da spec: `http` `bearer`, `oauth2` e `openIdConnect` vão em
+`Authorization: Bearer <token>` (com um token já obtido; no Mealie, um token
+de API criado no próprio Mealie); `apiKey` em header vai no header declarado,
+com o valor puro: se o header for `Authorization` com prefixo (NetBox
+`Token <t>`, Jellyfin), cole o valor já com o prefixo no login.
+Spec sem `securitySchemes` usa `bearer`. Os demais esquemas (`apiKey` em query
+ou cookie, `http` `basic`, `mutualTLS`) são recusados no login.
+
+A credencial fica presa à **origem** (esquema, host e porta) do endereço base
+no momento do login e só vai em requisição para essa origem exata, nas
+operações cujo `security` cita o esquema (`security: []` sai sem). `--server`
+de outra origem sai sem ela, com aviso no stderr; redirect para outra origem
+ou de `https` para `http` não é seguido. Por `http`, só vai a `localhost`,
+`127.0.0.0/8` ou `::1`; para outro host `http`, o login pede confirmação
+explícita. `api refresh` ou `api add --force` que mudam a origem apagam a
+credencial, depois de confirmar (`--yes`); `api remove` também apaga.
+
+Sem chaveiro (container, CI, Linux sem serviço de segredos), use a variável
+`GH_OPENAPI_TOKEN_<NOME>`, com o nome em maiúsculas e `-` trocado por `_`
+(`mealie-casa` lê `GH_OPENAPI_TOKEN_MEALIE_CASA`). Ela vale sobre o
+chaveiro, presa à origem atual do registro, com o primeiro esquema enviável
+(o do `security` global primeiro, depois por nome; `api status` mostra qual),
+e nunca vai por `http` fora de loopback. Por chamada vale uma credencial só,
+nesta ordem: o `-H` com o mesmo header do esquema; a da API (variável, senão
+chaveiro); o token do `gh`. Uma API com credencial própria nunca recebe o
+token do `gh`. `call` com spec por caminho ou URL nunca usa credencial de
+login nem a variável.
+
+Um parâmetro da spec no lugar da credencial (o header `Authorization`, ou o
+header de um `apiKey`) não vira flag do comando gerado nem aceita `-p`: a
+credencial vem do login, da variável ou de `-H`. No `call`, `-p` com esse
+header continua aceito; nesse caso a credencial do login não é anexada. No `--dry-run` o header de
+credencial aparece mascarado, com a fonte: `Authorization: *** (login)`
+(`env`, `-H`, `gh`).
+
+**Token do `gh`:** sem credencial própria da API, o token do `gh` só é
+enviado por `https`:
 
 - o login de `github.com` vai só para `github.com`, `api.github.com`,
   `uploads.github.com` e `codeload.github.com`, inclusive em redirect `https`
@@ -111,10 +160,11 @@ URL.
   token, e a porta não é conferida;
 - `http` e qualquer outro host nunca recebem o token, mesmo com
   `GH_ENTERPRISE_TOKEN` no ambiente. Um redirect que levaria o token para eles
-  não é seguido: o `call` falha com o destino. `--dry-run` não mostra o token.
+  não é seguido: o `call` falha com o destino. `--dry-run` mostra só
+  `Authorization: *** (gh)`.
 
-Para qualquer outra API a requisição vai sem credencial; use
-`-H "Authorization: ..."`, que é enviado como informado.
+Para qualquer outra API sem login nem variável, a requisição vai sem
+credencial; use `-H "Authorization: ..."`, que é enviado como informado.
 
 ## Desenvolvimento
 
@@ -136,7 +186,11 @@ Estrutura:
 - `internal/catalog/` — nome de cada operação (verbos, desempate, apelidos,
   forma MCP) e as entradas dela (parâmetros, campos do corpo)
 - `internal/invoke/` — monta, valida contra o schema e envia a requisição,
-  com a regra de token do `gh`
+  com a credencial da API (só na origem presa) ou a regra de token do `gh`
+- `internal/credential/` — esquemas enviáveis da spec, `security`, origem e
+  nome da variável (sem I/O)
+- `internal/keystore/` — credencial no chaveiro do sistema
+  (`github.com/zalando/go-keyring`) e credencial efetiva
 - `testdata/` — specs de exemplo usadas nos testes
 - `e2e/` e `scripts/mealie-ci.sh` — testes contra um Mealie descartável (`make e2e`)
 - `docs/specs/` — especificações; regras de trabalho em `CLAUDE.md`
