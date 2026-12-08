@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  title: Paginação
+  version: "1"
+# Fixture da SPEC-005: operações pagináveis e não pagináveis. O nome do
+# comando está no comentário.
+servers:
+  - url: http://pag.example
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    Recipe:
+      type: object
+      properties:
+        slug: {type: string}
+        n: {type: integer}
+    RecipePage: # molde do Mealie v3.32.0
+      type: object
+      properties:
+        page: {type: integer}
+        per_page: {type: integer}
+        total: {type: integer}
+        total_pages: {type: integer}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Recipe"}
+        next:
+          anyOf: [{type: string}, {type: "null"}]
+        previous:
+          anyOf: [{type: string}, {type: "null"}]
+    Base:
+      type: object
+      properties:
+        next: {type: [string, "null"]}
+    Node: # cíclico: os filhos são o próprio Node
+      type: object
+      properties:
+        next: {type: string}
+        parent: {$ref: "#/components/schemas/Node"}
+        children:
+          type: array
+          items: {$ref: "#/components/schemas/Node"}
+security:
+  - bearer: []
+paths:
+  /api/recipes:
+    get: # recipes list
+      operationId: listRecipes
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: perPage, in: query, schema: {type: integer}}
+        - {name: search, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecipePage"}
+    post: # recipes create: POST com next não é paginável
+      operationId: createRecipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Recipe"}
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecipePage"}
+  /lista:
+    get: # lista list: lista pura com header Link (nome em outra caixa)
+      operationId: listLista
+      parameters:
+        - {name: per_page, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: ok
+          headers:
+            link: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Recipe"}
+  /duas:
+    get: # duas get: objeto com duas listas
+      operationId: getDuas
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: {type: string}
+                  a: {type: array, items: {type: string}}
+                  b: {type: array, items: {type: string}}
+  /sem-lista:
+    get: # sem-lista get: next sem lista
+      operationId: getSemLista
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: {type: string}
+                  total: {type: integer}
+  /simples:
+    get: # simples list: lista sem next nem Link
+      operationId: listSimples
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {type: string}}
+  /herdado:
+    get: # herdado get: next vindo de allOf
+      operationId: getHerdado
+      responses:
+        "2XX":
+          description: ok
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Base"
+                  - type: object
+                    properties:
+                      results: {type: array, items: {type: string}}
+  /ciclo:
+    get: # ciclo get: $ref cíclico
+      operationId: getCiclo
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Node"}
+  /next-objeto:
+    get: # next-objeto list: next que não é texto
+      operationId: listNextObjeto
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: {type: object, properties: {page: {type: integer}}}
+                  items: {type: array, items: {type: string}}
+  /colisao:
+    get: # colisao get: parâmetros e campo com os nomes das flags de paginação
+      operationId: getColisao
+      parameters:
+        - {name: paginate, in: query, schema: {type: boolean}}
+        - {name: max-pages, in: query, schema: {type: integer}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxItems: {type: integer}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecipePage"}

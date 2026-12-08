@@ -123,6 +123,7 @@ type genFlags struct {
 	dry, yes, help          *bool
 	paramFlag               map[string]catalog.Param
 	fieldFlag               map[string]catalog.Field
+	paging                  [3]string // nomes das flags de paginação
 }
 
 func newFlags(e *catalog.Entry) *genFlags {
@@ -161,7 +162,38 @@ func newFlags(e *catalog.Entry) *genFlags {
 			g.fieldFlag[f.Flag] = f
 		}
 	}
+	// Em operação não paginável as flags existem só para recusar, fora da
+	// ajuda (SPEC-005-03).
+	g.paging = pagingNames(e)
+	addPagingFlags(fs, g.paging)
 	return g
+}
+
+// pagingNames são os nomes das flags de paginação do comando: paginate,
+// max-pages e max-items, ou openapi-<nome> (depois -2, -3...) quando um
+// parâmetro ou campo já tem a flag com esse nome. Depende só das flags da
+// operação: o mesmo em toda execução (SPEC-005-07).
+func pagingNames(e *catalog.Entry) [3]string {
+	taken := map[string]bool{}
+	for _, p := range e.Params {
+		taken[p.Flag] = true
+	}
+	for _, f := range e.Fields {
+		taken[f.Flag] = true
+	}
+	var out [3]string
+	for i, n := range callPaging {
+		name := n
+		for k := 1; taken[name]; k++ {
+			name = "openapi-" + n
+			if k > 1 {
+				name = fmt.Sprintf("openapi-%s-%d", n, k)
+			}
+		}
+		taken[name] = true
+		out[i] = name
+	}
+	return out
 }
 
 func typeSet(s *openapi3.SchemaRef) map[string]bool {
@@ -186,6 +218,10 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	}
 	if g.fs.NArg() > 0 {
 		return fmt.Errorf("argumento inesperado %q; %s", g.fs.Arg(0), hint)
+	}
+	pg, err := pagingFlags(g.fs, g.paging, e.Op)
+	if err != nil {
+		return err
 	}
 
 	params := map[string][]string{}
@@ -235,7 +271,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return err
 	}
 	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth}
-	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, genLabel(e))
+	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
 
 // body monta o corpo de --input, ou das flags de campo e de -f.
@@ -385,6 +421,8 @@ const fixedFlagsHelp = `Flags fixas:
 Flag booleana: --x envia true; --x=false envia false.
 
 Os valores são validados contra a spec antes do envio; não há como pular.
+Cada requisição tem tempo máximo de 30 s, e cada resposta, teto de 10 MiB
+lidos; nada é reenviado.
 `
 
 func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
@@ -396,6 +434,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 		fmt.Fprintf(out, "Apelido (de %s); o nome gerado %q não vale.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
 	}
 	fmt.Fprintln(out, toolLine(e))
+	fmt.Fprintln(out, spec.PagingLine(e.Op))
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParâmetros:")
@@ -447,6 +486,16 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	}
 	if s, ok := requiredScheme(doc, e.Op.Op); ok {
 		fmt.Fprintf(out, "\nAutenticação: %s.\n", authHint(api, s.Header))
+	}
+	if _, ok := spec.Pageable(e.Op); ok {
+		n := pagingNames(e)
+		fmt.Fprintf(out, "\nBusca de todas as páginas:\n")
+		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+		fmt.Fprintf(w, "  --%s\tsegue as páginas indicadas pela API; a saída é uma lista JSON só com os itens, e o resumo (páginas, itens, motivo de parada, como continuar) vai para o stderr\n", n[0])
+		fmt.Fprintf(w, "  --%s N\tteto de páginas (padrão %d; só com --%s)\n", n[1], invoke.CLILimits.Pages, n[0])
+		fmt.Fprintf(w, "  --%s N\tteto de itens (padrão %d; só com --%s)\n", n[2], invoke.CLILimits.Items, n[0])
+		w.Flush()
+		fmt.Fprintln(out, "Teto não é erro: o resumo diz como continuar. Link de próxima página fora da origem da API para a busca com erro, sem pedir nada lá.")
 	}
 	fmt.Fprintf(out, "\n%s", fixedFlagsHelp)
 	writeProblems(out, api, problems)

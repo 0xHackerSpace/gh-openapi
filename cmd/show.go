@@ -26,6 +26,7 @@ func show(args []string, out io.Writer) error {
 	if o.Op.Summary != "" {
 		fmt.Fprintf(out, "%s\n", line(o.Op.Summary))
 	}
+	fmt.Fprintln(out, spec.PagingLine(o))
 	if entry != nil {
 		if err := showCommand(out, entry.Name, o); err != nil {
 			return err

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
+	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -19,6 +20,27 @@ const bodyProp = "body"
 type input struct {
 	schema map[string]any
 	params map[string]catalog.Param
+	paging string      // propriedade que pede todas as páginas; "" = não paginável
+	pg     spec.Paging // como seguir as páginas
+}
+
+// pagingProp é a entrada que pede todas as páginas (SPEC-005-06).
+const pagingProp = "paginate"
+
+// pagingDesc descreve a entrada de paginação e os tetos fixos da tool.
+func pagingDesc() string {
+	l := invoke.ToolLimits
+	return fmt.Sprintf("true: segue as páginas indicadas pela API (até %d páginas, %s itens e %s de lista) e devolve só a lista dos itens, com um resumo (páginas, itens, motivo de parada e como continuar). Ausente ou false: uma requisição só.",
+		l.Pages, thousands(l.Items), invoke.Size(int64(l.Bytes)))
+}
+
+// thousands escreve n com ponto de milhar (1.000).
+func thousands(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
 }
 
 // propNameRe é o nome de propriedade aceito por clientes MCP.
@@ -87,6 +109,19 @@ func buildInput(e *catalog.Entry) input {
 		if p.Required {
 			required = append(required, name)
 		}
+	}
+	if pg, ok := spec.Pageable(e.Op); ok {
+		// Nunca colide com parâmetro: o parâmetro fica com o nome e a
+		// entrada usa openapi_paginate (depois _2, _3...) (SPEC-005-07).
+		name := pagingProp
+		for k := 1; props[name] != nil; k++ {
+			name = "openapi_" + pagingProp
+			if k > 1 {
+				name = fmt.Sprintf("openapi_%s_%d", pagingProp, k)
+			}
+		}
+		props[name] = map[string]any{"type": "boolean", "description": pagingDesc()}
+		in.paging, in.pg = name, pg
 	}
 	if e.Body.Kind == catalog.BodyJSON {
 		s := c.convert(e.Body.Schema)

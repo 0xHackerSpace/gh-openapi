@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/spec"
@@ -528,10 +529,69 @@ func clean(msg string) string {
 	return prefixRe.ReplaceAllString(strings.TrimSpace(s), "")
 }
 
+// Timeout é o tempo máximo de cada requisição à API e MaxBody o teto de
+// bytes lidos de cada resposta (SPEC-005-28, 31); trocáveis em teste.
+var (
+	Timeout       = 30 * time.Second
+	MaxBody int64 = 10 << 20
+)
+
+// TooLargeError é a resposta que passou de MaxBody: a leitura parou ali.
+type TooLargeError struct {
+	Status string
+	Limit  int64
+}
+
+func (e *TooLargeError) Error() string {
+	return fmt.Sprintf("a resposta passou de %s (teto por resposta); a extensão parou de ler. A requisição foi enviada (HTTP %s)", Size(e.Limit), e.Status)
+}
+
+// Size escreve um tamanho em bytes como KiB ou MiB quando exato.
+func Size(n int64) string {
+	switch {
+	case n >= 1<<20 && n%(1<<20) == 0:
+		return fmt.Sprintf("%d MiB", n>>20)
+	case n >= 1<<10 && n%(1<<10) == 0:
+		return fmt.Sprintf("%d KiB", n>>10)
+	}
+	return fmt.Sprintf("%d bytes", n)
+}
+
+// Seconds escreve um prazo como "30 s" quando é em segundos inteiros.
+func Seconds(d time.Duration) string {
+	if d%time.Second == 0 {
+		return fmt.Sprintf("%d s", d/time.Second)
+	}
+	return d.String()
+}
+
+// WithContext troca o contexto da requisição de Prepare mantendo o estado
+// da chamada (credencial, origem presa, avisos); req.WithContext o perderia.
+func WithContext(req *http.Request, ctx context.Context) *http.Request {
+	if st := stateOf(req); st != nil {
+		ctx = context.WithValue(ctx, stateKey{}, st)
+	}
+	return req.WithContext(ctx)
+}
+
 // Send envia a requisição de Prepare e devolve a resposta inteira. Com
 // credencial própria da API o cliente nunca é o do gh; sem ela, vale a regra
-// de token do gh.
+// de token do gh. Cada envio tem prazo (Timeout), teto de leitura (MaxBody)
+// e segue o contexto da requisição; nada é retentado.
 func Send(req *http.Request, body []byte) (status string, code int, resp []byte, err error) {
+	r, data, err := send(req, body)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	return r.Status, r.StatusCode, data, nil
+}
+
+// send é Send com a resposta (status e headers; o corpo já lido em data).
+func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
+	parent := req.Context()
+	ctx, cancel := context.WithTimeout(parent, Timeout)
+	defer cancel()
+	req = req.WithContext(ctx) // ctx deriva do da requisição: o estado segue
 	req.Body = io.NopCloser(bytes.NewReader(body))
 	var c *http.Client
 	if st := stateOf(req); st != nil && st.own {
@@ -539,11 +599,17 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 		if st.attached {
 			c.CheckRedirect = sameOrigin(st.origin, st.api)
 		}
-	} else if c, err = client(req.URL); err != nil {
-		return "", 0, nil, err
+	} else {
+		var err error
+		if c, err = client(req.URL); err != nil {
+			return nil, nil, err
+		}
 	}
 	r, err := c.Do(req)
 	if err != nil {
+		if e := ctxError(parent, ctx, req.Method); e != nil {
+			return nil, nil, e
+		}
 		// O net/http põe no erro a URL do redirect como veio, com senha.
 		var ue *url.Error
 		if errors.As(err, &ue) {
@@ -551,14 +617,39 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 				ue.URL = u.Redacted()
 			}
 		}
-		return "", 0, nil, err
+		return nil, nil, err
 	}
 	defer r.Body.Close()
-	data, err := io.ReadAll(r.Body)
+	data, err := io.ReadAll(io.LimitReader(r.Body, MaxBody+1))
 	if err != nil {
-		return "", 0, nil, err
+		if e := ctxError(parent, ctx, req.Method); e != nil {
+			return nil, nil, e
+		}
+		return nil, nil, err
 	}
-	return r.Status, r.StatusCode, data, nil
+	if int64(len(data)) > MaxBody {
+		return nil, nil, &TooLargeError{Status: r.Status, Limit: MaxBody}
+	}
+	return r, data, nil
+}
+
+// ErrCanceled é o erro de uma chamada cancelada por quem chama.
+var ErrCanceled = errors.New("chamada cancelada; nada foi reenviado")
+
+// ctxError diz se o erro veio do prazo de send (não do de quem chama) ou do
+// cancelamento de quem chama; nil quando não foi nenhum dos dois.
+func ctxError(parent, ctx context.Context, method string) error {
+	switch {
+	case parent.Err() != nil:
+		return ErrCanceled
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		msg := fmt.Sprintf("a API não respondeu em %s (teto por requisição); nada foi reenviado", Seconds(Timeout))
+		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
+			msg += "; a requisição pode ter chegado à API"
+		}
+		return errors.New(msg)
+	}
+	return nil
 }
 
 var uEscapeRe = regexp.MustCompile(`\\u([0-9A-Fa-f]{4})`)
