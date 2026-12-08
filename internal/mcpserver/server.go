@@ -44,7 +44,7 @@ func New(o Options) *mcp.Server {
 	if version == "" {
 		version = "dev"
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "gh-openapi " + o.API, Version: version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "gh-openapi " + o.API, Version: version}, &mcp.ServerOptions{Instructions: instructions()})
 	for _, e := range o.Catalog.Entries {
 		in := buildInput(e)
 		schema, err := json.Marshal(in.schema)
@@ -55,7 +55,7 @@ func New(o Options) *mcp.Server {
 		}
 		s.AddTool(&mcp.Tool{
 			Name:        e.Tool,
-			Description: description(e),
+			Description: description(e, in),
 			InputSchema: json.RawMessage(schema),
 			Annotations: annotations(e.Op.Method),
 		}, handler(o, e, in))
@@ -63,15 +63,28 @@ func New(o Options) *mcp.Server {
 	return s
 }
 
+// instructions diz uma vez, para o agente, os tetos de toda tool
+// (SPEC-005-02, 29).
+func instructions() string {
+	return fmt.Sprintf("Cada tool é uma operação da API. Toda requisição tem tempo máximo de %s e toda resposta, teto de %s lidos; nada é reenviado. "+
+		"O corpo da resposta (ou, com %s=true, a lista de itens) tem teto de %s no resultado da tool; as linhas de status, resumo e avisos ficam fora dele. "+
+		"Sem paginar, corpo acima do teto é erro: use filtros ou página menor. Só as tools com a linha \"Paginável\" na descrição buscam todas as páginas; as outras não têm a entrada %s.",
+		invoke.Seconds(invoke.Timeout), invoke.Size(invoke.MaxBody), pagingProp, invoke.Size(int64(invoke.ToolLimits.Bytes)), pagingProp)
+}
+
 // description traz METHOD /path, o resumo e a descrição da operação, sem
-// caracteres de controle (SPEC-004-11), e o formato do corpo não suportado.
-func description(e *catalog.Entry) string {
+// caracteres de controle (SPEC-004-11), a linha Paginável (SPEC-005-02) e o
+// formato do corpo não suportado.
+func description(e *catalog.Entry, in input) string {
 	parts := []string{e.Op.Method + " " + spec.Line(e.Op.Path)}
 	if s := strings.TrimSpace(spec.Line(e.Op.Op.Summary)); s != "" {
 		parts = append(parts, s)
 	}
 	if d := strings.TrimSpace(spec.Text(e.Op.Op.Description)); d != "" {
 		parts = append(parts, d)
+	}
+	if in.paging != "" {
+		parts = append(parts, "Paginável: com "+in.paging+"=true, "+pagingDesc())
 	}
 	if e.Body.Kind == catalog.BodyUnsupported {
 		mts := spec.Line(strings.Join(e.Body.MediaTypes, ", "))
@@ -123,7 +136,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 				res, err = errorResult("erro interno ao chamar a tool; nada foi enviado ou o envio não terminou"), nil
 			}
 		}()
-		values, body, msg := arguments(req.Params.Arguments, in)
+		values, body, paginate, msg := arguments(req.Params.Arguments, in)
 		if msg != "" {
 			return errorResult(msg + "; nada foi enviado"), nil
 		}
@@ -146,36 +159,64 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 			return errorResult(spec.Line(err.Error())), nil
 		}
 		warnings := invoke.Warnings(r)
-		// r vai como Prepare devolveu: o contexto dele leva a decisão da
-		// credencial (origem presa, redirect), que Send usa.
+		// O contexto da chamada vai na requisição: cancelar a tool ou fechar
+		// a conexão interrompe o envio (SPEC-005-32 a 34). WithContext mantém
+		// a decisão da credencial (origem presa, redirect), que Send usa.
+		r = invoke.WithContext(r, ctx)
+		if paginate {
+			p := invoke.Paginate(ctx, r, in.pg, invoke.ToolLimits)
+			switch {
+			case p.FailedFirst() && p.Failed != nil:
+				return single(p.Failed.Status, p.Failed.Code, p.Failed.Body, warnings), nil
+			case p.FailedFirst():
+				return errorResult(withWarnings(spec.Line(p.Err.Error()), warnings)), nil
+			}
+			lines := append(p.Summary(), string(p.List()))
+			if f := p.Failure(); f != "" {
+				lines = append(lines, f)
+			}
+			text := withWarnings(strings.Join(lines, "\n"), warnings)
+			return &mcp.CallToolResult{IsError: !p.OK(), Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil
+		}
 		status, code, data, err := invoke.Send(r, sent)
 		if err != nil {
 			return errorResult(withWarnings(spec.Line(err.Error()), warnings)), nil
 		}
-		text := withWarnings("HTTP "+status+"\n"+string(data), warnings)
-		return &mcp.CallToolResult{IsError: code >= 400, Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil
+		return single(status, code, data, warnings), nil
 	}
+}
+
+// single é o resultado de uma resposta sem paginar: status e corpo, ou erro
+// quando o corpo passa do teto do resultado da tool (SPEC-005-29). O status
+// vai no erro para o agente não repetir um POST que deu certo.
+func single(status string, code int, data []byte, warnings []string) *mcp.CallToolResult {
+	if limit := invoke.ToolLimits.Bytes; len(data) > limit {
+		return errorResult(withWarnings(fmt.Sprintf("HTTP %s\na requisição foi enviada; o corpo tem %d bytes e não cabe no teto de %s do resultado da tool. Use filtros ou página menor.",
+			status, len(data), invoke.Size(int64(limit))), warnings))
+	}
+	text := withWarnings("HTTP "+status+"\n"+string(data), warnings)
+	return &mcp.CallToolResult{IsError: code >= 400, Content: []mcp.Content{&mcp.TextContent{Text: text}}}
 }
 
 // arguments lê os argumentos crus: parâmetro string vira texto, número os
 // dígitos como vieram, booleano true/false, array de escalares um valor por
 // elemento, null não informado; objeto é recusado. body vai com os bytes
-// recebidos. Chave que não é propriedade da tool é recusada, sem o valor.
-func arguments(raw json.RawMessage, in input) (map[string][]string, []byte, string) {
-	values := map[string][]string{}
+// recebidos; a entrada de paginação (true, false ou null) vira paginate.
+// Chave que não é propriedade da tool é recusada, sem o valor.
+func arguments(raw json.RawMessage, in input) (values map[string][]string, body []byte, paginate bool, msg string) {
+	values = map[string][]string{}
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return values, nil, ""
+		return values, nil, false, ""
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return nil, nil, "os argumentos não são um objeto JSON"
+		return nil, nil, false, "os argumentos não são um objeto JSON"
 	}
 	keys := make([]string, 0, len(args))
 	for k := range args {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	var body []byte
 	for _, k := range keys {
 		v := bytes.TrimSpace(args[k])
 		if k == bodyProp && in.schema["properties"].(map[string]any)[bodyProp] != nil {
@@ -184,19 +225,32 @@ func arguments(raw json.RawMessage, in input) (map[string][]string, []byte, stri
 			}
 			continue
 		}
+		if in.paging != "" && k == in.paging {
+			switch string(v) {
+			case "true":
+				paginate = true
+			case "false", "null":
+			default:
+				return nil, nil, false, k + ": use true ou false"
+			}
+			continue
+		}
 		p, ok := in.params[k]
+		if !ok && in.paging == "" && k == pagingProp {
+			return nil, nil, false, "a operação não é paginável (a spec não declara next nem Link)"
+		}
 		if !ok {
-			return nil, nil, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
+			return nil, nil, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
 		}
 		vs, ok := scalars(v)
 		if !ok {
-			return nil, nil, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
+			return nil, nil, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
 		}
 		if len(vs) > 0 {
 			values[p.Name] = vs
 		}
 	}
-	return values, body, ""
+	return values, body, paginate, ""
 }
 
 // scalars converte um valor JSON de parâmetro em texto; false quando é

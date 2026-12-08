@@ -557,7 +557,8 @@ func Size(n int64) string {
 	return fmt.Sprintf("%d bytes", n)
 }
 
-func seconds(d time.Duration) string {
+// Seconds escreve um prazo como "30 s" quando é em segundos inteiros.
+func Seconds(d time.Duration) string {
 	if d%time.Second == 0 {
 		return fmt.Sprintf("%d s", d/time.Second)
 	}
@@ -642,7 +643,7 @@ func ctxError(parent, ctx context.Context, method string) error {
 	case parent.Err() != nil:
 		return ErrCanceled
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		msg := fmt.Sprintf("a API não respondeu em %s (teto por requisição); nada foi reenviado", seconds(Timeout))
+		msg := fmt.Sprintf("a API não respondeu em %s (teto por requisição); nada foi reenviado", Seconds(Timeout))
 		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
 			msg += "; a requisição pode ter chegado à API"
 		}

@@ -78,6 +78,19 @@ call:
       --server URL         sobrescreve o servidor (da spec ou do registro) só nesta chamada
       --dry-run            mostra a requisição sem enviar
       --yes                envia DELETE sem perguntar
+      --paginate           segue as páginas indicadas pela API (operação GET
+                           paginável: a spec declara next ou o header Link);
+                           a saída é uma lista só com os itens, o resumo vai
+                           para o stderr
+      --max-pages N        teto de páginas (padrão 100; só com --paginate)
+      --max-items N        teto de itens (padrão 10000; só com --paginate)
+
+Cada requisição tem tempo máximo de 30 s, e cada resposta, teto de 10 MiB
+lidos; nada é reenviado. Com --paginate, cada página vai à origem da API
+com as mesmas regras de credencial; link de próxima página fora dela para a
+busca com erro, sem pedir nada lá. Os comandos gerados de operação
+paginável têm as mesmas flags (openapi-<nome> se um parâmetro já tem o
+nome), e a tool MCP, a entrada paginate.
 
 Credencial de uma API registrada: api login, ou a variável
 GH_OPENAPI_TOKEN_<NOME> (maiúsculas, "-" vira "_"), que vale sobre o chaveiro.

@@ -108,7 +108,7 @@ func TestSendPrazo(t *testing.T) {
 			t.Errorf("%s: %d requisições", id, n.Load())
 		}
 	}
-	if seconds(30*time.Second) != "30 s" {
+	if Seconds(30*time.Second) != "30 s" {
 		t.Error("seconds")
 	}
 }

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ func call(args []string, out io.Writer) error {
 	server := fs.String("server", "", "sobrescreve o servidor da spec")
 	dry := fs.Bool("dry-run", false, "mostra a requisição sem enviar")
 	yes := fs.Bool("yes", false, "envia DELETE sem perguntar")
+	addPagingFlags(fs, callPaging)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -39,6 +41,10 @@ func call(args []string, out io.Writer) error {
 		return err
 	}
 	op, err := spec.Find(doc, fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	pg, err := pagingFlags(fs, callPaging, op)
 	if err != nil {
 		return err
 	}
@@ -69,7 +75,7 @@ func call(args []string, out io.Writer) error {
 		in.Params[k] = []string{v}
 	}
 
-	return execute(out, doc, op, base, in, *dry, *yes, callLabel)
+	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)
 }
 
 // callLabel nomeia no erro de validação o que a pessoa usou em call.
@@ -84,10 +90,55 @@ func callLabel(p invoke.Problem) string {
 	}
 }
 
+// callPaging são os nomes das flags de paginação do call: fixos, porque
+// os parâmetros vão por -p.
+var callPaging = [3]string{"paginate", "max-pages", "max-items"}
+
+// pageOpts é o pedido de todas as páginas; nil = uma requisição só.
+type pageOpts struct {
+	paging spec.Paging
+	lim    invoke.Limits
+	flag   string // nome da flag que pediu, para mensagens
+}
+
+// addPagingFlags põe as flags de paginação (paginate, max-pages,
+// max-items, com os nomes dados) no conjunto de flags.
+func addPagingFlags(fs *pflag.FlagSet, names [3]string) {
+	fs.Bool(names[0], false, "")
+	fs.Int(names[1], invoke.CLILimits.Pages, "")
+	fs.Int(names[2], invoke.CLILimits.Items, "")
+}
+
+// pagingFlags lê as flags de paginação. Recusa, sem enviar, os tetos sem
+// o pedido, teto menor que 1 e o pedido em operação não paginável
+// (SPEC-005-03, 05, 18).
+func pagingFlags(fs *pflag.FlagSet, names [3]string, op spec.Operation) (*pageOpts, error) {
+	on, _ := fs.GetBool(names[0])
+	for _, n := range names[1:] {
+		if fs.Changed(n) && !on {
+			return nil, fmt.Errorf("--%s só vale com --%s; nada foi enviado", n, names[0])
+		}
+	}
+	if !on {
+		return nil, nil
+	}
+	pg, ok := spec.Pageable(op)
+	if !ok {
+		return nil, fmt.Errorf("a operação %s %s não é paginável (a spec não declara next nem Link); nada foi enviado", op.Method, line(op.Path))
+	}
+	pages, _ := fs.GetInt(names[1])
+	items, _ := fs.GetInt(names[2])
+	if pages < 1 || items < 1 {
+		return nil, fmt.Errorf("--%s e --%s precisam ser ao menos 1; nada foi enviado", names[1], names[2])
+	}
+	return &pageOpts{paging: pg, lim: invoke.Limits{Pages: pages, Items: items}, flag: names[0]}, nil
+}
+
 // execute é o envio comum a call e aos comandos gerados: valida (também em
 // --dry-run), mostra ou pergunta antes do DELETE, envia e imprime a
-// resposta. label dá o nome que a pessoa usou para cada problema.
-func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in invoke.Input, dry, yes bool, label func(invoke.Problem) string) error {
+// resposta, ou segue as páginas quando pg não é nil. label dá o nome que a
+// pessoa usou para cada problema.
+func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in invoke.Input, dry, yes bool, pg *pageOpts, label func(invoke.Problem) string) error {
 	req, body, err := invoke.Prepare(doc, op, base, in)
 	var ve *invoke.ValidationError
 	if errors.As(err, &ve) {
@@ -132,6 +183,9 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}
+		if pg != nil {
+			fmt.Fprintf(out, "\ncom --%s: seguiria as páginas indicadas pela API (até %d páginas e %d itens)\n", pg.flag, pg.lim.Pages, pg.lim.Items)
+		}
 		return nil
 	}
 	if req.Method == http.MethodDelete && !yes {
@@ -145,10 +199,19 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		}
 	}
 
+	if pg != nil {
+		return paginate(out, req, pg)
+	}
 	status, code, data, err := invoke.Send(req, body)
 	if err != nil {
 		return err
 	}
+	return printResponse(out, status, code, data)
+}
+
+// printResponse imprime o corpo (indentado quando JSON) e devolve erro com
+// o status quando é >= 400.
+func printResponse(out io.Writer, status string, code int, data []byte) error {
 	var pretty bytes.Buffer
 	if json.Indent(&pretty, data, "", "  ") == nil {
 		data = pretty.Bytes()
@@ -156,6 +219,30 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	fmt.Fprintln(out, strings.TrimRight(string(data), "\n"))
 	if code >= 400 {
 		return fmt.Errorf("HTTP %s", status)
+	}
+	return nil
+}
+
+// paginate segue as páginas: a lista vai para a saída (JSON válido sempre),
+// o resumo para o stderr; teto não é erro, falha no meio é (SPEC-005-19,
+// 22, 25). Falha na primeira página sai como sem paginar (SPEC-005-27).
+// Ctrl-C encerra o processo pelo padrão do Go, sem pedir outra página.
+func paginate(out io.Writer, req *http.Request, pg *pageOpts) error {
+	p := invoke.Paginate(context.Background(), req, pg.paging, pg.lim)
+	if p.FailedFirst() {
+		if p.Failed != nil {
+			return printResponse(out, p.Failed.Status, p.Failed.Code, p.Failed.Body)
+		}
+		return p.Err
+	}
+	var pretty bytes.Buffer
+	json.Indent(&pretty, p.List(), "", "  ")
+	fmt.Fprintln(out, pretty.String())
+	for _, l := range p.Summary() {
+		fmt.Fprintln(stderr, l)
+	}
+	if f := p.Failure(); f != "" {
+		return errors.New(f)
 	}
 	return nil
 }
