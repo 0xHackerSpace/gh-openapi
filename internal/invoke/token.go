@@ -27,27 +27,33 @@ var githubHosts = []string{"github.com", "api.github.com", "uploads.github.com",
 // Para qualquer outro host não consulta o gh: com GH_ENTERPRISE_TOKEN o go-gh
 // devolveria esse token para qualquer host.
 func client(u *url.URL) (*http.Client, error) {
-	plain := &http.Client{Transport: Transport}
-	h := strings.ToLower(u.Hostname())
-	key, hosts := h, []string{h}
-	if slices.Contains(githubHosts, h) {
-		key, hosts = "github.com", githubHosts
-	} else if auth.NormalizeHostname(h) != h || !slices.ContainsFunc(auth.KnownHosts(), func(k string) bool {
-		return strings.EqualFold(k, h)
-	}) {
-		return plain, nil
-	}
-	if u.Scheme != "https" {
-		return plain, nil
-	}
-	token, _ := auth.TokenForHost(key)
+	key, hosts, token := ghToken(u)
 	if token == "" {
-		return plain, nil
+		return &http.Client{Transport: Transport}, nil
 	}
 	return api.NewHTTPClient(api.ClientOptions{
 		Host: key, AuthToken: token, Transport: Transport,
 		CheckRedirect: semTokenFora(key, hosts),
 	})
+}
+
+// ghToken diz se o gh mandaria o token para u, com a regra de client:
+// token vazio = não envia. key e hosts servem ao CheckRedirect.
+func ghToken(u *url.URL) (key string, hosts []string, token string) {
+	h := strings.ToLower(u.Hostname())
+	key, hosts = h, []string{h}
+	if slices.Contains(githubHosts, h) {
+		key, hosts = "github.com", githubHosts
+	} else if auth.NormalizeHostname(h) != h || !slices.ContainsFunc(auth.KnownHosts(), func(k string) bool {
+		return strings.EqualFold(k, h)
+	}) {
+		return "", nil, ""
+	}
+	if u.Scheme != "https" {
+		return "", nil, ""
+	}
+	token, _ = auth.TokenForHost(key)
+	return key, hosts, token
 }
 
 // semTokenFora recusa o redirect que levaria o token para fora de hosts ou
