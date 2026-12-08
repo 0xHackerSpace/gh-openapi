@@ -212,7 +212,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   resultado da tool (sucesso, validação, teto, tempo, redirect, fora da
   pasta) sem o sentinela e sem credencial. · _(SPEC-006-11,
   SPEC-006-27, SPEC-006-28, SPEC-006-29)_
-- [~] **T11** — `README.md`: upload na CLI (flags de arquivo, `-f @`/`@@`,
+- [x] **T11** — `README.md`: upload na CLI (flags de arquivo, `-f @`/`@@`,
   `--input`, `-`, `--max-upload`, `-H Content-Type` em curinga,
   `--dry-run`), na tool (`--upload-dir`, recusas, caminho relativo,
   limites de `os.Root`: hard link, bind mount, link absoluto), tetos,
@@ -222,7 +222,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### Ponta a ponta e compatibilidade
 
-- [~] **T12** — `TestUploadNoMealie` em `e2e/upload_test.go` (plano,
+- [x] **T12** — `TestUploadNoMealie` em `e2e/upload_test.go` (plano,
   parte 8), com a conferência ajustada pela sonda (T01). Credencial só
   pela variável e `keyring.MockInit()`: nenhum chaveiro. Verifica: job
   `e2e` verde no PR com: as 10 operações multipart e nenhuma outra;
@@ -231,7 +231,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   mudança; `--dry-run` sem o sentinela; toda saída por `redact`; receita
   apagada no `t.Cleanup`. · _(SPEC-006-01, SPEC-006-36, SPEC-006-37,
   SPEC-006-38)_
-- [~] **T13** — Compatibilidade e log: suíte inteira com `-race` em
+- [x] **T13** — Compatibilidade e log: suíte inteira com `-race` em
   `invoke`, `files`, `mcpserver` e `cmd`; testes que já existiam sem
   mudança, salvo os de recusa de multipart, a ajuda, o `show` e a
   descrição das tools de upload (listar no PR); `GOOS=windows go build
@@ -241,7 +241,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   confirma que nem o token nem o sentinela aparecem. Verifica: `make vet
   test build`, `go vet -tags e2e ./e2e`, jobs `test` e `e2e` verdes. ·
   _(SPEC-006-38, SPEC-006-39, SPEC-006-40)_
-- [ ] **T14** — Manual (`testador-real`) no Mealie de teste, plano parte
+- [x] **T14** — Manual (`testador-real`) no Mealie de teste, plano parte
   9: só dados `teste-gh-openapi-`, admin padrão liberado, nenhum
   container ou volume, token nunca impresso, chaveiro isolado (D-Bus
   próprio; nunca o do desktop) ou variável. CLI (gerado, `call`,
@@ -286,9 +286,9 @@ vazio protegido em `bodyFiles`. Cada um com teste sem Mealie. E o helper
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 37
+- [x] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 37
       (contador), 39 e 40; e2e 01, 36 a 38
-- [ ] Manual (T14) feito pelo `testador-real`
+- [x] Manual (T14) feito pelo `testador-real`
 - [x] D1 e D2 aprovados pelo Ian e refletidos no código
 - [x] `status` e `verificacao` da spec atualizados para o valor real
 - [x] `implementado_por` lista os arquivos que de fato a realizam

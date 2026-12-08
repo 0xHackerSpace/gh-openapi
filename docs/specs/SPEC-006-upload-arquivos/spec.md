@@ -1,7 +1,7 @@
 ---
 id: SPEC-006
 titulo: Upload de arquivos (multipart/form-data e corpo binário)
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
@@ -425,3 +425,11 @@ Não exercitado:
 - Hard link e ponto de montagem dentro da pasta autorizada (não
   detectados; documentado). Ctrl-C na CLI durante upload: padrão do Go,
   não observado.
+
+**2026-12-08, manual (T14) feito; estado: implementada.** No Mealie `v3.32.0`
+de teste passaram foto e anexo pelo comando gerado, `call`, entrada padrão e
+cliente MCP real, as recusas (fora da pasta, sem `--upload-dir`, tetos) e o
+`--dry-run`. Por `http` fora de loopback a variável de ambiente do token não é
+enviada (regra da SPEC-003): ali é preciso `api login`. Não exercitado contra
+API real: corpo de arquivo inteiro, redirect, tempos limite, Ctrl-C, bind
+mount, as outras 8 operações multipart; Windows e macOS só compilados.
