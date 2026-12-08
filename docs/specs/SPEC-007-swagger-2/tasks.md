@@ -38,15 +38,29 @@ de lacunas da `openapi2conv` e correções; T04: junção; T07 e T08:
 `collectionFormat`; T01: leitura da spec do Gitea).
 
 **Decisões do dono** (spec, 1 a 3, 2026-12-08): todas como recomendado.
-**Pendentes de aprovação do Ian:** D1 do plano (`api refresh` por origem)
-e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
-`testador-real`).
+**Aprovadas pelo Ian em 2026-12-08:** D1 A (`api refresh` por origem em
+toda versão), pergunta 1 A (spec emendada com 40 a 45) e pergunta 2 A
+(manual contra fixtures locais; API real só no e2e do CI).
+
+**Estado (`implementador`, 2026-12-08).** T01: script, serviço
+(`gitea/gitea:28.4.0`) e `TestSondaGitea` prontos, sem push; o log do CI
+ainda não existe. Lido na fonte da tag (`templates/swagger/
+v1-swagger.generated.json`, sem rodar o Gitea): `swagger: "2.0"`, sem
+`host`, `basePath` `/api/v1` (com o subcaminho do servidor), `schemes
+[https, http]`; `securityDefinitions` `AuthorizationHeaderToken` (`apiKey`
+header `Authorization`), `Token`/`AccessToken`/`SudoParam` (`apiKey`
+query), `BasicAuth`, `SudoHeader`, `TOTPHeader`; anexo de release com
+`consumes [multipart/form-data, application/octet-stream]` e `attachment`
+`formData` `file`; **a resposta 200 de `GET /user/repos` não declara
+`Link` em `headers`** (nenhuma resposta da spec declara). Pela regra da
+T01, a paginação do e2e (36) para e vai ao dono. T10: item 4 (43)
+parado; ver a tarefa. T14: do `testador-real`.
 
 ## Tarefas
 
 ### Antes de implementar
 
-- [ ] **T01** — Sonda do Gitea **só no CI do PR** (plano, partes 9 e
+- [~] **T01** — Sonda do Gitea **só no CI do PR** (plano, partes 9 e
   11). O `implementador` escolhe a tag estável exata de `gitea/gitea`
   (nunca `latest`), cria `scripts/gitea-ci.sh` e o serviço `gitea` no job
   `e2e` do `ci.yml`, e um teste temporário `TestSondaGitea` (tag `e2e`)
@@ -62,7 +76,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   sem segredo; o teste temporário sai antes do merge; se `Link` não é
   declarado, **parar** e levar ao dono (36). · _(SPEC-007-33,
   SPEC-007-36, SPEC-007-37)_
-- [ ] **T02** — Fixtures do plano: `testdata/swagger2.yaml`,
+- [x] **T02** — Fixtures do plano: `testdata/swagger2.yaml`,
   `testdata/swagger2.json`, `testdata/swagger2-split/` e
   `testdata/swagger2-ruim/`. Verifica: leitura do `especialista-openapi`
   (cada caso da tabela de artefatos presente; 2.0 válido onde deve ser).
@@ -70,7 +84,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
 
 ### Núcleo (`internal/spec`)
 
-- [ ] **T03** — `spec.load` como ponto único (Read e `LoadSnapshot`),
+- [x] **T03** — `spec.load` como ponto único (Read e `LoadSnapshot`),
   descoberta da versão, `checkVersion` com 2.0, `Version`;
   `swagger2.go`: conferência (passo 1), renomeação `formData` ×
   `definitions` (passo 3), conversão com `Loader` sem referência externa,
@@ -97,7 +111,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   2.0 (contador no teste). · _(SPEC-007-01, SPEC-007-02, SPEC-007-03,
   SPEC-007-04, SPEC-007-05, SPEC-007-07, SPEC-007-08, SPEC-007-10,
   SPEC-007-12, SPEC-007-19, SPEC-007-22, SPEC-007-24)_
-- [ ] **T04** — Junção de referências externas no 2.0 (plano, parte 3)
+- [x] **T04** — Junção de referências externas no 2.0 (plano, parte 3)
   pelo `readRef` comum (mesmos `allowed` e `fetch` de hoje), nomes sem
   colisão, refs locais do arquivo externo reescritas, ciclo, relativos
   contra a URL final, instantâneo 2.0 juntado. Verifica: `swagger2-split/`
@@ -115,7 +129,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
 
 ### Registro e base (`internal/registry`, `cmd/api.go`)
 
-- [ ] **T05** — `Entry.OpenAPI = spec.Version(doc)`; `baseFor` recusa
+- [x] **T05** — `Entry.OpenAPI = spec.Version(doc)`; `baseFor` recusa
   `NoBase` sem `--server`; `Resolve` no uso direto devolve a base por
   `spec.Read` + `baseFor` (erro de base → base vazia). Verifica: `api
   add`, `api list` e `api show` com `swagger 2.0` e nenhuma saída com
@@ -128,7 +142,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   spec 3.x com `servers` só relativo, direto por URL, com a mesma base do
   registro. · _(SPEC-007-02, SPEC-007-05, SPEC-007-06, SPEC-007-07,
   SPEC-007-09)_
-- [ ] **T06** — `api refresh` compara a origem (`credential.OriginOf`)
+- [x] **T06** — `api refresh` compara a origem (`credential.OriginOf`)
   em vez do host. Depende de D1 (com B, só para APIs 2.0). Verifica:
   troca de host, de porta e de `https` para `http` (fixture servida por
   `httptest` que muda entre as leituras) → pede confirmação; sem
@@ -139,7 +153,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
 
 ### Envio (`internal/invoke`)
 
-- [ ] **T07** — Lista em query, header e path pelo `spec.Collection`;
+- [x] **T07** — Lista em query, header e path pelo `spec.Collection`;
   cópia da validação com vírgula e `route` de cópia sem explode (plano,
   parte 5). Verifica, contra `httptest`: `csv` (e ausente) `a,b`, `ssv`
   `a b`, `tsv` `a\tb`, `pipes` `a|b`, `multi` repetido, em query; header
@@ -152,7 +166,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   recusado pela SPEC-002-32. Se `openapi3filter` não decodificar
   `spaceDelimited`/`pipeDelimited`, levá-los à regra da cópia. ·
   _(SPEC-007-17, SPEC-007-19, SPEC-007-20, SPEC-007-21, SPEC-007-22)_
-- [ ] **T08** — `formData` no upload: lista de texto juntada por
+- [x] **T08** — `formData` no upload: lista de texto juntada por
   `spec.FieldCollection` (`upload.go`). Verifica, com `multipart.Reader`
   no `httptest`: os três casos de `consumes` do 24 → multipart com as
   partes certas; `multi` uma parte por item; `csv`, ausente, `ssv`,
@@ -167,7 +181,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
 
 ### CLI, MCP, equivalência e documentação
 
-- [ ] **T09** — `cmd/swagger2_test.go` com as fixtures e textos (`usageText`,
+- [x] **T09** — `cmd/swagger2_test.go` com as fixtures e textos (`usageText`,
   ajuda de `api add`). Verifica: `list`, `show`, `call --dry-run` e `api
   add` em YAML e JSON, por arquivo e por `httptest`; `call --dry-run` com
   `basePath` e sem; nomes de comando e tool pela SPEC-002/004 (tabela no
@@ -193,7 +207,7 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   SPEC-007-15, SPEC-007-16, SPEC-007-18, SPEC-007-20, SPEC-007-23,
   SPEC-007-27, SPEC-007-29, SPEC-007-30, SPEC-007-31, SPEC-007-32,
   SPEC-007-33, SPEC-007-34, SPEC-007-35)_
-- [ ] **T10** — Itens 3.x das limitações (plano, parte 7, itens 1, 3, 4,
+- [!] **T10** — Itens 3.x das limitações (plano, parte 7, itens 1, 3, 4,
   5 e 6; o item 2 está em T05). **Bloqueada** até a resposta A na
   pergunta 1 e a emenda da spec pelo `produto` (critérios 40 a 45).
   Verifica: dois `Pet` externos e um `defs_Pet` na raiz → três schemas,
@@ -204,15 +218,23 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   erro com a variável; `:{port}` com `abc` único → erro com o item, com
   outro utilizável → o outro; testes antigos de `servers` que mudam,
   listados no PR. · _(SPEC-007-40, SPEC-007-41, SPEC-007-42,
-  SPEC-007-43, SPEC-007-44, SPEC-007-45 — propostos; SPEC-007-38)_
-- [ ] **T11** — `README.md` (seção Swagger 2.0) e comentário do `e2e` no
+  SPEC-007-43, SPEC-007-44, SPEC-007-45; SPEC-007-38)_
+  **Estado:** 40, 41 (T05), 42, 44 e 45 feitos e testados. **43
+  bloqueado:** `openapi3.ServerVariable.Default` é `string` e a
+  `kin-openapi` não distingue `default: ""` de default ausente (o próprio
+  `Validate` dela trata `""` como ausente). Cumprir 43 faria uma variável
+  declarada sem default virar texto vazio em vez de erro, o que contradiz
+  44. Desbloqueia: o dono escolhe entre ler o YAML cru para saber se a
+  chave existe, ou retirar 43.
+- [x] **T11** — `README.md` (seção Swagger 2.0) e comentário do `e2e` no
   `Makefile`. Verifica: leitura do `revisor` contra a ajuda e o
   comportamento. `CLAUDE.md` (`make e2e` precisa também do Gitea): a
   sessão principal decide. · _(SPEC-007-01, SPEC-007-07, SPEC-007-27)_
 
 ### Ponta a ponta e compatibilidade
 
-- [ ] **T12** — `TestSwagger2NoGitea` em `e2e/gitea_test.go` (plano,
+- [!] **T12** — `TestSwagger2NoGitea` em `e2e/swagger2_gitea_test.go`
+  (nome para rodar depois dos testes do Mealie com chaveiro real) (plano,
   parte 10), com esquema de login, formato do valor e conferências
   ajustados pela sonda (T01); `scripts/gitea-ci.sh` e serviço no `ci.yml`
   definitivos (tag exata). `keyring.MockInit()` sempre: nenhum chaveiro
@@ -224,7 +246,13 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   (404 depois); `t.Cleanup` apaga sobras; toda saída por `redact`. ·
   _(SPEC-007-01, SPEC-007-02, SPEC-007-07, SPEC-007-33, SPEC-007-36,
   SPEC-007-37)_
-- [ ] **T13** — Compatibilidade e log: suíte inteira com `-race` em
+  **Estado:** `e2e/swagger2_gitea_test.go` pronto (registro, login
+  `--scheme AuthorizationHeaderToken` com o valor `token <tok>`,
+  repositório, release, anexo, listagem e remoção nas três interfaces;
+  `--dry-run` conferido contra a spec da tag). **Bloqueada** na parte da
+  listagem com `--paginate`: a spec do Gitea não declara `Link` (ver
+  T01); o teste lista sem `--paginate`. Não rodou: só o CI tem o Gitea.
+- [~] **T13** — Compatibilidade e log: suíte inteira com `-race` em
   `spec`, `invoke` e `cmd`; testes que já existiam sem mudança, salvo os
   de recusa do 2.0 (e, com A na pergunta 1, os de `servers` antigos),
   listados no PR; `-count=20` nos testes de mensagem e nome do 2.0;
@@ -234,8 +262,8 @@ e as perguntas 1 (itens 3.x das limitações) e 2 (manual do
   senha do admin, nem o sentinela aparecem. Verifica: `make vet test
   build`, `go vet -tags e2e ./e2e`, jobs `test` e `e2e` verdes. ·
   _(SPEC-007-37, SPEC-007-38, SPEC-007-39)_
-- [ ] **T14** — Manual (`testador-real`), plano parte 11. **Bloqueada**
-  até a resposta à pergunta 2. Com A: binário do branch contra as
+- [ ] **T14** — Manual (`testador-real`), plano parte 11. Pergunta 2
+  respondida (A): binário do branch contra as
   fixtures 2.0 em loopback (`python3 -m http.server` numa pasta de
   rascunho): `api add` por URL e por arquivo, `list`, `show`, `call
   --dry-run` (lista em query, `formData`, `basePath`), spec dividida
@@ -255,9 +283,9 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 - [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 38
       e 39; e2e 01, 02, 07, 33, 36 e 37; 40 a 45 se emendados
 - [ ] Sonda (T01) e manual (T14) feitos e comentados na issue
-- [ ] D1 e as perguntas 1 e 2 respondidas pelo Ian e refletidas no código
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] D1 e as perguntas 1 e 2 respondidas pelo Ian e refletidas no código
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. Gitea só no CI, lacunas do plano)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado

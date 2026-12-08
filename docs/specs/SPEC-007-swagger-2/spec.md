@@ -1,12 +1,21 @@
 ---
 id: SPEC-007
 titulo: Swagger 2.0
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
 atualizado_em: 2026-12-08
-implementado_por: []
+implementado_por:
+  - internal/spec/swagger2.go
+  - internal/spec/spec.go
+  - internal/registry/registry.go
+  - internal/invoke/invoke.go
+  - internal/invoke/upload.go
+  - cmd/api.go
+  - cmd/cmd.go
+  - scripts/gitea-ci.sh
+  - .github/workflows/ci.yml
 ---
 
 # SPEC-007 — Swagger 2.0
@@ -264,6 +273,25 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-37** — O log desse teste não contém o token de teste nem o
   conteúdo dos arquivos enviados.
 
+### Itens 3.x das limitações (emenda de 2026-12-08, pergunta 1 do plano)
+
+- **SPEC-007-40** — Duas referências externas cujo nome internalizado
+  seria o mesmo (entre si ou com um componente da raiz) ficam as duas na
+  spec registrada; nenhuma operação muda de schema.
+- **SPEC-007-41** — Spec 3.x com `servers` só relativo, usada direto por
+  URL, tem a mesma base que teria registrada pela mesma URL.
+- **SPEC-007-42** — `$ref` externo cuja leitura é redirecionada (na mesma
+  origem) para outra pasta é recusado com a referência e o destino; para
+  a mesma pasta é aceito.
+- **SPEC-007-43** — Variável de `servers` com `default: ""` vale o texto
+  vazio. _(Bloqueado na implementação; ver "Notas de estado".)_
+- **SPEC-007-44** — Um item de `servers` com variável sem default não
+  impede o uso de outro item utilizável; sem nenhum utilizável, a
+  mensagem nomeia a variável.
+- **SPEC-007-45** — Item de `servers` que não vira URL válida depois das
+  variáveis (ex.: `:{port}` com default `abc`) dá erro que nomeia o item
+  quando é o único; nunca vira silenciosamente a origem.
+
 ### Compatibilidade
 
 - **SPEC-007-38** — Specs 3.0 e 3.1 mantêm os critérios das SPEC-001 a
@@ -313,6 +341,40 @@ cada uma):
    Descartadas: aceitar urlencoded só no 2.0 ou em toda versão.
 
 ## Notas de estado
+
+**Implementação (`implementador`, 2026-12-08).** Decisões do plano pelo
+Ian no mesmo dia: D1 A (`api refresh` pede confirmação ao trocar esquema,
+host ou porta, em toda versão), pergunta 1 A (critérios 40 a 45 acima) e
+pergunta 2 A (manual contra fixtures locais; API real só no e2e do CI).
+
+Exercitado por teste unitário (`make vet test build`, `go test -race
+./...`, `-count=20` nos testes de mensagem e nome): 01 a 35, 38 a 42, 44 e
+45, com `httptest`, chaveiro mock e cliente MCP em memória. `go.mod` e
+`go.sum` sem diff contra a `main` (39); `GOOS=windows` e `darwin`
+compilam.
+
+Não exercitado ou parcial:
+
+- **43 bloqueado.** `openapi3.ServerVariable.Default` (kin-openapi
+  v0.153.0) é `string`: `default: ""` e default ausente chegam iguais, e o
+  `Validate` da biblioteca trata `""` como ausente. Cumprir 43 faria uma
+  variável sem default virar texto vazio, contra 44. Volta ao dono: ler o
+  YAML cru para saber se a chave existe, ou retirar 43.
+- **36 e 37 (Gitea `gitea/gitea:28.4.0`) só no CI do PR**, que ainda não
+  rodou: `scripts/gitea-ci.sh`, o serviço no `ci.yml`, a sonda
+  (`TestSondaGitea`, temporária) e `TestSwagger2NoGitea` estão prontos e
+  passam no `go vet -tags e2e`. Os comandos do teste foram conferidos com
+  `--dry-run` contra a spec da tag lida da fonte do Gitea.
+- **Paginação no Gitea (33 no e2e, parte de 36) parada:** a spec da tag
+  não declara `Link` em `headers` em nenhuma resposta, então `GET
+  /user/repos` não é `Paginável` pela SPEC-005. Pela regra do plano, a
+  decisão vai ao dono; o e2e lista sem `--paginate`.
+- `call -p` guarda um valor por nome (como antes da fatia): lista `multi`
+  em query só sai pelo comando gerado e pela tool; no `call`, a lista vai
+  juntada. 20 e 35 cobrem `multi` só por essas duas interfaces.
+- Manual do `testador-real` (T14) não feito.
+
+### Rascunho e plano
 
 Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
 "Decisões do dono"). Na aprovação, esta spec emendou SPEC-001-05 (nota de

@@ -520,7 +520,7 @@ sentinelas. Os 39 critérios estão aqui; 40 a 45 só com A na pergunta 1.
   nada muda no envio.
 - **Manual com API real** depende da pergunta 2.
 
-## Decisões técnicas (D1): pendente de aprovação do Ian
+## Decisões técnicas (D1): aprovada pelo Ian em 2026-12-08 (A)
 
 **D1 — `api refresh` compara a origem em toda versão (recomendado A).**
 (A) A pergunta de confirmação passa a valer para mudança de esquema,
@@ -531,6 +531,10 @@ das limitações, que ficou para depois da v1. (B) Só para APIs 2.0; 3.x
 como hoje.
 
 ## Perguntas ao dono
+
+Respondidas pelo Ian em 2026-12-08: **P1 A** (spec emendada com 40 a 45;
+T10 entra) e **P2 A** (manual contra fixtures locais; API real só no e2e
+do CI). D1: A.
 
 1. **Itens 3.x das limitações na fatia 7.** O texto da issue diz seis
    defeitos da leitura 3.x (parte 7), que a spec aprovada não cobre.
