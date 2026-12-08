@@ -161,7 +161,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 // isTerminal e stdin são trocáveis em teste, como invoke.Transport. stdin
 // nil vale os.Stdin, resolvido na hora (o e2e troca os.Stdin).
 var (
-	isTerminal           = func() bool { return term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stdout) }
+	isTerminal = func() bool { return term.IsTerminal(os.Stdin) && term.IsTerminal(os.Stdout) }
 	stdin      io.Reader
 )
 

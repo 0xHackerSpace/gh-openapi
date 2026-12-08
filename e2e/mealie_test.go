@@ -17,8 +17,11 @@ import (
 
 	"github.com/IanOliv/gh-openapi/cmd"
 	"github.com/IanOliv/gh-openapi/internal/catalog"
+	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/IanOliv/gh-openapi/internal/keystore"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/zalando/go-keyring"
 )
 
 func TestChamadaAutenticadaNoMealie(t *testing.T) {
@@ -240,5 +243,80 @@ func TestComandosGeradosNoMealie(t *testing.T) {
 	runCmd(t, append([]string{"mealie", "recipes", "delete", "--slug", slug, "--yes"}, auth...)...)
 	if _, err := runErr(append([]string{"mealie", "recipes", "get", "--slug", slug}, auth...)...); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
 		t.Errorf("get depois do delete: %v", err)
+	}
+}
+
+// TestLoginNoMealie confere SPEC-003-37 e 38: login pela entrada padrão e
+// fluxo sem -H; depois a variável no lugar do chaveiro e 401 sem nenhum.
+// Usa o nome e2e-login para não tocar credencial de outra API de quem roda.
+func TestLoginNoMealie(t *testing.T) {
+	base, token := strings.TrimRight(os.Getenv("MEALIE_URL"), "/"), os.Getenv("MEALIE_TOKEN")
+	if base == "" || token == "" {
+		t.Fatal("defina MEALIE_URL e MEALIE_TOKEN")
+	}
+	const api, env = "e2e-login", "GH_OPENAPI_TOKEN_E2E_LOGIN"
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	t.Setenv(env, "")
+	if err := keystore.Probe(); err != nil {
+		// shortcut: sem chaveiro no runner, o fluxo roda com o mock; o chaveiro
+		// real fica como verificação manual (anotar no PR).
+		t.Logf("AVISO: chaveiro do sistema indisponível (%v); SPEC-003-37 roda com o mock da go-keyring", err)
+		keyring.MockInit()
+	}
+	runCmd(t, "api", "add", api, base+"/openapi.json")
+	t.Cleanup(func() { runErr("api", "logout", api) })
+
+	// Primeira conferência do esquema do Mealie na v3.32.0 (SPEC-003-12).
+	doc, _, _, err := registry.Resolve(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sendable, refused := credential.Schemes(doc)
+	if len(sendable) != 1 || sendable[0].Kind != credential.Bearer {
+		t.Fatalf("esquemas do Mealie: %+v, recusados %v; revisar SPEC-003-12 e 37", sendable, refused)
+	}
+	op, err := spec.Find(doc, "GET /api/recipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !credential.Requires(doc, op.Op, sendable[0]) {
+		t.Fatal("o Mealie não declara security em GET /api/recipes: parar e levar ao especialista-openapi (T15)")
+	}
+
+	// Login pela entrada padrão (o mesmo processo lê os.Stdin na hora).
+	f, err := os.CreateTemp(t.TempDir(), "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(token + "\n")
+	f.Seek(0, io.SeekStart)
+	old := os.Stdin
+	os.Stdin = f
+	out := runCmd(t, "api", "login", api)
+	os.Stdin = old
+	f.Close()
+	if strings.Contains(out, token) || !strings.Contains(out, "presa a") {
+		t.Errorf("saída do login: %q", out)
+	}
+
+	// 37: criar, listar e apagar sem -H.
+	name := fmt.Sprintf("e2e login gh-openapi %d", os.Getpid())
+	var slug string
+	out = runCmd(t, api, "recipes", "create", "--name", name)
+	if err := json.Unmarshal([]byte(out), &slug); err != nil || slug == "" {
+		t.Fatalf("create: %q %v", out, err)
+	}
+	if out := runCmd(t, api, "recipes", "list", "--search", name); !strings.Contains(out, slug) {
+		t.Errorf("list não achou %s", slug)
+	}
+	runCmd(t, api, "recipes", "delete", "--slug", slug, "--yes")
+
+	// 38: logout; a variável autentica; sem nenhum, 401.
+	runCmd(t, "api", "logout", api)
+	t.Setenv(env, token)
+	runCmd(t, api, "recipes", "list", "--per-page", "1")
+	t.Setenv(env, "")
+	if _, err := runErr(api, "recipes", "list", "--per-page", "1"); err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+		t.Errorf("sem credencial: %v", err)
 	}
 }
