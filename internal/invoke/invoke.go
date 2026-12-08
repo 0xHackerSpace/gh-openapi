@@ -301,6 +301,8 @@ func problems(err error) []Problem {
 	}
 	p := Problem{In: re.Parameter.In, Name: re.Parameter.Name}
 	switch {
+	case re.Parameter.In == "header" && !errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
+		p.Reason = headerReason(re)
 	case errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
 		p.Reason = "obrigatório e ausente"
 	case re.Err == nil:
@@ -316,6 +318,38 @@ func problems(err error) []Problem {
 		p.Reason += fmt.Sprintf(" (valores permitidos: %s)", joinAny(enum))
 	}
 	return []Problem{p}
+}
+
+// headerReason monta o motivo do erro de um header pela estrutura do erro e
+// pelo schema, nunca pelo texto da biblioteca, que pode repetir o valor (um
+// header pode levar credencial; SPEC-003-35).
+func headerReason(re *openapi3filter.RequestError) string {
+	typ := spec.TypeName(re.Parameter.Schema)
+	var se *openapi3.SchemaError
+	var pe *openapi3filter.ParseError
+	switch {
+	case errors.As(re.Err, &se) && se.SchemaField != "":
+		rule := se.SchemaField
+		if s := re.Parameter.Schema; s != nil && s.Value != nil {
+			switch v := s.Value; rule {
+			case "pattern":
+				rule += " " + v.Pattern
+			case "maxLength":
+				if v.MaxLength != nil {
+					rule += fmt.Sprintf(" %d", *v.MaxLength)
+				}
+			case "minLength":
+				rule += fmt.Sprintf(" %d", v.MinLength)
+			}
+		}
+		return fmt.Sprintf("não cumpre %s (tipo %s)", rule, typ)
+	case errors.As(re.Err, &pe):
+		if strings.HasPrefix(pe.Reason, "an invalid ") { // texto fixo da biblioteca, sem o valor
+			return fmt.Sprintf("não é %s (%s)", typ, pe.Reason)
+		}
+		return "não é " + typ
+	}
+	return fmt.Sprintf("não confere com o schema (%s)", typ)
 }
 
 func joinAny(vs []any) string {
