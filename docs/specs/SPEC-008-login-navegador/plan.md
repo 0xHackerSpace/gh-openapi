@@ -392,9 +392,8 @@ a issue.
    nesta tela. Anotar o *Application (client) ID* e o *Directory (tenant)
    ID* (GUID).
 2. **Plataforma** (Authentication > Add a platform > **Mobile and desktop
-   applications**): URI personalizada `http://127.0.0.1/callback` (D1; com
-   D1 = B, `http://localhost/callback`). Se o portal recusar
-   `127.0.0.1`, editar o Manifest: em `replyUrlsWithType`, `{"url":
+   applications**): URI personalizada `http://127.0.0.1/callback` (D1 A).
+   Se o portal recusar `127.0.0.1`, editar o Manifest: em `replyUrlsWithType`, `{"url":
    "http://127.0.0.1/callback", "type": "InstalledClient"}`. **Não** usar
    a plataforma Web (o Entra exigiria `client_secret`, erro
    `AADSTS7000218`) nem SPA (exige `Origin`, erro `AADSTS9002327`). "Allow
@@ -410,8 +409,9 @@ a issue.
    e `.../token`, escopos `https://graph.microsoft.com/User.Read` e
    `offline_access`; `security` global `entra`; `GET /me` (`operationId:
    getMe`).
-5. **Binário do branch:** `make build install` (ou `go build -o
-   gh-openapi .` e `gh extension install .`).
+5. **Binário do branch:** no clone, no branch do PR, `gh extension remove
+   openapi` (se já instalada) e `make install`. Não exportar
+   `GH_OPENAPI_TOKEN_GRAPH` (a variável vale sobre o login).
 6. **Login pela spec (confirmação, 07):** `gh openapi api add graph
    ./graph-me.yaml`; `gh openapi api login graph --web --client-id
    <client_id>`. Conferir: resumo com as origens
@@ -438,10 +438,11 @@ a issue.
 12. **Logout:** `gh openapi api logout graph` com o aviso de que os
     tokens seguem válidos; `status` sem credencial; `me get` → 401.
     `gh openapi api remove graph`.
-13. Registrar nas Notas de estado: o que passou, a versão do binário, os
-    tamanhos aproximados (em KiB, nunca o valor) dos tokens se o `status`
-    os mostrar, se o Entra trocou o token de renovação e o que não foi
-    testado.
+13. Registrar nas Notas de estado: o que passou, o commit do binário, se
+    o Entra trocou o token de renovação (o `status` não mostra valor nem
+    tamanho; dá para inferir pela renovação seguinte funcionar), se
+    `offline_access` veio na descoberta, e o que não foi testado. Nunca
+    `tenant`, `client_id` nem token.
 
 O chaveiro é o do desktop do Ian, de propósito: é o uso real. Os itens
 ficam no serviço `gh-openapi`, usuários `graph`, `graph#...`; o passo 12
@@ -581,7 +582,9 @@ isolado); sem ela, `MockInit`. Nunca o chaveiro do desktop.
 - **Porta do receptor** muda a cada login (sem flag); em máquina remota a
   pessoa encaminha a porta da URL impressa.
 
-## Decisões técnicas (D1 e D2): para o Ian aprovar com o plano
+## Decisões técnicas (D1 e D2)
+
+Aprovadas pelo Ian com o plano em 2026-12-08: **D1 A** e **D2 A**.
 
 **D1 — Forma do `redirect_uri` (recomendado A).** (A)
 `http://127.0.0.1:<porta>/callback`, como recomenda a RFC 8252 (8.3), com

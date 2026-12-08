@@ -1,12 +1,27 @@
 ---
 id: SPEC-008
 titulo: Login pelo navegador (OAuth2 e Entra ID)
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
 atualizado_em: 2026-12-08
-implementado_por: []
+implementado_por:
+  - internal/oauth/oauth.go
+  - internal/oauth/loopback.go
+  - internal/oauth/browser.go
+  - internal/oauth/ensure.go
+  - internal/keystore/keystore.go
+  - internal/keystore/lock.go
+  - internal/keystore/lock_unix.go
+  - internal/keystore/lock_windows.go
+  - internal/keystore/lock_other.go
+  - internal/credential/credential.go
+  - cmd/loginweb.go
+  - cmd/auth.go
+  - cmd/call.go
+  - cmd/generated.go
+  - cmd/mcp.go
 ---
 
 # SPEC-008 — Login pelo navegador (OAuth2 e Entra ID)
@@ -352,6 +367,49 @@ cada uma), e já refletidas no texto e nos critérios acima.
    protegida pelo Entra e só provedor falso.
 
 ## Notas de estado
+
+**Implementação (`implementador`, 2026-12-08).** Plano aprovado pelo Ian
+com D1 A (`redirect_uri` `http://127.0.0.1:<porta>/callback`) e D2 A
+(`--web` com endereços por flag recusa esquema que não vai em
+`Authorization: Bearer`). Só biblioteca padrão; `go.mod` e `go.sum` sem
+diff contra a `main`, `go mod tidy -diff` vazio (40). Status `parcial`: o
+teste manual no Entra real (39, T14) é do Ian, e o e2e com o chaveiro real
+(20) só roda no CI.
+
+Exercitado por teste unitário (`make vet test build`, `go test -race
+./...`, `-count=5` nos testes novos de `cmd`, `oauth` e `keystore`), com
+provedor falso em loopback (`internal/oauth/oauthtest`), navegador
+simulado, transporte que recusa host fora de loopback, chaveiro mock e
+cliente MCP em memória: 01 a 38 e 40. O e2e novo
+(`e2e/loginweb_test.go`, 20) passou à mão com o mock; com o chaveiro real
+só no CI, com `GH_OPENAPI_E2E_REAL_KEYRING=1`. `GOOS=windows` e `darwin`
+compilam (`go build ./...` e `go vet ./internal/keystore`).
+
+Diferenças do plano, sem mudar comportamento pedido:
+
+- Concorrência (29): o teste de duas renovações ao mesmo tempo usa
+  goroutines, não dois subprocessos: o mock da `go-keyring` não é
+  compartilhado entre processos. A trava de arquivo entre processos de
+  verdade é testada à parte (`keystore.TestLockEntreProcessos`). A trava
+  também exclui goroutines do mesmo processo (canal por API), porque o
+  `flock` não é visto pelo detector de corrida e o mock não tem trava.
+- Solaris e illumos não têm `syscall.Flock`: lá não há trava entre
+  processos (`lock_other.go`, anotado como shortcut). Os outros sistemas
+  do `gh-extension-precompile` usam `flock` ou `LockFileEx`.
+- O ramo `--web` ficou em `cmd/loginweb.go` (o plano dizia `cmd/auth.go`).
+- `api status` usa "Endereço de autorização:" e "Endereço de token:" no
+  lugar de "Autorização:" e "Token:", para não parecer valor de token.
+- Os testes e2e que já usavam o chaveiro real (`TestLoginNoMealie`,
+  `TestMCPNoMealie`, `TestPaginacaoNoMealie`) passaram a usá-lo só com
+  `GH_OPENAPI_E2E_REAL_KEYRING=1` (antes: sempre que o chaveiro
+  respondia, inclusive o do desktop); sem ela, o mock.
+
+Não verificado: nada do Entra real (39; roteiro no plano, parte 10, e
+resumo no README); job `e2e` do CI (Mealie, Gitea e chaveiro real);
+`LockFileEx` no Windows real e `security` no macOS real; abertura do
+navegador real (`xdg-open`, `open`, `rundll32`); leitura da chave
+`browser` do `gh config`.
+
 
 **Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
 A. Na aprovação, esta spec emendou a SPEC-003 (notas nos critérios 06,

@@ -40,13 +40,21 @@ vêm separadas para o `seguranca` lê-las sozinhas. Revisão do PR:
 Swagger 2.0 `accessCode`).
 
 **Decisões do dono** (spec, 1 a 6, 2026-12-08): todas A. **D1 e D2 do
-plano:** aguardam o Ian, com o plano.
+plano:** A e A, aprovadas pelo Ian com o plano (2026-12-08).
+
+**Estado (`implementador`, 2026-12-08):** T01 a T13 feitas no branch, com
+`make vet test build`, `go test -race ./...`, `go vet -tags e2e ./e2e`,
+`go mod tidy -diff` e `GOOS=windows`/`darwin` verdes. Pendentes: jobs
+`test` e `e2e` do CI no PR (T11 e T13 só fecham com eles), revisões
+(`revisor`, `verificador`, `seguranca`, `especialista-openapi`) e T14
+(Ian). T07: a concorrência é testada com goroutines (o mock não é
+compartilhado entre processos); a trava entre processos, em T03.
 
 ## Tarefas
 
 ### Base de teste
 
-- [ ] **T01** — `internal/oauth/oauthtest`: provedor falso (descoberta,
+- [x] **T01** — `internal/oauth/oauthtest`: provedor falso (descoberta,
   `/authorize`, `/token` com PKCE S256, código de uso único, rotação que
   invalida o token de renovação anterior, modos de erro, tamanhos e
   `expires_in` configuráveis, contadores e registro das requisições) e
@@ -59,7 +67,7 @@ plano:** aguardam o Ian, com o plano.
 
 ### Chaveiro (`internal/keystore`, `internal/credential`)
 
-- [ ] **T02** — `credential.OAuth` e `Expiring`; `keystore` v2 em partes
+- [x] **T02** — `credential.OAuth` e `Expiring`; `keystore` v2 em partes
   de 2000 bytes, teto de 16, `#pending`, troca atômica, leitura com `n` e
   `sum`, `Save` v1 que limpa v2, `Delete` completo, `ErrTooBig`, `set`/
   `get`/`del` trocáveis (plano, partes 1 e 2). Verifica: 8 KiB de acesso
@@ -74,7 +82,7 @@ plano:** aguardam o Ian, com o plano.
   outra API; `Expiring` com 61 s, 60 s, 59 s e zero; v1 de hoje lido sem
   mudança; nenhum arquivo em `GH_CONFIG_DIR` com sentinela. `-race`. ·
   _(SPEC-008-19, SPEC-008-20, SPEC-008-21, SPEC-008-22, SPEC-008-35)_
-- [ ] **T03** — `keystore.Lock` (`lock_unix.go` com `syscall.Flock`,
+- [x] **T03** — `keystore.Lock` (`lock_unix.go` com `syscall.Flock`,
   `lock_windows.go` com `LockFileEx` por `syscall.NewLazyDLL`), espera de
   até 30 s com o `ctx`; `Save` e `Delete` sob a trava (plano, parte 3).
   Verifica: subprocesso (o próprio binário de teste com
@@ -85,7 +93,7 @@ plano:** aguardam o Ian, com o plano.
 
 ### Protocolo e receptor (`internal/oauth`)
 
-- [ ] **T04** — `oauth.go`: `CheckEndpoint`, `Discover` (`issuer`
+- [x] **T04** — `oauth.go`: `CheckEndpoint`, `Discover` (`issuer`
   exato, 1 MiB, 30 s, sem redirect), `NewPKCE`, `NewState`, `AuthURL`,
   `Exchange`, `Refresh`, validação da resposta, saneamento do erro do
   provedor, cliente sem header de autenticação e sem redirect (plano,
@@ -103,7 +111,7 @@ plano:** aguardam o Ian, com o plano.
   fora de `error`/`error_description` nunca no erro; `*url.Error` sem
   query. · _(SPEC-008-03, SPEC-008-04, SPEC-008-05, SPEC-008-09,
   SPEC-008-12, SPEC-008-18, SPEC-008-24, SPEC-008-37)_
-- [ ] **T05** — `loopback.go` (receptor, D1) e `browser.go` (lançador sem
+- [x] **T05** — `loopback.go` (receptor, D1) e `browser.go` (lançador sem
   shell, sem `go-gh/pkg/browser`) (plano, parte 6). Verifica: escuta em
   `127.0.0.1`; `Host` diferente → 400; caminho ou método diferente →
   404; `RemoteAddr` de fora (handler chamado direto) → recusa; sem
@@ -119,7 +127,7 @@ plano:** aguardam o Ian, com o plano.
 
 ### CLI (`cmd`)
 
-- [ ] **T06** — `api login --web` na ordem do plano (parte 4): flags,
+- [x] **T06** — `api login --web` na ordem do plano (parte 4): flags,
   registro, `Probe`, esquema e endereços (D2), descoberta, `https`,
   escopos, base `http` (SPEC-003-39), resumo, confirmação, receptor,
   navegador, troca, gravação sob a trava; ajuda e uso de `api login`.
@@ -141,7 +149,7 @@ plano:** aguardam o Ian, com o plano.
   `accessCode` funciona. · _(SPEC-008-01, SPEC-008-02, SPEC-008-03,
   SPEC-008-06, SPEC-008-07, SPEC-008-08, SPEC-008-09, SPEC-008-10,
   SPEC-008-11, SPEC-008-15, SPEC-008-19, SPEC-008-22)_
-- [ ] **T07** — `oauth.Ensure` e `effective(reg, doc, dry)` em `call`,
+- [x] **T07** — `oauth.Ensure` e `effective(reg, doc, dry)` em `call`,
   comando gerado e `mcp` (plano, parte 5). Verifica, com API falsa e
   provedor falso: token com 30 s de validade → renovado antes do envio, a
   API recebe o novo, o mock tem o par novo, token de renovação trocado;
@@ -163,7 +171,7 @@ plano:** aguardam o Ian, com o plano.
 
 ### MCP, estado e sigilo
 
-- [ ] **T08** — MCP (`cmd/mcp_test.go` ou `loginweb_test.go`), cliente
+- [x] **T08** — MCP (`cmd/mcp_test.go` ou `loginweb_test.go`), cliente
   do SDK em memória. Verifica: token vencido → a tool renova e a API
   recebe o novo; renovação recusada → resultado de erro com a instrução,
   servidor no ar; `keystore.Save` de outro login (simula o login refeito)
@@ -171,14 +179,14 @@ plano:** aguardam o Ian, com o plano.
   tool sem token, código, `client_id` nem endereço do provedor;
   `OpenBrowser` não chamado. · _(SPEC-008-31, SPEC-008-32,
   SPEC-008-33)_
-- [ ] **T09** — `api status`, `api logout` e `api remove` (plano, parte
+- [x] **T09** — `api status`, `api logout` e `api remove` (plano, parte
   7). Verifica: `status` com fonte, `client_id`, origens, escopos
   concedidos, validade (data e "desconhecida"), renovação sim/não,
   "recusada" depois de `invalid_grant`; com a variável, a linha de hoje;
   `logout` e `remove` deixam o mock sem item da API e o `logout` tem o
   aviso de validade no provedor; logout sem credencial como hoje. ·
   _(SPEC-008-28, SPEC-008-30, SPEC-008-34, SPEC-008-35)_
-- [ ] **T10** — Varredura de sigilo. Verifica: os sentinelas de código,
+- [x] **T10** — Varredura de sigilo. Verifica: os sentinelas de código,
   verificador, acesso, renovação e `id_token` (o provedor falso envia um)
   ausentes de stdout, stderr, erros, ajuda (`api login --help`), `--dry-run`
   (que mostra a fonte `login`), páginas do receptor e resultado de tool,
@@ -187,7 +195,7 @@ plano:** aguardam o Ian, com o plano.
 
 ### Chaveiro real, documentação e compatibilidade
 
-- [ ] **T11** — `e2e/loginweb_test.go` (`//go:build e2e`): login
+- [x] **T11** — `e2e/loginweb_test.go` (`//go:build e2e`): login
   completo com o provedor falso e o navegador simulado, chamada a uma API
   falsa, renovação e logout, com o chaveiro **real** só quando
   `GH_OPENAPI_E2E_REAL_KEYRING=1`; sem ela, `keyring.MockInit()` e o log
@@ -197,14 +205,14 @@ plano:** aguardam o Ian, com o plano.
   com `chaveiro: REAL` no log; tokens de 8 KiB e 4 KiB; o log sem
   sentinela; rodado à mão sem a variável, nunca toca o chaveiro do
   desktop. · _(SPEC-008-20, SPEC-008-38)_
-- [ ] **T12** — `README.md`: login pelo navegador (flags, ordem dos
+- [x] **T12** — `README.md`: login pelo navegador (flags, ordem dos
   endereços, confirmação, escopos, `offline_access`, renovação, máquina
   remota por `ssh -L`, sem chaveiro, limite de tamanho, logout sem
   revogação) e a configuração no Entra (resumo do passo 1 e 2 do roteiro).
   `testdata/entra-graph-me.yaml` com `<TENANT_ID>`. Verifica: leitura do
   `revisor` contra a ajuda e o comportamento. · _(SPEC-008-01,
   SPEC-008-39)_
-- [ ] **T13** — Compatibilidade: suíte inteira com `-race` em `oauth`,
+- [x] **T13** — Compatibilidade: suíte inteira com `-race` em `oauth`,
   `keystore` e `cmd`; testes que já existiam sem mudança (listar no PR os
   que mudarem, com o motivo); `GOOS=windows go build ./...` e
   `GOOS=darwin go build ./...`; `git diff main -- go.mod go.sum` vazio e
@@ -214,7 +222,8 @@ plano:** aguardam o Ian, com o plano.
 
 ### Manual
 
-- [ ] **T14** — Teste manual do **Ian** no Entra ID real, no Linux,
+- [ ] **T14** — _(pronta para o Ian: roteiro no plano, parte 10;
+  `testdata/entra-graph-me.yaml`; resumo do Entra no README)_ Teste manual do **Ian** no Entra ID real, no Linux,
   pelo roteiro do plano (parte 10): App Registration de cliente público,
   `redirect_uri` de D1, spec local de `GET /me`, login pela spec (com
   confirmação) e pelo emissor, chamada pela CLI e pela tool, renovação,
@@ -230,9 +239,10 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 - [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 38 e
       40; e2e 20 (chaveiro real do runner) e 41; manual 39 (Ian)
 - [ ] Revisão do `seguranca` pela lista do plano (parte 11)
-- [ ] D1 e D2 respondidas pelo Ian e refletidas no código
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] D1 e D2 respondidas pelo Ian e refletidas no código
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+      (`parcial`, `automatizada`; vira `implementada` depois de T14 e do CI)
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (Windows e macOS reais, Entra além do roteiro)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado
