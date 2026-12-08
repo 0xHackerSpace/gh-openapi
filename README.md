@@ -338,8 +338,12 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
 - Listas em query, header, path e `formData` vão pelo `collectionFormat`:
   `csv` (também quando ausente) `a,b`, `ssv` `a b`, `tsv` com tabulação,
   `pipes` `a|b`, `multi` repetido (em `formData`, uma parte por item). No
-  `call`, que recebe um valor por parâmetro, a lista vai já juntada
-  (`-p tags=a,b`); `multi` em query só pelo comando gerado e pela tool.
+  `call`, `-p` repetido num parâmetro de lista acumula os itens
+  (`-p tags=a -p tags=b`), em qualquer formato; um valor já juntado com o
+  separador do formato também vale (`-p tags=a,b` em `csv`, `-p
+  "tags=a b"` em `ssv`). Em parâmetro escalar vale o último `-p`.
+- `formData` não herda um `consumes` global sem tipo de formulário (ex.:
+  só `application/json`): segue a regra de quando não há `consumes`.
 - `formData` com `type: file` é upload multipart (também sem `consumes`);
   `formData` sem arquivo seria `application/x-www-form-urlencoded` e é
   recusado, como na 3.x. `in: body` binário com `consumes` não JSON é o

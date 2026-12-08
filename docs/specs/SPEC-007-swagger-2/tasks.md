@@ -42,9 +42,9 @@ de lacunas da `openapi2conv` e correções; T04: junção; T07 e T08:
 toda versão), pergunta 1 A (spec emendada com 40 a 45) e pergunta 2 A
 (manual contra fixtures locais; API real só no e2e do CI).
 
-**Estado (`implementador`, 2026-12-08).** T01: script, serviço
-(`gitea/gitea:28.4.0`) e `TestSondaGitea` prontos, sem push; o log do CI
-ainda não existe. Lido na fonte da tag (`templates/swagger/
+**Estado (`implementador`, 2026-12-08).** T01: script e serviço
+(`gitea/gitea:28.4.0`) prontos, sem push; `TestSondaGitea` saiu no
+retrabalho 1 (pedido da sessão principal), sem ter rodado no CI. Lido na fonte da tag (`templates/swagger/
 v1-swagger.generated.json`, sem rodar o Gitea): `swagger: "2.0"`, sem
 `host`, `basePath` `/api/v1` (com o subcaminho do servidor), `schemes
 [https, http]`; `securityDefinitions` `AuthorizationHeaderToken` (`apiKey`

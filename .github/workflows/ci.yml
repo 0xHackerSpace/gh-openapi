@@ -45,9 +45,7 @@ jobs:
       # gnome-keyring numa sessão D-Bus própria, destravado com uma senha
       # aleatória gerada aqui e descartada no fim do job.
       - run: sudo apt-get update && sudo apt-get install -y gnome-keyring
-      - env:
-          GITEA_IMAGE: gitea/gitea:28.4.0 # para o log da sonda (T01)
-        run: |
+      - run: |
           dbus-run-session -- bash -c '
             pw=$(head -c 24 /dev/urandom | base64)
             printf "%s" "$pw" | gnome-keyring-daemon --unlock --components=secrets >/dev/null

@@ -353,6 +353,13 @@ Exercitado por teste unitário (`make vet test build`, `go test -race
 `go.sum` sem diff contra a `main` (39); `GOOS=windows` e `darwin`
 compilam.
 
+Retrabalho 1 (`implementador`, 2026-12-08): `call -p` repetido em
+parâmetro de lista acumula os itens (escalar segue com o último), e o
+`call` entra na equivalência de `multi` (20, 35); 2.0 que não lê mostra o
+erro de leitura do 2.0; `formData` não herda `consumes` global sem tipo de
+formulário; a junção de externos percorre `additionalProperties` e headers
+de resposta, e `$ref` local dentro de `additionalProperties` resolve.
+
 Não exercitado ou parcial:
 
 - **43 bloqueado.** `openapi3.ServerVariable.Default` (kin-openapi
@@ -361,17 +368,15 @@ Não exercitado ou parcial:
   variável sem default virar texto vazio, contra 44. Volta ao dono: ler o
   YAML cru para saber se a chave existe, ou retirar 43.
 - **36 e 37 (Gitea `gitea/gitea:28.4.0`) só no CI do PR**, que ainda não
-  rodou: `scripts/gitea-ci.sh`, o serviço no `ci.yml`, a sonda
-  (`TestSondaGitea`, temporária) e `TestSwagger2NoGitea` estão prontos e
-  passam no `go vet -tags e2e`. Os comandos do teste foram conferidos com
+  rodou: `scripts/gitea-ci.sh`, o serviço no `ci.yml` e
+  `TestSwagger2NoGitea` estão prontos e passam no `go vet -tags e2e`. A
+  sonda temporária (T01) saiu no retrabalho 1; o que ela registraria foi
+  lido da spec da tag na fonte do Gitea. Os comandos do teste foram conferidos com
   `--dry-run` contra a spec da tag lida da fonte do Gitea.
 - **Paginação no Gitea (33 no e2e, parte de 36) parada:** a spec da tag
   não declara `Link` em `headers` em nenhuma resposta, então `GET
   /user/repos` não é `Paginável` pela SPEC-005. Pela regra do plano, a
   decisão vai ao dono; o e2e lista sem `--paginate`.
-- `call -p` guarda um valor por nome (como antes da fatia): lista `multi`
-  em query só sai pelo comando gerado e pela tool; no `call`, a lista vai
-  juntada. 20 e 35 cobrem `multi` só por essas duas interfaces.
 - Manual do `testador-real` (T14) não feito.
 
 ### Rascunho e plano

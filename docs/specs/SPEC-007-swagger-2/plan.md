@@ -130,7 +130,7 @@ Passos, nesta ordem:
 | `formData` sem `consumes` vira `*/*` (cairia em JSON pela regra de curinga da SPEC-006) | Com campo `type: file`: `multipart/form-data`; sem arquivo: `application/x-www-form-urlencoded` (recusado, decisão 3) | 24, 27 |
 | Parâmetro global `in: body` (`#/parameters/X`) vira `requestBodies` com o `consumes` **global**, mesmo em operação com `consumes` próprio | Na operação com `consumes` próprio, o `$ref` vira uma cópia do corpo com os media types dela | 19 |
 | Resposta de operação sem `produces` usa `application/json`, ignorando o `produces` global | Conteúdo da resposta refeito com o `produces` global, quando há | 22 |
-| `collectionFormat` só em query, e ausente vira o padrão 3.x (repetido); `tsv` sem equivalente; header, path e `formData` ignorados | Para todo parâmetro e campo `formData` de lista: marca com o formato (ausente = `csv`). Em query, estilo para o validador: `csv`/`tsv` → `form` sem explode, `ssv` → `spaceDelimited`, `pipes` → `pipeDelimited`, `multi` → `form` com explode | 20, 26 |
+| `collectionFormat` só em query, e ausente vira o padrão 3.x (repetido); `tsv` sem equivalente; header, path e `formData` ignorados | Para todo parâmetro e campo `formData` de lista: marca com o formato (ausente = `csv`). Em query, estilo para o validador: `form` sem explode para todo formato que não é `multi` (a cópia validada leva a lista juntada por `,`); `multi` → `form` com explode | 20, 26 |
 | `ws`, `wss` e `schemes` de operação | Ignorados (este último a biblioteca já ignora) | 09, 10 |
 | `$ref` externo resolvido **depois** da conversão, como objeto 3.x (parâmetro e resposta 2.0 externos não convertidos; `discriminator` em texto e `type: file` externos quebram) | Parte 3: junção no 2.0, antes de converter | 14 |
 | Erros em inglês e de ordem variável (mapa) | Passo 1 | 05 |
@@ -215,11 +215,11 @@ func Collection(p *openapi3.Parameter) string
   juntar; sem marca, último valor (hoje). Para 3.x nada muda (38).
 - **Validação:** o validador da biblioteca não conhece `tsv` e, em header
   e path, só vírgula. A cópia que `validate` recebe leva a lista juntada
-  por `,` (e o `route` de cópia marca o parâmetro `form`/`simple` sem
-  explode), enquanto a requisição enviada leva o separador do formato;
-  `ssv` e `pipes` em query vão iguais nas duas (o validador os conhece).
-  Mesma técnica de cópia do `route` de hoje. Itens com o separador
-  dentro (ex.: `a,b` num `csv`) seguem como vierem (Lacunas).
+  por `,` em query e header (estilo `form` sem explode na query, para todo
+  formato que não é `multi`), enquanto a requisição enviada leva o
+  separador do formato; vale também para `ssv` e `pipes`. No path, os
+  itens vão escapados e juntados (vírgula literal). Itens com o separador
+  dentro (ex.: `a,b` num `csv`) viram itens separados.
 - `--dry-run` mostra a URL enviada.
 
 ### 6. Upload pelo 2.0 (`internal/invoke/upload.go`)
@@ -500,6 +500,13 @@ sentinelas. Os 39 critérios estão aqui; 40 a 45 só com A na pergunta 1.
 | SPEC-007-45 (proposto) | Parte 7, item 6 | Unit (T10): `https://h:{port}` com `abc` como único → erro com o item; com outro utilizável → o outro |
 
 ### Lacunas conhecidas
+
+- **`$ref` dentro de `additionalProperties`:** a `openapi2conv` só
+  converte o `$ref` direto, o de `items` e os de `allOf` dali; em
+  `properties`, `oneOf` e níveis mais fundos, o `$ref` ficaria
+  `#/definitions/...` e quebraria a resolução. `fixAdditional` troca esses
+  pela forma da 3.x depois do instantâneo (que fica 2.0); a junção de
+  externos percorre `additionalProperties` e os headers de resposta.
 
 - **`swagger: 2.0` sem aspas** (YAML lê número): a leitura como
   `openapi2.T` falha; recusado com a mensagem de leitura, não com a de

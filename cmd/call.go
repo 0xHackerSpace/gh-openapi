@@ -96,8 +96,24 @@ func call(args []string, out io.Writer) error {
 	}
 	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth,
 		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
+	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
+	// gerado (SPEC-007-20); escalar fica com o último, como antes.
+	list := map[string]bool{}
+	for _, p := range op.Op.Parameters {
+		if p.Value != nil && p.Value.Schema != nil && p.Value.Schema.Value != nil && p.Value.Schema.Value.Type.Is("array") {
+			list[p.Value.Name] = true
+		}
+	}
+	for _, it := range *params {
+		k, v, _ := strings.Cut(it, "=")
+		if list[k] {
+			in.Params[k] = append(in.Params[k], v)
+		}
+	}
 	for k, v := range values {
-		in.Params[k] = []string{v}
+		if !list[k] {
+			in.Params[k] = []string{v}
+		}
 	}
 
 	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)

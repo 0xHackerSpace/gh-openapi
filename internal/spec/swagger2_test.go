@@ -101,6 +101,17 @@ func TestSwagger2OutraVersao(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "3.2.0") {
 		t.Errorf("3.2.0: %v", err)
 	}
+	// 2.0 que não lê: o erro de leitura do 2.0, não o de versão nem o da 3.x
+	for _, src := range []string{
+		"swagger: 2.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
+		"swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\npaths: {/x: {get: {responses: {200: [1]}}}}\n",
+		`{"swagger": "2.0", "info": [], "paths": {}}`,
+	} {
+		_, err = Load(writeSpec(t, src))
+		if err == nil || !strings.Contains(err.Error(), "Swagger 2.0 ilegível") || strings.Contains(err.Error(), "não suportada") {
+			t.Errorf("%q: %v", src, err)
+		}
+	}
 }
 
 // SPEC-007-05: spec inutilizável recusada com o problema e a operação,
@@ -596,5 +607,90 @@ paths:
 		if got := prop(path); got != want {
 			t.Errorf("%s: %q, esperava %q", path, got, want)
 		}
+	}
+}
+
+// SPEC-007-24 e 27: formData não herda um consumes global sem tipo de
+// formulário; com tipo de formulário, herda.
+func TestSwagger2FormDataConsumesGlobal(t *testing.T) {
+	const ops = `paths:
+  /arq: {post: {parameters: [{name: a, in: formData, type: file}], responses: {200: {description: ok}}}}
+  /txt: {post: {parameters: [{name: a, in: formData, type: string}], responses: {200: {description: ok}}}}
+  /json: {post: {parameters: [{name: b, in: body, schema: {type: object}}], responses: {200: {description: ok}}}}
+`
+	casos := []struct {
+		consumes        string
+		arq, txt, jsonT string
+	}{
+		{"[application/json]", "multipart/form-data", "application/x-www-form-urlencoded", "application/json"},
+		{"[application/json, multipart/form-data]", "application/json,multipart/form-data", "application/json,multipart/form-data", "application/json,multipart/form-data"},
+	}
+	for _, c := range casos {
+		doc, err := Load(writeSpec(t, "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\nhost: h\nconsumes: "+c.consumes+"\n"+ops))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, want := range map[string]string{"/arq": c.arq, "/txt": c.txt, "/json": c.jsonT} {
+			op, err := Find(doc, "POST "+path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(sortedKeys(op.Op.RequestBody.Value.Content), ","); got != want {
+				t.Errorf("consumes %s, %s: %s, esperava %s", c.consumes, path, got, want)
+			}
+		}
+	}
+}
+
+// SPEC-007-14: $ref externo dentro de additionalProperties (direto, nos
+// itens e nas propriedades de um schema inline) e nos headers de resposta
+// também é juntado; o $ref local ali também resolve.
+func TestSwagger2JuntaAdditionalEHeaders(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "x.yaml"), []byte(`definitions:
+  Item: {type: object, properties: {n: {type: integer}}}
+  Nota: {type: string}
+  Id: {type: integer}
+`), 0o600)
+	api := filepath.Join(dir, "api.yaml")
+	os.WriteFile(api, []byte(`swagger: "2.0"
+info: {title: x, version: "1"}
+host: h
+definitions:
+  Mapa: {type: object, additionalProperties: {$ref: 'x.yaml#/definitions/Item'}}
+  Fundo: {type: object, additionalProperties: {type: array, items: {$ref: 'x.yaml#/definitions/Nota'}}}
+  Fundo2: {type: object, additionalProperties: {type: object, properties: {a: {$ref: 'x.yaml#/definitions/Nota'}, b: {$ref: '#/definitions/Mapa'}}}}
+paths:
+  /m:
+    get:
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Mapa'}
+          headers:
+            X-Ids: {type: array, items: {$ref: 'x.yaml#/definitions/Id'}}
+`), 0o600)
+	doc, snap := mustRead(t, api)
+	if strings.Contains(string(snap), "x.yaml") {
+		t.Errorf("instantâneo com referência externa: %s", snap)
+	}
+	s := doc.Components.Schemas
+	for _, n := range []string{"Item", "Nota", "Id"} {
+		if s[n] == nil {
+			t.Errorf("%s não foi juntado: %v", n, sortedKeys(s))
+		}
+	}
+	if ap := s["Mapa"].Value.AdditionalProperties.Schema; ap == nil || ap.Value == nil || ap.Value.Properties["n"] == nil {
+		t.Errorf("additionalProperties: %+v", ap)
+	}
+	props := s["Fundo2"].Value.AdditionalProperties.Schema.Value.Properties
+	if props["a"].Value != s["Nota"].Value || props["b"].Value != s["Mapa"].Value {
+		t.Errorf("propriedades dentro de additionalProperties: %+v", props)
+	}
+	if strings.Contains(string(snap), "components") {
+		t.Error("instantâneo 2.0 com ref da 3.x")
+	}
+	if _, err := LoadSnapshot(snap); err != nil {
+		t.Errorf("instantâneo não abre: %v", err)
 	}
 }

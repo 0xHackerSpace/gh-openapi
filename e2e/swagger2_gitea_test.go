@@ -12,13 +12,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -42,15 +40,6 @@ func gitea(t *testing.T) (string, string) {
 	return base, token
 }
 
-// redactGitea tira do texto o token do Gitea (puro e com o prefixo) antes
-// de qualquer log.
-func redactGitea(s string) string {
-	if tok := os.Getenv("GITEA_TOKEN"); tok != "" {
-		s = strings.ReplaceAll(s, tok, "***")
-	}
-	return redact(s)
-}
-
 // giteaHTTP faz uma requisição direta à API (limpeza e conferência), com o
 // token no header.
 func giteaHTTP(t *testing.T, method, url, header string) (int, []byte) {
@@ -64,81 +53,11 @@ func giteaHTTP(t *testing.T, method, url, header string) (int, []byte) {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatal(redactGitea(err.Error()))
+		t.Fatal(redact(err.Error()))
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	return resp.StatusCode, b
-}
-
-// TestSondaGitea registra no log o que o plano da SPEC-007 precisa saber
-// da spec e da API do Gitea (T01). Nunca o token nem a senha.
-// Temporário: sai antes do merge.
-func TestSondaGitea(t *testing.T) {
-	base, token := gitea(t)
-	t.Logf("sonda: imagem %s", os.Getenv("GITEA_IMAGE"))
-	_, ver := giteaHTTP(t, "GET", base+"/api/v1/version", "")
-	t.Logf("sonda: /api/v1/version = %s", strings.TrimSpace(string(ver)))
-	code, raw := giteaHTTP(t, "GET", base+"/swagger.v1.json", "")
-	t.Logf("sonda: GET /swagger.v1.json -> HTTP %d, %d bytes", code, len(raw))
-	var d map[string]any
-	if err := json.Unmarshal(raw, &d); err != nil {
-		t.Fatalf("sonda: spec não é JSON: %v", err)
-	}
-	for _, k := range []string{"swagger", "openapi", "host", "basePath", "schemes", "consumes", "produces", "security"} {
-		t.Logf("sonda: %s = %v", k, d[k])
-	}
-	defs, _ := d["securityDefinitions"].(map[string]any)
-	names := make([]string, 0, len(defs))
-	for n := range defs {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		s, _ := defs[n].(map[string]any)
-		t.Logf("sonda: securityDefinitions %s: type=%v in=%v name=%v", n, s["type"], s["in"], s["name"])
-	}
-	paths, _ := d["paths"].(map[string]any)
-	responses, _ := d["responses"].(map[string]any)
-	op := func(path, method string) map[string]any {
-		p, _ := paths[path].(map[string]any)
-		o, _ := p[method].(map[string]any)
-		return o
-	}
-	resolve := func(r any) map[string]any {
-		m, _ := r.(map[string]any)
-		if ref, ok := m["$ref"].(string); ok {
-			m, _ = responses[strings.TrimPrefix(ref, "#/responses/")].(map[string]any)
-		}
-		return m
-	}
-	list := op("/user/repos", "get")
-	r200 := resolve(list["responses"].(map[string]any)["200"])
-	headers, _ := r200["headers"].(map[string]any)
-	_, link := headers["Link"]
-	t.Logf("sonda: GET /user/repos 200 declara Link em headers: %v (headers: %v); schema: %v", link, headers, r200["schema"])
-	t.Logf("sonda: GET /user/repos parâmetros: %v", list["parameters"])
-	assets := op("/repos/{owner}/{repo}/releases/{id}/assets", "post")
-	t.Logf("sonda: POST .../assets consumes=%v", assets["consumes"])
-	for _, p := range assets["parameters"].([]any) {
-		m := p.(map[string]any)
-		t.Logf("sonda: POST .../assets parâmetro name=%v in=%v type=%v required=%v", m["name"], m["in"], m["type"], m["required"])
-	}
-	for _, h := range []string{"token " + token, "Bearer " + token} {
-		code, _ := giteaHTTP(t, "GET", base+"/api/v1/user", h)
-		t.Logf("sonda: GET /api/v1/user com Authorization: %s *** -> HTTP %d", strings.Fields(h)[0], code)
-	}
-	code, _ = giteaHTTP(t, "GET", base+"/api/v1/user/repos?limit=1", "token "+token)
-	t.Logf("sonda: GET /api/v1/user/repos?limit=1 -> HTTP %d", code)
-
-	// Como a extensão lê a spec.
-	t.Setenv("GH_CONFIG_DIR", t.TempDir())
-	keyring.MockInit()
-	out := runCmd(t, "api", "add", "sonda", base+"/swagger.v1.json")
-	t.Logf("sonda: api add:\n%s", redactGitea(out))
-	for _, id := range []string{"GET /user/repos", "POST /repos/{owner}/{repo}/releases/{id}/assets", "POST /user/repos"} {
-		t.Logf("sonda: show %s:\n%s", id, redactGitea(runCmd(t, "show", "sonda", id)))
-	}
 }
 
 // TestSwagger2NoGitea confere SPEC-007-01, 02, 07, 36 e 37 contra o Gitea
@@ -168,7 +87,7 @@ func TestSwagger2NoGitea(t *testing.T) {
 	// 01, 02, 07: pela URL, versão publicada, base da origem + basePath.
 	out := check(runCmd(t, "api", "add", api, base+"/swagger.v1.json"))
 	if !strings.Contains(out, "swagger 2.0") || !strings.Contains(out, base+"/api/v1 (origem)") || strings.Contains(out, "3.0.3") {
-		t.Fatalf("api add: %s", redactGitea(out))
+		t.Fatalf("api add: %s", redact(out))
 	}
 	// Login pela entrada padrão: o header Authorization do Gitea leva o
 	// prefixo "token" no valor (apiKey em header, valor puro).

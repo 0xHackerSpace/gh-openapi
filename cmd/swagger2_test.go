@@ -183,12 +183,12 @@ func TestSwagger2Equivalencia(t *testing.T) {
 			"pets_foto_create", `{"petId":3,"body":{"arquivo":"foto.png","nota":"oi","apelido":"rex"}}`},
 		{"listas",
 			[]string{"loja", "listas", "get", "--ids", "1", "--ids", "2", "--csv", "a", "--csv", "b", "--ssv", "c", "--ssv", "d", "--tsv", "1", "--tsv", "2", "--pipes", "3", "--pipes", "4", "--x-ids", "p", "--x-ids", "q"},
-			// call recebe um valor por parâmetro: a lista vai já juntada
-			[]string{"call", "loja", "listas", "-p", "ids=1,2", "-p", "csv=a,b", "-p", "ssv=c d", "-p", "tsv=1\t2", "-p", "pipes=3|4", "-p", "X-Ids=p|q"},
+			// call: -p repetido acumula; um valor já juntado também vale
+			[]string{"call", "loja", "listas", "-p", "ids=1", "-p", "ids=2", "-p", "csv=a,b", "-p", "ssv=c d", "-p", "tsv=1\t2", "-p", "pipes=3", "-p", "pipes=4", "-p", "X-Ids=p|q"},
 			"listas_get", `{"ids":[1,2],"csv":["a","b"],"ssv":["c","d"],"tsv":[1,2],"pipes":[3,4],"X-Ids":["p","q"]}`},
 		{"multi",
 			[]string{"loja", "listas", "get", "--ids", "1", "--multi", "a", "--multi", "b"},
-			nil,
+			[]string{"call", "loja", "listas", "-p", "ids=1", "-p", "multi=a", "-p", "multi=b"},
 			"listas_get", `{"ids":[1],"multi":["a","b"]}`},
 		{"formData listas",
 			[]string{"loja", "formlistas", "create", "-f", `csv=["a","b"]`, "-f", `multi=["x","y"]`, "-f", `tsv=["c","d"]`},
@@ -210,6 +210,12 @@ func TestSwagger2Equivalencia(t *testing.T) {
 		semConteudo(t, c.what+" (tool)", text)
 		mesmo(t, c.what+" (tool)", gen, a.last())
 	}
+	// escalar repetido no call: vale o último, como antes (38)
+	mustRun(t, "call", "loja", "getPet", "-p", "petId=1", "-p", "petId=2")
+	if u := a.last().URI; !strings.HasSuffix(u, "/pets/2") {
+		t.Errorf("escalar repetido: %s", u)
+	}
+	mustRun(t, "call", "loja", "formListas", "-f", `csv=["a","b"]`, "-f", `multi=["x","y"]`, "-f", `tsv=["c","d"]`)
 	if got := a.last().Parts; strings.Join(got, ",") != "csv|||a,b,multi|||x,multi|||y,tsv|||c\td" {
 		t.Errorf("partes das listas: %v", got)
 	}

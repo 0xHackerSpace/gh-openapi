@@ -96,6 +96,9 @@ func Separator(format string) string {
 // numa 3.x) só custa a leitura extra.
 var swaggerKey = regexp.MustCompile(`(?m)^["']?swagger["']?\s*:|"swagger"\s*:`)
 
+// swagger20 acha `swagger: 2.0` (texto ou número) de primeiro nível.
+var swagger20 = regexp.MustCompile(`(?m)^["']?swagger["']?\s*:\s*["']?2(\.0)?["']?\s*(#.*)?$|"swagger"\s*:\s*"?2(\.0)?"?\s*[,}]`)
+
 // unmarshal2 lê um documento 2.0; trocável em teste para contar leituras.
 var unmarshal2 = openapi2.UnmarshalFromData
 
@@ -108,6 +111,10 @@ func swagger2Of(raw []byte) (*openapi2.T, error) {
 	}
 	var d openapi2.T
 	if err := unmarshal2(raw, &d); err != nil {
+		if swagger20.Match(raw) {
+			// o erro de leitura do 2.0, não o da 3.x nem o de versão
+			return nil, fmt.Errorf("spec Swagger 2.0 ilegível: %w", err)
+		}
 		return nil, nil
 	}
 	if _, has := d.Extensions["openapi"]; has || d.Swagger == "" {
@@ -147,6 +154,7 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 		return nil, nil, err
 	}
 	renameFormData(doc2)
+	fixAdditional(doc2)
 	loader := openapi3.NewLoader()
 	loader.IsExternalRefsAllowed = false
 	doc3, err = openapi2conv.ToV3WithLoader(doc2, loader, loc)
@@ -471,7 +479,9 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 		form = form || p.In == "formData"
 	}
 	types := op2.Consumes
-	if len(types) == 0 {
+	if len(types) == 0 && (!form || slices.ContainsFunc(doc2.Consumes, formType)) {
+		// formData não herda um consumes global sem tipo de formulário (ex.:
+		// só JSON, como no Gitea): viraria corpo JSON
 		types = doc2.Consumes
 	}
 	if len(types) == 0 {
@@ -512,6 +522,13 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 		}
 		prop.Value.Extensions[collectionKey] = collection(cf)
 	}
+}
+
+// formType diz se o tipo de mídia é de formulário.
+func formType(t string) bool {
+	t, _, _ = strings.Cut(strings.ToLower(t), ";")
+	t = strings.TrimSpace(t)
+	return t == "multipart/form-data" || t == "application/x-www-form-urlencoded"
 }
 
 func hasFileField(s *openapi3.SchemaRef) bool {
@@ -575,6 +592,9 @@ type bundler struct {
 	files   map[string]*bundled // URL pedida, sem fragmento
 	names   map[string]string   // tipo + alvo -> nome local
 	changed bool
+	// ap3: em vez de juntar, troca #/definitions/ por #/components/schemas/
+	// dentro de additionalProperties, que a openapi2conv não converte.
+	ap3 bool
 }
 
 type bundled struct {
@@ -586,19 +606,32 @@ type bundled struct {
 // nome sem colisão; devolve se mudou algo.
 func bundle(doc *openapi2.T, loc *url.URL, read readFunc) (bool, error) {
 	b := &bundler{doc: doc, root: loc, read: read, files: map[string]*bundled{}, names: map[string]string{}}
+	return b.changed, b.walk()
+}
+
+// fixAdditional troca, dentro de additionalProperties, os $ref locais pela
+// forma da 3.x (a openapi2conv só converte o próprio $ref, items e allOf
+// dali). Roda depois do instantâneo, que fica 2.0.
+func fixAdditional(doc *openapi2.T) {
+	b := &bundler{doc: doc, ap3: true}
+	b.walk() // sem leitura: não há erro
+}
+
+func (b *bundler) walk() error {
+	doc, loc := b.doc, b.root
 	for _, k := range sortedKeys(doc.Definitions) {
 		if err := b.schema(doc.Definitions[k], loc); err != nil {
-			return false, err
+			return err
 		}
 	}
 	for _, k := range sortedKeys(doc.Parameters) {
 		if err := b.param(doc.Parameters[k], loc); err != nil {
-			return false, err
+			return err
 		}
 	}
 	for _, k := range sortedKeys(doc.Responses) {
 		if err := b.response(doc.Responses[k], loc); err != nil {
-			return false, err
+			return err
 		}
 	}
 	for _, p := range sortedKeys(doc.Paths) {
@@ -607,11 +640,11 @@ func bundle(doc *openapi2.T, loc *url.URL, read readFunc) (bool, error) {
 			continue
 		}
 		if item.Ref != "" {
-			return false, fmt.Errorf("%s: $ref de path item recusado: %s", Line(p), Line(item.Ref))
+			return fmt.Errorf("%s: $ref de path item recusado: %s", Line(p), Line(item.Ref))
 		}
 		for _, q := range item.Parameters {
 			if err := b.param(q, loc); err != nil {
-				return false, err
+				return err
 			}
 		}
 		for _, m := range methods2 {
@@ -621,20 +654,20 @@ func bundle(doc *openapi2.T, loc *url.URL, read readFunc) (bool, error) {
 			}
 			for _, q := range op.Parameters {
 				if err := b.param(q, loc); err != nil {
-					return false, err
+					return err
 				}
 			}
 			if op.Responses != nil {
 				rs := op.Responses.Map()
 				for _, code := range sortedKeys(rs) {
 					if err := b.response(rs[code], loc); err != nil {
-						return false, err
+						return err
 					}
 				}
 			}
 		}
 	}
-	return b.changed, nil
+	return nil
 }
 
 func (b *bundler) schema(s *openapi2.SchemaRef, base *url.URL) error {
@@ -663,8 +696,37 @@ func (b *bundler) schema(s *openapi2.SchemaRef, base *url.URL) error {
 			return err
 		}
 	}
-	if ap := v.AdditionalProperties.Schema; ap != nil && ap.Ref != "" {
-		return b.ref(&ap.Ref, "definitions", base)
+	return b.schema3(v.AdditionalProperties.Schema, base)
+}
+
+// schema3 percorre um schema que o openapi2 guarda com o tipo da 3.x
+// (additionalProperties).
+func (b *bundler) schema3(s *openapi3.SchemaRef, base *url.URL) error {
+	if s == nil {
+		return nil
+	}
+	if s.Ref != "" {
+		if b.ap3 {
+			if name, ok := strings.CutPrefix(s.Ref, "#/definitions/"); ok {
+				s.Ref = "#/components/schemas/" + name
+			}
+			return nil
+		}
+		return b.ref(&s.Ref, "definitions", base)
+	}
+	v := s.Value
+	if v == nil {
+		return nil
+	}
+	subs := []*openapi3.SchemaRef{v.Not, v.Items, v.AdditionalProperties.Schema}
+	subs = append(append(append(subs, v.AllOf...), v.OneOf...), v.AnyOf...)
+	for _, k := range sortedKeys(v.Properties) {
+		subs = append(subs, v.Properties[k])
+	}
+	for _, sub := range subs {
+		if err := b.schema3(sub, base); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -688,6 +750,16 @@ func (b *bundler) response(r *openapi2.Response, base *url.URL) error {
 	}
 	if r.Ref != "" {
 		return b.ref(&r.Ref, "responses", base)
+	}
+	for _, k := range sortedKeys(r.Headers) {
+		if h := r.Headers[k]; h != nil {
+			if err := b.schema(h.Schema, base); err != nil {
+				return err
+			}
+			if err := b.schema(h.Items, base); err != nil {
+				return err
+			}
+		}
 	}
 	return b.schema(r.Schema, base)
 }

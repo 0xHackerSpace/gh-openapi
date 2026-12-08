@@ -25,8 +25,6 @@ resp=$(printf 'user = "%s:%s"\n' "$user" "$pass" | curl -fsS -K - \
   "$url/api/v1/users/$user/tokens")
 token=$(jq -er .sha1 <<<"$resp")
 echo "::add-mask::$token"
-# Para a sonda (T01 da SPEC-007): só as chaves da resposta, nunca os valores.
-echo "sonda: resposta da criação de token tem as chaves: $(jq -r 'keys | join(",")' <<<"$resp")"
 
 {
   echo "GITEA_URL=$url"
