@@ -1,7 +1,7 @@
 ---
 id: SPEC-005
 titulo: Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-08
@@ -57,9 +57,9 @@ itens de cada página são a própria resposta, quando ela é uma lista, ou a
 única propriedade lista do objeto da página (`items` no Mealie, `results`
 no NetBox). Operação sem isso não oferece a busca de todas as páginas.
 Outros formatos (cursor, número de página sem link, POST de busca) ficam
-para depois, salvo decisão do dono (questão 1).
+para depois (decisão 1).
 
-**Pedir.** A busca de todas as páginas é pedida explicitamente (questão 2):
+**Pedir.** A busca de todas as páginas é pedida explicitamente (decisão 2):
 pela pessoa, com uma flag no comando gerado e no `call`; pelo agente, com
 uma entrada da tool, presente só nas tools de operação paginável. Sem
 pedido, tudo funciona como antes: uma requisição, uma resposta.
@@ -74,16 +74,16 @@ rel="next"`) ou quando uma página vem sem itens.
 **Credencial e origem.** Cada página segue as regras da SPEC-003 e da
 SPEC-004 (origem presa, `security`, `https` ou loopback, redirect, token do
 `gh`). Um link de próxima página fora da origem da API (outro host, outra
-porta, ou `https` virando `http`) não leva credencial; o que acontece com
-ele é a questão 3.
+porta, ou `https` virando `http`) não leva credencial: a busca para com
+erro que diz o host, e nada é pedido lá (decisão 3).
 
 **Fim forçado.** A busca para, sem laço infinito, quando a API indica de
 novo uma página já buscada e quando atinge o teto de páginas ou de itens
-(questão 4). Parar por teto não é erro: o resultado diz que parou, quantos
+(decisão 4). Parar por teto não é erro: o resultado diz que parou, quantos
 itens traz e como continuar. Parar por página repetida é erro.
 
 **Resultado.** Com todas as páginas, o resultado é uma só lista com os
-itens de todas as páginas, na ordem em que vieram (questão 5). Na CLI, a
+itens de todas as páginas, na ordem em que vieram (decisão 5). Na CLI, a
 lista vai para a saída padrão e o resumo (páginas, itens, motivo de parada)
 para o stderr. Na tool, o resultado traz a lista e o mesmo resumo.
 
@@ -96,8 +96,9 @@ e a mesma explicação. O resultado nunca parece completo quando não é.
 **Tamanho (issue #10).** Toda resposta da API, paginada ou não, tem um
 teto de bytes lidos; acima dele a extensão para de ler, não guarda o resto
 e devolve erro que diz o teto. No MCP há ainda um teto para o resultado da
-tool, menor, pensado para o contexto de um agente; o que acontece acima
-dele é a questão 6.
+tool, menor, pensado para o contexto de um agente; acima dele, a busca de
+páginas corta no último item que cabe e diz como continuar, e a chamada
+sem paginar é erro (decisão 6).
 
 **Tempo (issue #10).** Toda requisição à API tem um tempo máximo; ao
 estourar, a chamada falha com erro que diz o tempo, e nada é reenviado.
@@ -169,17 +170,20 @@ outra página.
   host, outra porta ou `https` para `http`) nunca leva a credencial da API
   nem o token do `gh`; um teste com servidor que aponta `next` para outro
   host confere que lá não chega credencial.
-- **SPEC-005-16** — O tratamento do link fora da origem segue a decisão do
-  dono na questão 3, e o resultado diz o host indicado, sem credencial nem
-  segredo no texto.
+- **SPEC-005-16** — Link de próxima página fora da origem para a busca
+  com erro, sem nenhuma requisição a ele (decisão 3); o erro diz o host
+  indicado, sem credencial nem segredo no texto, e os itens já obtidos
+  seguem as regras de erro no meio (24 a 26).
 - **SPEC-005-17** — O valor da credencial não aparece no resumo, nos
   avisos, nos erros nem no resultado de uma busca de páginas.
 
 ### Tetos
 
-- **SPEC-005-18** — A busca tem teto de páginas e teto de itens, com os
-  valores da questão 4, documentados na ajuda do comando e na descrição da
-  tool.
+- **SPEC-005-18** — A busca tem teto de páginas e teto de itens
+  (decisão 4): na CLI, 100 páginas e 10.000 itens, que a pessoa muda por
+  flag no comando gerado e no `call`; na tool, 20 páginas e 1.000 itens,
+  fixos (o agente não muda). Os valores estão na ajuda do comando e na
+  descrição da tool.
 - **SPEC-005-19** — Ao atingir um teto, a busca para sem pedir outra
   página e o resultado não é erro: diz que parou pelo teto, quantas páginas
   e itens traz e o endereço ou os valores de parâmetro para continuar numa
@@ -191,7 +195,8 @@ outra página.
 
 - **SPEC-005-21** — Com todas as páginas, o resultado é uma lista JSON com
   os itens de todas as páginas, na ordem recebida, sem perder nem repetir
-  item que a API mandou uma vez (forma conforme a questão 5).
+  item que a API mandou uma vez; os campos de envelope (`total`, `page`,
+  `count`) não entram (decisão 5).
 - **SPEC-005-22** — Na CLI, a lista vai para a saída padrão; o resumo
   (páginas, itens, motivo de parada) vai para o stderr, e a saída padrão
   continua sendo JSON válido.
@@ -213,19 +218,21 @@ outra página.
 ### Tamanho da resposta (issue #10)
 
 - **SPEC-005-28** — Toda resposta da API, em comando gerado, `call` e
-  tool, paginada ou não, tem um teto de bytes lidos (valor da questão 4);
+  tool, paginada ou não, tem um teto de 10 MiB lidos (decisão 4);
   acima dele a extensão para de ler e devolve erro que diz o teto, sem
   consumir memória além do teto.
-- **SPEC-005-29** — Toda tool tem um teto de tamanho do resultado,
-  documentado; acima dele vale a decisão do dono na questão 6, e o
-  resultado diz que foi limitado e por quê.
+- **SPEC-005-29** — Toda tool tem um teto de 256 KiB para o resultado,
+  documentado (decisão 6). Com todas as páginas, acima dele a lista para
+  no último item que cabe, sem ser erro, e o resultado diz que foi
+  limitado e como continuar; sem paginar, acima dele o resultado é erro
+  que diz o tamanho e sugere filtro ou página menor.
 - **SPEC-005-30** — Resposta acima do teto não encerra o servidor MCP: a
   chamada seguinte é atendida.
 
 ### Tempo e cancelamento (issue #10)
 
 - **SPEC-005-31** — Toda requisição à API, em comando gerado, `call` e
-  tool, tem tempo máximo (valor da questão 4); contra um servidor que não
+  tool, tem tempo máximo de 30 s (decisão 4); contra um servidor que não
   responde, a chamada falha nesse tempo com erro que diz o limite, e nada
   é reenviado.
 - **SPEC-005-32** — Quando o cliente MCP cancela uma chamada de tool em
@@ -261,7 +268,7 @@ outra página.
 
 - Paginação por cursor (Stripe `starting_after`, Immich `nextCursor`), por
   número de página sem link (Authentik `pagination.next`, Jellyfin
-  `startIndex`) e por POST de busca, salvo decisão na questão 1.
+  `startIndex`) e por POST de busca (decisão 1).
 - Arquivo de configuração de paginação por API.
 - Valor especial de "tudo numa página" de uma API (ex.: `perPage=-1` no
   Mealie): segue como parâmetro comum.
@@ -274,52 +281,35 @@ outra página.
 - Upload (fatia 6), Swagger 2.0 (fatia 7), login pelo navegador (fatia 8).
 - Demais itens da issue #10 não citados aqui.
 
-## Questões em aberto
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 1. Formatos da v1.** (A) Só link de próxima página:
-campo `next` (Mealie, NetBox) e header `Link` (GitHub e similares).
-(B) A + número de página sem link, quando a resposta traz total de páginas
-(Authentik, e o Mealie mesmo sem `next`). (C) B + cursor (Stripe, Immich).
-A cobre os dois casos reais da decisão (Mealie e NetBox) e o `call` contra
-o GitHub; B e C exigem adivinhar qual parâmetro avança. **Recomendação: A.**
+Decididas pelo Ian em 2026-12-08, todas como recomendado:
 
-**[PRECISA ESCLARECER] 2. Pedido explícito ou automático.** (A) Só com
-pedido: flag no comando e no `call` (como `gh api --paginate`), entrada
-booleana na tool, padrão uma página. (B) Automático na CLI, pedido na tool.
-(C) Automático nas duas. B e C mudam o resultado de comandos que já existem
-e enchem o contexto do agente sem ele pedir. **Recomendação: A.**
-
-**[PRECISA ESCLARECER] 3. `next` fora da origem.** (A) Parar com erro que
-diz o host; nada é pedido lá. (B) Pedir lá sem credencial e juntar o que
-vier. (C) Usar só caminho e query do link na origem da API. Atenção: o
-NetBox atrás de proxy costuma devolver `next` com `http://` mesmo servido
-por `https`; com A, a busca para nesse caso até a pessoa ajustar o NetBox.
-B mistura dados de outro servidor no resultado; C ignora o que a API disse.
-**Recomendação: A**, igual ao redirect da SPEC-003.
-
-**[PRECISA ESCLARECER] 4. Valores dos tetos e do tempo.** Proposta: 100
-páginas e 10.000 itens por busca na CLI; na tool, 20 páginas e 1.000 itens;
-10 MiB por resposta; 30 s por requisição (o mesmo da leitura de spec). A
-pessoa pode mudar os tetos de páginas e itens por flag no comando; o
-agente não pode passar dos tetos do servidor. **Recomendação: estes
-valores, com flag só na CLI.**
-
-**[PRECISA ESCLARECER] 5. Forma do resultado.** (A) Uma lista JSON só com
-os itens; os campos de envelope (`total`, `page`, `count`) somem e o resumo
-diz páginas e itens. (B) Uma lista de páginas, cada uma como veio (como
-`gh api --paginate --slurp`). (C) As páginas uma após a outra, sem
-juntar. A é a que uma pessoa e um agente usam direto; B preserva tudo, mas
-o agente tem de juntar. **Recomendação: A.**
-
-**[PRECISA ESCLARECER] 6. Resultado de tool acima do teto de tamanho.**
-(A) Com todas as páginas, cortar no último item que cabe, como o teto de
-itens (SPEC-005-19); sem paginar, erro que diz o tamanho e sugere filtro ou
-página menor. (B) Sempre erro. (C) Cortar o texto no teto (o JSON fica
-inválido). Valor proposto: 256 KiB. **Recomendação: A.**
+1. **Formatos da v1 (A).** Só link de próxima página: campo `next` no
+   corpo (Mealie, NetBox) e header `Link` com `rel="next"` (GitHub e
+   similares). Número de página sem link e cursor ficam fora (exigem
+   adivinhar qual parâmetro avança).
+2. **Pedido explícito (A).** Só quando pedido: flag no comando gerado e no
+   `call` (como `gh api --paginate`), entrada booleana na tool; o padrão é
+   uma página. Nada muda em comando que já existe sem o pedido.
+3. **`next` fora da origem (A).** A busca para com erro que diz o host;
+   nada é pedido lá, como no redirect da SPEC-003. NetBox atrás de proxy
+   que devolve `next` em `http://` para nesse ponto até a pessoa ajustar o
+   NetBox.
+4. **Tetos e tempo (como propostos).** CLI: 100 páginas e 10.000 itens por
+   busca, mudáveis por flag. Tool: 20 páginas e 1.000 itens, fixos. Toda
+   resposta: 10 MiB. Toda requisição: 30 s.
+5. **Forma do resultado (A).** Uma lista JSON só com os itens; o envelope
+   (`total`, `page`, `count`) sai; o resumo (stderr na CLI, no resultado
+   da tool) diz páginas, itens e motivo de parada.
+6. **Tool acima do teto de tamanho (A).** Teto de 256 KiB. Com todas as
+   páginas, cortar no último item que cabe e dizer como continuar; sem
+   paginar, erro que diz o tamanho e sugere filtro ou página menor.
 
 ## Notas de estado
 
-Rascunho de 2026-12-08 (`produto`). Lido: `CLAUDE.md`, SPEC-001 a 004, o
+Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
+"Decisões do dono"). Lido: `CLAUDE.md`, SPEC-001 a 004, o
 briefing (seção 2), `internal/invoke`, `internal/mcpserver`, `cmd/call.go`,
 `cmd/generated.go` e as specs reais de referência (Mealie, NetBox,
 Authentik, Immich, Stripe, Grafana, Jellyfin).
