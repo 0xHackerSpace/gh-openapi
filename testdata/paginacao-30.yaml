@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: NetBox (molde)
+  version: "4"
+# Fixture da SPEC-005: GET /api/dcim/devices/ no molde do NetBox
+# (Paginated*List com count, next nullable uri, previous e results).
+servers:
+  - url: http://netbox.example
+paths:
+  /api/dcim/devices/:
+    get:
+      operationId: dcim_devices_list
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+        - {name: offset, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PaginatedDeviceWithConfigContextList"}
+components:
+  schemas:
+    PaginatedDeviceWithConfigContextList:
+      type: object
+      required: [count, results]
+      properties:
+        count: {type: integer, example: 123}
+        next: {type: string, nullable: true, format: uri}
+        previous: {type: string, nullable: true, format: uri}
+        results:
+          type: array
+          items: {$ref: "#/components/schemas/Device"}
+    Device:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string, nullable: true}

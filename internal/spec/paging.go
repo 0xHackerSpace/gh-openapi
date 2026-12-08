@@ -1,0 +1,124 @@
+package spec
+
+import (
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// Onde está a próxima página (Paging.Next).
+const (
+	NextBody = "body" // campo next do objeto da resposta
+	NextLink = "link" // header Link com rel="next"
+)
+
+// Paging diz como seguir as páginas de uma operação (SPEC-005-01).
+type Paging struct {
+	Next  string // NextBody ou NextLink
+	Items string // propriedade lista do objeto; "" quando a resposta é a lista
+}
+
+// Pageable diz se a operação é paginável: GET cuja resposta de sucesso JSON
+// declara um campo next no objeto ou o header Link, com os itens
+// identificáveis (a própria lista, ou a única propriedade lista do objeto).
+func Pageable(op Operation) (Paging, bool) {
+	if op.Method != http.MethodGet || op.Op == nil || op.Op.Responses == nil {
+		return Paging{}, false
+	}
+	resp := success(op.Op.Responses)
+	if resp == nil {
+		return Paging{}, false
+	}
+	mt, _ := JSONMediaType(resp.Content)
+	if mt == "" || resp.Content[mt].Schema == nil || resp.Content[mt].Schema.Value == nil {
+		return Paging{}, false
+	}
+	s := resp.Content[mt].Schema
+	link := false
+	for name := range resp.Headers {
+		if strings.EqualFold(name, "Link") {
+			link = true
+		}
+	}
+	if s.Value.Type.Includes("array") {
+		if link {
+			return Paging{Next: NextLink}, true
+		}
+		return Paging{}, false
+	}
+	props := map[string]*openapi3.SchemaRef{}
+	collect(s, props, map[*openapi3.Schema]bool{})
+	var p Paging
+	switch {
+	case props["next"] != nil:
+		p.Next = NextBody
+	case link:
+		p.Next = NextLink
+	default:
+		return Paging{}, false
+	}
+	var lists []string
+	for name, ps := range props {
+		if ps != nil && ps.Value != nil && ps.Value.Type.Includes("array") {
+			lists = append(lists, name)
+		}
+	}
+	if len(lists) != 1 {
+		return Paging{}, false
+	}
+	p.Items = lists[0]
+	return p, true
+}
+
+// success é a resposta de sucesso: o menor código 2xx declarado, senão 2XX.
+func success(rs *openapi3.Responses) *openapi3.Response {
+	var codes []string
+	for code := range rs.Map() {
+		if len(code) == 3 && code[0] == '2' && code[1] >= '0' && code[1] <= '9' && code[2] >= '0' && code[2] <= '9' {
+			codes = append(codes, code)
+		}
+	}
+	sort.Strings(codes)
+	for _, code := range append(codes, "2XX", "2xx") {
+		if r := rs.Value(code); r != nil && r.Value != nil {
+			return r.Value
+		}
+	}
+	return nil
+}
+
+// collect junta as propriedades de primeiro nível do schema, inclusive as
+// de allOf; seen guarda contra ciclo. A primeira encontrada vence.
+func collect(s *openapi3.SchemaRef, out map[string]*openapi3.SchemaRef, seen map[*openapi3.Schema]bool) {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return
+	}
+	seen[s.Value] = true
+	for name, p := range s.Value.Properties {
+		if _, ok := out[name]; !ok {
+			out[name] = p
+		}
+	}
+	for _, sub := range s.Value.AllOf {
+		collect(sub, out, seen)
+	}
+}
+
+// PagingLine descreve se a operação é paginável, para a ajuda e o show.
+func PagingLine(op Operation) string {
+	p, ok := Pageable(op)
+	if !ok {
+		return "Paginável: não"
+	}
+	next := "campo next"
+	if p.Next == NextLink {
+		next = "header Link"
+	}
+	items := "a própria lista"
+	if p.Items != "" {
+		items = Line(p.Items)
+	}
+	return "Paginável: sim, pela próxima página em " + next + "; itens em " + items
+}
