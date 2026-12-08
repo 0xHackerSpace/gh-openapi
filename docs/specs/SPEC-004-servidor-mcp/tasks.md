@@ -37,9 +37,11 @@ query com `null`; T04: conversão de schema 3.0 e 3.1; T10: inteiro
 `int64`).
 
 **Decisões do dono** (spec, 1 a 5, 2026-12-08): todas (A/B) como
-recomendado. **D1 a D4 do plano:** pendentes; afetam T04 (D1), T09 (D2),
-T17 (D3) e T05 (D4). Enquanto pendentes, seguir a recomendação do plano e
-não fechar a tarefa afetada.
+recomendado. **D1 a D4 do plano:** decididas pelo Ian em 2026-12-08, todas
+A (ver o plano): D1 propriedades planas (T04); D2 `mcp mcp` serve o
+registro antigo (T09); D3 login em pty com chaveiro isolado, sem túnel SSH
+(T17); D4 aceitar a omissão de `readOnlyHint` falso (T05; a v1.9.1 não
+omite, então o critério 15 fica como está).
 
 ## Tarefas
 
@@ -234,13 +236,15 @@ não fechar a tarefa afetada.
   _(SPEC-004-38, SPEC-004-40)_
 - [ ] **T17** — Manual (`testador-real`), no Mealie de teste do firepanda
   (`http://192.168.0.102:9925`, liberado), pela parte 7 do plano: depende
-  de D3 (acesso `http`, cliente MCP real, token). Só dados criados por
+  de D3 (decidida: `api login` num pty, com chaveiro isolado e não o do
+  desktop, confirmando o `http` fora de loopback no login; sem túnel
+  SSH). Só dados criados por
   ele; nenhum container ou volume; token nunca impresso. Registrar na
   issue: comandos, configuração do cliente sem token, contagem e anotações
   vistas no cliente, as sete entradas pela API e, se o Ian olhar, na tela
   do planejador; o que não foi verificado. Verifica: comentário
   `**[testador-real]**` na issue. · _(SPEC-004-39)_
-  _Bloqueada até D3._
+  _D3 decidida; depende do `testador-real` e do Mealie de teste._
 
 ## Verificação final
 

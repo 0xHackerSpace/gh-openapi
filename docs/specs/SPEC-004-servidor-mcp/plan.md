@@ -452,6 +452,23 @@ estão aqui (01 a 40).
 
 ## Decisões técnicas para o dono (D1 a D4)
 
+**Decididas pelo Ian em 2026-12-08, todas como recomendado (A)**, com um
+ajuste em D3:
+
+- **D1 (A):** propriedades planas com o nome original, corpo em `body`,
+  `<in>_<nome>` só em colisão ou caractere inválido.
+- **D2 (A):** `gh openapi mcp mcp` serve o registro antigo.
+- **D3 (A, ajustada):** o `testador-real` faz `api login` num pty com
+  chaveiro isolado (não o do desktop), confirmando o `http` fora de
+  loopback no próprio login; **sem túnel SSH**. T17 segue assim.
+- **D4 (A):** aceitar que o SDK omita `readOnlyHint` falso e ajustar o
+  texto de SPEC-004-15; `destructiveHint` sempre explícito. Na
+  implementação (T03) a v1.9.1 do SDK **não** omite: o campo
+  `ReadOnlyHint bool` tem a tag `json:"readOnlyHint"`, sem `omitempty`,
+  então as duas anotações saem explícitas e o texto de 15 fica como está.
+
+Texto original das opções:
+
 - **D1 — Nome das propriedades da tool.** Nome original do parâmetro
   quando seguro (`^[A-Za-z0-9_.-]{1,64}$`, que é o que clientes como o da
   Anthropic aceitam em chave de propriedade, a conferir), corpo em `body`,
