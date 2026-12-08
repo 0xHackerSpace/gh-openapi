@@ -426,3 +426,15 @@ nomes, `tools/list` com 456.578 bytes, o cardápio da semana (35) e os
 verbos `list`, `get`, `create`, `patch`, `update`, `bulk-update` e
 `bulk-patch` pelo comando e pela tool. Ainda não rodaram: `bulk-delete`,
 `delete`, a conferência dos verbos, 36 e o processo separado.
+
+**CI do PR (2026-12-08, run 47984419873, `47d710d`):** `test` e `e2e`
+verdes contra o Mealie `v3.32.0`, com o chaveiro real do runner:
+`TestMCPNoMealie` passou (34 a 38), o que substitui o estado "não
+exercitado" acima.
+
+**Teste manual (2026-12-08, `testador-real`, Mealie de teste do
+firepanda):** passou. Registro, `api login` em pty, receitas pelo terminal
+e o cardápio de 08 a 14/12 montado por um cliente real (`claude -p`) só com
+as tools do servidor. Falta, para 39: o Ian ver o resultado na tela do
+Mealie. Por isso a spec segue `parcial`.
+

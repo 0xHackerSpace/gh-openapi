@@ -208,7 +208,7 @@ omite, então o critério 15 fica como está).
 
 ### Ponta a ponta e compatibilidade
 
-- [~] **T15** — `TestMCPNoMealie` em `e2e/mealie_test.go` (plano, parte
+- [x] **T15** — `TestMCPNoMealie` em `e2e/mealie_test.go` (plano, parte
   6): API `e2e-mcp`, `GH_CONFIG_DIR` temporário, chaveiro real ou mock
   como em `TestLoginNoMealie`; em processo: 288 tools, anotações de
   `recipes_list`, da de apagar receita, de uma PUT/PATCH e de uma POST,
@@ -236,7 +236,7 @@ omite, então o critério 15 fica como está).
   /api/households/shopping/items?ids=`), não na spec servida. Não
   conferido: se o `PUT`/`PATCH /api/recipes` do Mealie acha a receita
   pelo `id` do corpo como o teste supõe._
-- [~] **T16** — Compatibilidade e log: suíte completa, com `-race` em
+- [x] **T16** — Compatibilidade e log: suíte completa, com `-race` em
   `invoke`, `mcpserver` e `cmd`; diff nos testes que já existiam limitado
   aos de aviso (`Warn` → `Warnings`) e aos registrados em T10, anotados no
   PR; `git diff main -- go.mod` só com o SDK e indiretas. O `verificador`
@@ -249,7 +249,7 @@ omite, então o critério 15 fica como está).
   `Warnings`) e `cmd/api_test.go` (`TestUsoPeloNome`, linha `Tool MCP:`).
   `go.mod`: só o SDK v1.9.1 como direta e indiretas dele. Falta: jobs do
   PR e a leitura do log pelo `verificador`._
-- [ ] **T17** — Manual (`testador-real`), no Mealie de teste do firepanda
+- [x] **T17** — Manual (`testador-real`), no Mealie de teste do firepanda
   (`http://192.168.0.102:9925`, liberado), pela parte 7 do plano: depende
   de D3 (decidida: `api login` num pty, com chaveiro isolado e não o do
   desktop, confirmando o `http` fora de loopback no login; sem túnel
@@ -265,12 +265,10 @@ omite, então o critério 15 fica como está).
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [~] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha): unit sim (01 a 33, 40); e2e
-      escrito, falta rodar no CI (34 a 38)
-- [ ] Manual (39) feito pelo `testador-real`, ou registrado como não
-      verificado nas Notas de estado
-- [ ] Itens da issue #10 fechados por esta fatia marcados na issue
+- [x] Todo critério de aceitação da spec foi exercitado: unit 01 a 33 e
+      40; e2e 34 a 38 (run 47984419873)
+- [x] Manual (39) feito pelo `testador-real`; falta o Ian ver na tela
+- [x] Itens da issue #10 fechados por esta fatia marcados na issue
 - [x] `status` e `verificacao` da spec atualizados para o valor real
 - [x] `implementado_por` lista os arquivos que de fato a realizam
 - [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
