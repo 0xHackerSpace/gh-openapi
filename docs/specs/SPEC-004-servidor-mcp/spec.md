@@ -212,6 +212,11 @@ principal (o texto da issue não foi lido por este agente):
 - **SPEC-004-16** — Tool de operação cujo corpo esta versão não envia
   (SPEC-002-32) existe, a descrição diz o formato, e a chamada é recusada
   sem enviar, com a mesma exceção de GET e DELETE com corpo opcional.
+  _Emenda (SPEC-006-04, decisões 1 e 6 da SPEC-006, 2026-12-08): tool de
+  operação de upload deixa de ser recusada por formato; recebe os
+  caminhos dos arquivos e só lê dentro da pasta autorizada ao iniciar o
+  servidor (SPEC-006-10 a 16). A recusa continua para os outros formatos
+  não JSON, como `application/x-www-form-urlencoded`._
 
 ### Chamada
 

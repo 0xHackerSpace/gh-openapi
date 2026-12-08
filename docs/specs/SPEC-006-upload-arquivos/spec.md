@@ -1,7 +1,7 @@
 ---
 id: SPEC-006
 titulo: Upload de arquivos (multipart/form-data e corpo binário)
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-08
@@ -212,8 +212,7 @@ schema é `string` binário (decisão 5).
   arquivo fora da pasta (não revela existência).
 - **SPEC-006-16** — A pasta autorizada aparece na ajuda do `mcp` e no
   aviso que o servidor escreve no stderr ao iniciar; nunca é a raiz do
-  sistema nem a pasta pessoal inteira (recusado ao iniciar) [PRECISA
-  ESCLARECER: decisão 1].
+  sistema nem a pasta pessoal inteira (recusado ao iniciar) (decisão 1).
 
 ### Validação e montagem
 
@@ -235,15 +234,17 @@ schema é `string` binário (decisão 5).
 ### Tamanho e tempo (decisões 2 e 3)
 
 - **SPEC-006-22** — O total de arquivos de uma chamada tem teto: na CLI,
-  [PRECISA ESCLARECER: decisão 2], mudável por flag; na tool, fixo e
-  menor. Os valores estão na ajuda do comando e na descrição da tool.
+  100 MiB, mudável por flag; na tool, 20 MiB, fixo (decisão 2). Os valores
+  estão na ajuda do comando e na descrição da tool.
 - **SPEC-006-23** — Acima do teto, a chamada é recusada antes de enviar,
   com erro que diz o teto e o tamanho; arquivo que cresce durante o envio,
   ou entrada padrão acima do teto, interrompe o envio com o mesmo erro e
   nada é reenviado.
-- **SPEC-006-24** — O upload tem a regra de tempo da decisão 3 [PRECISA
-  ESCLARECER]; ao estourar, falha com erro que diz o limite e não é
-  reenviado. Requisição sem arquivo mantém os 30 s da SPEC-005-31.
+- **SPEC-006-24** — Requisição com arquivo segue a regra de tempo da
+  decisão 3: o envio falha se ficar 30 s sem progresso; depois do envio, a
+  resposta tem 30 s; a chamada inteira tem teto de 10 min. Ao estourar
+  qualquer um, falha com erro que diz o limite e não é reenviada.
+  Requisição sem arquivo mantém os 30 s da SPEC-005-31.
 - **SPEC-006-25** — Cancelar a chamada de tool, fechar a conexão MCP ou
   Ctrl-C interrompem o envio do arquivo em andamento; um teste com servidor
   lento confere que a conexão fecha logo após o cancelamento.
@@ -325,60 +326,46 @@ schema é `string` binário (decisão 5).
 - Mudar tetos e tempo por API registrada ou variável de ambiente.
 - Swagger 2.0 `in: formData` (fatia 7); login pelo navegador (fatia 8).
 
-## Questões em aberto
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 1. Acesso a arquivos pela tool MCP.** (A) Pasta
-autorizada ao iniciar o servidor (flag do `mcp`, repetível); sem ela, upload
-pela tool recusado; caminho resolvido (links, `..`) precisa ficar dentro;
-raiz e pasta pessoal inteira recusadas. (B) Usar as `roots` que o cliente
-MCP declara: quem controla é o cliente do agente, não a pessoa no servidor.
-(C) Qualquer caminho, como na CLI: exfiltração livre. (D) Só conteúdo
-inline (base64), sem ler disco: sem risco de leitura, mas gasta contexto e
-o agente precisaria ter os bytes. Recomendado: **A**.
+Decididas pelo Ian em 2026-12-08, todas como recomendado (opção A de
+cada uma):
 
-**[PRECISA ESCLARECER] 2. Teto de tamanho dos arquivos por chamada.**
-Proposta: CLI 100 MiB, mudável por flag (backup e zip do Mealie podem
-passar disso); tool 20 MiB, fixo. Alternativa: mesmo teto fixo nas duas.
-Recomendado: **a proposta**.
-
-**[PRECISA ESCLARECER] 3. Tempo do upload.** Os 30 s por requisição
-(SPEC-005-31) derrubam arquivo grande em rede lenta. (A) Com arquivo, o
-prazo de 30 s conta só a espera da resposta depois do envio, e o envio
-falha se ficar 30 s sem progresso; teto total de 10 min. (B) Manter 30 s
-totais. (C) Prazo total maior fixo (ex.: 5 min). Recomendado: **A**.
-
-**[PRECISA ESCLARECER] 4. Operação que aceita JSON e multipart (NetBox).**
-(A) JSON por padrão; multipart só quando um campo de arquivo é informado.
-(B) Sempre JSON, multipart inacessível (anexo de imagem do NetBox fica sem
-uso). (C) Flag para escolher o formato. Recomendado: **A**.
-
-**[PRECISA ESCLARECER] 5. `text/json`, `*/*` e curingas.** Proposta como
-em 33 a 35: `text/json` é JSON; `*/*` e `application/*` decididos pelo
-schema (binário é arquivo, o resto JSON); `image/*` com tipo pela extensão
-ou `-H`. Alternativa: deixar `*/*` recusado como hoje. Recomendado: **a
-proposta**.
-
-**[PRECISA ESCLARECER] 6. `application/x-www-form-urlencoded`.** (A) Fora
-desta fatia: no Mealie só serve ao login com usuário e senha, e na tool a
-senha viraria entrada (vai ao histórico do agente). (B) Incluir agora (abre
-o Stripe inteiro). Recomendado: **A**.
-
-**[PRECISA ESCLARECER] 7. Redirect em upload.** (A) Nunca seguir redirect
-em requisição com arquivo, nem na mesma origem: erro com o destino. (B)
-Seguir 307/308 na mesma origem, reenviando o arquivo. Recomendado: **A**
-(sem caso real conhecido de redirect em upload no Mealie).
+1. **Acesso a arquivos pela tool MCP (A).** Pasta autorizada ao iniciar o
+   servidor (flag do `mcp`, repetível); sem ela, upload pela tool
+   recusado; o caminho resolvido (links, `..`) precisa ficar dentro; raiz
+   e pasta pessoal inteira recusadas. Descartadas: `roots` do cliente MCP
+   (quem controla é o cliente do agente), qualquer caminho (exfiltração
+   livre) e só conteúdo inline (gasta contexto; o agente precisaria ter
+   os bytes).
+2. **Teto de tamanho (a proposta).** CLI 100 MiB por chamada, mudável por
+   flag; tool 20 MiB, fixo.
+3. **Tempo do upload (A).** Com arquivo, o envio falha se ficar 30 s sem
+   progresso; depois do envio, a resposta tem 30 s; teto total de 10 min.
+4. **Operação que aceita JSON e multipart (A).** JSON por padrão;
+   multipart só quando um campo de arquivo é informado.
+5. **`text/json`, `*/*` e curingas (a proposta).** `text/json` é JSON;
+   `*/*` e `application/*` decididos pelo schema (binário é arquivo, o
+   resto JSON); `image/*` com tipo pela extensão ou por `-H` na CLI.
+6. **`application/x-www-form-urlencoded` (A).** Fora desta fatia: no
+   Mealie só serve ao login com usuário e senha, e na tool a senha
+   viraria entrada (iria ao histórico do agente).
+7. **Redirect em upload (A).** Requisição com arquivo nunca segue
+   redirect, nem na mesma origem: erro com o destino, e o arquivo não é
+   enviado de novo.
 
 ## Notas de estado
 
-Rascunho de 2026-12-08 (`produto`). Lido: `CLAUDE.md`, `README.md`,
+Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
+"Decisões do dono"). Lido: `CLAUDE.md`, `README.md`,
 SPEC-002 (corpo não JSON, plano do `Body`), SPEC-005, o código de escolha
 do media type JSON (`internal/spec`) por busca, e as specs de referência
 (Mealie, Immich, NetBox, Jellyfin, Petstore 3, Stripe) por busca de media
 type e de campo binário.
 
-Ao aprovar, esta spec altera SPEC-002 ("Corpo que não é JSON",
-SPEC-002-32) e SPEC-004-16 para as operações de upload; essas specs não
-foram editadas neste rascunho.
+Na aprovação, esta spec emendou SPEC-002-32 e SPEC-004-16 (nota de emenda
+em cada critério): as operações de upload deixam de ser recusadas por
+formato; urlencoded e os demais formatos não JSON seguem recusados.
 
 Não verificado:
 
