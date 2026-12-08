@@ -290,6 +290,10 @@ func TestUploadCallEShow(t *testing.T) {
 	if l := b.last(); l.Body != `{"name":"@y"}` || l.Header.Get("Content-Type") != "text/json" {
 		t.Errorf("JSON puro: %+v", l)
 	}
+	mustRun(t, "up", "textjson", "create", "--name", "b") // 33: flag de campo em text/json
+	if l := b.last(); l.Body != `{"name":"b"}` || l.Header.Get("Content-Type") != "text/json" {
+		t.Errorf("text/json pela flag: %+v", l)
+	}
 	mustRun(t, "call", "up", "uploadRaw", "--input", foto)
 	if l := b.last(); l.Body != "F" || l.Header.Get("Content-Type") != "application/octet-stream" {
 		t.Errorf("call --input: %+v", l)

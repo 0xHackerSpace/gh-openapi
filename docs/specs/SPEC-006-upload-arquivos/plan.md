@@ -632,6 +632,29 @@ application/octet-stream` em todo campo de arquivo; `image`+`extension`;
 NetBox (`format: binary`, `image` obrigatório), ausência de
 `max-upload`/`upload-dir` e variantes.
 
+## Desvios da implementação (2026-12-08)
+
+Menores, sem mudar critério; anotados para o `revisor`:
+
+- `spec.BodyFormat` ganhou `FileTypes` (todos os tipos de corpo inteiro
+  arquivo), para a regra "com mais de um, o que casa com a extensão".
+- JSON escolhido por `*/*` ou `application/*` vai com `Content-Type:
+  application/json` (curinga não é tipo de envio); a validação acha o
+  schema pelo curinga.
+- `text/json` é registrado como decodificador JSON no `openapi3filter`
+  (registro global da biblioteca, no `init` de `invoke`): sem isso o
+  validador recusa o tipo.
+- `files.Any` também faz `os.Stat` como filtro antes de abrir (socket não
+  abre; o erro diz o tipo); a decisão segue no fstat do descritor.
+- Multipart sem campo nem arquivo informado vai sem corpo (como o JSON
+  sem nada); corpo obrigatório é recusado pela validação.
+- `call --max-upload` sem arquivo é recusado.
+- O redirect recusado volta como `invoke.RedirectError`, sem o prefixo do
+  `url.Error` (que traria a URL sem máscara).
+- A fixture 3.0 ganhou `POST /device-types` (NetBox, imagens opcionais):
+  no `ImageAttachmentRequest` a imagem é obrigatória, então o JSON sem
+  arquivo é sempre recusado pela validação, como hoje.
+
 ## Sonda no Mealie (T01, feita)
 
 Mealie `v3.32.0` de teste: `PUT /api/recipes/{slug}/image` com PNG e com

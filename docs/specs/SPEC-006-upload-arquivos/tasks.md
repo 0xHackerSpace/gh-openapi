@@ -66,7 +66,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### Núcleo
 
-- [ ] **T02** — `internal/spec/upload.go`: `BodyFormat`, `Format`,
+- [x] **T02** — `internal/spec/upload.go`: `BodyFormat`, `Format`,
   `FileField`, `FileFields`; `JSONMediaType` por `Format`. Fixtures
   `testdata/upload.yaml` (3.1) e `testdata/upload-30.yaml` (3.0) do plano.
   Verifica: `application/json`, `+json` e `text/json` → JSON nessa ordem;
@@ -77,7 +77,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   `anyOf`/`oneOf` com `null`, `nullable` e item de lista (`list`); string
   comum e `anyOf` com outro tipo não; testes de hoje de `JSONMediaType`
   sem mudança. · _(SPEC-006-01, SPEC-006-02, SPEC-006-33, SPEC-006-34)_
-- [ ] **T03** — `internal/catalog`: `BodyMultipart`, `BodyFile`,
+- [x] **T03** — `internal/catalog`: `BodyMultipart`, `BodyFile`,
   `Body.Format`, `Field.File`/`List`; `fields()` no multipart e no JSON
   + multipart; flag para campo de arquivo (lista inclusive). Ajustar o
   teste de hoje que espera multipart `unsupported` (urlencoded segue).
@@ -85,7 +85,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   objeto e lista de objetos sem flag; colisão com parâmetro, flag fixa
   (`input`) e outro campo sem flag, com o motivo. · _(SPEC-006-01,
   SPEC-006-06)_
-- [ ] **T04** — `internal/files`: `Opener`, `Any`, `Dirs`, `NewDirs`,
+- [x] **T04** — `internal/files`: `Opener`, `Any`, `Dirs`, `NewDirs`,
   `regular`, flags de abertura por sistema (plano, parte 3). Depende de
   D2. Verifica (com pastas de `t.TempDir()`): `Any` abre arquivo comum e
   recusa pasta, FIFO (sem travar: teste com prazo de 1 s), socket Unix,
@@ -102,7 +102,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   `/proc/self`, `/dev`, pasta acima de `GH_CONFIG_DIR`, arquivo comum e
   inexistente; aceita pasta comum e devolve `Paths()`. `-race`. ·
   _(SPEC-006-09, SPEC-006-14, SPEC-006-15, SPEC-006-16, SPEC-006-18)_
-- [ ] **T05** — `internal/invoke`: `Input.Files`/`Open`/`MaxUpload`,
+- [x] **T05** — `internal/invoke`: `Input.Files`/`Open`/`MaxUpload`,
   `Prepare` com escolha de formato, validação com marcador, conferência e
   leitura dos arquivos com teto, multipart e corpo inteiro, tipo de cada
   parte e do corpo, `-H Content-Type`, `Part` e `Upload(req)`
@@ -128,7 +128,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   SPEC-006-13, SPEC-006-17, SPEC-006-18, SPEC-006-19, SPEC-006-20,
   SPEC-006-21, SPEC-006-23, SPEC-006-32, SPEC-006-33, SPEC-006-34,
   SPEC-006-35)_
-- [ ] **T06** — `invoke.send` para upload: `UploadIdle`, `UploadTotal`,
+- [x] **T06** — `invoke.send` para upload: `UploadIdle`, `UploadTotal`,
   resposta em `Timeout` depois do envio, causas em `ctxError`,
   `GetBody` e `CheckRedirect` que sempre recusa nos dois clientes (plano,
   parte 5). Verifica: servidor que não lê o corpo (corpo maior que os
@@ -145,7 +145,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### CLI (`cmd`)
 
-- [ ] **T07** — Comando gerado: flags de arquivo (lista repetível),
+- [x] **T07** — Comando gerado: flags de arquivo (lista repetível),
   `-f campo=@caminho` e `@@`, `--input` como corpo inteiro, `--max-upload`
   com nome alternativo em colisão (mecanismo de `pagingNames`
   generalizado), `Open = files.Any(input())`, `--dry-run` por parte (corpo
@@ -163,7 +163,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   `image/*`. · _(SPEC-006-03, SPEC-006-05, SPEC-006-06, SPEC-006-07,
   SPEC-006-09, SPEC-006-22, SPEC-006-30, SPEC-006-31, SPEC-006-32,
   SPEC-006-35)_
-- [ ] **T08** — `call` com `-f campo=@caminho`/`@@` (por
+- [x] **T08** — `call` com `-f campo=@caminho`/`@@` (por
   `spec.FileFields`), `--input` como corpo inteiro, `--max-upload` fixo,
   mesmo `execute`; `show` (com e sem registro) com a linha `Corpo:`;
   `usageText` do `call`. Verifica: `-f image=@x` arquivo; `-f
@@ -175,7 +175,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### MCP
 
-- [ ] **T09** — `mcp --upload-dir` (repetível, `files.NewDirs` antes de
+- [x] **T09** — `mcp --upload-dir` (repetível, `files.NewDirs` antes de
   servir, aviso no stderr, ajuda), `ServeMCP(..., dirs)` com os
   chamadores ajustados; tool: `body` campo a campo no multipart e no
   JSON + multipart, `body` texto no corpo inteiro, `arguments` separa os
@@ -199,7 +199,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### Equivalência, sigilo e documentação
 
-- [ ] **T10** — `cmd/upload_test.go`: equivalência e sigilo. Verifica: o
+- [x] **T10** — `cmd/upload_test.go`: equivalência e sigilo. Verifica: o
   mesmo `httptest` grava a requisição do comando gerado, do `call` e da
   tool com os mesmos valores e arquivos (foto + `extension`; anexo com
   `name`, `icon`, `extension`; lista de arquivos; corpo inteiro): método,
@@ -212,7 +212,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   resultado da tool (sucesso, validação, teto, tempo, redirect, fora da
   pasta) sem o sentinela e sem credencial. · _(SPEC-006-11,
   SPEC-006-27, SPEC-006-28, SPEC-006-29)_
-- [ ] **T11** — `README.md`: upload na CLI (flags de arquivo, `-f @`/`@@`,
+- [~] **T11** — `README.md`: upload na CLI (flags de arquivo, `-f @`/`@@`,
   `--input`, `-`, `--max-upload`, `-H Content-Type` em curinga,
   `--dry-run`), na tool (`--upload-dir`, recusas, caminho relativo,
   limites de `os.Root`: hard link, bind mount, link absoluto), tetos,
@@ -222,7 +222,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
 
 ### Ponta a ponta e compatibilidade
 
-- [ ] **T12** — `TestUploadNoMealie` em `e2e/upload_test.go` (plano,
+- [~] **T12** — `TestUploadNoMealie` em `e2e/upload_test.go` (plano,
   parte 8), com a conferência ajustada pela sonda (T01). Credencial só
   pela variável e `keyring.MockInit()`: nenhum chaveiro. Verifica: job
   `e2e` verde no PR com: as 10 operações multipart e nenhuma outra;
@@ -231,7 +231,7 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   mudança; `--dry-run` sem o sentinela; toda saída por `redact`; receita
   apagada no `t.Cleanup`. · _(SPEC-006-01, SPEC-006-36, SPEC-006-37,
   SPEC-006-38)_
-- [ ] **T13** — Compatibilidade e log: suíte inteira com `-race` em
+- [~] **T13** — Compatibilidade e log: suíte inteira com `-race` em
   `invoke`, `files`, `mcpserver` e `cmd`; testes que já existiam sem
   mudança, salvo os de recusa de multipart, a ajuda, o `show` e a
   descrição das tools de upload (listar no PR); `GOOS=windows go build
@@ -252,6 +252,29 @@ qualquer pasta que contenha a configuração do `gh` (D2).
   `**[testador-real]**` na issue com comandos, resultados e o que não foi
   verificado. · _(SPEC-006-14, SPEC-006-30, SPEC-006-36)_
 
+## Estado da implementação (2026-12-08, `implementador`)
+
+T02 a T10 com código e teste verdes (`make vet test build`, `go test
+-race ./...`). T11: README escrito; falta a leitura do `revisor`. T12:
+`e2e/upload_test.go` escrito e compilado (`go vet -tags e2e ./e2e`), **não
+rodado** (sem Mealie nesta sessão; roda no job `e2e` do PR). T13: local
+feito (`-race`, `GOOS=windows` e `darwin go build`, `go mod tidy -diff` e
+`git diff main -- go.mod go.sum` vazios, `gofmt -l` vazio); faltam os jobs
+do PR e a leitura do log pelo `verificador`. T14 (manual) pendente, do
+`testador-real`.
+
+Testes antigos ajustados ao novo comportamento (recusa de multipart,
+SPEC-002-32 e SPEC-004-16 emendadas; listar no PR):
+`internal/catalog/catalog_test.go` (`TestEntradas`),
+`internal/invoke/invoke_test.go` (`TestPrepareRecusaCorpoNaoJSON`,
+`TestInputSemPular`, `TestCorpoNaoJSONOpcional`: `DELETE /opt` multipart
+com `{}` vai sem corpo), `cmd/execute_test.go` (`TestCallValida`),
+`cmd/generated_test.go` (`TestGeradoAjuda`, `TestGeradoTodasAsOperacoes`,
+`TestCorpoNaoJSONOpcionalCLI`, `TestAjudaCorpoNaoJSONQueRecusa`),
+`internal/mcpserver` (`TestChamadaResultado`, `TestSchemaDoCorpo`,
+`TestTools`), e a assinatura de `ServeMCP` em `cmd/mcp_test.go`,
+`e2e/mcp_test.go` e `e2e/paginacao_test.go`.
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:
@@ -259,10 +282,10 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 - [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 37
       (contador), 39 e 40; e2e 01, 36 a 38
 - [ ] Manual (T14) feito pelo `testador-real`
-- [ ] D1 e D2 aprovados pelo Ian e refletidos no código
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] D1 e D2 aprovados pelo Ian e refletidos no código
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. sonda, NetBox só em fixture, hard link e
       bind mount, Ctrl-C só observado)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado

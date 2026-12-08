@@ -1,12 +1,29 @@
 ---
 id: SPEC-006
 titulo: Upload de arquivos (multipart/form-data e corpo binário)
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
 atualizado_em: 2026-12-08
-implementado_por: []
+implementado_por:
+  - internal/spec/upload.go
+  - internal/spec/spec.go
+  - internal/catalog/catalog.go
+  - internal/files/files.go
+  - internal/files/flags_unix.go
+  - internal/files/flags_other.go
+  - internal/invoke/upload.go
+  - internal/invoke/invoke.go
+  - internal/invoke/auth.go
+  - internal/mcpserver/schema.go
+  - internal/mcpserver/server.go
+  - cmd/generated.go
+  - cmd/call.go
+  - cmd/show.go
+  - cmd/mcp.go
+  - cmd/cmd.go
+  - README.md
 ---
 
 # SPEC-006 — Upload de arquivos (multipart/form-data e corpo binário)
@@ -381,3 +398,30 @@ Não verificado:
 - `encoding` declarado por parte nas specs de referência (não procurado).
 - Upload de release do GitHub (`uploads.github.com`, corpo binário): spec do
   GitHub não estava no conjunto de referência.
+
+**Implementação (2026-12-08, `implementador`, ramo `docs/spec-fatia-6`):
+parcial.** D1 e D2 aprovadas pelo Ian (opção A): corpo em memória com
+`--max-upload` de 1 a 1024 MiB; `--upload-dir` recusa a home e tudo acima,
+`/proc`, `/sys`, `/dev` e pasta que contém a configuração do `gh`. T01
+(sonda) feita antes; T02 a T10 com código e teste; nenhuma dependência
+nova (`go.mod` e `go.sum` sem diff contra a `main`).
+
+Exercitado por teste unitário (`go test ./...` e `go test -race ./...`,
+chaveiro sempre pelo mock, servidores `httptest`, cliente MCP do SDK por
+transporte em memória): 01 a 35 e 39 a 40; 37 só pelo contador
+(`TestUploadTool`). Nas fixtures (`testdata/upload.yaml` 3.1 e
+`testdata/upload-30.yaml` 3.0), mais a contagem das 10 operações
+multipart feita localmente contra a spec nightly do Mealie (não
+commitada).
+
+Não exercitado:
+
+- 36 a 38 no Mealie real: `e2e/upload_test.go` foi escrito e compilado,
+  mas não rodou (sem Mealie nesta sessão); roda no job `e2e` do PR. 38
+  depende também da leitura do log pelo `verificador`.
+- Manual (T14): binário com `claude -p` real, FIFO, `-` pela entrada
+  padrão no terminal, `--upload-dir ~`, `/` e `/proc` pelo binário.
+- NetBox, Immich, Petstore e Jellyfin: só fixture.
+- Hard link e ponto de montagem dentro da pasta autorizada (não
+  detectados; documentado). Ctrl-C na CLI durante upload: padrão do Go,
+  não observado.
