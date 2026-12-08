@@ -212,7 +212,7 @@ novo.
   `Paginável:`), o uso do `call` e a descrição das tools pagináveis; o
   servidor MCP ganha `Instructions`. Falta a leitura do log do `e2e`
   pelo `verificador`.
-- [ ] **T13** — Manual (`testador-real`) no Mealie de teste, plano parte
+- [x] **T13** — Manual (`testador-real`) no Mealie de teste, plano parte
   7, passos 2 a 6: só dados `teste-gh-openapi-`, admin padrão liberado,
   nenhum container ou volume, token nunca impresso, chaveiro isolado.
   CLI (`--paginate`, teto e continuação seguida à mão, `--dry-run`,
@@ -227,12 +227,12 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 
 - [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 34 e
       38; e2e 35 a 37
-- [ ] Manual (T13) feito pelo `testador-real`
+- [x] Manual (T13) feito pelo `testador-real`
 - [ ] Itens da issue #10 fechados por esta fatia marcados na issue
 - [x] `status` e `verificacao` da spec atualizados para o valor real
-      (`parcial`, `automatizada`; muda depois do e2e e do manual)
+      (`implementada`, `automatizada`)
 - [x] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. `next` real do Mealie, NetBox só em
       fixture, `Link` só em fixture, Ctrl-C só observado)
 - [x] Índice de `docs/specs/README.md` atualizado

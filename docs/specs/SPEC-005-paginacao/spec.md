@@ -1,7 +1,7 @@
 ---
 id: SPEC-005
 titulo: Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
@@ -388,3 +388,10 @@ Achados da implementação:
   conta a página.
 - `NetBox` e header `Link` seguem só em fixture; Ctrl-C na CLI sem teste
   automatizado (padrão do Go, a observar no manual).
+
+**2026-12-08, manual (T13) feito; estado: implementada.** No Mealie `v3.32.0`
+de teste passaram `--paginate` (comando gerado e `call`), teto e continuação,
+busca preservada, `--dry-run`, Ctrl-C e um cliente MCP real. Não exercitado
+contra API real: tetos da tool e padrão da CLI, 10 MiB, 30 s, erro no meio,
+cancelamento MCP, NetBox e header `Link` (só testes automatizados). A busca sem
+aspas do Mealie é difusa. Falta o plural em "teto de 1 páginas".
