@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Login pelo navegador (SPEC-008)
+  version: "1"
+# {{PROVEDOR}} é trocado pelo endereço do provedor falso no teste.
+components:
+  securitySchemes:
+    entra:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: "{{PROVEDOR}}/authorize"
+          tokenUrl: "{{PROVEDOR}}/token"
+          scopes: {escopo-b: b, escopo-a: a}
+    relativo:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /oauth/token
+          scopes: {r: r}
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: "{{PROVEDOR}}/.well-known/openid-configuration"
+    chave: {type: apiKey, in: header, name: X-Key}
+    senha:
+      type: oauth2
+      flows:
+        password:
+          tokenUrl: "{{PROVEDOR}}/token"
+          scopes: {}
+security:
+  - entra: []
+  - relativo: []
+  - oidc: []
+paths:
+  /itens:
+    get:
+      operationId: listItens
+      responses: {"200": {description: ok}}
+  /publico:
+    get:
+      operationId: getPublico
+      security: []
+      responses: {"200": {description: ok}}

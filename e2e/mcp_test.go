@@ -18,10 +18,8 @@ import (
 
 	"github.com/IanOliv/gh-openapi/cmd"
 	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/zalando/go-keyring"
 )
 
 // loginPelaEntrada faz api login com o token pela entrada padrão do
@@ -126,14 +124,7 @@ func TestMCPNoMealie(t *testing.T) {
 	const api, env = "e2e-mcp", "GH_OPENAPI_TOKEN_E2E_MCP"
 	t.Setenv("GH_CONFIG_DIR", t.TempDir())
 	t.Setenv(env, "")
-	if err := keystore.Probe(); err != nil {
-		// shortcut: como em TestLoginNoMealie, sem chaveiro no runner o
-		// fluxo roda com o mock.
-		t.Logf("chaveiro: MOCK (o do sistema está indisponível: %v)", err)
-		keyring.MockInit()
-	} else {
-		t.Log("chaveiro: REAL (Secret Service do sistema)")
-	}
+	chaveiroE2E(t)
 	runCmd(t, "api", "add", api, base+"/openapi.json")
 	t.Cleanup(func() { runErr("api", "logout", api) })
 	loginPelaEntrada(t, api, token)

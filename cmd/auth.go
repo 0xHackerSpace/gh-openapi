@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,10 +10,12 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 	"unicode"
 
 	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/keystore"
+	"github.com/IanOliv/gh-openapi/internal/oauth"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/cli/go-gh/v2/pkg/term"
@@ -29,13 +32,22 @@ var (
 )
 
 // effective é a credencial da API registrada (variável, senão chaveiro);
-// nil quando o argumento não é registro.
-func effective(reg *registry.Entry, doc *openapi3.T) (*credential.Credential, error) {
+// nil quando o argumento não é registro. Fora do --dry-run, o login pelo
+// navegador vencido ou a vencer é renovado antes (SPEC-008-25); o
+// --dry-run nunca fala com o provedor nem grava no chaveiro.
+func effective(reg *registry.Entry, doc *openapi3.T, dry bool) (*credential.Credential, error) {
 	if reg == nil {
 		return nil, nil
 	}
 	c, _, err := keystore.Effective(reg, doc)
-	return c, err
+	if err != nil || dry {
+		return c, err
+	}
+	// shortcut: no MCP a renovação usa este contexto, não o da tool (a
+	// assinatura de Options.Auth não muda); passar o da tool se precisar.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return oauth.Ensure(ctx, c)
 }
 
 // authHint diz de onde vem a credencial; header é o do -H de exemplo.
@@ -71,14 +83,30 @@ func registered(name string) (*registry.Entry, *openapi3.T, error) {
 // endereço base (SPEC-003-01 a 07, 14, 15, 39). Nada é gravado até o fim.
 func apiLogin(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api login", pflag.ContinueOnError)
+	fs.SetOutput(stderr)
 	want := fs.String("scheme", "", "esquema de securitySchemes a usar")
+	var w webFlags
+	fs.BoolVar(&w.on, "web", false, "login pelo navegador (OAuth2 com PKCE)")
+	fs.StringVar(&w.clientID, "client-id", "", "client_id da App Registration de cliente público")
+	fs.StringVar(&w.issuer, "issuer", "", "emissor OIDC (descoberta dos endereços)")
+	fs.StringVar(&w.auth, "auth-url", "", "endereço de autorização")
+	fs.StringVar(&w.token, "token-url", "", "endereço de token")
+	fs.StringArrayVar(&w.scopes, "scope", nil, "escopo pedido (repetível)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("uso: gh openapi api login <nome> [--scheme NOME] (o token vem do terminal ou da entrada padrão)")
+		return errors.New(loginUsage)
 	}
 	name := fs.Arg(0)
+	if w.on {
+		return apiLoginWeb(out, name, *want, w)
+	}
+	for _, f := range []string{"client-id", "issuer", "auth-url", "token-url", "scope"} {
+		if fs.Changed(f) {
+			return fmt.Errorf("--%s só vale com --web; nada foi gravado", f)
+		}
+	}
 	e, doc, err := registered(name)
 	if err != nil {
 		return err
@@ -87,22 +115,9 @@ func apiLogin(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	origin := credential.OriginOf(e.Base)
-	u, err := url.Parse(e.Base)
-	if err != nil || origin == "" {
-		return fmt.Errorf("endereço base inválido no registro de %s", name)
-	}
-	allowHTTP := false
-	if u.Scheme != "https" && !credential.Loopback(u.Hostname()) {
-		msg := fmt.Sprintf("o endereço base de %s é http fora de loopback: a credencial irá sem criptografia para %s", name, origin)
-		ok, err := confirm(out, "Atenção: "+msg+". Continuar?")
-		if err != nil {
-			return fmt.Errorf("%s; confirme no terminal (nada foi gravado)", msg)
-		}
-		if !ok {
-			return errors.New("login cancelado; nada foi gravado")
-		}
-		allowHTTP = true
+	origin, allowHTTP, err := baseOrigin(out, name, e)
+	if err != nil {
+		return err
 	}
 	if err := keystore.Probe(); err != nil {
 		return fmt.Errorf("%v: nada foi gravado; use a variável de ambiente %s", err, credential.EnvName(name))
@@ -122,10 +137,40 @@ func apiLogin(args []string, out io.Writer) error {
 	return nil
 }
 
+const loginUsage = "uso: gh openapi api login <nome> [--scheme NOME] (o token vem do terminal ou da entrada padrão)\n" +
+	"     gh openapi api login <nome> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope ESCOPO]... [--scheme NOME]"
+
+// baseOrigin é a origem do endereço base a que a credencial fica presa; http
+// fora de loopback só com confirmação no terminal (SPEC-003-39).
+func baseOrigin(out io.Writer, name string, e *registry.Entry) (string, bool, error) {
+	origin := credential.OriginOf(e.Base)
+	u, err := url.Parse(e.Base)
+	if err != nil || origin == "" {
+		return "", false, fmt.Errorf("endereço base inválido no registro de %s", name)
+	}
+	if u.Scheme == "https" || credential.Loopback(u.Hostname()) {
+		return origin, false, nil
+	}
+	msg := fmt.Sprintf("o endereço base de %s é http fora de loopback: a credencial irá sem criptografia para %s", name, origin)
+	ok, err := confirm(out, "Atenção: "+msg+". Continuar?")
+	if err != nil {
+		return "", false, fmt.Errorf("%s; confirme no terminal (nada foi gravado)", msg)
+	}
+	if !ok {
+		return "", false, errors.New("login cancelado; nada foi gravado")
+	}
+	return origin, true, nil
+}
+
 // chooseScheme escolhe o esquema: --scheme, o único enviável, ou pergunta
 // no terminal.
 func chooseScheme(out io.Writer, doc *openapi3.T, want string) (credential.Scheme, error) {
 	sendable, refused := credential.Schemes(doc)
+	return pickScheme(out, sendable, refused, want)
+}
+
+// pickScheme é chooseScheme sobre uma lista já filtrada.
+func pickScheme(out io.Writer, sendable []credential.Scheme, refused []string, want string) (credential.Scheme, error) {
 	var names []string
 	for _, s := range sendable {
 		names = append(names, s.Label())
@@ -197,12 +242,16 @@ func apiLogout(args []string, out io.Writer) error {
 	if err := registry.ValidName(name); err != nil {
 		return err
 	}
+	old, _ := keystore.Load(name)
 	had, err := keystore.Delete(name)
 	if err != nil {
 		return fmt.Errorf("%v: nada foi apagado", err)
 	}
 	if had {
 		fmt.Fprintf(out, "Credencial de %s apagada do chaveiro.\n", name)
+		if old != nil && old.OAuth != nil {
+			fmt.Fprintln(out, "Os tokens do login pelo navegador seguem válidos no provedor até vencer (não há revogação).")
+		}
 	} else {
 		fmt.Fprintf(out, "Não havia credencial de %s no chaveiro.\n", name)
 	}
@@ -262,6 +311,8 @@ func printStatus(out io.Writer, e *registry.Entry) {
 		fmt.Fprintf(w, "Credencial:\tvariável %s (o chaveiro também tem uma, ignorada)\n", env)
 	case c != nil && c.Source == "env":
 		fmt.Fprintf(w, "Credencial:\tvariável %s\n", env)
+	case c != nil && c.OAuth != nil:
+		fmt.Fprintf(w, "Credencial:\tchaveiro (login pelo navegador)\n")
 	case c != nil:
 		fmt.Fprintf(w, "Credencial:\tchaveiro\n")
 	case keystore.Env(e.Name) != "":
@@ -270,6 +321,9 @@ func printStatus(out io.Writer, e *registry.Entry) {
 		fmt.Fprintf(w, "Credencial:\tchaveiro, com o esquema %s que a spec não envia mais (refaça o login)\n", line(st.Stored.Scheme.Label()))
 	default:
 		fmt.Fprintf(w, "Credencial:\tnenhuma (gh openapi api login %s ou %s)\n", e.Name, env)
+	}
+	if c != nil && c.OAuth != nil {
+		printOAuth(w, c.OAuth)
 	}
 	if c != nil {
 		fmt.Fprintf(w, "Esquema:\t%s (%s em %s)\n", line(c.Scheme.Label()), c.Scheme.Kind, line(c.Scheme.Header))

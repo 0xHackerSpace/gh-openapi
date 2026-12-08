@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -136,5 +137,18 @@ func TestEnvName(t *testing.T) {
 		if got := EnvName(in); got != want {
 			t.Errorf("%s: %s", in, got)
 		}
+	}
+}
+
+// SPEC-008-25, 28: vence em até 60 s; sem validade nunca vence.
+func TestExpiring(t *testing.T) {
+	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	for secs, want := range map[int]bool{61: false, 60: true, 59: true, 0: true, -10: true} {
+		if got := (&OAuth{Expiry: now.Add(time.Duration(secs) * time.Second)}).Expiring(now); got != want {
+			t.Errorf("%d s: %v", secs, got)
+		}
+	}
+	if (&OAuth{}).Expiring(now) {
+		t.Error("validade desconhecida não vence")
 	}
 }

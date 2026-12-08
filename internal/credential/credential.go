@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -44,6 +45,26 @@ type Credential struct {
 	Scheme    Scheme
 	Origin    string // origem presa
 	AllowHTTP bool   // http fora de loopback confirmado no login (nunca na variável)
+	OAuth     *OAuth // login pelo navegador (SPEC-008); nil = token colado ou variável
+}
+
+// OAuth são os dados do login pelo navegador gravados com a credencial.
+// Refresh nunca vai para saída, erro nem arquivo, como Value.
+type OAuth struct {
+	ClientID          string
+	AuthURL, TokenURL string    // confirmados no login; a renovação usa estes (SPEC-008-26)
+	Issuer            string    // "" quando não houve descoberta
+	Scopes            []string  // pedidos (reenviados na renovação)
+	Granted           []string  // "scope" da resposta; sem ele, os pedidos
+	Refresh           string    // token de renovação; "" = não veio
+	Expiry            time.Time // zero = validade desconhecida (SPEC-008-28)
+	Refused           bool      // a última renovação foi recusada pelo provedor
+}
+
+// Expiring diz se o token de acesso venceu ou vence em até 60 s. Sem
+// validade informada nunca vence.
+func (o *OAuth) Expiring(now time.Time) bool {
+	return !o.Expiry.IsZero() && !now.Add(60*time.Second).Before(o.Expiry)
 }
 
 // Schemes devolve os esquemas que a extensão envia, em ordem estável

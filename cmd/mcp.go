@@ -123,7 +123,7 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 	auth := func() (*credential.Credential, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		return effective(reg, doc)
+		return effective(reg, doc, false) // renova sem navegador nem pergunta (SPEC-008-31)
 	}
 	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Catalog: c, Auth: auth}
 	if dirs != nil {

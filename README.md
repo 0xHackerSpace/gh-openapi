@@ -118,8 +118,8 @@ gh openapi api logout mealie                     # apaga do chaveiro
 
 O token nunca vai por flag nem argumento. A forma de envio vem dos
 `securitySchemes` da spec: `http` `bearer`, `oauth2` e `openIdConnect` vão em
-`Authorization: Bearer <token>` (com um token já obtido; no Mealie, um token
-de API criado no próprio Mealie); `apiKey` em header vai no header declarado,
+`Authorization: Bearer <token>` (com um token já obtido, como um token de API
+criado no próprio Mealie; ou pelo navegador, abaixo); `apiKey` em header vai no header declarado,
 com o valor puro: se o header for `Authorization` com prefixo (NetBox
 `Token <t>`, Jellyfin), cole o valor já com o prefixo no login.
 Spec sem `securitySchemes` usa `bearer`. Os demais esquemas (`apiKey` em query
@@ -170,6 +170,78 @@ enviado por `https`:
 
 Para qualquer outra API sem login nem variável, a requisição vai sem
 credencial; use `-H "Authorization: ..."`, que é enviado como informado.
+
+**Login pelo navegador (OAuth2, Entra ID):** para APIs sem token de longa
+duração, `api login --web` abre o navegador, recebe o token do provedor e o
+renova sozinho. Fluxo authorization code com PKCE (`S256`), retorno para um
+receptor temporário em `http://127.0.0.1:<porta>/callback` (só aceita
+conexão do próprio computador e o `state` deste login; espera até 5 minutos
+ou Ctrl+C). Só cliente público: o `client_id` é obrigatório e não existe
+`client_secret` em flag, pergunta nem variável.
+
+```bash
+gh openapi api login graph --web --client-id <id>          # endereços e escopos da spec
+gh openapi api login graph --web --client-id <id> \
+  --issuer https://login.microsoftonline.com/<tenant>/v2.0 --scope https://graph.microsoft.com/User.Read
+gh openapi api login graph --web --client-id <id> \
+  --auth-url https://provedor/authorize --token-url https://provedor/token --scope api
+```
+
+- **Endereços do provedor**, nesta ordem: as flags (`--issuer`, cuja
+  descoberta OIDC dá os endereços; ou `--auth-url` e `--token-url` juntos);
+  o fluxo `authorizationCode` do esquema `oauth2` (`--scheme` escolhe;
+  Swagger 2.0 `accessCode` vale); o `openIdConnectUrl` de um esquema
+  `openIdConnect`. Endereço relativo é resolvido contra o endereço base. Na
+  descoberta, o `issuer` do documento tem de ser igual ao pedido (no Entra,
+  use o GUID do tenant; `common` e `organizations` não passam). Só `https`,
+  ou `http` em loopback.
+- **Confirmação:** antes de abrir o navegador, o login mostra as origens da
+  API e dos endereços de autorização e de token, o `client_id` e os escopos.
+  Endereços vindos da spec e fora da origem da API (quem os controla recebe o
+  código e o token de renovação) pedem confirmação no terminal; sem
+  terminal, dê os endereços por flag.
+- **Escopos:** `--scope` (repetível); sem ele, os do fluxo da spec; sem
+  nenhum, o login é recusado. `offline_access` entra quando a descoberta o
+  lista em `scopes_supported` (sem descoberta, peça com `--scope` se o
+  provedor exigir para devolver o token de renovação).
+- **Renovação:** antes de cada chamada (CLI e tools MCP), o token que venceu
+  ou vence em até 60 s é renovado no endereço de token gravado no login
+  (um `api refresh` que mude os endereços na spec não muda isso), e o par
+  novo é gravado. Nunca no `--dry-run`. Sem validade informada pelo
+  provedor, o token é usado até a API recusar. Se a renovação falhar, a
+  chamada não sai e o erro manda refazer `gh openapi api login --web
+  <nome>`; nenhum outro comando abre o navegador. CLI e servidor MCP
+  renovando ao mesmo tempo não se atrapalham (trava em
+  `<config do gh>/openapi/locks/`, arquivo vazio).
+- **Envio:** as mesmas regras do token colado (origem presa, `security`,
+  `https` ou loopback, redirect). Com `--issuer`, `--auth-url` ou
+  `--token-url`, o esquema tem de ir em `Authorization: Bearer`: `apiKey` é
+  recusado. A variável `GH_OPENAPI_TOKEN_<NOME>` vale sobre o login, sem
+  renovação.
+- **Chaveiro:** obrigatório (sem ele, `--web` é recusado; use a variável com
+  um token colado). A credencial é dividida em vários itens do chaveiro
+  (`gh-openapi`, usuários `<api>` e `<api>#...`), para caber nos limites do
+  Windows e do macOS; teto de 32.000 bytes. `api status` mostra o
+  `client_id`, as origens, os escopos concedidos, a validade, se há token de
+  renovação e se a última renovação foi recusada; nunca valores. `api
+  logout` e `api remove` apagam tudo; os tokens seguem válidos no provedor
+  até vencer (não há revogação).
+- **Máquina remota:** a porta do receptor aparece no `redirect_uri` da URL
+  impressa no stderr; encaminhe-a (`ssh -L <porta>:127.0.0.1:<porta>
+  <máquina>`) e abra a URL no navegador local.
+- **Navegador:** `GH_BROWSER`, a chave `browser` do `gh config`, `BROWSER`,
+  senão `xdg-open`/`open`/`rundll32` (lançador dividido por espaço, sem
+  aspas). Se não abrir, a URL está no stderr.
+
+**Entra ID:** crie uma App Registration de cliente público (Entra admin
+center, App registrations > New registration, só contas deste diretório).
+Em Authentication > Add a platform > **Mobile and desktop applications**,
+URI `http://127.0.0.1/callback` (o Entra ignora a porta de loopback; se o
+portal recusar, adicione em `replyUrlsWithType` do Manifest com `"type":
+"InstalledClient"`). Não use as plataformas Web (exigiria `client_secret`)
+nem SPA. Em API permissions, a delegada que a API pede (ex.: Graph
+`User.Read`). O `client_id` é o *Application (client) ID*. Exemplo de spec
+local: `testdata/entra-graph-me.yaml` (troque `<TENANT_ID>`).
 
 **Servidor MCP:** a mesma API registrada vira um servidor MCP local, pela
 entrada e saída padrão, em que cada operação é uma tool. Um processo serve
@@ -388,7 +460,11 @@ Estrutura:
   uma tool por operação, schema de entrada a partir da spec; nome,
   validação, credencial e envio vêm de `catalog` e `invoke`
 - `internal/keystore/` — credencial no chaveiro do sistema
-  (`github.com/zalando/go-keyring`) e credencial efetiva
+  (`github.com/zalando/go-keyring`; login pelo navegador em várias partes,
+  com troca atômica), trava entre processos e credencial efetiva
+- `internal/oauth/` — login pelo navegador (descoberta OIDC, PKCE, receptor
+  em loopback, troca, renovação, navegador), só biblioteca padrão;
+  `oauth/oauthtest` é o provedor falso dos testes
 - `testdata/` — specs de exemplo usadas nos testes
 - `e2e/`, `scripts/mealie-ci.sh` e `scripts/gitea-ci.sh` — testes contra um
   Mealie e um Gitea (Swagger 2.0) descartáveis (`make e2e`)

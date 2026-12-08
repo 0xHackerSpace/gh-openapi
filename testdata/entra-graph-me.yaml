@@ -1,0 +1,34 @@
+# Spec mínima do Microsoft Graph para o teste manual do login pelo navegador
+# no Entra ID (SPEC-008-39, plano parte 10). Copie para uma pasta de rascunho
+# e troque <TENANT_ID> pelo GUID do tenant (Directory (tenant) ID); o GUID
+# não vai para o repo nem para a issue.
+openapi: 3.0.3
+info:
+  title: Microsoft Graph (só GET /me)
+  version: v1.0
+servers:
+  - url: https://graph.microsoft.com/v1.0
+components:
+  securitySchemes:
+    entra:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://login.microsoftonline.com/<TENANT_ID>/oauth2/v2.0/authorize
+          tokenUrl: https://login.microsoftonline.com/<TENANT_ID>/oauth2/v2.0/token
+          scopes:
+            https://graph.microsoft.com/User.Read: ler o próprio perfil
+            offline_access: token de renovação
+security:
+  - entra: []
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Perfil de quem fez login
+      responses:
+        "200":
+          description: perfil
+          content:
+            application/json:
+              schema: {type: object}
