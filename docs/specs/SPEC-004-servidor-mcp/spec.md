@@ -1,0 +1,343 @@
+---
+id: SPEC-004
+titulo: Servidor MCP com todas as operações como tools
+status: rascunho
+verificacao: ausente
+origem: fluxo
+criado_em: 2026-12-08
+atualizado_em: 2026-12-08
+implementado_por: []
+---
+
+# SPEC-004 — Servidor MCP com todas as operações como tools
+
+## Intenção
+
+Depois das SPEC-001 a 003, uma pessoa registra o Mealie, faz login uma vez
+e usa comandos gerados no terminal. Falta a outra metade do produto
+(`CLAUDE.md`, Produto): um agente usar a mesma API registrada, com os
+mesmos nomes, a mesma validação e a mesma credencial, sem que ninguém
+escreva código por API nem cole o token na configuração do agente.
+
+Esta fatia faz a extensão servir, ela mesma, um servidor MCP em que cada
+operação da API registrada é uma tool. Com ela fecha o fluxo do Mealie de
+ponta a ponta: registrar, logar, criar, listar, alterar e apagar receitas
+pelo terminal, e um agente montar o cardápio da semana pelo MCP, com o
+resultado visível na tela do Mealie.
+
+Decisões já tomadas, que esta spec só aplica (`CLAUDE.md`, Decisões):
+todas as operações viram tools e o filtro é do cliente; a tool usa o nome
+do comando com `_`; `readOnlyHint` e `destructiveHint` vêm do método; o
+token só vai para o host da API e nunca é parâmetro de tool; parâmetros e
+corpo são validados antes do envio; apagar no MCP fica só com a anotação;
+SDK oficial `github.com/modelcontextprotocol/go-sdk`, sem
+`evcc-io/openapi-mcp` nem geradores.
+
+Alternativas descartadas: um processo MCP separado ou gerado por API (a
+regra ficaria em dois lugares); filtrar tools no servidor (decisão:
+o filtro é do cliente); pedir confirmação ao agente antes de DELETE
+(decisão: só a anotação).
+
+A fatia também fecha os itens da issue #10 anotados para a fatia 4, porque
+eles mudam o que um agente recebe ou consegue enviar (ver "Itens da issue
+#10").
+
+## Comportamento esperado
+
+**Servir.** A pessoa inicia o servidor MCP de uma API registrada pelo nome,
+por um comando da própria extensão, e o configura no cliente MCP (ex.:
+Claude Code) como servidor local, falando pela entrada e saída padrão. O
+servidor serve até o cliente fechar a conexão. Só API registrada é servida:
+caminho ou URL de spec não. Na saída padrão só passam mensagens do
+protocolo; avisos e diagnósticos vão para o stderr. O escopo do servidor
+(uma API por processo ou todas as registradas) está em aberto (questão 1).
+
+**Tools.** Cada operação da spec registrada é exatamente uma tool, inclusive
+as que esta versão ainda recusa enviar (corpo não JSON, SPEC-002-32), que
+existem e explicam a recusa. O nome da tool é o nome do comando gerado (ou
+do apelido, SPEC-002-17) com as palavras unidas por `_` e `-` trocado por
+`_` (ex.: `recipes_list`, `recipes_exports_get_by_slug`). A descrição traz
+`METHOD /path`, o resumo e a descrição da operação na spec. O schema de
+entrada descreve o que a operação aceita: cada parâmetro de path, query e
+header, com tipo, obrigatoriedade, `enum` e descrição, e o corpo JSON como
+dado estruturado segundo o schema da spec, não como texto. O parâmetro no
+lugar da credencial não aparece (SPEC-003-36). Não há entrada para
+credencial, header livre, endereço do servidor, `--dry-run`, `--yes` nem
+para pular a validação.
+
+**Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE é destrutivo.
+Quais outros métodos levam `destructiveHint` está em aberto (questão 2). As
+anotações são as mesmas em toda execução sobre a mesma spec.
+
+**Chamada.** Uma chamada de tool passa pela mesma validação, montagem de
+requisição, credencial e envio de um comando gerado com os mesmos valores
+(SPEC-002-26 a 32, 48, 49). Se a validação recusa, nada é enviado e o
+resultado é um erro que nomeia o parâmetro ou campo e a regra. Se a API
+responde, o resultado traz o status HTTP e o corpo da resposta; status
+>= 400 vem marcado como erro. Erro de rede, de redirect recusado ou de
+validação é resultado de erro, e o servidor continua atendendo. DELETE é
+enviado sem pergunta; a proteção é a anotação. Chamadas simultâneas não
+misturam valores, resultados nem avisos entre si.
+
+**Credencial.** Vale tudo da SPEC-003 sem o `-H`: a credencial da API
+(variável de ambiente, senão chaveiro) vai só para a origem presa, só nas
+operações cujo `security` a exige, só por `https` ou loopback (ou `http`
+confirmado no login), e redirect para outra origem não é seguido. Sem
+credencial da API, vale a regra do token do `gh` (PR #7). Login e logout
+feitos com o servidor no ar valem a partir da chamada seguinte, sem
+reiniciar. Sem nenhuma credencial o servidor sobe e lista as tools; a
+chamada que exige autenticação devolve o erro da API (ex.: 401). O valor da
+credencial nunca aparece em tool, schema, descrição, resultado, erro ou
+stderr.
+
+**Spec e apelidos.** As tools vêm da spec gravada no registro e do arquivo
+de apelidos lidos ao iniciar (SPEC-001-17); mudança no registro ou nos
+apelidos vale ao reiniciar o servidor.
+
+**Fluxo do Mealie.** Com o Mealie `v3.32.0` registrado e com login: pelo
+terminal, a pessoa cria, lista, altera e apaga receitas (já coberto pela
+SPEC-003-37, aqui ampliado com amostra por verbo); pelo MCP, um agente lista
+receitas, monta o plano de refeições de uma semana (uma entrada por dia,
+no recurso de planos de refeição do Mealie) e consulta o plano da semana.
+O que o agente cria aparece no planejador de refeições da interface do
+Mealie.
+
+### Itens da issue #10
+
+Itens anotados para a fatia 4, conforme a lista passada pela sessão
+principal (o texto da issue não foi lido por este agente):
+
+- **Aviso de pattern.** Um `pattern` que o RE2 não compila continua sem
+  recusar valor (SPEC-002-29); o aviso chega em toda chamada que o usa,
+  também num processo longo como o servidor MCP, e chamadas simultâneas
+  não perdem nem trocam avisos. No MCP, o aviso vai no resultado da tool.
+- **Nome de tool acima de 64 caracteres.** Clientes MCP recusam nomes
+  maiores. Toda tool tem nome de até 64 caracteres, só com `[a-z0-9_]`; a
+  forma de encurtar está em aberto (questão 3).
+- **Segmento misto no nome.** Hoje um segmento de caminho com parte literal
+  e parâmetro (ex.: `/files/{name}.json`, `/report-{year}`) perde a parte
+  literal no nome. O destino está em aberto (questão 4).
+- **`nullable` da 3.0.** Em spec 3.0, campo ou parâmetro com
+  `nullable: true` tem o mesmo resultado que o tipo equivalente com
+  `null` na 3.1: flag e propriedade da tool quando o tipo base é escalar
+  (SPEC-002-47), `null` aceito no corpo, tipo legível em ajuda, `show` e
+  schema da tool.
+- **Query `["array", "null"]`.** Parâmetro de query com esse tipo (Immich
+  `tagIds`) aceita valor válido, em comando gerado, `call` e tool.
+- **`readOnly` sob composição (3.1).** Campo `readOnly` obrigatório omitido
+  no corpo não bloqueia o envio também quando o campo vem por `allOf`,
+  `anyOf` ou `oneOf`.
+- **Precisão de inteiro grande.** Inteiro do corpo ou de parâmetro é
+  enviado exatamente como informado, sem passar por arredondamento de ponto
+  flutuante, em comando gerado, `call` e tool.
+- **Amostra e2e por verbo.** O e2e exercita contra o Mealie real ao menos
+  uma operação de cada verbo presente na spec dele.
+- **Erro de validação de header sem o valor.** Já coberto pela SPEC-003-35
+  para CLI e `call`; esta fatia o estende às tools.
+
+## Critérios de aceitação
+
+### Servidor
+
+- **SPEC-004-01** — Um comando da extensão serve MCP pela entrada e saída
+  padrão para uma API registrada, e um cliente MCP conectado a ele lista
+  as tools e chama uma delas.
+- **SPEC-004-02** — Com nome não registrado, o servidor não sobe: código de
+  saída diferente de zero e a mensagem de SPEC-001-16 no stderr. Caminho ou
+  URL de spec no lugar do nome também é recusado.
+- **SPEC-004-03** — Durante toda a sessão, a saída padrão do servidor só
+  contém mensagens do protocolo MCP; avisos e diagnósticos saem no stderr.
+- **SPEC-004-04** — O nome do comando que serve MCP é reservado e não pode
+  ser registrado como API (emenda SPEC-001-09). Registro anterior com esse
+  nome: ver questão 5.
+- **SPEC-004-05** — A ajuda geral e a ajuda do comando mostram como iniciar
+  o servidor de uma API e como configurá-lo num cliente MCP.
+- **SPEC-004-06** — As tools vêm da spec do registro e dos apelidos lidos ao
+  iniciar, sem ler a origem remota (SPEC-001-17); depois de `api refresh` ou
+  de mudar os apelidos, um servidor reiniciado mostra a mudança.
+- **SPEC-004-07** — Um erro numa chamada de tool (validação, rede, redirect
+  recusado, HTTP >= 400, formato não suportado) não encerra o servidor: a
+  chamada seguinte é atendida.
+
+### Tools
+
+- **SPEC-004-08** — Toda operação da spec registrada é exatamente uma tool;
+  com o Mealie `v3.32.0` são 288 tools. Nenhuma operação é omitida por
+  método, formato de corpo ou falta de credencial.
+- **SPEC-004-09** — O nome de cada tool é o nome do comando gerado ou do
+  apelido da mesma operação, com palavras unidas por `_` e `-` trocado por
+  `_` (no Mealie, `GET /api/recipes` é `recipes_list` e
+  `GET /api/recipes/{slug}/exports` é `recipes_exports_get_by_slug`),
+  salvo o encurtamento da questão 3.
+- **SPEC-004-10** — Nenhum par de tools da mesma API tem o mesmo nome, e os
+  nomes são os mesmos em toda execução sobre a mesma spec e apelidos.
+- **SPEC-004-11** — A descrição de cada tool traz `METHOD /path` e o resumo
+  e a descrição da operação na spec, sem caracteres de controle.
+- **SPEC-004-12** — O schema de entrada de cada tool declara cada parâmetro
+  de path, query e header da operação, com tipo, obrigatoriedade, `enum` e
+  descrição da spec, exceto o parâmetro no lugar da credencial
+  (SPEC-003-36).
+- **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
+  estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
+  tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em
+  `PUT /api/recipes/{slug}`) são os dois informáveis pela tool.
+- **SPEC-004-14** — Nenhuma tool tem entrada para credencial, header livre,
+  endereço do servidor, simulação (`--dry-run`), confirmação (`--yes`) ou
+  para pular a validação.
+- **SPEC-004-15** — Tools de GET, HEAD e OPTIONS têm `readOnlyHint`
+  verdadeiro e `destructiveHint` falso; tools de DELETE (`delete`,
+  `bulk-delete`) têm `readOnlyHint` falso e `destructiveHint` verdadeiro;
+  as de POST, PUT e PATCH têm `readOnlyHint` falso e o `destructiveHint`
+  decidido na questão 2. Todas as anotações vêm explícitas.
+- **SPEC-004-16** — Tool de operação cujo corpo esta versão não envia
+  (SPEC-002-32) existe, a descrição diz o formato, e a chamada é recusada
+  sem enviar, com a mesma exceção de GET e DELETE com corpo opcional.
+
+### Chamada
+
+- **SPEC-004-17** — Para os mesmos valores, a chamada de uma tool envia a
+  mesma requisição (método, URL, headers, corpo) que o comando gerado da
+  mesma operação enviaria.
+- **SPEC-004-18** — Valor que não confere com o schema (obrigatório
+  ausente, tipo, `enum`, outras restrições) é recusado antes de qualquer
+  requisição, e o resultado de erro nomeia o parâmetro ou campo e a regra.
+- **SPEC-004-19** — Com resposta da API, o resultado traz o status HTTP e o
+  corpo; status >= 400 vem marcado como erro, com status e corpo.
+- **SPEC-004-20** — A tool de DELETE envia sem pedir confirmação.
+- **SPEC-004-21** — Chamadas simultâneas a tools do mesmo servidor
+  devolvem cada uma o próprio resultado e os próprios avisos.
+
+### Credencial
+
+- **SPEC-004-22** — Com login ou variável `GH_OPENAPI_TOKEN_<NOME>`, as
+  tools autenticam pelas regras da SPEC-003 (origem, esquema, `security`,
+  `https` ou loopback, redirect), sem `-H`; sem credencial da API, vale a
+  regra do token do `gh` (PR #7, SPEC-003-26).
+- **SPEC-004-23** — Login e logout feitos com o servidor no ar valem a
+  partir da chamada seguinte, sem reiniciar.
+- **SPEC-004-24** — Sem credencial, o servidor sobe e lista as tools; a
+  chamada que exige autenticação devolve como erro a resposta da API.
+- **SPEC-004-25** — O valor da credencial (chaveiro, variável ou token do
+  `gh`) não aparece na lista de tools, em schema, descrição, resultado,
+  erro nem stderr.
+- **SPEC-004-26** — Erro de validação de parâmetro de header numa tool
+  nomeia o header e a regra e não repete o valor (SPEC-003-35).
+
+### Itens da issue #10
+
+- **SPEC-004-27** — Um `pattern` que o RE2 não compila não recusa valor, e
+  o aviso de que o formato não foi conferido aparece em toda chamada que
+  usa esse pattern: no stderr do comando gerado e de `call`, e no resultado
+  da tool, inclusive na segunda chamada do mesmo servidor.
+- **SPEC-004-28** — Toda tool tem nome de até 64 caracteres, só com
+  `[a-z0-9_]`; uma operação cujo nome passaria disso segue a regra da
+  questão 3, e o `show` e a ajuda do comando dizem o nome da tool.
+- **SPEC-004-29** — Segmento de caminho com parte literal e parâmetro
+  segue a regra da questão 4, e os nomes das operações sem segmento misto
+  não mudam (no Mealie, todos os nomes conferidos pelo e2e da SPEC-002).
+- **SPEC-004-30** — Em spec 3.0, campo ou parâmetro com `nullable: true`
+  tem o mesmo resultado que o tipo com `null` em 3.1: flag e propriedade da
+  tool quando o tipo base é escalar, `null` aceito no corpo e tipo legível
+  (ex.: `string|null`) na ajuda, no `show` e no schema da tool.
+- **SPEC-004-31** — Parâmetro de query do tipo `["array", "null"]` aceita
+  valor válido no comando gerado, em `call` e na tool, e valor inválido
+  segue recusado.
+- **SPEC-004-32** — Em spec 3.1, campo `readOnly` obrigatório omitido não
+  bloqueia o envio também quando vem por `allOf`, `anyOf` ou `oneOf`; os
+  demais obrigatórios sob composição seguem exigidos.
+- **SPEC-004-33** — Inteiro acima de 2^53 (ex.: `9007199254740993`) e até
+  o limite de 64 bits, informado em parâmetro ou corpo, é enviado com os
+  mesmos dígitos, em comando gerado, `call` e tool.
+
+### Mealie de ponta a ponta
+
+- **SPEC-004-34** — Um teste de ponta a ponta no CI, contra Mealie
+  `v3.32.0` registrado pela URL da spec e com login pela entrada padrão,
+  inicia o servidor MCP e, por um cliente MCP, confere: 288 tools; as
+  anotações de `recipes_list` e da tool de apagar receita; nenhuma tool com
+  entrada de credencial.
+- **SPEC-004-35** — No mesmo teste, pelas tools: cria receitas, lista-as,
+  cria no plano de refeições uma entrada por dia de uma semana com essas
+  receitas, e a consulta ao plano dessa semana devolve as sete entradas com
+  as receitas certas; no fim, apaga o que criou.
+- **SPEC-004-36** — No mesmo teste, uma chamada de tool com corpo inválido
+  é recusada sem requisição (a contagem no Mealie não muda), e uma chamada
+  sem credencial (logout e sem variável) recebe o 401 do Mealie como erro.
+- **SPEC-004-37** — O e2e executa contra o Mealie, com sucesso, ao menos
+  uma operação de cada verbo presente na spec dele (`list`, `get`,
+  `create`, `update`, `patch`, `delete`, `bulk-update`, `bulk-patch`,
+  `bulk-delete`), pelo comando gerado e pela tool.
+- **SPEC-004-38** — O log do CI não contém o token de teste do Mealie.
+- **SPEC-004-39** — Manual: com um cliente MCP real (ex.: Claude Code)
+  ligado ao servidor de um Mealie com login, um agente monta o cardápio da
+  semana, e as entradas aparecem no planejador de refeições da interface do
+  Mealie; o `testador-real` registra a evidência na issue. Mealie no
+  firepanda só com ok prévio do Ian (`CLAUDE.md`, Perguntar antes).
+
+### Compatibilidade
+
+- **SPEC-004-40** — `list`, `show`, `call`, `api` e os comandos gerados
+  mantêm os critérios das SPEC-001 a 003, e os testes existentes passam;
+  as únicas mudanças na CLI são as de SPEC-004-04, 27 a 33.
+
+## Fora de escopo
+
+- Transporte MCP por HTTP ou SSE; só entrada e saída padrão.
+- Resources, prompts e outros recursos do MCP além de tools.
+- Filtrar tools no servidor (decisão: o filtro é do cliente).
+- Confirmação de DELETE pelo cliente (elicitation) ou qualquer pergunta do
+  servidor ao agente.
+- `idempotentHint`, `openWorldHint` e `outputSchema` derivados da spec.
+- Validar a resposta contra o schema.
+- Simulação (`--dry-run`) e troca de servidor (`--server`) pelas tools.
+- Busca automática de todas as páginas (fatia 5): `page` e `perPage` são
+  entradas comuns da tool.
+- Upload e corpo `multipart/form-data` (fatia 6); Swagger 2.0 (fatia 7);
+  login pelo navegador, OAuth2/Entra ID (fatia 8).
+- Login por usuário e senha (SPEC-003, decisão 1).
+- Recarregar spec ou apelidos sem reiniciar o servidor.
+- Desempenho com NetBox (1.256 tools): teste de escala posterior.
+- Demais itens da issue #10 (ex.: redirect 307/308 de DELETE; deepObject;
+  pattern não RE2 sob `not` ou `oneOf`).
+
+## Questões em aberto
+
+**[PRECISA ESCLARECER] 1. Escopo do servidor.** (A) Um servidor por API
+(`gh openapi mcp <api>`); tools sem prefixo, como diz a decisão de nomes;
+várias APIs = várias entradas no cliente. (B) Um servidor para todas as
+registradas, com prefixo `<api>_`; muda o nome decidido. **Recomendo A.**
+
+**[PRECISA ESCLARECER] 2. `destructiveHint` de POST, PUT e PATCH.** O MCP
+define `destructiveHint` falso como "só acrescenta". (A) Só DELETE é
+destrutivo; demais com falso explícito. (B) DELETE, PUT e PATCH
+destrutivos (alteram o que existe); POST falso. **Recomendo B:** cliente
+que libera tool não destrutiva sem perguntar não sobrescreve receita.
+
+**[PRECISA ESCLARECER] 3. Nome de tool acima de 64 caracteres.** (A) Só a
+tool encurta, de forma determinística (corte e sufixo curto estável); o
+comando segue longo. (B) Comando e tool encurtam juntos. (C) Não encurta;
+a pessoa resolve com apelido. **Recomendo A,** com `show` dizendo o nome.
+
+**[PRECISA ESCLARECER] 4. Segmento misto no nome.** (A) A parte literal
+vira palavra (`/report-{year}` dá `report`); muda o nome dessas operações
+(emenda SPEC-002-07). (B) Mantém a regra atual. **Recomendo A,** se o
+Mealie não tiver segmento misto (não medido na `v3.32.0`).
+
+**[PRECISA ESCLARECER] 5. API já registrada com o nome do comando MCP.**
+(A) Novo registro recusado; o antigo segue em `list`, `show`, `call` e
+`api`, os comandos gerados dele ficam inacessíveis, e a extensão avisa para
+renomear. (B) Recusar o uso até renomear. **Recomendo A.**
+
+## Notas de estado
+
+Rascunho de 2026-12-08 (`produto`). Não verificado:
+
+- O texto da issue #10: os itens vêm da lista passada pela sessão principal
+  e das Notas de estado da SPEC-002; conferir contra a issue.
+- O recurso de planos de refeição do Mealie `v3.32.0` (caminho, campos de
+  data e de receita) e se há segmento misto ou nome acima de 64 caracteres
+  na spec dele: não medido (sem docker nem rede nesta etapa).
+- Se o SDK MCP escolhido aceita chamadas simultâneas por padrão
+  (SPEC-004-21).
+- O Mealie do firepanda: inacessível no briefing; SPEC-004-39 depende dele
+  ou de outro Mealie que o Ian veja.

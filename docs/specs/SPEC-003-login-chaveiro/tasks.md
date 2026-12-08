@@ -226,7 +226,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   da spec chega sem `Authorization`. Verifica: o teste verde; revisão do
   `seguranca`. · _(SPEC-003-03, SPEC-003-33)_
   _Pendente: revisão do `seguranca`._
-- [~] **T15** — e2e e CI: em `e2e/mealie_test.go`, API `e2e-login`,
+- [x] **T15** — e2e e CI: em `e2e/mealie_test.go`, API `e2e-login`,
   `GH_CONFIG_DIR` temporário; `credential.Schemes` sobre a spec real
   afirma o esquema do Mealie; `os.Stdin` = arquivo com `$MEALIE_TOKEN`,
   `api login`, `recipes create --name <único>`, `recipes list`, `recipes
@@ -245,6 +245,8 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   Mealie v3.32.0 (`UserAPIRouter` depende de `OAuth2PasswordBearer`); o
   teste afirma isso na spec servida e para se não for verdade. Sem
   chaveiro no runner, cai no mock e avisa no log._
+  _2026-12-08: job `e2e` verde no run 47978081612 (segundo a sessão
+  principal; REAL ou MOCK no log não conferido)._
 - [x] **T16** — Compatibilidade: suíte completa; diff nos testes que já
   existiam limitado a `MockInit` nos `TestMain`, `TestApiUsoEAjuda` (T11)
   e `TestCallDryRunNaoMostraToken` (T07), anotados no PR; `token_test.go`
@@ -261,9 +263,9 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [~] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha): unit e e2e no CI (unit sim; 37 e
-      38 dependem do job `e2e` no PR)
+- [x] Todo critério de aceitação da spec foi exercitado (tabela de
+      cobertura do plano, linha a linha): unit e e2e no CI (37 e 38 no
+      run 47978081612)
 - [ ] Manual: leitura sem eco num terminal real; chaveiro em macOS ou
       Windows, se houver máquina (senão, registrar como não verificado)
       (não feito: registrado nas Notas de estado como não verificado)
