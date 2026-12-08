@@ -20,6 +20,7 @@ const apiUsage = `uso: gh openapi api <add|list|show|remove|refresh|login|logout
   api remove <nome>
   api refresh <nome> [--yes]
   api login <nome> [--scheme NOME]
+  api login <nome> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope ESCOPO]... [--scheme NOME]
   api logout <nome>
   api status [<nome>]`
 

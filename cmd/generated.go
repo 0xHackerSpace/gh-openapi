@@ -290,7 +290,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	auth, err := effective(reg, doc)
+	auth, err := effective(reg, doc, *g.dry)
 	if err != nil {
 		return err
 	}
