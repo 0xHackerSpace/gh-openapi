@@ -386,8 +386,19 @@ teste. Os 39 critérios estão aqui (01 a 39).
 
 ## Decisões técnicas para o dono (D1 a D4)
 
-O plano segue a recomendação de cada uma; a resposta muda tarefa, não a
-spec (salvo D4).
+**Decididas pelo Ian em 2026-12-07, todas como recomendado (A):**
+
+- **D1 (A):** todos os esquemas enviáveis da spec perdem a flag do header
+  de credencial (T08).
+- **D2 (A):** a variável usa o primeiro esquema enviável em ordem estável
+  (o do `security` global, depois por nome), e `api status` mostra qual
+  (T04, T11).
+- **D3 (A):** `golang.org/x/term` passa a dependência direta, para a
+  leitura sem eco (T10).
+- **D4 (A):** a credencial da variável nunca vai por `http` fora de
+  loopback (T04, T05; já no texto da SPEC-003-39).
+
+Texto original das questões, mantido para registro:
 
 - **D1 — Quais headers escondem a flag (36).** O critério diz "do esquema
   escolhido". O plano esconde o header de **todos** os esquemas enviáveis

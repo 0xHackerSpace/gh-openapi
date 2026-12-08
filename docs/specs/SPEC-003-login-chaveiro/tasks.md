@@ -34,15 +34,14 @@ credencial e rede; foco em T03, T05, T07, T10, T12 e T14) e
 `especialista-openapi` (T02: leitura de `securitySchemes` e `security`;
 T06: erros do validador 3.0 e 2020-12).
 
-**Dependem de resposta do dono** (plano, D1 a D4): T08 (D1), T04 (D2), T10
-(D3), T04 e T05 (D4). Enquanto não vier, seguem pela recomendação do
-plano; resposta diferente muda só essas tarefas.
+**Respostas do dono** (plano, D1 a D4, 2026-12-07): todas (A), como
+recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 ## Tarefas
 
 ### `token.go` (isolada)
 
-- [ ] **T01** — Em `internal/invoke/token.go`, extrair de `client` a
+- [x] **T01** — Em `internal/invoke/token.go`, extrair de `client` a
   função `ghToken(u *url.URL) (key string, hosts []string, token string)`
   com a mesma decisão de hoje (host do GitHub, host conhecido exato,
   `https`, token não vazio; vazio = não envia); `client` passa a chamá-la
