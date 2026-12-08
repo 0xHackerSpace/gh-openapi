@@ -167,7 +167,7 @@ omite, então o critério 15 fica como está).
   registro → erro e aviso para renomear; `ValidName("mcp")` nil; testes de
   `list`, `show`, `call`, `help`, `api` reservados sem mudança. ·
   _(SPEC-004-04)_
-- [ ] **T10** — CLI ligada às mudanças do núcleo: `Tool MCP: <nome>` (e
+- [x] **T10** — CLI ligada às mudanças do núcleo: `Tool MCP: <nome>` (e
   `(encurtado de ...)`) em `commandHelp` e `showCommand`; `execute`
   imprime os avisos da chamada no `stderr`, sem o `init` com `seen`;
   `buildBody` com `json.RawMessage`. Verifica: `show` e `--help` com a

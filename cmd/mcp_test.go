@@ -349,6 +349,7 @@ func TestMCPNomeReservado(t *testing.T) {
 // comando gerado (SPEC-004-17).
 func TestMCPMesmaRequisicaoQueOComando(t *testing.T) {
 	isolate(t)
+	capturaStderr(t) // o pattern do corpo avisa no comando gerado
 	d, _ := registraMCP(t, "loja")
 	cs, _ := servir(t, "loja")
 	casos := []struct {
@@ -510,5 +511,73 @@ func TestMCPSigilo(t *testing.T) {
 	semSentinela(t, "mcp", all...)
 	if !strings.Contains(strings.Join(all, "\n"), "não seguido") {
 		t.Error("o caso de redirect não foi exercitado")
+	}
+}
+
+// T10: na CLI, o nome da tool em show e --help, o aviso de pattern em toda
+// chamada, inteiro grande com os mesmos dígitos, nullable da 3.0 e query
+// ["array","null"] (SPEC-004-27, 28, 30, 31, 33).
+func TestCLIItensDaIssue10(t *testing.T) {
+	isolate(t)
+	errb := capturaStderr(t)
+	d, _ := registraMCP(t, "loja")
+	full := "a_very_long_resource_name_for_testing_another_quite_long_segment_and_one_more_segment_here_get"
+	contem(t, mustRun(t, "show", "loja", "longHere"), "Tool MCP: a_very_long_resource_name_for_testing_another_quite_lon_", "(encurtado de "+full+")")
+	contem(t, mustRun(t, "loja", "a-very-long-resource-name-for-testing", "another-quite-long-segment", "and-one-more-segment-here", "get", "--help"),
+		"Tool MCP: a_very_long_resource_name_for_testing_another_quite_lon_", "(encurtado de "+full+")")
+	contem(t, mustRun(t, "loja", "items", "list", "--help"), "Tool MCP: items_list\n")
+
+	// Aviso de pattern nos dois comandos, um depois do outro.
+	errb.Reset()
+	mustRun(t, "loja", "items", "list", "--code", "abc")
+	mustRun(t, "call", "loja", "listItems", "-p", "code=abc")
+	if n := strings.Count(errb.String(), "aviso: pattern"); n != 2 {
+		t.Errorf("%d avisos em %q", n, errb.String())
+	}
+
+	// Inteiro acima de 2^53 com os mesmos dígitos.
+	for _, n := range []string{"9007199254740993", "9223372036854775807"} {
+		for _, args := range [][]string{
+			{"call", "loja", "createItem", "-f", "name=a", "-f", "n=" + n},
+			{"loja", "items", "create", "--name", "a", "--n", n},
+			{"loja", "items", "create", "--name", "a", "-f", "n=" + n},
+		} {
+			mustRun(t, args...)
+			if b := d.last().Body; !strings.Contains(b, `"n":`+n) {
+				t.Errorf("%v: corpo %s", args, b)
+			}
+		}
+		mustRun(t, "loja", "items", "list", "--n", n)
+		if u := d.last().URI; u != "/items?n="+n {
+			t.Errorf("query: %s", u)
+		}
+	}
+
+	// Query ["array","null"] por flag repetida e por -p; inválido recusado.
+	mustRun(t, "loja", "items", "list", "--tag-ids", "1", "--tag-ids", "2")
+	if u := d.last().URI; u != "/items?tagIds=1&tagIds=2" {
+		t.Errorf("tagIds: %s", u)
+	}
+	mustRun(t, "call", "loja", "listItems", "-p", "tagIds=3")
+	if u := d.last().URI; u != "/items?tagIds=3" {
+		t.Errorf("tagIds por -p: %s", u)
+	}
+	if _, err := run(t, "loja", "items", "list", "--tag-ids", "x"); err == nil || !strings.Contains(err.Error(), "--tag-ids") {
+		t.Errorf("tagIds inválido: %v", err)
+	}
+
+	// nullable da 3.0: flag, null aceito e tipo legível.
+	o := novaOrigem(t, "../testdata/mcp-30.yaml")
+	mustRun(t, "api", "add", "t30", o.URL+"/s.yaml", "--server", d.URL)
+	contem(t, mustRun(t, "t30", "things", "create", "--help"), "--note", "string|null")
+	contem(t, mustRun(t, "t30", "things", "get", "--help"), "--label", "string|null")
+	contem(t, mustRun(t, "show", "t30", "listThings"), "string|null")
+	mustRun(t, "t30", "things", "create", "--note", "null")
+	if b := d.last().Body; b != `{"note":null}` {
+		t.Errorf("null no corpo: %s", b)
+	}
+	mustRun(t, "t30", "things", "create", "-f", `meta=null`)
+	if b := d.last().Body; b != `{"meta":null}` {
+		t.Errorf("objeto nullable: %s", b)
 	}
 }

@@ -239,13 +239,14 @@ func buildBody(fields []string, input string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	obj := map[string]any{}
+	// Os bytes do valor JSON vão como vieram: inteiro acima de 2^53 não
+	// passa por float64 (SPEC-004-33).
+	obj := map[string]json.RawMessage{}
 	for k, v := range pairs {
-		var parsed any
-		if json.Unmarshal([]byte(v), &parsed) == nil {
-			obj[k] = parsed
+		if raw := json.RawMessage(v); json.Valid(raw) {
+			obj[k] = raw
 		} else {
-			obj[k] = v
+			obj[k], _ = json.Marshal(v)
 		}
 	}
 	return json.Marshal(obj)

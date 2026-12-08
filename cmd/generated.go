@@ -395,6 +395,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	if e.Alias {
 		fmt.Fprintf(out, "Apelido (de %s); o nome gerado %q não vale.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
 	}
+	fmt.Fprintln(out, toolLine(e))
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParâmetros:")
@@ -459,6 +460,15 @@ var (
 	line = spec.Line
 	text = spec.Text
 )
+
+// toolLine diz o nome da tool MCP da operação, e o inteiro quando ele foi
+// encurtado (SPEC-004-28).
+func toolLine(e *catalog.Entry) string {
+	if full := catalog.ToolName(e.Words); full != e.Tool {
+		return fmt.Sprintf("Tool MCP: %s (encurtado de %s)", e.Tool, full)
+	}
+	return "Tool MCP: " + e.Tool
+}
 
 // flagForm mostra a flag booleana com a forma que desliga (--x=false).
 func flagForm(flag string, s *openapi3.SchemaRef) string {
