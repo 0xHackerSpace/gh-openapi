@@ -1,7 +1,7 @@
 ---
 id: SPEC-008
 titulo: Login pelo navegador (OAuth2 e Entra ID)
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-08
@@ -304,7 +304,7 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
 
 ## Fora de escopo
 
-- Device code (salvo se a decisão 1 for B).
+- Device code (decisão 1).
 - `client_secret`, cliente confidencial, `client_credentials`, `password`
   e `implicit`.
 - Revogação de token no logout.
@@ -321,43 +321,43 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
 
 ## Questões em aberto
 
-**[PRECISA ESCLARECER] 1. Fluxo.** (A) Só authorization code com PKCE e
-retorno em loopback; em máquina remota, encaminhar a porta por SSH.
-(B) A, mais device code por flag, para máquina sem navegador; o Entra
-costuma bloquear device code por acesso condicional, e ele é alvo comum de
-phishing. (C) Só device code. Recomendo A.
+Nenhuma. As seis dúvidas do rascunho foram decididas em 2026-12-08 (ver
+"Decisões do dono").
 
-**[PRECISA ESCLARECER] 2. `client_id`.** (A) A pessoa informa no login,
-de uma App Registration própria de cliente público, e ele fica gravado.
-(B) Sem flag, usar o `client_id` público do `az` CLI da Microsoft: login
-sem App Registration, mas a extensão se passa por outro aplicativo.
-Recomendo A.
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 3. Endereços do provedor vindos da spec em outra
-origem.** (A) Confirmação explícita no terminal mostrando as origens; sem
-terminal, só por flag. (B) Só por flag; a spec só sugere, e o login mostra
-a sugestão. (C) Aceitar sem perguntar. Recomendo A.
+Decididas pelo Ian em 2026-12-08, todas como recomendado (opção A de
+cada uma), e já refletidas no texto e nos critérios acima.
 
-**[PRECISA ESCLARECER] 4. Tamanho no chaveiro.** (A) Dividir a credencial
-em vários itens do chaveiro, com leitura que nunca mistura logins: vale
-nos três sistemas e guarda o token de acesso entre processos. (B) Guardar
-só o token de renovação; cada processo renova ao começar (uma ida ao
-provedor por comando, mais trocas de token). (C) Só Linux nesta fatia.
-Recomendo A.
-
-**[PRECISA ESCLARECER] 5. Sem chaveiro.** (A) Login pelo navegador
-recusado; a variável segue para token colado, que vence. (B) Uma segunda
-variável com o token de renovação, renovado em memória a cada processo;
-com provedor que troca o token a cada uso, a variável para de valer.
-(C) Arquivo: já descartado pela SPEC-003. Recomendo A.
-
-**[PRECISA ESCLARECER] 6. Entra real.** (A) Teste manual do Ian com App
-Registration de cliente público no tenant dele e uma spec pequena local de
-`GET /me` do Microsoft Graph (escopo `User.Read`); nada de conta real no
-CI. (B) Uma API própria do Ian protegida pelo Entra. (C) Só provedor
-falso; o critério 39 sai. Recomendo A.
+1. **Fluxo (A).** Só authorization code com PKCE (`S256`) e retorno em
+   loopback. Em máquina remota, a pessoa encaminha a porta por SSH.
+   Descartados: device code por flag (bloqueado com frequência por acesso
+   condicional no Entra e alvo comum de phishing) e só device code.
+2. **`client_id` (A).** Informado pela pessoa no login, de uma App
+   Registration própria de cliente público, e gravado com a credencial.
+   Sem `client_secret`. Descartado: usar o `client_id` público do `az`
+   CLI (a extensão se passaria por outro aplicativo).
+3. **Endereços da spec em outra origem (A).** Confirmação explícita no
+   terminal mostrando as origens; sem terminal, só por flag.
+   Descartados: só por flag e aceitar sem perguntar.
+4. **Tamanho no chaveiro (A).** A credencial é dividida em vários itens
+   do chaveiro, com leitura que nunca mistura dois logins, nos três
+   sistemas. Descartados: guardar só o token de renovação e só Linux.
+5. **Sem chaveiro (A).** Login pelo navegador recusado; a variável
+   `GH_OPENAPI_TOKEN_<NOME>` segue para token colado. Descartados: segunda
+   variável com o token de renovação e arquivo.
+6. **Entra real (A).** Teste manual do Ian, com App Registration de
+   cliente público no tenant dele e uma spec local pequena de `GET /me` do
+   Microsoft Graph; nada de conta real no CI. Descartados: API própria
+   protegida pelo Entra e só provedor falso.
 
 ## Notas de estado
+
+**Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
+A. Na aprovação, esta spec emendou a SPEC-003 (notas nos critérios 06,
+12, 27, 29 e 31, na decisão 1 e no fora de escopo) e o fora de escopo da
+SPEC-004. Pela decisão do dono na delegação do plano, a implementação usa
+só a biblioteca padrão (sem `golang.org/x/oauth2`); ver o plano.
 
 Rascunho de 2026-12-08 (`produto`). Lido: `CLAUDE.md`,
 `docs/specs/README.md`, o modelo, SPEC-003, SPEC-004 (credencial), SPEC-007,

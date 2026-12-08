@@ -166,6 +166,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   SPEC-001-16, sem gravar nada.
 - **SPEC-003-06** — Login de novo na mesma API substitui a credencial
   anterior; credenciais de outras APIs não mudam.
+  _Emendado em 2026-12-08 pela SPEC-008: vale também entre login colado e
+  login pelo navegador (`--web`), nos dois sentidos, sem deixar resto da
+  anterior no chaveiro (SPEC-008-22)._
 - **SPEC-003-07** — A credencial gravada fica presa à origem (esquema, host
   e porta) do endereço base registrado no momento do login, e o login
   mostra essa origem.
@@ -187,6 +190,10 @@ de longa duração criado no próprio Mealie, como o CI já faz
   em `Authorization: Bearer <valor>`; com `apiKey` em header, vai no header
   declarado, sem prefixo; com `oauth2` ou `openIdConnect`, vai como
   `bearer`.
+  _Emendado em 2026-12-08 pela SPEC-008: com `oauth2` (fluxo
+  `authorizationCode`) ou `openIdConnect`, o token também pode vir do
+  login pelo navegador (`api login --web`), com renovação; o envio segue
+  este critério._
 - **SPEC-003-13** — Spec sem `securitySchemes` usa `bearer` em todas as
   operações.
 - **SPEC-003-14** — Com mais de um esquema enviável, o login pergunta qual
@@ -244,15 +251,25 @@ de longa duração criado no próprio Mealie, como o CI já faz
 - **SPEC-003-27** — O estado de uma API diz se há credencial, a fonte
   (chaveiro ou variável), o esquema, a origem presa e se ela difere da
   origem atual do registro; nunca o valor nem parte dele.
+  _Emendado em 2026-12-08 pela SPEC-008: para login pelo navegador, a
+  fonte é "navegador" e o estado mostra também o que pede a SPEC-008-34
+  (`client_id`, origens do provedor, escopos, validade, token de
+  renovação, última renovação recusada)._
 - **SPEC-003-28** — Há estado de todas as APIs registradas de uma vez, com
   as mesmas informações por API.
 - **SPEC-003-29** — Logout apaga a credencial da API no chaveiro; depois
   dele, comandos da API saem sem credencial de login. Se a variável estiver
   definida, o logout avisa que ela continua valendo.
+  _Emendado em 2026-12-08 pela SPEC-008: com login pelo navegador, apaga
+  todos os itens que ele gravou e avisa que os tokens seguem válidos no
+  provedor até vencer (SPEC-008-35)._
 - **SPEC-003-30** — Logout sem credencial gravada termina sem erro e diz
   que não havia credencial.
 - **SPEC-003-31** — `api remove` apaga também a credencial da API no
   chaveiro; registrar de novo o mesmo nome não recupera a credencial antiga.
+  _Emendado em 2026-12-08 pela SPEC-008: inclui todos os itens de um login
+  pelo navegador; o mesmo vale para a credencial apagada por mudança de
+  origem (SPEC-003-22)._
 - **SPEC-003-32** — Login, logout e estado ficam sob `gh openapi api`
   (`login`, `logout`, `status`), ao lado de SPEC-001-33.
 
@@ -288,12 +305,15 @@ de longa duração criado no próprio Mealie, como o CI já faz
 ## Fora de escopo
 
 - Login pelo navegador, fluxos OAuth2 com troca de código, renovação de
-  token e Entra ID (fatia 8).
+  token e Entra ID (fatia 8). _Cobertos pela SPEC-008 (aprovada em
+  2026-12-08), com `api login --web`; sem `--web`, esta spec segue igual._
 - Login por usuário e senha (fluxo `password` do `oauth2`) e corpo
   `application/x-www-form-urlencoded` (decisão 1).
 - `apiKey` em query ou cookie, `http` `basic`, `mutualTLS`, mais de uma
   credencial por API e requisitos que exigem dois esquemas juntos.
-- Conferir a credencial contra a API no login, e expiração.
+- Conferir a credencial contra a API no login, e expiração. _A validade
+  e a renovação do login pelo navegador estão na SPEC-008; o token colado
+  segue sem validade._
 - Servidor MCP (fatia 4); aqui só a regra que ele herda (SPEC-003-36).
 - Mudar a regra do token do `gh` (PR #7).
 - Credencial para spec usada por caminho ou URL, sem registro.
@@ -318,6 +338,9 @@ acima.
    corpo `application/x-www-form-urlencoded` nesta fatia. Motivo: o token
    de sessão do Mealie expira e pediria renovação (fatia 8); pôr senha na
    extensão não traz ganho para a v1.
+   _Emendada em 2026-12-08 pela SPEC-008: o login colado continua o
+   padrão; `api login --web` acrescenta o authorization code com PKCE e a
+   renovação. O fluxo `password` segue fora._
 2. **Credencial depois de mudança de host: (A), apagada na mesma
    confirmação.** `api refresh` ou substituição que muda a origem apaga a
    credencial do chaveiro, e a confirmação diz isso antes de gravar
