@@ -1,0 +1,398 @@
+---
+id: SPEC-008
+titulo: Login pelo navegador (OAuth2 e Entra ID)
+status: rascunho
+verificacao: ausente
+origem: fluxo
+criado_em: 2026-12-08
+atualizado_em: 2026-12-08
+implementado_por: []
+---
+
+# SPEC-008 — Login pelo navegador (OAuth2 e Entra ID)
+
+## Intenção
+
+A SPEC-003 só aceita um token já obtido, colado no login (decisão 1 dela).
+Isso serve ao Mealie, que emite token de API de longa duração, mas não às
+APIs protegidas por um provedor OAuth2 interativo, como o Entra ID
+(Microsoft Graph, Azure, APIs internas com App Registration). Nelas não há
+token de longa duração: o token de acesso vence em cerca de uma hora, e
+obtê-lo exige o navegador, com MFA e acesso condicional. Hoje a pessoa
+teria de tirar o token de outra ferramenta e colar de novo a cada hora, e o
+servidor MCP para de funcionar quando ele vence.
+
+A fatia 8 (`CLAUDE.md`, Versão 1) faz o login abrir o navegador, receber o
+token do provedor, guardá-lo no chaveiro com o token de renovação, e
+renovar sozinho, na CLI e no MCP, até o provedor recusar.
+
+Alternativas descartadas:
+
+- **Fluxo `implicit`**: obsoleto no OAuth 2.1, põe o token na URL e não
+  tem renovação.
+- **Fluxo `password` (usuário e senha)**: já descartado na SPEC-003
+  (decisão 1); obsoleto, não passa por MFA e é bloqueado no Entra.
+- **`client_credentials`**: identidade de aplicação, não de pessoa, e
+  exige segredo.
+- **Tirar o token do `az` CLI**: dependência de programa externo e de um
+  `client_id` da Microsoft; o token continua vencendo no MCP.
+- **Device code como fluxo principal**: ver decisão 1.
+
+## Comportamento esperado
+
+**Quando acontece.** O login pelo navegador é pedido explicitamente
+(`api login <nome> --web`). Sem `--web`, o login segue a SPEC-003 sem
+mudança: colar o token pelo terminal ou pela entrada padrão continua
+valendo para qualquer esquema, inclusive `oauth2`.
+
+**Fluxo.** Authorization code com PKCE (`S256`) e retorno para um receptor
+temporário em loopback no próprio computador (RFC 8252), decisão 1. O
+login mostra o que vai fazer, abre o navegador padrão na página de
+autorização e escreve a mesma URL no stderr, para a pessoa abrir à mão se
+o navegador não abrir. O receptor só aceita conexões do próprio
+computador, só o retorno que traz o `state` gerado para este login, e fica
+no ar até o primeiro retorno válido, um erro do provedor, 5 minutos ou
+Ctrl+C. A página que o navegador mostra no fim diz se deu certo e que a aba
+pode ser fechada; nunca mostra código nem token.
+
+**De onde vêm os endereços do provedor.** Em ordem, o primeiro que houver:
+
+1. Flags do login: o emissor OIDC (`--issuer`), cujo documento de
+   descoberta dá os endereços; ou o endereço de autorização e o de token
+   juntos.
+2. O fluxo `authorizationCode` de um esquema `oauth2` da spec registrada
+   (o escolhido por `--scheme`, como na SPEC-003).
+3. O `openIdConnectUrl` de um esquema `openIdConnect` da spec registrada.
+
+Na descoberta OIDC, o `issuer` do documento tem de ser igual ao emissor
+pedido; senão o login é recusado. Os endereços de autorização, de token e
+de descoberta só valem por `https`, ou `http` em loopback (para testes).
+
+**Confiança na spec.** A spec registrada pode vir de uma fonte hostil, e
+os endereços do provedor quase nunca estão na origem da API (no Entra,
+estão em `login.microsoftonline.com`). Quem recebe o endereço de token
+recebe o código de autorização e, depois, o token de renovação. Por isso,
+antes de abrir o navegador, o login mostra o nome e a origem da API, a
+origem do endereço de autorização, a origem do endereço de token, o
+`client_id` e os escopos. Se os endereços vieram da spec (não de flag) e
+qualquer um está em origem diferente da origem da API, o login pede
+confirmação explícita no terminal; sem terminal, é recusado e diz que os
+endereços podem ser dados por flag (decisão 3). Os endereços confirmados
+ficam gravados com a credencial: renovações usam esses, nunca os de uma
+versão nova da spec.
+
+**Cliente.** O `client_id` é informado pela pessoa no login (decisão 2) e
+gravado com a credencial; não é segredo. Esta fatia é só para cliente
+público: não há `client_secret` em flag, pergunta, variável ou arquivo.
+
+**Escopos.** Os escopos vêm de `--scope` (repetível); sem a flag, os
+declarados no fluxo do esquema; sem nenhum dos dois, o login é recusado.
+`offline_access` é pedido também quando a descoberta OIDC o lista em
+`scopes_supported`, ou quando a pessoa o passa, para que o provedor
+entregue o token de renovação.
+
+**Gravação.** Com a troca do código bem-sucedida, a credencial vai para o
+chaveiro, presa à origem da API como na SPEC-003-07: token de acesso,
+token de renovação (se veio), validade, `client_id`, endereços
+confirmados e escopos concedidos. O provedor tem de devolver
+`token_type` `Bearer`; outro tipo é recusado. Tokens do Entra passam do
+limite de um item do chaveiro no Windows (2560 bytes) e no macOS (cerca de
+3000 bytes com serviço e usuário, pela `go-keyring` v0.2.8); o login pelo
+navegador funciona nos três sistemas com tokens grandes (decisão 4), e a
+credencial lida nunca mistura partes de dois logins. Sem chaveiro, o login
+pelo navegador é recusado antes de abrir o navegador (decisão 5); a
+variável `GH_OPENAPI_TOKEN_<NOME>` da SPEC-003 continua servindo para um
+token colado.
+
+**Envio.** O token de acesso vai em `Authorization: Bearer` pelas regras
+da SPEC-003 sem exceção: só à origem presa, só nas operações cujo
+`security` o exige, só por `https` ou loopback, redirect para outra origem
+não seguido, variável de ambiente acima do chaveiro (decisão 4 da
+SPEC-003). O código de autorização e o token de renovação só vão ao
+endereço de token confirmado; o token de acesso nunca vai aos endereços do
+provedor. Redirect na resposta do endereço de token não é seguido.
+
+**Renovação.** Antes de enviar, se o token de acesso venceu ou vence em
+até 60 segundos, a extensão o renova no endereço de token gravado, grava o
+par novo (o provedor pode trocar o token de renovação a cada uso) e segue
+com a chamada. Sem validade informada pelo provedor, o token é usado até a
+API recusar, e o estado diz que a validade é desconhecida. Se a renovação
+falha, a chamada não sai: o erro diz para refazer o login
+(`gh openapi api login --web <nome>`) e o código de saída é diferente de
+zero. A extensão nunca abre o navegador sozinha fora do `api login`. Dois
+processos da mesma pessoa (ex.: CLI e servidor MCP) renovando ao mesmo
+tempo não invalidam o login gravado.
+
+**MCP.** O servidor renova como a CLI, sem navegador e sem pergunta. Se a
+renovação falha, a tool devolve erro com a instrução de login, e o
+servidor segue no ar; o login refeito vale na chamada seguinte, sem
+reiniciar (SPEC-004). Nenhuma tool inicia login nem recebe token, código
+ou `client_id`.
+
+**Estado e logout.** `api status` mostra, para login pelo navegador: a
+fonte (navegador), o `client_id`, a origem dos endereços de autorização e
+de token, os escopos concedidos, quando o token de acesso vence (ou que é
+desconhecido), se há token de renovação e se a última renovação foi
+recusada pelo provedor. Nunca valores. `api logout` e `api remove` apagam
+tudo o que o login gravou; o logout avisa que os tokens seguem válidos no
+provedor até vencer (não há revogação nesta fatia).
+
+**Sigilo.** Código de autorização, verificador PKCE, token de acesso,
+token de renovação e `id_token` não aparecem em saída, erro, aviso, ajuda,
+`--dry-run`, log nem na página de retorno. Erro do provedor mostra só o
+código (`error`) e a descrição (`error_description`) em uma linha, sem
+caracteres de controle e truncada; nunca o corpo inteiro da resposta.
+
+## Critérios de aceitação
+
+### Início do login
+
+- **SPEC-008-01** — `api login <nome> --web` faz o login pelo navegador;
+  sem `--web`, o login se comporta como na SPEC-003, para qualquer
+  esquema, e os testes da SPEC-003 passam sem mudança.
+- **SPEC-008-02** — `--web` é aceito quando há endereços do provedor por
+  flag, ou quando o esquema escolhido é `oauth2` com fluxo
+  `authorizationCode` ou `openIdConnect`; em qualquer outro caso é recusado
+  com mensagem que nomeia o esquema e diz quais flags faltam, sem abrir o
+  navegador e sem gravar nada.
+- **SPEC-008-03** — Os endereços do provedor seguem a ordem: flags,
+  fluxo `authorizationCode` do esquema, `openIdConnectUrl` do esquema.
+  Endereço de autorização sem o de token por flag (ou o inverso), ou junto
+  com `--issuer`, é recusado.
+- **SPEC-008-04** — Na descoberta OIDC, documento cujo `issuer` difere do
+  emissor pedido é recusado com os dois valores na mensagem, sem abrir o
+  navegador.
+- **SPEC-008-05** — Endereço de autorização, de token ou de descoberta que
+  não seja `https`, nem `http` em loopback, é recusado sem abrir o
+  navegador.
+- **SPEC-008-06** — Antes de abrir o navegador, o login mostra a origem da
+  API, as origens dos endereços de autorização e de token, o `client_id` e
+  os escopos.
+- **SPEC-008-07** — Com endereços vindos da spec e em origem diferente da
+  origem da API, o login só segue com confirmação explícita no terminal;
+  sem terminal ou sem resposta afirmativa, é recusado sem gravar nada, e a
+  mensagem diz que os endereços podem ser dados por flag. Endereços dados
+  por flag não pedem essa confirmação (decisão 3).
+- **SPEC-008-08** — Sem `client_id`, o login pelo navegador é recusado com
+  mensagem que diz como informá-lo (decisão 2). Nenhuma flag, pergunta ou
+  variável recebe `client_secret`.
+- **SPEC-008-09** — Os escopos pedidos são os de `--scope`; sem a flag, os
+  do fluxo do esquema; sem nenhum, o login é recusado. `offline_access`
+  entra quando a descoberta o lista em `scopes_supported`.
+- **SPEC-008-10** — Sem chaveiro disponível, `--web` é recusado antes de
+  abrir o navegador, e a mensagem cita a variável
+  `GH_OPENAPI_TOKEN_<NOME>` como alternativa para token colado (decisão 5).
+
+### Navegador e retorno
+
+- **SPEC-008-11** — O login abre o navegador padrão e escreve a URL de
+  autorização no stderr; se o navegador não abrir, o login continua
+  esperando o retorno.
+- **SPEC-008-12** — A URL de autorização pede `response_type=code`, leva o
+  `client_id`, o `redirect_uri` em loopback, os escopos, um `state`
+  aleatório de pelo menos 128 bits e um `code_challenge` `S256`; `state` e
+  verificador são novos a cada login. O método `plain` nunca é usado.
+- **SPEC-008-13** — O receptor não aceita conexão vinda de outra máquina;
+  só o caminho do `redirect_uri` é atendido.
+- **SPEC-008-14** — Retorno sem `state`, ou com `state` diferente, não
+  conclui o login: recebe página de erro, e o receptor segue esperando o
+  retorno válido.
+- **SPEC-008-15** — Retorno com `error` do provedor (ex.:
+  `access_denied`) encerra o login com código diferente de zero, mostra o
+  `error` e a `error_description` em uma linha saneada e não grava nada.
+- **SPEC-008-16** — Sem retorno válido em 5 minutos, ou com Ctrl+C, o
+  login termina com código diferente de zero, o receptor fecha e nada é
+  gravado.
+- **SPEC-008-17** — A página de retorno não contém o código, o `state` nem
+  token, e diz que a aba pode ser fechada.
+- **SPEC-008-18** — O código vai só ao endereço de token confirmado, com o
+  verificador PKCE. Resposta sem `access_token`, ou com `token_type` que
+  não seja `Bearer` (sem diferenciar maiúsculas), é recusada sem gravar.
+  Redirect do endereço de token não é seguido.
+
+### Gravação
+
+- **SPEC-008-19** — Login bem-sucedido grava no chaveiro o token de
+  acesso, o de renovação (se veio), a validade, o `client_id`, os
+  endereços confirmados, os escopos concedidos e a origem da API; nenhum
+  arquivo da extensão contém token (SPEC-003-03 vale).
+- **SPEC-008-20** — Login pelo navegador com token de acesso de 8 KiB e
+  token de renovação de 4 KiB funciona com os limites de item do
+  chaveiro do Windows (2560 bytes) e do macOS (3000 bytes) simulados, e
+  no chaveiro real do Linux (decisão 4).
+- **SPEC-008-21** — Gravação interrompida no meio deixa a credencial
+  anterior inteira ou nenhuma; a leitura nunca combina partes de dois
+  logins. Token maior que o suportado faz o login falhar com mensagem
+  clara, sem deixar resto no chaveiro.
+- **SPEC-008-22** — Login de novo pelo navegador substitui a credencial
+  anterior da API, colada ou pelo navegador, sem deixar resto dela.
+
+### Envio e renovação
+
+- **SPEC-008-23** — O token de acesso vai em `Authorization: Bearer` com
+  todas as regras de envio da SPEC-003 (origem presa, `security`, `https`
+  ou loopback, redirect, variável acima do chaveiro, token do `gh` nunca
+  junto).
+- **SPEC-008-24** — Código de autorização e token de renovação nunca vão
+  à API nem a origem diferente da do endereço de token confirmado; o token
+  de acesso nunca vai aos endereços do provedor.
+- **SPEC-008-25** — Token de acesso vencido ou a vencer em até 60 segundos
+  é renovado antes do envio; o par devolvido é gravado, e a chamada sai
+  com o token novo. Um token de renovação novo substitui o anterior.
+- **SPEC-008-26** — A renovação usa os endereços e o `client_id` gravados
+  no login, mesmo depois de `api refresh` que mude os endereços na spec.
+  Mudança da origem da API segue a SPEC-003-22.
+- **SPEC-008-27** — Renovação recusada pelo provedor, sem token de
+  renovação ou com erro de rede faz a chamada não sair; o erro cita
+  `gh openapi api login --web <nome>` e o código de saída é diferente de
+  zero. Nenhum comando além do `api login` abre o navegador.
+- **SPEC-008-28** — Sem validade informada pelo provedor, o token é usado
+  sem renovação prévia, e o estado diz "validade desconhecida".
+- **SPEC-008-29** — Com provedor que troca o token de renovação a cada uso
+  e invalida o anterior, dois processos que renovam a mesma API ao mesmo
+  tempo deixam um login gravado que ainda renova.
+- **SPEC-008-30** — Com a variável `GH_OPENAPI_TOKEN_<NOME>` definida, vale
+  a variável, sem renovação, e o estado diz isso (SPEC-003-10).
+
+### MCP
+
+- **SPEC-008-31** — O servidor MCP renova o token como a CLI, sem abrir
+  navegador e sem pergunta; a chamada da tool sai com o token novo.
+- **SPEC-008-32** — Renovação que falha no MCP dá resultado de erro da
+  tool com a instrução de login; o servidor segue no ar, e depois de um
+  login refeito a próxima chamada autentica sem reiniciar.
+- **SPEC-008-33** — Nenhuma tool inicia login nem tem entrada para token,
+  código, `client_id` ou endereço do provedor (SPEC-004-14 vale).
+
+### Estado, logout e remoção
+
+- **SPEC-008-34** — `api status` de um login pelo navegador mostra a
+  fonte, o `client_id`, as origens dos endereços, os escopos concedidos, a
+  validade do token de acesso (ou "desconhecida"), se há token de
+  renovação e se a última renovação foi recusada; nunca o valor nem parte
+  de token.
+- **SPEC-008-35** — `api logout` e `api remove` apagam tudo o que o login
+  pelo navegador gravou no chaveiro; o logout avisa que os tokens seguem
+  válidos no provedor até vencer.
+
+### Sigilo
+
+- **SPEC-008-36** — Código, verificador, token de acesso, token de
+  renovação e `id_token` não aparecem em saída, erro, aviso, ajuda,
+  `--dry-run`, resultado de tool nem página de retorno; no `--dry-run` o
+  header vai mascarado com a fonte `login` (SPEC-003-34).
+- **SPEC-008-37** — Erro do endereço de token mostra só `error` e
+  `error_description`, em uma linha, sem caracteres de controle e com
+  tamanho limitado; nunca o corpo da resposta.
+
+### Testes e compatibilidade
+
+- **SPEC-008-38** — No CI, sem rede externa e sem conta real, um provedor
+  falso em loopback cobre: login completo com o navegador simulado,
+  descoberta OIDC, envio, renovação com troca do token de renovação,
+  renovação recusada, `state` errado, erro do provedor, tempo esgotado,
+  `issuer` diferente, endereços de outra origem sem confirmação e tokens
+  grandes com limite de item simulado.
+- **SPEC-008-39** — Um teste manual do Ian contra o Entra ID real (decisão
+  6) faz login pelo navegador com MFA, chama uma operação pela CLI e pela
+  tool, passa por uma renovação, mostra `api status` e faz logout, no
+  Linux; o resultado fica nas Notas de estado.
+- **SPEC-008-40** — Nenhum módulo novo no `go.sum`; mudança no `go.mod`
+  só com aprovação do Ian (ver Notas de estado sobre `golang.org/x/oauth2`).
+- **SPEC-008-41** — O e2e do Mealie (SPEC-003-37 e 38) e os testes das
+  SPEC-001 a 007 passam sem mudança.
+
+## Fora de escopo
+
+- Device code (salvo se a decisão 1 for B).
+- `client_secret`, cliente confidencial, `client_credentials`, `password`
+  e `implicit`.
+- Revogação de token no logout.
+- Entra com emissor `common`, `organizations` ou `consumers`: o documento
+  de descoberta deles traz `issuer` com `{tenantid}` e não passa no
+  critério 04; o login usa o emissor do tenant.
+- Validar ou usar o `id_token` (identidade da pessoa no estado).
+- Renovar ao receber 401 com token ainda válido.
+- Login pelo navegador como padrão do `api login` sem `--web`.
+- Token de acesso com tipo diferente de `Bearer` (DPoP, `pop`).
+- Mais de um login por API (ex.: dois recursos do Entra com escopos de
+  recursos diferentes na mesma API).
+- Abrir o navegador a partir do servidor MCP.
+
+## Questões em aberto
+
+**[PRECISA ESCLARECER] 1. Fluxo.** (A) Só authorization code com PKCE e
+retorno em loopback; em máquina remota, encaminhar a porta por SSH.
+(B) A, mais device code por flag, para máquina sem navegador; o Entra
+costuma bloquear device code por acesso condicional, e ele é alvo comum de
+phishing. (C) Só device code. Recomendo A.
+
+**[PRECISA ESCLARECER] 2. `client_id`.** (A) A pessoa informa no login,
+de uma App Registration própria de cliente público, e ele fica gravado.
+(B) Sem flag, usar o `client_id` público do `az` CLI da Microsoft: login
+sem App Registration, mas a extensão se passa por outro aplicativo.
+Recomendo A.
+
+**[PRECISA ESCLARECER] 3. Endereços do provedor vindos da spec em outra
+origem.** (A) Confirmação explícita no terminal mostrando as origens; sem
+terminal, só por flag. (B) Só por flag; a spec só sugere, e o login mostra
+a sugestão. (C) Aceitar sem perguntar. Recomendo A.
+
+**[PRECISA ESCLARECER] 4. Tamanho no chaveiro.** (A) Dividir a credencial
+em vários itens do chaveiro, com leitura que nunca mistura logins: vale
+nos três sistemas e guarda o token de acesso entre processos. (B) Guardar
+só o token de renovação; cada processo renova ao começar (uma ida ao
+provedor por comando, mais trocas de token). (C) Só Linux nesta fatia.
+Recomendo A.
+
+**[PRECISA ESCLARECER] 5. Sem chaveiro.** (A) Login pelo navegador
+recusado; a variável segue para token colado, que vence. (B) Uma segunda
+variável com o token de renovação, renovado em memória a cada processo;
+com provedor que troca o token a cada uso, a variável para de valer.
+(C) Arquivo: já descartado pela SPEC-003. Recomendo A.
+
+**[PRECISA ESCLARECER] 6. Entra real.** (A) Teste manual do Ian com App
+Registration de cliente público no tenant dele e uma spec pequena local de
+`GET /me` do Microsoft Graph (escopo `User.Read`); nada de conta real no
+CI. (B) Uma API própria do Ian protegida pelo Entra. (C) Só provedor
+falso; o critério 39 sai. Recomendo A.
+
+## Notas de estado
+
+Rascunho de 2026-12-08 (`produto`). Lido: `CLAUDE.md`,
+`docs/specs/README.md`, o modelo, SPEC-003, SPEC-004 (credencial), SPEC-007,
+`internal/keystore/keystore.go`, `go.mod` e os limites em
+`go-keyring` v0.2.8 (`keyring.go`, `keyring_windows.go`).
+
+**Biblioteca padrão e `golang.org/x/oauth2` (para o `arquiteto`).** A
+biblioteca padrão cobre o fluxo inteiro: receptor em loopback
+(`net/http`, `net`), `state` e verificador (`crypto/rand`), `S256`
+(`crypto/sha256` e `base64.RawURLEncoding`), formulários (`net/url`),
+resposta de token e descoberta (`encoding/json`). Abrir o navegador já
+tem pacote no `go-gh`, que é dependência atual (não conferido qual versão
+o expõe). `golang.org/x/oauth2` já está no `go.mod` como indireta
+(v0.35.0); usá-la direto tira o `// indirect`, sem módulo novo no
+`go.sum`, mas pela regra do `CLAUDE.md` precisa da aprovação do Ian. Ela
+daria a URL de autorização, a troca do código, PKCE e renovação
+automática; não daria descoberta OIDC, receptor, navegador, gravação no
+chaveiro (com limite de tamanho), aviso de token trocado na renovação
+(que a renovação automática dela não dá sem envoltório), nem a trava
+entre processos do critério 29. O ganho é pequeno; a sugestão é a
+biblioteca padrão.
+
+Não verificado:
+
+- Tamanho real dos tokens do Entra no tenant do Ian (o critério 20 supõe
+  até 8 KiB de acesso e 4 KiB de renovação; token com muitos grupos pode
+  passar disso).
+- Se o Entra aceita `http://localhost` ou `http://127.0.0.1` com porta
+  qualquer para cliente público, e qual dos dois registrar; o plano tem de
+  conferir antes de fixar o `redirect_uri`.
+- Se o Entra troca o token de renovação a cada uso e se mantém o anterior
+  válido (o critério 29 vale para o caso pior).
+- Se o Entra pede `offline_access` explícito para devolver o token de
+  renovação, e se lista o escopo em `scopes_supported`.
+- Chaveiro real no macOS e no Windows (como na SPEC-003).
+- Nenhuma spec real com `oauth2` `authorizationCode` foi aberta nesta
+  etapa; specs do Graph e do Azure podem não declarar `securitySchemes`
+  (nesse caso, só as flags servem).
