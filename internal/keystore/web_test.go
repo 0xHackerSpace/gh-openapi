@@ -1,0 +1,303 @@
+package keystore
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/cli/go-gh/v2/pkg/config"
+	"github.com/zalando/go-keyring"
+)
+
+// rastro troca set, get e del por versões que passam pelo mock da
+// go-keyring (nunca o chaveiro real), anotam os itens que existem e podem
+// aplicar o limite de um sistema ou falhar uma operação.
+type rastro struct {
+	mu    sync.Mutex
+	itens map[string]bool
+	limit func(user, pass string) bool     // true = grande demais
+	falha func(op, user, pass string) bool // true = a operação falha
+}
+
+func rastrear(t *testing.T) *rastro {
+	t.Helper()
+	mock(t)
+	r := &rastro{itens: map[string]bool{}}
+	set = func(s, u, p string) error {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.limit != nil && r.limit(u, p) {
+			return keyring.ErrSetDataTooBig
+		}
+		if r.falha != nil && r.falha("set", u, p) {
+			return errors.New("falha simulada")
+		}
+		if err := keyring.Set(s, u, p); err != nil {
+			return err
+		}
+		r.itens[u] = true
+		return nil
+	}
+	del = func(s, u string) error {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.falha != nil && r.falha("del", u, "") {
+			return errors.New("falha simulada")
+		}
+		err := keyring.Delete(s, u)
+		if err == nil {
+			delete(r.itens, u)
+		}
+		return err
+	}
+	t.Cleanup(func() { set, get, del = keyring.Set, keyring.Get, keyring.Delete })
+	return r
+}
+
+func (r *rastro) lista() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for u := range r.itens {
+		out = append(out, u)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (r *rastro) setFalha(f func(op, user, pass string) bool) {
+	r.mu.Lock()
+	r.falha = f
+	r.mu.Unlock()
+}
+
+// Limites copiados da go-keyring v0.2.8: Windows recusa senha acima de 2560
+// bytes (keyring_windows.go); macOS recusa o comando do security acima de
+// 4096 bytes, com a senha em base64 (keyring_darwin.go; aqui sempre entre
+// aspas, o caso maior).
+func limiteWindows(_, p string) bool { return len(p) > 2560 }
+func limiteMac(u, p string) bool {
+	cmd := fmt.Sprintf("add-generic-password -U -s '%s' -a '%s' -w '%s'\n", service, u, "go-keyring-base64:"+base64.StdEncoding.EncodeToString([]byte(p)))
+	return len(cmd) > 4096
+}
+
+func webCred(api, access, refresh string) credential.Credential {
+	return credential.Credential{API: api, Value: access, Source: "login", Scheme: credential.Scheme{Name: "entra"},
+		Origin: "https://graph.example.com:443",
+		OAuth: &credential.OAuth{ClientID: "cliente-1", AuthURL: "https://login.example.com/authorize", TokenURL: "https://login.example.com/token",
+			Issuer: "https://login.example.com", Scopes: []string{"a", "offline_access"}, Granted: []string{"a"},
+			Refresh: refresh, Expiry: time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)}}
+}
+
+func grande(prefixo string, n int) string { return prefixo + strings.Repeat("x", n-len(prefixo)) }
+
+// mesmo compara a credencial lida com a gravada.
+func mesmo(t *testing.T, got *credential.Credential, want credential.Credential) {
+	t.Helper()
+	if got == nil || got.OAuth == nil || want.OAuth == nil {
+		t.Fatalf("lida: %v", got != nil)
+	}
+	g, w := *got.OAuth, *want.OAuth
+	if got.Value != want.Value || got.Scheme.Name != want.Scheme.Name || got.Origin != want.Origin || got.AllowHTTP != want.AllowHTTP ||
+		g.ClientID != w.ClientID || g.AuthURL != w.AuthURL || g.TokenURL != w.TokenURL || g.Issuer != w.Issuer ||
+		strings.Join(g.Scopes, " ") != strings.Join(w.Scopes, " ") || strings.Join(g.Granted, " ") != strings.Join(w.Granted, " ") ||
+		g.Refresh != w.Refresh || !g.Expiry.Equal(w.Expiry) || g.Refused != w.Refused {
+		t.Errorf("credencial lida difere da gravada (campos sem valor de token: client_id %q, escopos %v)", g.ClientID, g.Scopes)
+	}
+}
+
+// T02: 8 KiB de acesso e 4 KiB de renovação cabem com os limites de item do
+// Windows e do macOS simulados (SPEC-008-20).
+func TestWebTokensGrandesComLimites(t *testing.T) {
+	for nome, limite := range map[string]func(string, string) bool{"windows": limiteWindows, "macos": limiteMac} {
+		t.Run(nome, func(t *testing.T) {
+			r := rastrear(t)
+			r.limit = limite
+			c := webCred("graph", grande("SENTINELA-ACESSO-", 8192), grande("SENTINELA-RENOVACAO-", 4096))
+			if err := Save(c); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Load("graph")
+			if err != nil {
+				t.Fatal(err)
+			}
+			mesmo(t, got, c)
+			if n := len(r.lista()); n < 8 {
+				t.Errorf("%d itens: esperava várias partes", n)
+			}
+			// O colado grande segue num item só: o erro diz tamanho, não indisponível.
+			err = Save(credential.Credential{API: "colado", Value: grande("SENTINELA-", 3000)})
+			if !errors.Is(err, ErrTooBig) || errors.Is(err, ErrUnavailable) || strings.Contains(err.Error(), "SENTINELA") {
+				t.Errorf("colado grande: %v", err)
+			}
+		})
+	}
+}
+
+// T02: acima do teto, nada é gravado e o erro diz o tamanho (SPEC-008-21).
+func TestWebAcimaDoTeto(t *testing.T) {
+	r := rastrear(t)
+	c := webCred("graph", grande("SENTINELA-ACESSO-", partSize*maxParts), "r")
+	err := Save(c)
+	if !errors.Is(err, ErrTooBig) || !strings.Contains(err.Error(), "bytes; limite 32000") || !strings.Contains(err.Error(), "nada foi gravado") || strings.Contains(err.Error(), "SENTINELA") {
+		t.Errorf("teto: %v", err)
+	}
+	if l := r.lista(); len(l) != 0 {
+		t.Errorf("gravou itens: %v", l)
+	}
+}
+
+// T02: gravação interrompida deixa a anterior inteira ou a nova inteira,
+// nunca uma mistura, e o resto sai na gravação seguinte (SPEC-008-21).
+func TestWebGravacaoInterrompida(t *testing.T) {
+	r := rastrear(t)
+	a := webCred("graph", grande("SENTINELA-A-", 5000), "ra")
+	if err := Save(a); err != nil {
+		t.Fatal(err)
+	}
+	itensA := r.lista()
+	b := webCred("graph", grande("SENTINELA-B-", 5000), "rb")
+
+	// Passo 2: falha na segunda parte.
+	r.setFalha(func(op, u, _ string) bool {
+		return op == "set" && strings.HasSuffix(u, "#1") && !strings.Contains(u, "pending")
+	})
+	if err := Save(b); err == nil {
+		t.Fatal("Save deveria falhar")
+	}
+	got, err := Load("graph")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesmo(t, got, a)
+	if l := r.lista(); strings.Join(l, ",") != strings.Join(itensA, ",") {
+		t.Errorf("passo 2 deixou resto: %v (antes %v)", l, itensA)
+	}
+
+	// Passo 3: falha no item principal.
+	r.setFalha(func(op, u, _ string) bool { return op == "set" && u == "graph" })
+	if err := Save(b); err == nil {
+		t.Fatal("Save deveria falhar")
+	}
+	if got, _ := Load("graph"); got == nil || got.Value != a.Value {
+		t.Error("passo 3: a anterior não ficou")
+	}
+	if l := r.lista(); strings.Join(l, ",") != strings.Join(itensA, ",") {
+		t.Errorf("passo 3 deixou resto: %v", l)
+	}
+
+	// Passo 4: falha ao apagar as partes antigas: vale a nova, inteira.
+	r.setFalha(func(op, u, _ string) bool {
+		return op == "del" && strings.Contains(u, "#") && !strings.HasSuffix(u, "#pending")
+	})
+	if err := Save(b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load("graph"); got == nil || got.Value != b.Value {
+		t.Error("passo 4: a nova não vale")
+	}
+	r.setFalha(nil)
+	c := webCred("graph", "SENTINELA-C", "rc")
+	if err := Save(c); err != nil {
+		t.Fatal(err)
+	}
+	h := readHead("graph")
+	want := []string{"graph", partUser("graph", h.Gen, 0)}
+	if l := r.lista(); strings.Join(l, ",") != strings.Join(want, ",") {
+		t.Errorf("resto não saiu na gravação seguinte: %v", l)
+	}
+}
+
+// T02: parte de outro login, faltando ou alterada dá ilegível.
+func TestWebMisturaIlegivel(t *testing.T) {
+	r := rastrear(t)
+	_ = r
+	if err := Save(webCred("graph", grande("SENTINELA-A-", 5000), "ra")); err != nil {
+		t.Fatal(err)
+	}
+	h := readHead("graph")
+	keyring.Set(service, partUser("graph", h.Gen, 1), strings.Repeat("y", partSize))
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível; refaça o login") {
+		t.Errorf("parte trocada: %v", err)
+	}
+	keyring.Delete(service, partUser("graph", h.Gen, 1))
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível") {
+		t.Errorf("parte faltando: %v", err)
+	}
+	// Principal apontando para outra gen: nunca junta partes de duas.
+	keyring.Set(service, "graph", `{"v":2,"gen":"outra","n":1,"sum":"00"}`)
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível") {
+		t.Errorf("outra gen: %v", err)
+	}
+}
+
+// T02: colado, navegador, colado, navegador: o chaveiro só tem os itens do
+// login atual; Delete apaga tudo e não toca outra API (SPEC-008-22, 35).
+func TestWebSubstituiEApaga(t *testing.T) {
+	r := rastrear(t)
+	colado := credential.Credential{API: "graph", Value: "SENTINELA-COLADO", Origin: "https://graph.example.com:443"}
+	outra := credential.Credential{API: "outra", Value: "SENTINELA-OUTRA", Origin: "https://o:443"}
+	if err := Save(outra); err != nil {
+		t.Fatal(err)
+	}
+	web := webCred("graph", grande("SENTINELA-W-", 4500), "rw")
+	for i, c := range []credential.Credential{colado, web, colado, web} {
+		if err := Save(c); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"graph", "outra"}
+		if c.OAuth != nil {
+			h := readHead("graph")
+			for j := 0; j < h.N; j++ {
+				want = append(want, partUser("graph", h.Gen, j))
+			}
+			sort.Strings(want)
+		}
+		if l := r.lista(); strings.Join(l, ",") != strings.Join(want, ",") {
+			t.Errorf("passo %d: %v, esperava %v", i, l, want)
+		}
+		got, err := Load("graph")
+		if err != nil || got.Value != c.Value || (got.OAuth != nil) != (c.OAuth != nil) {
+			t.Errorf("passo %d: Load %v", i, err)
+		}
+	}
+	// Resto de gravação interrompida também sai no Delete.
+	keyring.Set(service, pendingUser("graph"), "velha")
+	r.itens[pendingUser("graph")] = true
+	keyring.Set(service, partUser("graph", "velha", 0), "x")
+	r.itens[partUser("graph", "velha", 0)] = true
+	if had, err := Delete("graph"); !had || err != nil {
+		t.Fatalf("Delete: %v %v", had, err)
+	}
+	if l := r.lista(); strings.Join(l, ",") != "outra" {
+		t.Errorf("Delete deixou: %v", l)
+	}
+	if got, _ := Load("outra"); got == nil || got.Value != outra.Value {
+		t.Error("Delete tocou outra API")
+	}
+}
+
+// T02: nenhum arquivo da configuração (travas inclusive) tem token (SPEC-008-19).
+func TestWebNenhumArquivoComToken(t *testing.T) {
+	rastrear(t)
+	if err := Save(webCred("graph", "SENTINELA-ACESSO-arq", "SENTINELA-RENOVACAO-arq")); err != nil {
+		t.Fatal(err)
+	}
+	filepath.WalkDir(config.ConfigDir(), func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if b, _ := os.ReadFile(p); strings.Contains(string(b), "SENTINELA") {
+				t.Errorf("%s tem token", p)
+			}
+		}
+		return nil
+	})
+}
