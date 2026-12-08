@@ -1,7 +1,7 @@
 ---
 id: SPEC-004
 titulo: Servidor MCP com todas as operações como tools
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-08
@@ -49,8 +49,9 @@ por um comando da própria extensão, e o configura no cliente MCP (ex.:
 Claude Code) como servidor local, falando pela entrada e saída padrão. O
 servidor serve até o cliente fechar a conexão. Só API registrada é servida:
 caminho ou URL de spec não. Na saída padrão só passam mensagens do
-protocolo; avisos e diagnósticos vão para o stderr. O escopo do servidor
-(uma API por processo ou todas as registradas) está em aberto (questão 1).
+protocolo; avisos e diagnósticos vão para o stderr. Cada processo serve uma
+só API, pelo nome (`gh openapi mcp <api>`), com as tools sem prefixo; várias
+APIs são várias entradas no cliente (decisão 1).
 
 **Tools.** Cada operação da spec registrada é exatamente uma tool, inclusive
 as que esta versão ainda recusa enviar (corpo não JSON, SPEC-002-32), que
@@ -65,9 +66,9 @@ lugar da credencial não aparece (SPEC-003-36). Não há entrada para
 credencial, header livre, endereço do servidor, `--dry-run`, `--yes` nem
 para pular a validação.
 
-**Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE é destrutivo.
-Quais outros métodos levam `destructiveHint` está em aberto (questão 2). As
-anotações são as mesmas em toda execução sobre a mesma spec.
+**Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE, PUT e PATCH são
+destrutivos (alteram o que existe); POST não (decisão 2). As anotações são
+as mesmas em toda execução sobre a mesma spec.
 
 **Chamada.** Uma chamada de tool passa pela mesma validação, montagem de
 requisição, credencial e envio de um comando gerado com os mesmos valores
@@ -112,11 +113,13 @@ principal (o texto da issue não foi lido por este agente):
   também num processo longo como o servidor MCP, e chamadas simultâneas
   não perdem nem trocam avisos. No MCP, o aviso vai no resultado da tool.
 - **Nome de tool acima de 64 caracteres.** Clientes MCP recusam nomes
-  maiores. Toda tool tem nome de até 64 caracteres, só com `[a-z0-9_]`; a
-  forma de encurtar está em aberto (questão 3).
+  maiores. Toda tool tem nome de até 64 caracteres, só com `[a-z0-9_]`; só
+  o nome da tool encurta, de forma determinística, e o comando segue com o
+  nome inteiro (decisão 3).
 - **Segmento misto no nome.** Hoje um segmento de caminho com parte literal
   e parâmetro (ex.: `/files/{name}.json`, `/report-{year}`) perde a parte
-  literal no nome. O destino está em aberto (questão 4).
+  literal no nome. A parte literal passa a entrar no nome (decisão 4;
+  emenda SPEC-002-07).
 - **`nullable` da 3.0.** Em spec 3.0, campo ou parâmetro com
   `nullable: true` tem o mesmo resultado que o tipo equivalente com
   `null` na 3.1: flag e propriedade da tool quando o tipo base é escalar
@@ -147,9 +150,10 @@ principal (o texto da issue não foi lido por este agente):
   URL de spec no lugar do nome também é recusado.
 - **SPEC-004-03** — Durante toda a sessão, a saída padrão do servidor só
   contém mensagens do protocolo MCP; avisos e diagnósticos saem no stderr.
-- **SPEC-004-04** — O nome do comando que serve MCP é reservado e não pode
-  ser registrado como API (emenda SPEC-001-09). Registro anterior com esse
-  nome: ver questão 5.
+- **SPEC-004-04** — O nome do comando que serve MCP (`mcp`) é reservado e
+  não pode ser registrado como API (emenda SPEC-001-09). Registro anterior
+  com esse nome segue em `list`, `show`, `call` e `api`, perde os comandos
+  gerados, e a extensão avisa para renomear (decisão 5).
 - **SPEC-004-05** — A ajuda geral e a ajuda do comando mostram como iniciar
   o servidor de uma API e como configurá-lo num cliente MCP.
 - **SPEC-004-06** — As tools vêm da spec do registro e dos apelidos lidos ao
@@ -168,7 +172,7 @@ principal (o texto da issue não foi lido por este agente):
   apelido da mesma operação, com palavras unidas por `_` e `-` trocado por
   `_` (no Mealie, `GET /api/recipes` é `recipes_list` e
   `GET /api/recipes/{slug}/exports` é `recipes_exports_get_by_slug`),
-  salvo o encurtamento da questão 3.
+  salvo o encurtamento de SPEC-004-28.
 - **SPEC-004-10** — Nenhum par de tools da mesma API tem o mesmo nome, e os
   nomes são os mesmos em toda execução sobre a mesma spec e apelidos.
 - **SPEC-004-11** — A descrição de cada tool traz `METHOD /path` e o resumo
@@ -187,8 +191,9 @@ principal (o texto da issue não foi lido por este agente):
 - **SPEC-004-15** — Tools de GET, HEAD e OPTIONS têm `readOnlyHint`
   verdadeiro e `destructiveHint` falso; tools de DELETE (`delete`,
   `bulk-delete`) têm `readOnlyHint` falso e `destructiveHint` verdadeiro;
-  as de POST, PUT e PATCH têm `readOnlyHint` falso e o `destructiveHint`
-  decidido na questão 2. Todas as anotações vêm explícitas.
+  as de PUT e PATCH também têm `readOnlyHint` falso e `destructiveHint`
+  verdadeiro; as de POST têm `readOnlyHint` falso e `destructiveHint`
+  falso (decisão 2). Todas as anotações vêm explícitas.
 - **SPEC-004-16** — Tool de operação cujo corpo esta versão não envia
   (SPEC-002-32) existe, a descrição diz o formato, e a chamada é recusada
   sem enviar, com a mesma exceção de GET e DELETE com corpo opcional.
@@ -230,11 +235,16 @@ principal (o texto da issue não foi lido por este agente):
   usa esse pattern: no stderr do comando gerado e de `call`, e no resultado
   da tool, inclusive na segunda chamada do mesmo servidor.
 - **SPEC-004-28** — Toda tool tem nome de até 64 caracteres, só com
-  `[a-z0-9_]`; uma operação cujo nome passaria disso segue a regra da
-  questão 3, e o `show` e a ajuda do comando dizem o nome da tool.
-- **SPEC-004-29** — Segmento de caminho com parte literal e parâmetro
-  segue a regra da questão 4, e os nomes das operações sem segmento misto
-  não mudam (no Mealie, todos os nomes conferidos pelo e2e da SPEC-002).
+  `[a-z0-9_]`; uma operação cujo nome passaria disso tem só o nome da tool
+  encurtado, de forma determinística (o mesmo em toda execução sobre a
+  mesma spec e apelidos, sem colidir com outra tool), e o comando gerado
+  segue com o nome inteiro; o `show` e a ajuda do comando dizem o nome da
+  tool (decisão 3).
+- **SPEC-004-29** — A parte literal de um segmento de caminho com parte
+  literal e parâmetro entra no nome (`/report-{year}` dá a palavra
+  `report`; emenda SPEC-002-07, decisão 4), e os nomes das operações sem
+  segmento misto não mudam (no Mealie, todos os nomes conferidos pelo e2e
+  da SPEC-002).
 - **SPEC-004-30** — Em spec 3.0, campo ou parâmetro com `nullable: true`
   tem o mesmo resultado que o tipo com `null` em 3.1: flag e propriedade da
   tool quando o tipo base é escalar, `null` aceito no corpo e tipo legível
@@ -300,37 +310,31 @@ principal (o texto da issue não foi lido por este agente):
 - Demais itens da issue #10 (ex.: redirect 307/308 de DELETE; deepObject;
   pattern não RE2 sob `not` ou `oneOf`).
 
-## Questões em aberto
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 1. Escopo do servidor.** (A) Um servidor por API
-(`gh openapi mcp <api>`); tools sem prefixo, como diz a decisão de nomes;
-várias APIs = várias entradas no cliente. (B) Um servidor para todas as
-registradas, com prefixo `<api>_`; muda o nome decidido. **Recomendo A.**
+Decididas pelo Ian em 2026-12-08, todas como recomendado:
 
-**[PRECISA ESCLARECER] 2. `destructiveHint` de POST, PUT e PATCH.** O MCP
-define `destructiveHint` falso como "só acrescenta". (A) Só DELETE é
-destrutivo; demais com falso explícito. (B) DELETE, PUT e PATCH
-destrutivos (alteram o que existe); POST falso. **Recomendo B:** cliente
-que libera tool não destrutiva sem perguntar não sobrescreve receita.
-
-**[PRECISA ESCLARECER] 3. Nome de tool acima de 64 caracteres.** (A) Só a
-tool encurta, de forma determinística (corte e sufixo curto estável); o
-comando segue longo. (B) Comando e tool encurtam juntos. (C) Não encurta;
-a pessoa resolve com apelido. **Recomendo A,** com `show` dizendo o nome.
-
-**[PRECISA ESCLARECER] 4. Segmento misto no nome.** (A) A parte literal
-vira palavra (`/report-{year}` dá `report`); muda o nome dessas operações
-(emenda SPEC-002-07). (B) Mantém a regra atual. **Recomendo A,** se o
-Mealie não tiver segmento misto (não medido na `v3.32.0`).
-
-**[PRECISA ESCLARECER] 5. API já registrada com o nome do comando MCP.**
-(A) Novo registro recusado; o antigo segue em `list`, `show`, `call` e
-`api`, os comandos gerados dele ficam inacessíveis, e a extensão avisa para
-renomear. (B) Recusar o uso até renomear. **Recomendo A.**
+1. **Escopo do servidor (A).** Um servidor por API
+   (`gh openapi mcp <api>`); tools sem prefixo, como diz a decisão de
+   nomes; várias APIs = várias entradas no cliente.
+2. **`destructiveHint` (B).** DELETE, PUT e PATCH são destrutivos (alteram
+   o que existe); POST não (o MCP define `destructiveHint` falso como "só
+   acrescenta"). Cliente que libera tool não destrutiva sem perguntar não
+   sobrescreve receita.
+3. **Nome de tool acima de 64 caracteres (A).** Só a tool encurta, de
+   forma determinística (corte e sufixo curto estável); o comando segue
+   com o nome inteiro; `show` e a ajuda do comando dizem o nome da tool.
+4. **Segmento misto no nome (A).** A parte literal vira palavra
+   (`/report-{year}` dá `report`); muda o nome dessas operações (emenda
+   SPEC-002-07).
+5. **API já registrada como `mcp` (A).** Novo registro com esse nome é
+   recusado; o antigo segue em `list`, `show`, `call` e `api`, os comandos
+   gerados dele ficam inacessíveis, e a extensão avisa para renomear.
 
 ## Notas de estado
 
-Rascunho de 2026-12-08 (`produto`). Não verificado:
+Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
+"Decisões do dono"). Não verificado:
 
 - O texto da issue #10: os itens vêm da lista passada pela sessão principal
   e das Notas de estado da SPEC-002; conferir contra a issue.
