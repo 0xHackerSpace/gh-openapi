@@ -1,0 +1,7 @@
+swagger: "1.2"
+info: {title: Ruim, version: "1"}
+paths:
+  /x:
+    get:
+      responses:
+        "200": {description: ok}

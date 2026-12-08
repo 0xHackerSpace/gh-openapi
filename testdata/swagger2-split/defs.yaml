@@ -1,0 +1,28 @@
+definitions:
+  Pet:
+    type: object
+    required: [nome]
+    properties:
+      nome: {type: string, maxLength: 10}
+      tag: {$ref: '#/definitions/Tag'} # ref local do arquivo externo
+  Tag:
+    type: object
+    properties:
+      rotulo: {type: string}
+  Animal: # discriminator em texto (2.0)
+    type: object
+    discriminator: tipo
+    required: [tipo]
+    properties:
+      tipo: {type: string}
+  No: # ciclo
+    type: object
+    properties:
+      filhos:
+        type: array
+        items: {$ref: '#/definitions/No'}
+  Arquivo: {type: file}
+  Erro:
+    type: object
+    properties:
+      mensagem: {type: string}

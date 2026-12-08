@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -90,40 +91,143 @@ func read(ref string) (*openapi3.T, []byte, string, error) {
 			return l.Host == "" && (l.Scheme == "" || l.Scheme == "file") && under(dir, l.Path)
 		}
 	}
-	external := false
-	loader := openapi3.NewLoader()
-	loader.ReadFromURIFunc = func(_ *openapi3.Loader, loc *url.URL) ([]byte, error) {
+	// readRef lê toda referência externa, da 3.x e do 2.0, com a mesma
+	// política de origem.
+	readRef := func(loc *url.URL) ([]byte, *url.URL, error) {
 		if !allowed(loc) {
-			return nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc.Redacted(), origin)
+			return nil, nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc.Redacted(), origin)
 		}
-		external = true
 		if loc.Scheme == "http" || loc.Scheme == "https" {
-			b, _, err := fetch(loc)
-			return b, err
+			b, final, err := fetch(loc)
+			if err != nil {
+				return nil, nil, err
+			}
+			// O Loader resolve os relativos do arquivo contra a URL pedida:
+			// redirecionado para outra pasta, eles resolveriam errado
+			// (SPEC-007-42).
+			if path.Dir(final.Path) != path.Dir(loc.Path) {
+				return nil, nil, fmt.Errorf("referência externa %s redirecionada para outra pasta (%s): os relativos dela resolveriam errado", loc.Redacted(), final.Redacted())
+			}
+			return b, final, nil
 		}
-		return openapi3.ReadFromFile(nil, loc)
+		b, err := openapi3.ReadFromFile(nil, loc)
+		return b, loc, err
 	}
-
-	doc, err := loader.LoadFromDataWithPath(raw, root)
+	doc, data, err := load(raw, root, readRef)
 	if err != nil {
-		return nil, nil, "", err
-	}
-	if err := checkVersion(doc); err != nil {
 		return nil, nil, "", err
 	}
 	final := root.String()
 	if root.Scheme == "" {
 		final = filepath.FromSlash(root.Path)
 	}
-	if !external {
-		return doc, raw, final, nil
+	return doc, data, final, nil
+}
+
+// readFunc lê uma referência externa e devolve os bytes e o endereço final.
+type readFunc func(*url.URL) ([]byte, *url.URL, error)
+
+// load é o ponto único que abre bytes de spec, de Read e de LoadSnapshot:
+// descobre a versão, converte um Swagger 2.0 e devolve o documento e o
+// instantâneo. read == nil: referências externas proibidas (instantâneo);
+// loc é o endereço final da spec (nil no instantâneo).
+func load(raw []byte, loc *url.URL, read readFunc) (*openapi3.T, []byte, error) {
+	doc2, err := swagger2Of(raw)
+	if err != nil {
+		return nil, nil, err
 	}
-	doc.InternalizeRefs(context.Background(), nil)
+	if doc2 != nil {
+		return fromSwagger2(doc2, raw, loc, read)
+	}
+	external := false
+	loader := openapi3.NewLoader()
+	if read == nil {
+		loader.IsExternalRefsAllowed = false
+	} else {
+		loader.ReadFromURIFunc = func(_ *openapi3.Loader, l *url.URL) ([]byte, error) {
+			b, _, err := read(l)
+			if err == nil {
+				external = true
+			}
+			return b, err
+		}
+	}
+	var doc *openapi3.T
+	if loc == nil {
+		doc, err = loader.LoadFromData(raw)
+	} else {
+		doc, err = loader.LoadFromDataWithPath(raw, loc)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := checkVersion(doc); err != nil {
+		return nil, nil, err
+	}
+	if !external {
+		return doc, raw, nil
+	}
+	doc.InternalizeRefs(context.Background(), uniqueNames())
 	data, err := json.Marshal(doc)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, err
 	}
-	return doc, data, final, nil
+	return doc, data, nil
+}
+
+// uniqueNames é o resolvedor de nomes do InternalizeRefs: o da biblioteca,
+// mas um nome já usado no mesmo tipo de componente por outro alvo ganha
+// _2, _3... (a biblioteca reusaria o componente existente e a operação
+// mudaria de schema sem erro; SPEC-007-40).
+func uniqueNames() openapi3.RefNameResolver {
+	owner := map[string]string{} // tipo/nome -> alvo
+	return func(doc *openapi3.T, ref openapi3.ComponentRef) string {
+		name := openapi3.DefaultRefNameResolver(doc, ref)
+		if _, root := openapi3.ReferencesComponentInRootDocument(doc, ref); root {
+			return name
+		}
+		target, coll := ref.RefPath().String(), ref.CollectionName()
+		for i, base := 2, name; ; i++ {
+			o, mine := owner[coll+"/"+name]
+			if mine && o == target {
+				return name
+			}
+			if !mine && !componentExists(doc, coll, name) {
+				owner[coll+"/"+name] = target
+				return name
+			}
+			name = fmt.Sprintf("%s_%d", base, i)
+		}
+	}
+}
+
+// componentExists diz se o documento já tem o componente.
+func componentExists(doc *openapi3.T, coll, name string) bool {
+	c := doc.Components
+	if c == nil {
+		return false
+	}
+	switch coll {
+	case "schemas":
+		return c.Schemas[name] != nil
+	case "parameters":
+		return c.Parameters[name] != nil
+	case "headers":
+		return c.Headers[name] != nil
+	case "requestBodies":
+		return c.RequestBodies[name] != nil
+	case "responses":
+		return c.Responses[name] != nil
+	case "securitySchemes":
+		return c.SecuritySchemes[name] != nil
+	case "examples":
+		return c.Examples[name] != nil
+	case "links":
+		return c.Links[name] != nil
+	case "callbacks":
+		return c.Callbacks[name] != nil
+	}
+	return false
 }
 
 // fetch lê uma URL com httpClient e devolve o corpo e a URL final.
@@ -146,16 +250,8 @@ func fetch(u *url.URL) ([]byte, *url.URL, error) {
 // LoadSnapshot abre um instantâneo devolvido por Read. Referências externas
 // são proibidas: abrir o instantâneo nunca lê disco nem rede.
 func LoadSnapshot(data []byte) (*openapi3.T, error) {
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = false
-	doc, err := loader.LoadFromData(data)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkVersion(doc); err != nil {
-		return nil, err
-	}
-	return doc, nil
+	doc, _, err := load(data, nil, nil)
+	return doc, err
 }
 
 // httpClient lê specs remotas: sem autenticação, com timeout e só com
@@ -197,19 +293,23 @@ var versionRe = regexp.MustCompile(`^3\.[01](\.\d+)?$`)
 // is31 diz se a versão é 3.1.x.
 func is31(doc *openapi3.T) bool { return strings.HasPrefix(doc.OpenAPI, "3.1") }
 
-// checkVersion aceita só OpenAPI 3.0 e 3.1. A biblioteca carrega Swagger 2.0
-// sem erro e deixa o campo "swagger" em Extensions.
+// accepted são as versões aceitas, para as mensagens.
+const accepted = "aceitas: Swagger 2.0, OpenAPI 3.0 e 3.1"
+
+// checkVersion confere a versão de um documento lido como 3.x: só 3.0 e
+// 3.1 (o 2.0 vem convertido de load). A biblioteca carrega um swagger que
+// não leu como 2.0 (ex.: versão como número) e deixa o campo em Extensions.
 func checkVersion(doc *openapi3.T) error {
 	if versionRe.MatchString(doc.OpenAPI) {
 		return nil
 	}
 	if v, ok := doc.Extensions["swagger"]; ok {
-		return fmt.Errorf("versão não suportada: swagger %v (aceitas: OpenAPI 3.0 e 3.1)", v)
+		return fmt.Errorf("versão não suportada: swagger %s (%s)", Line(fmt.Sprint(v)), accepted)
 	}
 	if doc.OpenAPI == "" {
-		return errors.New("versão não encontrada: o documento não tem o campo openapi (aceitas: OpenAPI 3.0 e 3.1)")
+		return errors.New("versão não encontrada: o documento não tem o campo openapi nem swagger (" + accepted + ")")
 	}
-	return fmt.Errorf("versão não suportada: openapi %s (aceitas: OpenAPI 3.0 e 3.1)", doc.OpenAPI)
+	return fmt.Errorf("versão não suportada: openapi %s (%s)", Line(doc.OpenAPI), accepted)
 }
 
 // TypeName devolve o tipo do schema de forma legível: os tipos juntados por
