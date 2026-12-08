@@ -385,10 +385,14 @@ func TestJSONMediaType(t *testing.T) {
 		"Application/JSON":                {"Application/JSON"},
 		"application/vnd.x+json":          {"application/vnd.x+json", "multipart/form-data"},
 		"":                                {"multipart/form-data"},
+		"x":                               {"*/*", "application/*", "text/json"}, // SPEC-006-39: só no corpo
 	} {
 		c := openapi3.Content{}
 		for _, ty := range types {
 			c[ty] = &openapi3.MediaType{}
+		}
+		if want == "x" {
+			want = ""
 		}
 		if got, _ := JSONMediaType(c); got != want {
 			t.Errorf("%v: %q, esperava %q", types, got, want)

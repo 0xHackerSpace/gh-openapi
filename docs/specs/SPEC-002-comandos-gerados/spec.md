@@ -282,6 +282,12 @@ recusados, até a fatia 6.
   tem comando e ajuda, e recusa o envio com mensagem que nomeia o formato,
   sem enviar nada. Exceção: GET e DELETE com corpo não JSON opcional, sem
   corpo informado, são enviados sem corpo (no comando gerado e em `call`).
+  _Emenda (SPEC-006-04, decisões 4 a 6 da SPEC-006, 2026-12-08): operação
+  de upload (`multipart/form-data`, ou corpo inteiro arquivo, como
+  `application/octet-stream` e `image/*`) deixa de ser recusada e envia
+  pelas regras da SPEC-006; `text/json` conta como JSON, e `*/*` e
+  `application/*` são JSON ou arquivo pelo schema. A recusa continua para
+  os outros formatos, como `application/x-www-form-urlencoded`._
 - **SPEC-002-48** — `call` aplica a mesma validação de SPEC-002-28 a 30, com
   o mesmo resultado que o comando gerado da mesma operação.
 - **SPEC-002-49** — Não existe flag nem configuração que pule a validação.

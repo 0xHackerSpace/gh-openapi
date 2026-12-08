@@ -1,0 +1,91 @@
+openapi: 3.0.3
+info:
+  title: Upload 3.0
+  version: "1.0"
+# Fixture da SPEC-006 (3.0): format binary, nullable, JSON + multipart no
+# molde do NetBox (ImageAttachmentRequest) e o uploadImage do Petstore.
+servers:
+  - url: http://upload30.example
+security:
+  - bearer: []
+paths:
+  /image-attachments:
+    post: # image-attachments create (JSON ou multipart, mesmo schema)
+      operationId: createImageAttachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImageAttachmentRequest'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ImageAttachmentRequest'}
+      responses:
+        "201": {description: criado}
+  /device-types:
+    post: # device-types create (NetBox: JSON ou multipart, imagens opcionais)
+      operationId: createDeviceType
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WritableDeviceTypeRequest'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/WritableDeviceTypeRequest'}
+      responses:
+        "201": {description: criado}
+  /pet/{petId}/uploadImage:
+    post: # pet upload-image create (Petstore 3)
+      operationId: uploadFile
+      parameters:
+        - {name: petId, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: additionalMetadata, in: query, schema: {type: string}}
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        "200": {description: ok}
+  /assets:
+    post: # assets create (Immich: metadata lista de objetos, nullable)
+      operationId: uploadAsset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [assetData, deviceId]
+              properties:
+                assetData: {type: string, format: binary}
+                sidecarData: {type: string, format: binary, nullable: true}
+                deviceId: {type: string}
+                metadata:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key: {type: string}
+                      value: {type: string}
+      responses:
+        "201": {description: criado}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    ImageAttachmentRequest:
+      type: object
+      required: [object_type, object_id, image]
+      properties:
+        object_type: {type: string}
+        object_id: {type: integer}
+        name: {type: string}
+        image: {type: string, format: binary}
+    WritableDeviceTypeRequest:
+      type: object
+      required: [model, u_height]
+      properties:
+        model: {type: string}
+        u_height: {type: number}
+        is_full_depth: {type: boolean}
+        front_image: {type: string, format: binary}
+        rear_image: {type: string, format: binary}

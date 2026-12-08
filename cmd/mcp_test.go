@@ -131,7 +131,7 @@ func servir(t *testing.T, api string) (*mcp.ClientSession, *bytes.Buffer) {
 	var errw bytes.Buffer
 	st, ct := mcp.NewInMemoryTransports()
 	done := make(chan error, 1)
-	go func() { done <- ServeMCP(context.Background(), api, st, &errw) }()
+	go func() { done <- ServeMCP(context.Background(), api, st, &errw, nil) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "teste", Version: "1"}, nil).Connect(context.Background(), ct, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestMCPSaidaSoProtocolo(t *testing.T) {
 	var errw bytes.Buffer
 	done := make(chan error, 1)
 	go func() {
-		done <- ServeMCP(context.Background(), "loja", &mcp.IOTransport{Reader: sr, Writer: rec}, &errw)
+		done <- ServeMCP(context.Background(), "loja", &mcp.IOTransport{Reader: sr, Writer: rec}, &errw, nil)
 	}()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "teste", Version: "1"}, nil).Connect(context.Background(), &mcp.IOTransport{Reader: cr, Writer: cw}, nil)
 	if err != nil {

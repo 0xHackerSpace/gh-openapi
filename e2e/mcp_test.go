@@ -88,7 +88,11 @@ func (s *sessao) call(key string, args any) (int, string, bool) {
 	text := b.String()
 	first, body, _ := strings.Cut(text, "\n")
 	code := 0
-	fmt.Sscanf(first, "HTTP %d", &code)
+	if _, err := fmt.Sscanf(first, "HTTP %d", &code); err != nil {
+		// Erro local (validação, caminho recusado): não há linha de status,
+		// e a mensagem pode ser uma linha só.
+		return 0, text, res.IsError
+	}
 	return code, body, res.IsError
 }
 
@@ -142,7 +146,7 @@ func TestMCPNoMealie(t *testing.T) {
 	st, ct := mcp.NewInMemoryTransports()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- cmd.ServeMCP(ctx, api, st, os.Stderr) }()
+	go func() { done <- cmd.ServeMCP(ctx, api, st, os.Stderr, nil) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "e2e", Version: "1"}, nil).Connect(context.Background(), ct, nil)
 	if err != nil {
 		t.Fatal(err)

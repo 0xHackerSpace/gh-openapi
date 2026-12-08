@@ -7,11 +7,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
+	"github.com/IanOliv/gh-openapi/internal/files"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
@@ -124,6 +126,7 @@ type genFlags struct {
 	paramFlag               map[string]catalog.Param
 	fieldFlag               map[string]catalog.Field
 	paging                  [3]string // nomes das flags de paginação
+	maxUpload               string    // nome da flag do teto de upload; "" fora de upload
 }
 
 func newFlags(e *catalog.Entry) *genFlags {
@@ -157,15 +160,26 @@ func newFlags(e *catalog.Entry) *genFlags {
 		}
 	}
 	for _, f := range e.Fields {
-		if f.Flag != "" {
+		switch {
+		case f.Flag == "":
+			continue
+		case f.File:
+			// Sempre repetível: repetir campo de um arquivo só é erro, não
+			// o último que vence (SPEC-006-05).
+			fs.StringArray(f.Flag, nil, "")
+		default:
 			add(f.Flag, f.Schema)
-			g.fieldFlag[f.Flag] = f
 		}
+		g.fieldFlag[f.Flag] = f
 	}
 	// Em operação não paginável as flags existem só para recusar, fora da
 	// ajuda (SPEC-005-03).
 	g.paging = pagingNames(e)
 	addPagingFlags(fs, g.paging)
+	if e.Body.Upload() {
+		g.maxUpload = freeFlag(e, "max-upload")
+		fs.Int(g.maxUpload, int(invoke.CLIMaxUpload>>20), "")
+	}
 	return g
 }
 
@@ -174,6 +188,17 @@ func newFlags(e *catalog.Entry) *genFlags {
 // parâmetro ou campo já tem a flag com esse nome. Depende só das flags da
 // operação: o mesmo em toda execução (SPEC-005-07).
 func pagingNames(e *catalog.Entry) [3]string {
+	var out [3]string
+	for i, n := range callPaging {
+		out[i] = freeFlag(e, n)
+	}
+	return out
+}
+
+// freeFlag é o nome de uma flag da extensão no comando: n, ou
+// openapi-<n> (depois -2, -3...) quando um parâmetro ou campo já tem a
+// flag n. Depende só das flags da operação.
+func freeFlag(e *catalog.Entry, n string) string {
 	taken := map[string]bool{}
 	for _, p := range e.Params {
 		taken[p.Flag] = true
@@ -181,19 +206,14 @@ func pagingNames(e *catalog.Entry) [3]string {
 	for _, f := range e.Fields {
 		taken[f.Flag] = true
 	}
-	var out [3]string
-	for i, n := range callPaging {
-		name := n
-		for k := 1; taken[name]; k++ {
-			name = "openapi-" + n
-			if k > 1 {
-				name = fmt.Sprintf("openapi-%s-%d", n, k)
-			}
+	name := n
+	for k := 1; taken[name]; k++ {
+		name = "openapi-" + n
+		if k > 1 {
+			name = fmt.Sprintf("openapi-%s-%d", n, k)
 		}
-		taken[name] = true
-		out[i] = name
 	}
-	return out
+	return name
 }
 
 func typeSet(s *openapi3.SchemaRef) map[string]bool {
@@ -254,7 +274,11 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		params[k] = append(params[k], v)
 	}
 
-	body, err := g.body()
+	body, upFiles, err := g.body(e)
+	if err != nil {
+		return err
+	}
+	maxUp, err := maxUploadFlag(g.fs, g.maxUpload, upFiles)
 	if err != nil {
 		return err
 	}
@@ -270,23 +294,120 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth}
+	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth,
+		Files: upFiles, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--" + g.maxUpload}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
 
-// body monta o corpo de --input, ou das flags de campo e de -f.
-func (g *genFlags) body() ([]byte, error) {
-	var changed []string
-	for flag := range g.fieldFlag {
-		if g.fs.Changed(flag) {
+// maxUploadFlag lê o teto de upload em MiB (D1: de 1 a 1024); informado
+// sem arquivo é recusado, igual no comando gerado e no call.
+func maxUploadFlag(fs *pflag.FlagSet, name string, up []invoke.File) (int64, error) {
+	if name == "" {
+		return 0, nil
+	}
+	if fs.Changed(name) && len(up) == 0 {
+		return 0, fmt.Errorf("--%s só vale com arquivo; nada foi enviado", name)
+	}
+	n, _ := fs.GetInt(name)
+	if n < 1 || int64(n) > invoke.MaxUploadLimit>>20 {
+		return 0, fmt.Errorf("--%s precisa ser de 1 a %d (MiB); nada foi enviado", name, invoke.MaxUploadLimit>>20)
+	}
+	return int64(n) << 20, nil
+}
+
+// fileFields separa de -f os arquivos (SPEC-006-08) numa operação com
+// multipart: campo=@caminho é arquivo, campo=@@texto envia "@texto". Campo
+// de arquivo sem @ e @ em campo de texto são recusados. fileFields nil
+// (sem multipart): -f não muda.
+func fileFields(items []string, ff map[string]bool) (rest []string, out []invoke.File, err error) {
+	if ff == nil {
+		return items, nil, nil
+	}
+	for _, it := range items {
+		k, v, ok := strings.Cut(it, "=")
+		if !ok || k == "" {
+			return nil, nil, fmt.Errorf("argumento inválido %q, use -f chave=valor", it)
+		}
+		_, isFile := ff[k]
+		switch {
+		case strings.HasPrefix(v, "@@"):
+			if isFile {
+				return nil, nil, fmt.Errorf("-f %s: campo de arquivo; use -f %s=@CAMINHO", line(k), line(k))
+			}
+			rest = append(rest, k+"="+v[1:])
+		case strings.HasPrefix(v, "@"):
+			if !isFile {
+				return nil, nil, fmt.Errorf("-f %s: não é campo de arquivo; para enviar um texto que começa com @, use -f %s=@%s", line(k), line(k), line(v))
+			}
+			out = append(out, invoke.File{Field: k, Path: v[1:]})
+		case isFile:
+			return nil, nil, fmt.Errorf("-f %s: campo de arquivo; use -f %s=@CAMINHO", line(k), line(k))
+		default:
+			rest = append(rest, it)
+		}
+	}
+	return rest, out, nil
+}
+
+// stdinOnce recusa "-" no --input e num arquivo da mesma chamada.
+func stdinOnce(input string, fs []invoke.File) error {
+	if input != "-" {
+		return nil
+	}
+	for _, f := range fs {
+		if f.Path == "-" {
+			return fmt.Errorf("%v; nada foi enviado", files.ErrStdinTwice)
+		}
+	}
+	return nil
+}
+
+// body monta o corpo de --input, ou das flags de campo e de -f, e a lista
+// dos arquivos indicados (flags de arquivo, -f campo=@caminho e, no corpo
+// inteiro arquivo, --input).
+func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
+	var changed, fileFlags []string
+	for flag, f := range g.fieldFlag {
+		switch {
+		case !g.fs.Changed(flag):
+		case f.File:
+			fileFlags = append(fileFlags, flag)
+		default:
 			changed = append(changed, flag)
 		}
 	}
-	if *g.input != "" {
-		if len(changed) > 0 || len(*g.fields) > 0 {
-			return nil, fmt.Errorf("use --input ou os campos (flags de campo e -f), não os dois")
+	sort.Strings(fileFlags)
+	var up []invoke.File
+	for _, flag := range fileFlags {
+		vs, _ := g.fs.GetStringArray(flag)
+		f := g.fieldFlag[flag]
+		if len(vs) > 1 && !f.List {
+			return nil, nil, fmt.Errorf("--%s recebe um arquivo só; nada foi enviado", flag)
 		}
-		return buildBody(nil, *g.input)
+		for _, v := range vs {
+			up = append(up, invoke.File{Field: f.Name, Path: v})
+		}
+	}
+	if e.Body.Kind == catalog.BodyFile && *g.input != "" {
+		if len(changed)+len(up) > 0 || len(*g.fields) > 0 {
+			return nil, nil, fmt.Errorf("o corpo desta operação é o arquivo inteiro: use só --input CAMINHO")
+		}
+		return nil, []invoke.File{{Path: *g.input}}, nil
+	}
+	items, fromF, err := fileFields(*g.fields, multipartFiles(e.Op))
+	if err != nil {
+		return nil, nil, err
+	}
+	up = append(up, fromF...)
+	if err := stdinOnce(*g.input, up); err != nil {
+		return nil, nil, err
+	}
+	if *g.input != "" {
+		if len(changed) > 0 || len(items) > 0 {
+			return nil, nil, fmt.Errorf("use --input ou os campos (flags de campo e -f), não os dois")
+		}
+		body, err := buildBody(nil, *g.input)
+		return body, up, err
 	}
 	obj := map[string]json.RawMessage{}
 	for _, flag := range changed {
@@ -294,17 +415,17 @@ func (g *genFlags) body() ([]byte, error) {
 		v, _ := g.fs.GetString(flag)
 		raw, err := fieldValue(f.Schema, v)
 		if err != nil {
-			return nil, fmt.Errorf("--%s: %w", flag, err)
+			return nil, nil, fmt.Errorf("--%s: %w", flag, err)
 		}
 		obj[f.Name] = raw
 	}
-	for _, it := range *g.fields {
+	for _, it := range items {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return nil, fmt.Errorf("argumento inválido %q, use -f chave=valor", it)
+			return nil, nil, fmt.Errorf("argumento inválido %q, use -f chave=valor", it)
 		}
 		if _, dup := obj[k]; dup {
-			return nil, fmt.Errorf("campo %s informado duas vezes", k)
+			return nil, nil, fmt.Errorf("campo %s informado duas vezes", k)
 		}
 		raw := json.RawMessage(v)
 		if !json.Valid(raw) {
@@ -313,9 +434,23 @@ func (g *genFlags) body() ([]byte, error) {
 		obj[k] = raw
 	}
 	if len(obj) == 0 {
-		return nil, nil
+		return nil, up, nil
 	}
-	return json.Marshal(obj)
+	body, err := json.Marshal(obj)
+	return body, up, err
+}
+
+// multipartFiles são os campos de arquivo da operação quando ela aceita
+// multipart; nil sem multipart (então -f não muda).
+func multipartFiles(op spec.Operation) map[string]bool {
+	if spec.MultipartSchema(op) == nil {
+		return nil
+	}
+	ff := spec.FileFields(op)
+	if ff == nil {
+		ff = map[string]bool{}
+	}
+	return ff
 }
 
 // fieldValue converte o texto de uma flag de campo em JSON pelo tipo do
@@ -457,27 +592,67 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 		} else {
 			fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		}
-	case catalog.BodyJSON:
+	case catalog.BodyFile:
+		req := ""
+		if e.Body.Required {
+			req = ", obrigatório"
+		}
+		fmt.Fprintf(w, "\nCorpo (%s%s): arquivo inteiro, use --input CAMINHO ('-' = entrada padrão).\n", line(strings.Join(e.Body.Format.FileTypes, ", ")), req)
+		if strings.Contains(strings.Join(e.Body.Format.FileTypes, ","), "*") {
+			fmt.Fprintln(w, "  O tipo vem da extensão do arquivo e precisa caber no declarado; ou informe -H \"Content-Type: <tipo>\".")
+		}
+	case catalog.BodyJSON, catalog.BodyMultipart:
 		req := ""
 		if e.Body.Required {
 			req = ", obrigatório"
 		}
 		fmt.Fprintf(w, "\nCorpo (%s%s):\n", line(e.Body.MediaType), req)
+		if e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "" {
+			fmt.Fprintln(w, "  Com arquivo indicado, o envio é multipart/form-data com todos os campos; sem arquivo, JSON.")
+		}
 		if len(e.Fields) == 0 {
 			fmt.Fprintf(w, "  %s: use --input (ou -f quando for objeto)\n", spec.TypeName(e.Body.Schema))
 		}
 		for _, f := range e.Fields {
-			if f.Flag != "" {
+			switch {
+			case f.Flag != "" && f.File:
+				d := "arquivo (caminho; '-' = entrada padrão)"
+				if f.List {
+					d += ", repetível"
+				}
+				if f.Required {
+					d += ", obrigatório"
+				}
+				if f.Description != "" {
+					d += ". " + line(strings.TrimSpace(f.Description))
+				}
+				fmt.Fprintf(w, "  --%s CAMINHO\tcampo %s: %s\n", f.Flag, line(f.Name), d)
+			case f.Flag != "":
 				fmt.Fprintf(w, "  --%s\tcampo %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
 			}
 		}
 		for _, f := range e.Fields {
 			if f.Flag == "" {
-				fmt.Fprintf(w, "  -f %s=VALOR\tcampo %s: %s; sem flag: %s\n", line(f.Name), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
+				v := "VALOR"
+				if f.File {
+					v = "@CAMINHO"
+				}
+				fmt.Fprintf(w, "  -f %s=%s\tcampo %s: %s; sem flag: %s\n", line(f.Name), v, line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
 			}
 		}
 	}
 	w.Flush()
+	if e.Body.Upload() {
+		fmt.Fprintf(out, "\nUpload:\n")
+		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+		fmt.Fprintf(w, "  --%s N\tteto do total de arquivos da chamada, em MiB (padrão %d, de 1 a %d)\n", freeFlag(e, "max-upload"), invoke.CLIMaxUpload>>20, invoke.MaxUploadLimit>>20)
+		if e.Body.Format.Multipart != "" {
+			fmt.Fprintf(w, "  -f campo=@CAMINHO\tarquivo num campo de arquivo; -f campo=@@texto envia o texto \"@texto\"\n")
+		}
+		w.Flush()
+		fmt.Fprintf(out, "Com arquivo, o envio falha se ficar %s sem progresso; depois do envio, a resposta tem %s; a chamada inteira, %s. Upload nunca segue redirect; nada é reenviado. '-' (entrada padrão) vale uma vez por chamada.\n",
+			invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
+	}
 	if subs := c.Children(e.Words); len(subs) > 0 {
 		fmt.Fprintln(out, "\nSubcomandos:")
 		for _, s := range subs {
