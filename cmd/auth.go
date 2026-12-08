@@ -276,6 +276,12 @@ func printStatus(out io.Writer, e *registry.Entry) {
 		fmt.Fprintf(w, "Origem presa:\t%s\n", c.Origin)
 		if c.AllowHTTP {
 			fmt.Fprintf(w, "http:\tconfirmado no login (sem criptografia)\n")
+		} else if u, err := url.Parse(c.Origin); err == nil && u.Scheme != "https" && !credential.Loopback(u.Hostname()) {
+			why := "faça o login e confirme o http"
+			if c.Source == "env" {
+				why = "a variável nunca vai por http fora de loopback"
+			}
+			fmt.Fprintf(w, "Envio:\tnão é enviada: http fora de loopback (%s)\n", why)
 		}
 	}
 	cur := st.Current

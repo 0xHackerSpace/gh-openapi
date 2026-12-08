@@ -29,6 +29,9 @@ func apiCmd(args []string, out io.Writer) error {
 	}
 	rest := args[1:]
 	switch args[0] {
+	case "help", "-h", "--help":
+		_, err := fmt.Fprintln(out, apiUsage)
+		return err
 	case "add":
 		return apiAdd(rest, out)
 	case "list":
@@ -63,8 +66,10 @@ func apiAdd(args []string, out io.Writer) error {
 	}
 	name := fs.Arg(0)
 	_, err := registry.Get(name)
-	exists := err == nil
-	if err != nil && !errors.Is(err, registry.ErrNotRegistered) {
+	// Registro ilegível com --force é substituído, como antes; conta como
+	// existente para a credencial antiga passar pela mesma confirmação.
+	exists := err == nil || (*force && !errors.Is(err, registry.ErrNotRegistered))
+	if err != nil && !exists && !errors.Is(err, registry.ErrNotRegistered) {
 		return err
 	}
 	if exists && !*force {

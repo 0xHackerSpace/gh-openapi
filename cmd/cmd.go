@@ -33,7 +33,9 @@ api (registro por nome, guardado na configuração do gh):
   api remove <nome>        remove o registro
   api refresh <nome> [--yes]
                            relê a origem e mostra o que mudou antes de gravar;
-                           mudança de host do endereço base pede confirmação
+                           mudança de host do endereço base, ou de origem
+                           com credencial de login (inclusive http -> https),
+                           pede confirmação e apaga a credencial
   api login <nome> [--scheme NOME]
                            guarda a credencial no chaveiro do sistema; o token
                            vem do terminal (sem eco) ou da entrada padrão

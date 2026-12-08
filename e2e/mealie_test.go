@@ -34,7 +34,7 @@ func TestChamadaAutenticadaNoMealie(t *testing.T) {
 	err := cmd.Run([]string{"call", "testdata/mealie-min.yaml", "whoami",
 		"--server", url, "-H", "Authorization: Bearer " + token}, &out)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal(redact(err.Error()))
 	}
 	if !strings.Contains(out.String(), "changeme@example.com") {
 		t.Error("resposta sem o usuário de teste")
@@ -45,9 +45,18 @@ func runCmd(t *testing.T, args ...string) string {
 	t.Helper()
 	var out bytes.Buffer
 	if err := cmd.Run(args, &out); err != nil {
-		t.Fatalf("%v: %v", args, err)
+		t.Fatal(redact(fmt.Sprintf("%v: %v", args, err)))
 	}
 	return out.String()
+}
+
+// redact tira o token de teste de mensagens que vão para o log (make e2e
+// roda com -v; os argumentos podem ter -H "Authorization: Bearer ...").
+func redact(s string) string {
+	if tok := os.Getenv("MEALIE_TOKEN"); tok != "" {
+		s = strings.ReplaceAll(s, tok, "***")
+	}
+	return s
 }
 
 // TestRegistroDoMealie confere SPEC-001-01, 02, 03, 13, 14 e 27 contra a
@@ -260,8 +269,10 @@ func TestLoginNoMealie(t *testing.T) {
 	if err := keystore.Probe(); err != nil {
 		// shortcut: sem chaveiro no runner, o fluxo roda com o mock; o chaveiro
 		// real fica como verificação manual (anotar no PR).
-		t.Logf("AVISO: chaveiro do sistema indisponível (%v); SPEC-003-37 roda com o mock da go-keyring", err)
+		t.Logf("chaveiro: MOCK (o do sistema está indisponível: %v); SPEC-003-37 sem chaveiro real", err)
 		keyring.MockInit()
+	} else {
+		t.Log("chaveiro: REAL (Secret Service do sistema)")
 	}
 	runCmd(t, "api", "add", api, base+"/openapi.json")
 	t.Cleanup(func() { runErr("api", "logout", api) })
@@ -296,7 +307,7 @@ func TestLoginNoMealie(t *testing.T) {
 	os.Stdin = old
 	f.Close()
 	if strings.Contains(out, token) || !strings.Contains(out, "presa a") {
-		t.Errorf("saída do login: %q", out)
+		t.Errorf("saída do login: %q", redact(out))
 	}
 
 	// 37: criar, listar e apagar sem -H.
@@ -317,6 +328,6 @@ func TestLoginNoMealie(t *testing.T) {
 	runCmd(t, api, "recipes", "list", "--per-page", "1")
 	t.Setenv(env, "")
 	if _, err := runErr(api, "recipes", "list", "--per-page", "1"); err == nil || !strings.Contains(err.Error(), "HTTP 401") {
-		t.Errorf("sem credencial: %v", err)
+		t.Errorf("sem credencial: %v", err) // erro sem o token: só o status HTTP
 	}
 }

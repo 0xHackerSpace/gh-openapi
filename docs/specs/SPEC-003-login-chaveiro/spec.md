@@ -351,6 +351,19 @@ operação. A spec servida ainda não foi aberta; o e2e afirma o esquema e o
 
 Decisões técnicas D1 a D4 do plano: todas (A), pelo Ian em 2026-12-07.
 
+**Teste real (2026-12-08, Mealie `v3.32.0`, terminal real):** passaram
+login com a confirmação de `http` fora de loopback (39), leitura do token
+sem eco (02), `api status` (27), `api logout` (29), a variável
+`GH_OPENAPI_TOKEN_*` por loopback (09) e a máscara do `--dry-run` (34).
+Não testados no real: o caminho sem chaveiro (04), `--scheme` (14) e
+redirect (20, 21); seguem cobertos só por teste unitário.
+
+Ajustes antes do merge (2026-12-08): `api --help` mostra o uso; `api add
+--force` sobre registro ilegível volta a substituir (a credencial de outra
+origem passa pela confirmação); `api status` diz quando a credencial vale
+mas não é enviada por `http` fora de loopback; `make e2e` roda com `-v` e
+diz se usou o chaveiro real ou o mock, sem imprimir o token.
+
 Notas do rascunho (2026-12-05), mantidas para registro. Não verificado:
 
 - O `securitySchemes` do Mealie `v3.32.0`: o texto acima vem do padrão do

@@ -1,11 +1,11 @@
 ---
 id: SPEC-002
 titulo: Comandos e flags gerados da especificação, com apelidos
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-07
+atualizado_em: 2026-12-08
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -384,12 +384,10 @@ verdes contra Mealie `v3.32.0`, incluindo `TestComandosGeradosNoMealie`
 (SPEC-002-39 e 40 e as asserções de nome na spec real). O CI de
 `4811a10` (run 47484738082) também passou.
 
-Status `parcial` só pelo item manual abaixo.
-
-Não exercitado ou não feito:
-
-- **SPEC-002-33 em terminal real:** a pergunta foi testada com terminal e
-  entrada simulados; o teste manual (`n` e `s`) não foi feito.
+**SPEC-002-33 em terminal real (2026-12-08):** a pergunta do DELETE foi
+testada num pty real contra o Mealie `v3.32.0`, com `n` (nada enviado) e
+`s` (enviado). Era o único item que mantinha o status `parcial`; a spec
+passa a `implementada`.
 
 Limites conhecidos (a lista da issue #10 não foi lida aqui: o
 `implementador` trabalha sem acesso ao GitHub; conferir contra ela):

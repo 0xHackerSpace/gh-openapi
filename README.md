@@ -33,7 +33,7 @@ gh openapi api add mealie https://mealie.exemplo/openapi.json   # mostra o que f
 gh openapi list mealie
 gh openapi call mealie get_app_info_api_app_about_get --dry-run
 gh openapi api list | api show mealie | api remove mealie
-gh openapi api refresh mealie        # relê a origem; mudança de host pede confirmação (--yes)
+gh openapi api refresh mealie        # relê a origem; mudança de host, ou de origem com login, pede confirmação (--yes)
 ```
 
 **Comandos gerados:** cada operação de uma API registrada vira um comando,
@@ -114,7 +114,9 @@ gh openapi api logout mealie                     # apaga do chaveiro
 O token nunca vai por flag nem argumento. A forma de envio vem dos
 `securitySchemes` da spec: `http` `bearer`, `oauth2` e `openIdConnect` vão em
 `Authorization: Bearer <token>` (com um token já obtido; no Mealie, um token
-de API criado no próprio Mealie); `apiKey` em header vai no header declarado.
+de API criado no próprio Mealie); `apiKey` em header vai no header declarado,
+com o valor puro: se o header for `Authorization` com prefixo (NetBox
+`Token <t>`, Jellyfin), cole o valor já com o prefixo no login.
 Spec sem `securitySchemes` usa `bearer`. Os demais esquemas (`apiKey` em query
 ou cookie, `http` `basic`, `mutualTLS`) são recusados no login.
 
@@ -130,8 +132,9 @@ credencial, depois de confirmar (`--yes`); `api remove` também apaga.
 Sem chaveiro (container, CI, Linux sem serviço de segredos), use a variável
 `GH_OPENAPI_TOKEN_<NOME>`, com o nome em maiúsculas e `-` trocado por `_`
 (`mealie-casa` lê `GH_OPENAPI_TOKEN_MEALIE_CASA`). Ela vale sobre o
-chaveiro, presa à origem atual do registro, com o primeiro esquema da spec, e
-nunca vai por `http` fora de loopback. Por chamada vale uma credencial só,
+chaveiro, presa à origem atual do registro, com o primeiro esquema enviável
+(o do `security` global primeiro, depois por nome; `api status` mostra qual),
+e nunca vai por `http` fora de loopback. Por chamada vale uma credencial só,
 nesta ordem: o `-H` com o mesmo header do esquema; a da API (variável, senão
 chaveiro); o token do `gh`. Uma API com credencial própria nunca recebe o
 token do `gh`. `call` com spec por caminho ou URL nunca usa credencial de
@@ -139,7 +142,8 @@ login nem a variável.
 
 Um parâmetro da spec no lugar da credencial (o header `Authorization`, ou o
 header de um `apiKey`) não vira flag do comando gerado nem aceita `-p`: a
-credencial vem do login, da variável ou de `-H`. No `--dry-run` o header de
+credencial vem do login, da variável ou de `-H`. No `call`, `-p` com esse
+header continua aceito; nesse caso a credencial do login não é anexada. No `--dry-run` o header de
 credencial aparece mascarado, com a fonte: `Authorization: *** (login)`
 (`env`, `-H`, `gh`).
 

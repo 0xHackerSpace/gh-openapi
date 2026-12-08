@@ -698,3 +698,64 @@ func TestParametroDeCredencialNaCLI(t *testing.T) {
 		t.Errorf("security [] com linha de autenticação:\n%s", out)
 	}
 }
+
+func TestApiHelp(t *testing.T) {
+	for _, arg := range []string{"--help", "-h", "help"} {
+		out, err := run(t, "api", arg)
+		if err != nil || !strings.Contains(out, "api login <nome>") {
+			t.Errorf("api %s: %q %v", arg, out, err)
+		}
+	}
+}
+
+// Registro ilegível: add --force substitui como antes, e a credencial
+// antiga presa a outra origem passa pela confirmação e é apagada.
+func TestAddForceRegistroIlegivel(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	srv := novoGravado(t)
+	ilegivel := func() {
+		os.MkdirAll(registry.Dir(), 0o700)
+		os.WriteFile(filepath.Join(registry.Dir(), "a.json"), []byte("{não é json"), 0o600)
+	}
+	ilegivel()
+	if _, err := run(t, "api", "add", "a", authUm, "--server", srv.URL); err == nil {
+		t.Error("sem --force deveria falhar")
+	}
+	mustRun(t, "api", "add", "a", authUm, "--server", srv.URL, "--force")
+	if e, err := registry.Get("a"); err != nil || e.Base != srv.URL {
+		t.Fatalf("não substituiu: %+v %v", e, err)
+	}
+	ilegivel()
+	keystore.Save(credential.Credential{API: "a", Value: sentLogin, Scheme: credential.Scheme{Name: "token"}, Origin: "https://antiga.example:443"})
+	if _, err := run(t, "api", "add", "a", authUm, "--server", srv.URL, "--force"); err == nil || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("credencial de outra origem sem confirmação: %v", err)
+	}
+	out := mustRun(t, "api", "add", "a", authUm, "--server", srv.URL, "--force", "--yes")
+	if c, _ := keystore.Load("a"); c != nil || !strings.Contains(out, "apagada") {
+		t.Errorf("credencial antiga ficou: %q", out)
+	}
+	mustRun(t, "a", "itens", "get")
+	if got := srv.header("/itens", "Authorization"); got != "" {
+		t.Errorf("credencial antiga enviada: %q", got)
+	}
+}
+
+// A variável vale mas não pode ir por http fora de loopback: o status diz.
+func TestStatusVariavelHTTP(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	mustRun(t, "api", "add", "a", authUm, "--server", "http://api.exemplo.test")
+	t.Setenv("GH_OPENAPI_TOKEN_A", sentEnv)
+	out := mustRun(t, "api", "status", "a")
+	if !strings.Contains(out, "não é enviada: http fora de loopback") || !strings.Contains(out, "a variável nunca") {
+		t.Errorf("status: %q", out)
+	}
+	semSentinela(t, "status", out)
+	// Loopback: sem a linha.
+	mustRun(t, "api", "add", "b", authUm, "--server", "http://127.0.0.1:9")
+	t.Setenv("GH_OPENAPI_TOKEN_B", sentEnv)
+	if out := mustRun(t, "api", "status", "b"); strings.Contains(out, "não é enviada") {
+		t.Errorf("loopback: %q", out)
+	}
+}
