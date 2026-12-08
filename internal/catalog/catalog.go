@@ -4,6 +4,8 @@
 package catalog
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"slices"
 	"sort"
 	"strings"
@@ -71,9 +73,12 @@ type Entry struct {
 	Words     []string // nome final (o apelido, quando há)
 	Generated []string // nome gerado
 	Alias     bool
-	Params    []Param
-	Fields    []Field
-	Body      Body
+	// Tool é o nome da tool MCP: ToolName(Words), encurtado quando passa
+	// de MaxTool caracteres (SPEC-004-28). O comando não encurta.
+	Tool   string
+	Params []Param
+	Fields []Field
+	Body   Body
 }
 
 // Name é o nome em palavras separadas por espaço.
@@ -99,7 +104,45 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 		e.Fields = fields(e.Body, e.Params)
 		c.Entries = append(c.Entries, e)
 	}
-	return c, c.applyAliases(doc, aliases)
+	problems := c.applyAliases(doc, aliases)
+	c.toolNames()
+	return c, problems
+}
+
+// MaxTool é o tamanho máximo do nome de uma tool MCP aceito pelos clientes.
+const MaxTool = 64
+
+// shortTool corta o nome em 55 caracteres e acrescenta "_" e n dígitos hex
+// do sha256 do nome inteiro: estável e independente da ordem das operações.
+func shortTool(full string, n int) string {
+	sum := sha256.Sum256([]byte(full))
+	return strings.TrimRight(full[:MaxTool-1-n], "_") + "_" + hex.EncodeToString(sum[:])[:n]
+}
+
+// toolNames preenche Entry.Tool depois dos apelidos. Os nomes inteiros já
+// são únicos (desempate e apelidos conferem pela forma MCP); só um nome
+// curto pode repetir outro.
+func (c *Catalog) toolNames() {
+	used := map[string]bool{}
+	for _, e := range c.Entries {
+		if e.Tool = ToolName(e.Words); len(e.Tool) <= MaxTool {
+			used[e.Tool] = true
+		}
+	}
+	for _, e := range c.Entries { // em ordem de caminho e método
+		full := e.Tool
+		if len(full) <= MaxTool {
+			continue
+		}
+		e.Tool = shortTool(full, 8)
+		if used[e.Tool] {
+			// shortcut: nome curto repetido (colisão de 32 bits) usa 16
+			// dígitos; se ainda repetir, a tool repete e o SDK fica com a
+			// última. Rever só se acontecer.
+			e.Tool = shortTool(full, 16)
+		}
+		used[e.Tool] = true
+	}
 }
 
 func hasPrefix(words, prefix []string) bool {

@@ -47,7 +47,7 @@ omite, então o critério 15 fica como está).
 
 ### Núcleo de hoje
 
-- [ ] **T01** — Em `internal/catalog`: (a) `words` em `basicNames` tira
+- [x] **T01** — Em `internal/catalog`: (a) `words` em `basicNames` tira
   os `{...}` do segmento e usa o resto normalizado como palavra
   (decisão 4), sem mexer em `isParam`, `isItem`, `shape` e prefixo comum;
   (b) `Entry.Tool` depois dos apelidos, com o encurtamento do plano
