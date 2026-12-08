@@ -13,6 +13,8 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+      # Login pelo navegador (SPEC-008): receptor, renovação e travas com -race.
+      - run: go test -race ./internal/oauth/... ./internal/keystore ./cmd
   e2e:
     runs-on: ubuntu-latest
     services:
@@ -41,12 +43,14 @@ jobs:
       - run: ./scripts/gitea-ci.sh
         env:
           GITEA_CONTAINER: ${{ job.services.gitea.id }}
-      # Chaveiro real (Secret Service) para o login do e2e (SPEC-003-37):
-      # gnome-keyring numa sessão D-Bus própria, destravado com uma senha
-      # aleatória gerada aqui e descartada no fim do job.
+      # Chaveiro real (Secret Service) para o login do e2e (SPEC-003-37,
+      # SPEC-008-20): gnome-keyring numa sessão D-Bus própria, destravado com
+      # uma senha aleatória gerada aqui e descartada no fim do job. Os testes
+      # só usam o chaveiro real com GH_OPENAPI_E2E_REAL_KEYRING=1, posta só
+      # aqui dentro; sem ela, o mock.
       - run: sudo apt-get update && sudo apt-get install -y gnome-keyring
       - run: |
           dbus-run-session -- bash -c '
             pw=$(head -c 24 /dev/urandom | base64)
             printf "%s" "$pw" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-            make e2e'
+            GH_OPENAPI_E2E_REAL_KEYRING=1 make e2e'

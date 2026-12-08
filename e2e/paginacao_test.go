@@ -18,10 +18,8 @@ import (
 
 	"github.com/IanOliv/gh-openapi/cmd"
 	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/zalando/go-keyring"
 )
 
 // slugs tira os slugs de uma lista JSON de receitas, ordenados.
@@ -51,14 +49,7 @@ func TestPaginacaoNoMealie(t *testing.T) {
 	cfg := t.TempDir()
 	t.Setenv("GH_CONFIG_DIR", cfg)
 	t.Setenv(env, "")
-	if err := keystore.Probe(); err != nil {
-		// shortcut: como em TestLoginNoMealie, sem chaveiro no runner o
-		// fluxo roda com o mock.
-		t.Logf("chaveiro: MOCK (o do sistema está indisponível: %v)", err)
-		keyring.MockInit()
-	} else {
-		t.Log("chaveiro: REAL (Secret Service do sistema)")
-	}
+	chaveiroE2E(t)
 	runCmd(t, "api", "add", api, base+"/openapi.json")
 	t.Cleanup(func() { runErr("api", "logout", api) })
 	loginPelaEntrada(t, api, token)
