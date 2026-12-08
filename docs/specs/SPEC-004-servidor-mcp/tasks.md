@@ -208,7 +208,7 @@ omite, então o critério 15 fica como está).
 
 ### Ponta a ponta e compatibilidade
 
-- [ ] **T15** — `TestMCPNoMealie` em `e2e/mealie_test.go` (plano, parte
+- [~] **T15** — `TestMCPNoMealie` em `e2e/mealie_test.go` (plano, parte
   6): API `e2e-mcp`, `GH_CONFIG_DIR` temporário, chaveiro real ou mock
   como em `TestLoginNoMealie`; em processo: 288 tools, anotações de
   `recipes_list`, da de apagar receita, de uma PUT/PATCH e de uma POST,
@@ -227,6 +227,15 @@ omite, então o critério 15 fica como está).
   `e2e` verde no PR. · _(SPEC-004-01, SPEC-004-03, SPEC-004-08,
   SPEC-004-09, SPEC-004-15, SPEC-004-23, SPEC-004-24, SPEC-004-29,
   SPEC-004-34, SPEC-004-35, SPEC-004-36, SPEC-004-37, SPEC-004-38)_
+  _Escrito em `e2e/mcp_test.go`; `go vet -tags e2e` verde, **não rodado**
+  (sem Mealie nem docker nesta etapa): falta o job `e2e` do PR. Caminho e
+  campos do plano de refeições e as operações `bulk-*` conferidos no
+  código-fonte do Mealie `v3.32.0` (rotas `households/mealplans` com
+  `start_date`/`end_date`, corpo `date`/`entryType`/`recipeId`;
+  `PUT`/`PATCH /api/recipes` com lista de `RecipeDraft`; `DELETE
+  /api/households/shopping/items?ids=`), não na spec servida. Não
+  conferido: se o `PUT`/`PATCH /api/recipes` do Mealie acha a receita
+  pelo `id` do corpo como o teste supõe._
 - [ ] **T16** — Compatibilidade e log: suíte completa, com `-race` em
   `invoke`, `mcpserver` e `cmd`; diff nos testes que já existiam limitado
   aos de aviso (`Warn` → `Warnings`) e aos registrados em T10, anotados no
