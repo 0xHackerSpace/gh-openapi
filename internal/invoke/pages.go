@@ -77,7 +77,10 @@ func (p *Pages) Summary() []string {
 		if q := query(p.Next); q != "" {
 			l += " (query: " + q + ")"
 		}
-		if p.Skip > 0 {
+		switch {
+		case p.Skip == 1:
+			l += "; descarte o primeiro item dessa página"
+		case p.Skip > 1:
 			l += fmt.Sprintf("; descarte os primeiros %d itens dessa página", p.Skip)
 		}
 		lines = append(lines, l)
@@ -93,12 +96,13 @@ func (p *Pages) Failure() string {
 	var why string
 	switch {
 	case p.Failed != nil:
-		body := p.Failed.Body
+		// Máscara antes do corte: um valor partido no limite não escaparia.
+		body := p.mask(string(p.Failed.Body))
 		if len(body) > 1024 {
 			body = body[:1024]
 		}
 		why = "HTTP " + p.Failed.Status
-		if b := strings.TrimSpace(string(body)); b != "" {
+		if b := strings.TrimSpace(body); b != "" {
 			why += ": " + b
 		}
 	case p.Err != nil:
@@ -175,8 +179,9 @@ func secretsOf(req *http.Request) []string {
 // no endereço que a API indicou, conferido antes do envio: http ou https,
 // sem usuário ou senha, na origem da primeira e não repetido. Cada página
 // vai por send, com prazo, teto de bytes, redirect da origem presa e a
-// regra do token do gh. Nunca pede mais que lim.Pages páginas.
-func Paginate(ctx context.Context, first *http.Request, pg spec.Paging, lim Limits) *Pages {
+// regra do token do gh, com o mesmo corpo da primeira (body, o de
+// Prepare). Nunca pede mais que lim.Pages páginas.
+func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Paging, lim Limits) *Pages {
 	p := &Pages{secrets: secretsOf(first)}
 	st := stateOf(first)
 	origin := credential.Origin(first.URL)
@@ -190,7 +195,7 @@ func Paginate(ctx context.Context, first *http.Request, pg spec.Paging, lim Limi
 			p.failURL = req.URL.Redacted()
 			return p
 		}
-		r, data, err := send(req, nil)
+		r, data, err := send(req, body)
 		if err != nil {
 			p.Err, p.sendErr, p.Stop, p.failURL = err, true, "erro", req.URL.Redacted()
 			return p
@@ -221,7 +226,9 @@ func Paginate(ctx context.Context, first *http.Request, pg spec.Paging, lim Limi
 				return p
 			}
 			if full || over {
-				p.Count++
+				if i > 0 { // a página entrou na lista
+					p.Count++
+				}
 				p.Stop = fmt.Sprintf("teto de %d itens", lim.Items)
 				if over {
 					p.Stop = "teto de " + Size(int64(lim.Bytes)) + " da lista"
@@ -241,7 +248,23 @@ func Paginate(ctx context.Context, first *http.Request, pg spec.Paging, lim Limi
 			p.Stop = "fim (a API não indicou próxima página)"
 			return p
 		}
+		// Teto antes de conferir o link: parar por teto não depende dele. A
+		// continuação só é mostrada quando o link é válido e da origem.
+		capped := ""
+		switch {
+		case p.Count >= lim.Pages:
+			capped = fmt.Sprintf("teto de %d páginas", lim.Pages)
+		case len(p.Items) >= lim.Items:
+			capped = fmt.Sprintf("teto de %d itens", lim.Items)
+		}
 		u, err := follow(req.URL, firstPath, next)
+		if capped != "" {
+			p.Stop = capped
+			if err == nil && credential.Origin(u) == origin {
+				p.Next = u.Redacted()
+			}
+			return p
+		}
 		if err != nil {
 			p.Err, p.Stop = err, "erro"
 			return p
@@ -252,14 +275,6 @@ func Paginate(ctx context.Context, first *http.Request, pg spec.Paging, lim Limi
 		}
 		if seen[u.String()] {
 			p.Err, p.Stop = fmt.Errorf("a API indicou de novo a página %s, já buscada; nada foi pedido de novo", u.Redacted()), "erro"
-			return p
-		}
-		if p.Count >= lim.Pages {
-			p.Stop, p.Next = fmt.Sprintf("teto de %d páginas", lim.Pages), u.Redacted()
-			return p
-		}
-		if len(p.Items) >= lim.Items {
-			p.Stop, p.Next = fmt.Sprintf("teto de %d itens", lim.Items), u.Redacted()
 			return p
 		}
 		seen[u.String()] = true

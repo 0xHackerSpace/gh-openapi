@@ -54,6 +54,14 @@ func novasReceitas(t *testing.T, comTLS bool) *receitas {
 			}
 			fmt.Fprintf(w, `[{"n":%d}]`, page)
 			return
+		case "/colisao":
+			q.Set("page", strconv.Itoa(page+1))
+			next := `"/colisao?` + q.Encode() + `"`
+			if page >= 3 {
+				next = "null"
+			}
+			fmt.Fprintf(w, `{"items":[%d],"next":%s}`, page, next)
+			return
 		case "/api/recipes":
 		default:
 			io.WriteString(w, `{"items":["x"],"next":null}`)
@@ -185,7 +193,7 @@ func TestPaginacaoGerado(t *testing.T) {
 	// Teto de itens no meio da página.
 	errw.Reset()
 	out = mustRun(t, "pag", "api", "recipes", "list", "--paginate", "--max-items", "3")
-	contem(t, errw.String(), "teto de 3 itens", "/api/recipes?page=2&perPage=2", "descarte os primeiros 1 itens")
+	contem(t, errw.String(), "teto de 3 itens", "/api/recipes?page=2&perPage=2", "descarte o primeiro item dessa página")
 	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"},{"slug":"r3"}]` {
 		t.Errorf("teto de itens: %q", out)
 	}
@@ -511,5 +519,37 @@ func TestPaginacaoTokenDoGh(t *testing.T) {
 		if v.Header.Get("Authorization") != "token falso" {
 			t.Errorf("%s: %q", v.URI, v.Header.Get("Authorization"))
 		}
+	}
+}
+
+// Retrabalho: GET paginável com corpo manda o mesmo corpo em cada página,
+// pelo gerado, pelo call e pela tool; a primeira igual à sem paginar
+// (SPEC-005-08, 10).
+func TestPaginacaoComCorpo(t *testing.T) {
+	a := novasReceitas(t, false)
+	registraPag(t, a)
+	capturaStderr(t)
+	cs, _ := servir(t, "pag")
+	mustRun(t, "pag", "colisao", "list", "--max-items", "5")
+	sem := a.vistos()[0]
+	if sem.Body != `{"maxItems":5}` {
+		t.Fatalf("sem paginar: %+v", sem)
+	}
+	gerado := mustRun(t, "pag", "colisao", "list", "--max-items", "5", "--openapi-paginate")
+	g := a.vistos()[1:]
+	call := mustRun(t, "call", "pag", "getColisao", "-f", "maxItems=5", "--paginate")
+	c := a.vistos()[1+len(g):]
+	text, isErr := chamarTool(t, cs, "colisao_list", map[string]any{"body": map[string]any{"maxItems": 5}, "openapi_paginate": true})
+	tl := a.vistos()[1+len(g)+len(c):]
+	if isErr || len(g) != 3 || !reflect.DeepEqual(g, c) || !reflect.DeepEqual(g, tl) || !reflect.DeepEqual(g[0], sem) {
+		t.Fatalf("sequências:\n%v\n%v\n%v\n%v %q", sem, g, c, tl, text)
+	}
+	for _, v := range g {
+		if v.Method != "GET" || v.Body != `{"maxItems":5}` {
+			t.Errorf("%s sem o corpo: %q", v.URI, v.Body)
+		}
+	}
+	if compacta(t, gerado) != "[1,2,3]" || compacta(t, call) != "[1,2,3]" || compacta(t, strings.Split(text, "\n")[1]) != "[1,2,3]" {
+		t.Errorf("listas: %q %q %q", gerado, call, text)
 	}
 }

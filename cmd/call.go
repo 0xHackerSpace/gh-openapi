@@ -200,7 +200,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	}
 
 	if pg != nil {
-		return paginate(out, req, pg)
+		return paginate(out, req, body, pg)
 	}
 	status, code, data, err := invoke.Send(req, body)
 	if err != nil {
@@ -227,8 +227,8 @@ func printResponse(out io.Writer, status string, code int, data []byte) error {
 // o resumo para o stderr; teto não é erro, falha no meio é (SPEC-005-19,
 // 22, 25). Falha na primeira página sai como sem paginar (SPEC-005-27).
 // Ctrl-C encerra o processo pelo padrão do Go, sem pedir outra página.
-func paginate(out io.Writer, req *http.Request, pg *pageOpts) error {
-	p := invoke.Paginate(context.Background(), req, pg.paging, pg.lim)
+func paginate(out io.Writer, req *http.Request, body []byte, pg *pageOpts) error {
+	p := invoke.Paginate(context.Background(), req, body, pg.paging, pg.lim)
 	if p.FailedFirst() {
 		if p.Failed != nil {
 			return printResponse(out, p.Failed.Status, p.Failed.Code, p.Failed.Body)

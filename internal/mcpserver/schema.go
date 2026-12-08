@@ -114,7 +114,7 @@ func buildInput(e *catalog.Entry) input {
 		// Nunca colide com parâmetro: o parâmetro fica com o nome e a
 		// entrada usa openapi_paginate (depois _2, _3...) (SPEC-005-07).
 		name := pagingProp
-		for k := 1; props[name] != nil || name == bodyProp; k++ {
+		for k := 1; props[name] != nil; k++ {
 			name = "openapi_" + pagingProp
 			if k > 1 {
 				name = fmt.Sprintf("openapi_%s_%d", pagingProp, k)

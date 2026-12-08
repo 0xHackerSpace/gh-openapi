@@ -352,17 +352,19 @@ Não verificado:
   de uso, não testado aqui.
 
 **Implementação (2026-12-08, `implementador`, ramo `docs/spec-fatia-5`):
-parcial.** T01 (sonda, feita antes) e T02 a T10 com código e teste; T11
-escrito e não rodado; T12 local; T13 (manual) não feito. Nenhuma
+parcial.** T01 (sonda, feita antes) e T02 a T11 com código e teste; o e2e
+(T11) rodou e passou no job `e2e` do PR (run 47991533425, antes do
+retrabalho 1); T12 local; T13
+(manual) não feito. Nenhuma
 dependência nova (`go.mod` e `go.sum` sem diff contra a `main`). D1
 (completar o prefixo do `next` relativo pelo caminho da operação) emenda a
 SPEC-005-11; D2 aceita o pior caso de memória da CLI.
 
 Exercitado por teste unitário (`go test ./...` e `go test -race ./...`,
 chaveiro sempre pelo mock, servidores `httptest`, cliente MCP do SDK por
-transporte em memória): 01 a 34 e 38. Não exercitado: 35 a 37 (e2e em
-`e2e/paginacao_test.go`, `go vet -tags e2e` verde, sem Mealie nem docker
-nesta etapa; falta o job `e2e` do PR) e o manual (T13).
+transporte em memória): 01 a 34 e 38. 35 e 36 pelo e2e (`e2e/paginacao_test.go`, run
+47991533425). Falta: a leitura do log do job pelo `verificador` (37) e o
+manual (T13).
 
 Achados da implementação:
 
@@ -377,5 +379,12 @@ Achados da implementação:
   padrão, valia antes desta fatia e não atinge o prazo (30 s): estouro de
   prazo nunca é repetido. Numa busca de páginas isso pode pedir a mesma
   página duas vezes, nunca a seguinte; o teste de 24 aceita isso.
+- Retrabalho 1 (`revisor`): GET paginável com corpo manda o mesmo corpo
+  em cada página (a primeira igual à sem paginar); o corpo de erro é
+  mascarado antes do corte de 1 KiB; o teto de páginas ou de itens para a
+  busca antes de conferir o próximo link (a continuação só aparece se o
+  link for válido e da origem); paginável por corpo só quando o schema de
+  `next` aceita texto; corte por bytes no primeiro item de uma página não
+  conta a página.
 - `NetBox` e header `Link` seguem só em fixture; Ctrl-C na CLI sem teste
   automatizado (padrão do Go, a observar no manual).

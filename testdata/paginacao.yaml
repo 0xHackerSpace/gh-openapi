@@ -33,10 +33,11 @@ components:
       type: object
       properties:
         next: {type: [string, "null"]}
-    Node: # cíclico: next e filhos são o próprio Node
+    Node: # cíclico: os filhos são o próprio Node
       type: object
       properties:
-        next: {$ref: "#/components/schemas/Node"}
+        next: {type: string}
+        parent: {$ref: "#/components/schemas/Node"}
         children:
           type: array
           items: {$ref: "#/components/schemas/Node"}
@@ -146,6 +147,19 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Node"}
+  /next-objeto:
+    get: # next-objeto list: next que não é texto
+      operationId: listNextObjeto
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: {type: object, properties: {page: {type: integer}}}
+                  items: {type: array, items: {type: string}}
   /colisao:
     get: # colisao get: parâmetros e campo com os nomes das flags de paginação
       operationId: getColisao

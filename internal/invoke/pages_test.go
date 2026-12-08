@@ -72,7 +72,7 @@ func paginar(t *testing.T, ctx context.Context, id, base string, in Input, lim L
 	if !ok {
 		t.Fatalf("%s não é paginável", id)
 	}
-	return Paginate(ctx, req, pg, lim)
+	return Paginate(ctx, req, nil, pg, lim)
 }
 
 var semTeto = Limits{Pages: 100, Items: 10000}
@@ -306,7 +306,7 @@ func TestPaginasTetos(t *testing.T) {
 	if !p.OK() || len(srv.pedidos()) != 2 || string(p.List()) != "[1,2,3]" || p.Next != srv.URL+"/api/recipes?page=2" || p.Skip != 1 {
 		t.Errorf("itens no meio: %+v", p)
 	}
-	if sum := strings.Join(p.Summary(), "\n"); !strings.Contains(sum, "descarte os primeiros 1 itens dessa página") {
+	if sum := strings.Join(p.Summary(), "\n"); !strings.Contains(sum, "descarte o primeiro item dessa página") {
 		t.Errorf("resumo %q", sum)
 	}
 }
@@ -426,5 +426,71 @@ func TestPaginasMascaraCredencial(t *testing.T) {
 		if a != "Bearer "+valor {
 			t.Errorf("página %d sem a credencial: %q", i+1, a)
 		}
+	}
+}
+
+// Retrabalho: o mesmo corpo em toda página; máscara antes do corte do
+// corpo de erro; teto antes de conferir o link; contagem quando o corte
+// por bytes cai no primeiro item de uma página.
+func TestPaginasRetrabalho(t *testing.T) {
+	var corpos []string
+	var mu sync.Mutex
+	srv := novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		corpos = append(corpos, string(b))
+		mu.Unlock()
+		if n < 3 {
+			mealie(w, fmt.Sprintf(`[%d]`, n), fmt.Sprintf("/colisao?page=%d", n+1))
+			return
+		}
+		mealie(w, `[3]`, nil)
+	})
+	doc := loadFile(t, pagFixture)
+	o := mustFind(t, doc, "getColisao")
+	req, body, err := Prepare(doc, o, srv.URL, Input{Body: []byte(`{"maxItems":5}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg, _ := spec.Pageable(o)
+	p := Paginate(context.Background(), req, body, pg, semTeto)
+	if !p.OK() || p.Count != 3 || fmt.Sprint(corpos) != `[{"maxItems":5} {"maxItems":5} {"maxItems":5}]` {
+		t.Errorf("corpo por página: %+v %v", p, corpos)
+	}
+
+	// Valor partido no limite de 1024 bytes do corpo de erro.
+	srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) {
+		if n == 1 {
+			mealie(w, `[1]`, "/recipes?page=2")
+			return
+		}
+		w.WriteHeader(500)
+		io.WriteString(w, strings.Repeat("a", 1020)+valor)
+	})
+	p = paginar(t, context.Background(), "listRecipes", srv.URL, Input{Auth: cred(doc, t, "bearer", srv.URL)}, semTeto)
+	if f := p.Failure(); strings.Contains(f, valor[:4]) || !strings.Contains(f, "***") {
+		t.Errorf("máscara antes do corte: %q", f[len(f)-20:])
+	}
+
+	// Teto de páginas antes de conferir o link: fora da origem não é erro
+	// e não vira continuação; na origem vira.
+	for next, want := range map[string]string{"http://outro.example:1/api/recipes?page=2": "", "/recipes?page=2": "/api/recipes?page=2"} {
+		srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) { mealie(w, `[1]`, next) })
+		p = paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 1, Items: 100})
+		if want != "" {
+			want = srv.URL + want
+		}
+		if !p.OK() || p.Stop != "teto de 1 páginas" || p.Next != want {
+			t.Errorf("%s: %+v", next, p)
+		}
+	}
+
+	// Corte por bytes no primeiro item da página 2: só 1 página na lista.
+	srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) {
+		mealie(w, `["aaaa","bbbb"]`, fmt.Sprintf("/recipes?page=%d", n+1))
+	})
+	p = paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 100, Items: 100, Bytes: 16})
+	if !p.OK() || p.Count != 1 || len(p.Items) != 2 || p.Next != srv.URL+"/api/recipes?page=2" || p.Skip != 0 {
+		t.Errorf("corte no primeiro item: %+v", p)
 	}
 }

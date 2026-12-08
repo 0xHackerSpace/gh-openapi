@@ -18,6 +18,7 @@ func TestPageable(t *testing.T) {
 		{"../../testdata/paginacao.yaml", "getDuas", Paging{}, false},
 		{"../../testdata/paginacao.yaml", "getSemLista", Paging{}, false},
 		{"../../testdata/paginacao.yaml", "listSimples", Paging{}, false},
+		{"../../testdata/paginacao.yaml", "listNextObjeto", Paging{}, false},
 		{"../../testdata/nomes.yaml", "listRecipes", Paging{}, false},
 	} {
 		doc, err := Load(c.file)

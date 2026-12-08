@@ -52,7 +52,7 @@ func Pageable(op Operation) (Paging, bool) {
 	collect(s, props, map[*openapi3.Schema]bool{})
 	var p Paging
 	switch {
-	case props["next"] != nil:
+	case acceptsString(props["next"], map[*openapi3.Schema]bool{}):
 		p.Next = NextBody
 	case link:
 		p.Next = NextLink
@@ -104,6 +104,39 @@ func collect(s *openapi3.SchemaRef, out map[string]*openapi3.SchemaRef, seen map
 	for _, sub := range s.Value.AllOf {
 		collect(sub, out, seen)
 	}
+}
+
+// acceptsString diz se o schema aceita texto: tipo string, sem tipo nem
+// composição, ou anyOf/oneOf com uma opção que aceita, ou allOf em que
+// todas aceitam. Um next que não é texto (objeto, número) não é link.
+func acceptsString(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) bool {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return false
+	}
+	seen[s.Value] = true
+	v := s.Value
+	if v.Type.Includes("string") {
+		return true
+	}
+	if len(v.Type.Slice()) > 0 {
+		return false
+	}
+	for _, subs := range []openapi3.SchemaRefs{v.AnyOf, v.OneOf} {
+		for _, sub := range subs {
+			if acceptsString(sub, seen) {
+				return true
+			}
+		}
+	}
+	if len(v.AllOf) > 0 {
+		for _, sub := range v.AllOf {
+			if !acceptsString(sub, seen) {
+				return false
+			}
+		}
+		return true
+	}
+	return len(v.AnyOf) == 0 && len(v.OneOf) == 0
 }
 
 // PagingLine descreve se a operação é paginável, para a ajuda e o show.

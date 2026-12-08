@@ -164,7 +164,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 		// a decisão da credencial (origem presa, redirect), que Send usa.
 		r = invoke.WithContext(r, ctx)
 		if paginate {
-			p := invoke.Paginate(ctx, r, in.pg, invoke.ToolLimits)
+			p := invoke.Paginate(ctx, r, sent, in.pg, invoke.ToolLimits)
 			switch {
 			case p.FailedFirst() && p.Failed != nil:
 				return single(p.Failed.Status, p.Failed.Code, p.Failed.Body, warnings), nil

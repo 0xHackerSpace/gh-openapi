@@ -186,7 +186,7 @@ novo.
 
 ### Ponta a ponta e compatibilidade
 
-- [~] **T11** — `TestPaginacaoNoMealie` em `e2e/paginacao_test.go`
+- [x] **T11** — `TestPaginacaoNoMealie` em `e2e/paginacao_test.go`
   (plano, parte 6): loga o `next` redigido; 7 receitas
   `teste-gh-openapi-pag-<aleatório>-N` apagadas no `t.Cleanup`; `total`
   com o filtro; com `perPage=2`, gerado, `call` e tool → listas iguais,
@@ -195,8 +195,8 @@ novo.
   `redact`. Usa a completação do D1 (o `next` vem sem `/api`). Verifica: job
   `e2e` verde no PR. · _(SPEC-005-01, SPEC-005-35, SPEC-005-36,
   SPEC-005-37)_
-  Escrito; `go vet -tags e2e ./e2e` verde; não rodado (sem Mealie nem
-  docker nesta etapa). Falta o job `e2e` do PR.
+  Rodou e passou no job `e2e` do PR (run 47991533425, antes do
+  retrabalho 1; rodar de novo no PR).
 - [~] **T12** — Compatibilidade e log: suíte inteira com `-race` em
   `invoke`, `mcpserver` e `cmd`; testes que já existiam sem mudança, salvo
   ajuda e descrição de tool (listar no PR); `git diff main -- go.mod
@@ -210,8 +210,8 @@ novo.
   existente alterado). Mudam sem pedido: a ajuda dos comandos gerados
   (linha `Paginável:` e a linha de 30 s e 10 MiB), o `show` (linha
   `Paginável:`), o uso do `call` e a descrição das tools pagináveis; o
-  servidor MCP ganha `Instructions`. Faltam os jobs do PR e a leitura do
-  log do `e2e` pelo `verificador`.
+  servidor MCP ganha `Instructions`. Falta a leitura do log do `e2e`
+  pelo `verificador`.
 - [ ] **T13** — Manual (`testador-real`) no Mealie de teste, plano parte
   7, passos 2 a 6: só dados `teste-gh-openapi-`, admin padrão liberado,
   nenhum container ou volume, token nunca impresso, chaveiro isolado.
