@@ -61,7 +61,7 @@ omite, então o critério 15 fica como está).
   55 primeiros caracteres; comando gerado com o nome inteiro; apelido
   longo também encurta. · _(SPEC-004-09, SPEC-004-10, SPEC-004-28,
   SPEC-004-29)_
-- [ ] **T02** — Em `internal/invoke`: avisos por chamada (`Warn` global
+- [x] **T02** — Em `internal/invoke`: avisos por chamada (`Warn` global
   sai; `Warnings(req)` e `ValidationError.Warnings`; aviso de origem e de
   `http` de `auth.go` na lista da chamada); varredura dos patterns dos
   schemas usados pela chamada (parâmetros informados e corpo, com

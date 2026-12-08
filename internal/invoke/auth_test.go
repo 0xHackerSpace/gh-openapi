@@ -75,12 +75,15 @@ func origem(t *testing.T, raw string) string {
 	return credential.OriginOf(raw)
 }
 
-// avisos captura invoke.Warn no teste.
+// gotWarnings recebe os avisos (Warnings) das chamadas feitas por chamar.
+var gotWarnings *[]string
+
+// avisos captura os avisos das próximas chamadas no teste.
 func avisos(t *testing.T) *[]string {
 	t.Helper()
 	var got []string
-	Warn = func(m string) { got = append(got, m) }
-	t.Cleanup(func() { Warn = nil })
+	gotWarnings = &got
+	t.Cleanup(func() { gotWarnings = nil })
 	return &got
 }
 
@@ -93,6 +96,9 @@ func chamar(t *testing.T, doc *openapi3.T, id, base string, in Input) error {
 	req, body, err := Prepare(doc, op, base, in)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if gotWarnings != nil {
+		*gotWarnings = append(*gotWarnings, Warnings(req)...)
 	}
 	_, _, _, err = Send(req, body)
 	return err

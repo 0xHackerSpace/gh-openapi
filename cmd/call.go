@@ -91,6 +91,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	req, body, err := invoke.Prepare(doc, op, base, in)
 	var ve *invoke.ValidationError
 	if errors.As(err, &ve) {
+		warnAll(ve.Warnings)
 		var b strings.Builder
 		b.WriteString("valores inválidos para a spec; nada foi enviado:")
 		for _, p := range ve.Problems {
@@ -109,6 +110,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	if err != nil {
 		return err
 	}
+	warnAll(invoke.Warnings(req))
 	if dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
 		// Header de credencial sai mascarado, com a fonte (SPEC-003-34).

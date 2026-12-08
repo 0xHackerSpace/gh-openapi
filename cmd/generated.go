@@ -484,15 +484,14 @@ func flagForm(flag string, s *openapi3.SchemaRef) string {
 	return flag
 }
 
-// stderr recebe os avisos da validação; trocável em teste.
+// stderr recebe os avisos da chamada; trocável em teste.
 var stderr io.Writer = os.Stderr
 
-func init() {
-	seen := map[string]bool{}
-	invoke.Warn = func(msg string) {
-		if !seen[msg] {
-			seen[msg] = true
-			fmt.Fprintln(stderr, "aviso: "+msg)
-		}
+// warnAll imprime os avisos de uma chamada (pattern não conferido,
+// credencial não enviada). Cada processo da CLI faz uma chamada, então não
+// há o que deduplicar entre chamadas.
+func warnAll(msgs []string) {
+	for _, m := range msgs {
+		fmt.Fprintln(stderr, "aviso: "+line(m))
 	}
 }
