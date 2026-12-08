@@ -1,0 +1,273 @@
+package mcpserver
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/IanOliv/gh-openapi/internal/catalog"
+	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// bodyProp é a propriedade do corpo JSON na entrada da tool.
+const bodyProp = "body"
+
+// input é a entrada de uma tool: o schema e, para cada propriedade, o
+// parâmetro da operação que ela informa (body fica fora do mapa).
+type input struct {
+	schema map[string]any
+	params map[string]catalog.Param
+}
+
+// propNameRe é o nome de propriedade aceito por clientes MCP.
+var propNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+var nonProp = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
+
+// propNames dá o nome da propriedade de cada parâmetro (decisão D1 do
+// plano): o nome original quando seguro, não é body e não se repete entre
+// path, query e header; senão <in>_<nome limpo>, com sufixo se ainda repetir.
+func propNames(ps []catalog.Param) []string {
+	count := map[string]int{}
+	for _, p := range ps {
+		count[p.Name]++
+	}
+	used := map[string]bool{bodyProp: true}
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		if propNameRe.MatchString(p.Name) && p.Name != bodyProp && count[p.Name] == 1 {
+			out[i] = p.Name
+			used[p.Name] = true
+		}
+	}
+	for i, p := range ps {
+		if out[i] != "" {
+			continue
+		}
+		base := p.In + "_" + strings.Trim(nonProp.ReplaceAllString(p.Name, "_"), "_")
+		if len(base) > 60 {
+			base = base[:60]
+		}
+		name := base
+		for k := 2; used[name]; k++ {
+			name = fmt.Sprintf("%s_%d", base, k)
+		}
+		out[i] = name
+		used[name] = true
+	}
+	return out
+}
+
+// buildInput monta a entrada da tool de uma entrada do catálogo: uma
+// propriedade por parâmetro (menos o de credencial, SPEC-003-36) e body
+// quando o corpo é JSON. Nada além do que a operação aceita (SPEC-004-14).
+func buildInput(e *catalog.Entry) input {
+	c := &converter{defs: map[string]any{}}
+	props := map[string]any{}
+	var required []string
+	in := input{params: map[string]catalog.Param{}}
+	var ps []catalog.Param
+	for _, p := range e.Params {
+		if !p.Credential {
+			ps = append(ps, p)
+		}
+	}
+	for i, name := range propNames(ps) {
+		p := ps[i]
+		s := c.convert(p.Schema)
+		desc := fmt.Sprintf("Parâmetro %s %q.", p.In, p.Name)
+		if d := strings.TrimSpace(spec.Text(p.Description)); d != "" {
+			desc += " " + d
+		}
+		s["description"] = desc
+		props[name] = s
+		in.params[name] = p
+		if p.Required {
+			required = append(required, name)
+		}
+	}
+	if e.Body.Kind == catalog.BodyJSON {
+		s := c.convert(e.Body.Schema)
+		desc := "Corpo JSON (" + spec.Line(e.Body.MediaType) + ")."
+		if d, ok := s["description"].(string); ok && d != "" {
+			desc += " " + d
+		}
+		s["description"] = desc
+		props[bodyProp] = s
+		if e.Body.Required {
+			required = append(required, bodyProp)
+		}
+	}
+	in.schema = map[string]any{
+		"type":                 "object",
+		"properties":           props,
+		"additionalProperties": false,
+	}
+	if len(required) > 0 {
+		sort.Strings(required)
+		in.schema["required"] = required
+	}
+	if len(c.defs) > 0 {
+		in.schema["$defs"] = c.defs
+	}
+	return in
+}
+
+const componentPrefix = "#/components/schemas/"
+
+// converter leva um schema da spec ao JSON Schema 2020-12 da tool,
+// percorrendo o openapi3.Schema (não o JSON dele): $ref de componente vira
+// #/$defs/X (só os usados, ciclo coberto), nullable e exclusive* booleanos
+// da 3.0 viram a forma 2020-12, e palavras só do OpenAPI saem.
+type converter struct {
+	defs     map[string]any
+	visiting map[*openapi3.Schema]bool
+}
+
+func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
+	if r == nil || r.Value == nil {
+		return map[string]any{}
+	}
+	if name, ok := strings.CutPrefix(r.Ref, componentPrefix); ok && name != "" && !strings.Contains(name, "/") {
+		key := strings.Trim(nonProp.ReplaceAllString(name, "_"), "_")
+		if _, done := c.defs[key]; !done {
+			c.defs[key] = map[string]any{} // reserva antes: cobre o ciclo
+			c.defs[key] = c.value(r.Value)
+		}
+		return map[string]any{"$ref": "#/$defs/" + key}
+	}
+	if c.visiting == nil {
+		c.visiting = map[*openapi3.Schema]bool{}
+	}
+	if c.visiting[r.Value] {
+		return map[string]any{} // ciclo sem $ref de componente: aceita qualquer valor
+	}
+	c.visiting[r.Value] = true
+	defer delete(c.visiting, r.Value)
+	return c.value(r.Value)
+}
+
+func (c *converter) list(rs openapi3.SchemaRefs) []any {
+	out := make([]any, len(rs))
+	for i, r := range rs {
+		out[i] = c.convert(r)
+	}
+	return out
+}
+
+func (c *converter) value(v *openapi3.Schema) map[string]any {
+	m := map[string]any{}
+	types := v.Type.Slice()
+	if v.Nullable && len(types) > 0 && !v.Type.Includes("null") {
+		types = append(types[:len(types):len(types)], "null")
+	}
+	switch len(types) {
+	case 0:
+	case 1:
+		m["type"] = types[0]
+	default:
+		m["type"] = types
+	}
+	set := func(k string, x any, ok bool) {
+		if ok {
+			m[k] = x
+		}
+	}
+	set("title", spec.Line(v.Title), v.Title != "")
+	set("description", spec.Text(v.Description), v.Description != "")
+	set("format", v.Format, v.Format != "")
+	if len(v.Enum) > 0 {
+		enum := append([]any{}, v.Enum...)
+		if v.Nullable && !containsNil(enum) {
+			enum = append(enum, nil)
+		}
+		m["enum"] = enum
+	}
+	set("const", v.Const, v.Const != nil)
+	set("default", v.Default, v.Default != nil)
+	set("pattern", v.Pattern, v.Pattern != "")
+	set("minLength", v.MinLength, v.MinLength > 0)
+	if v.MaxLength != nil {
+		m["maxLength"] = *v.MaxLength
+	}
+	if v.Min != nil {
+		if v.ExclusiveMin.IsTrue() {
+			m["exclusiveMinimum"] = *v.Min
+		} else {
+			m["minimum"] = *v.Min
+		}
+	}
+	if v.Max != nil {
+		if v.ExclusiveMax.IsTrue() {
+			m["exclusiveMaximum"] = *v.Max
+		} else {
+			m["maximum"] = *v.Max
+		}
+	}
+	if v.ExclusiveMin.Value != nil {
+		m["exclusiveMinimum"] = *v.ExclusiveMin.Value
+	}
+	if v.ExclusiveMax.Value != nil {
+		m["exclusiveMaximum"] = *v.ExclusiveMax.Value
+	}
+	if v.MultipleOf != nil {
+		m["multipleOf"] = *v.MultipleOf
+	}
+	set("minItems", v.MinItems, v.MinItems > 0)
+	if v.MaxItems != nil {
+		m["maxItems"] = *v.MaxItems
+	}
+	set("uniqueItems", true, v.UniqueItems)
+	set("minProperties", v.MinProps, v.MinProps > 0)
+	if v.MaxProps != nil {
+		m["maxProperties"] = *v.MaxProps
+	}
+	set("readOnly", true, v.ReadOnly)
+	set("writeOnly", true, v.WriteOnly)
+	set("deprecated", true, v.Deprecated)
+	if v.Items != nil {
+		m["items"] = c.convert(v.Items)
+	}
+	if len(v.PrefixItems) > 0 {
+		m["prefixItems"] = c.list(v.PrefixItems)
+	}
+	if len(v.Properties) > 0 {
+		props := map[string]any{}
+		for n, p := range v.Properties {
+			props[n] = c.convert(p)
+		}
+		m["properties"] = props
+	}
+	// Campo readOnly obrigatório não é exigido na requisição, como na
+	// validação (SPEC-004-32).
+	var req []string
+	for _, n := range v.Required {
+		if p := v.Properties[n]; p == nil || p.Value == nil || !p.Value.ReadOnly {
+			req = append(req, n)
+		}
+	}
+	set("required", req, len(req) > 0)
+	if ap := v.AdditionalProperties; ap.Schema != nil {
+		m["additionalProperties"] = c.convert(ap.Schema)
+	} else if ap.Has != nil {
+		m["additionalProperties"] = *ap.Has
+	}
+	set("allOf", c.list(v.AllOf), len(v.AllOf) > 0)
+	set("anyOf", c.list(v.AnyOf), len(v.AnyOf) > 0)
+	set("oneOf", c.list(v.OneOf), len(v.OneOf) > 0)
+	if v.Not != nil {
+		m["not"] = c.convert(v.Not)
+	}
+	return m
+}
+
+func containsNil(vs []any) bool {
+	for _, v := range vs {
+		if v == nil {
+			return true
+		}
+	}
+	return false
+}

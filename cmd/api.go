@@ -65,6 +65,9 @@ func apiAdd(args []string, out io.Writer) error {
 		return errors.New("uso: gh openapi api add <nome> <origem> [--server URL] [--force] [--yes]")
 	}
 	name := fs.Arg(0)
+	if err := registry.ValidNewName(name); err != nil {
+		return err
+	}
 	_, err := registry.Get(name)
 	// Registro ilegível com --force é substituído, como antes; conta como
 	// existente para a credencial antiga passar pela mesma confirmação.
@@ -120,6 +123,7 @@ func apiList(args []string, out io.Writer) error {
 		fmt.Fprintln(out, "Nenhuma API registrada (use gh openapi api add).")
 		return nil
 	}
+	warnMCPRegistry()
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "NOME\tTÍTULO\tORIGEM\tENDEREÇO BASE")
 	for _, e := range entries {
@@ -135,6 +139,9 @@ func apiShow(args []string, out io.Writer) error {
 	e, err := registry.Get(args[0])
 	if err != nil {
 		return err
+	}
+	if e.Name == "mcp" {
+		warnMCPRegistry()
 	}
 	printEntry(out, e)
 	return printAliases(out, e.Name)

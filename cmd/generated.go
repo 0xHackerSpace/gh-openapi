@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
-	"unicode"
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
@@ -396,6 +395,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	if e.Alias {
 		fmt.Fprintf(out, "Apelido (de %s); o nome gerado %q não vale.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
 	}
+	fmt.Fprintln(out, toolLine(e))
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParâmetros:")
@@ -455,25 +455,19 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	}
 }
 
-// line tira de um texto vindo da spec os caracteres de controle (inclusive
-// quebras de linha e ESC), para ele não mexer no terminal nem no layout.
-func line(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-}
+// line e text limpam texto vindo da spec (mesma regra do servidor MCP).
+var (
+	line = spec.Line
+	text = spec.Text
+)
 
-// text é line para texto de várias linhas: mantém só as quebras de linha.
-func text(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\n' && unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, s)
+// toolLine diz o nome da tool MCP da operação, e o inteiro quando ele foi
+// encurtado (SPEC-004-28).
+func toolLine(e *catalog.Entry) string {
+	if full := catalog.ToolName(e.Words); full != e.Tool {
+		return fmt.Sprintf("Tool MCP: %s (encurtado de %s)", e.Tool, full)
+	}
+	return "Tool MCP: " + e.Tool
 }
 
 // flagForm mostra a flag booleana com a forma que desliga (--x=false).
@@ -484,15 +478,14 @@ func flagForm(flag string, s *openapi3.SchemaRef) string {
 	return flag
 }
 
-// stderr recebe os avisos da validação; trocável em teste.
+// stderr recebe os avisos da chamada; trocável em teste.
 var stderr io.Writer = os.Stderr
 
-func init() {
-	seen := map[string]bool{}
-	invoke.Warn = func(msg string) {
-		if !seen[msg] {
-			seen[msg] = true
-			fmt.Fprintln(stderr, "aviso: "+msg)
-		}
+// warnAll imprime os avisos de uma chamada (pattern não conferido,
+// credencial não enviada). Cada processo da CLI faz uma chamada, então não
+// há o que deduplicar entre chamadas.
+func warnAll(msgs []string) {
+	for _, m := range msgs {
+		fmt.Fprintln(stderr, "aviso: "+line(m))
 	}
 }

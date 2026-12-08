@@ -91,6 +91,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	req, body, err := invoke.Prepare(doc, op, base, in)
 	var ve *invoke.ValidationError
 	if errors.As(err, &ve) {
+		warnAll(ve.Warnings)
 		var b strings.Builder
 		b.WriteString("valores inválidos para a spec; nada foi enviado:")
 		for _, p := range ve.Problems {
@@ -109,6 +110,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	if err != nil {
 		return err
 	}
+	warnAll(invoke.Warnings(req))
 	if dry {
 		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
 		// Header de credencial sai mascarado, com a fonte (SPEC-003-34).
@@ -237,13 +239,14 @@ func buildBody(fields []string, input string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	obj := map[string]any{}
+	// Os bytes do valor JSON vão como vieram: inteiro acima de 2^53 não
+	// passa por float64 (SPEC-004-33).
+	obj := map[string]json.RawMessage{}
 	for k, v := range pairs {
-		var parsed any
-		if json.Unmarshal([]byte(v), &parsed) == nil {
-			obj[k] = parsed
+		if raw := json.RawMessage(v); json.Valid(raw) {
+			obj[k] = raw
 		} else {
-			obj[k] = v
+			obj[k], _ = json.Marshal(v)
 		}
 	}
 	return json.Marshal(obj)

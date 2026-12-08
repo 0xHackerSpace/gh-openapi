@@ -269,9 +269,9 @@ func TestUsoPeloNome(t *testing.T) {
 	for _, p := range pairs {
 		a, b := mustRun(t, p[0]...), mustRun(t, p[1]...)
 		if p[0][0] == "show" {
-			// Única diferença permitida (SPEC-001-13, SPEC-002-04): a linha do
-			// comando gerado, só por nome.
-			cmd := "Comando: gh openapi r31 recipes list\n"
+			// Única diferença permitida (SPEC-001-13, SPEC-002-04): as linhas
+			// do comando gerado e da tool MCP (SPEC-004-28), só por nome.
+			cmd := "Comando: gh openapi r31 recipes list\nTool MCP: recipes_list\n"
 			if !strings.Contains(a, cmd) {
 				t.Errorf("show por nome sem %q: %s", cmd, a)
 			}

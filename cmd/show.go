@@ -83,6 +83,7 @@ func showCommand(out io.Writer, api string, o spec.Operation) error {
 				fmt.Fprintf(out, " (apelido de %s)", strings.Join(e.Generated, " "))
 			}
 			fmt.Fprintln(out)
+			fmt.Fprintln(out, toolLine(e))
 		}
 	}
 	return nil

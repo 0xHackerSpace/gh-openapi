@@ -345,3 +345,14 @@ func TestAliases(t *testing.T) {
 		t.Error("nome inválido aceito")
 	}
 }
+
+// mcp é recusado só em registro novo; ValidName segue aceitando para o
+// registro antigo (SPEC-004-04).
+func TestValidNewName(t *testing.T) {
+	if ValidNewName("mcp") == nil || ValidName("mcp") != nil {
+		t.Error("mcp")
+	}
+	if ValidNewName("mealie") != nil || ValidNewName("list") == nil || ValidNewName("./x") == nil {
+		t.Error("demais nomes")
+	}
+}

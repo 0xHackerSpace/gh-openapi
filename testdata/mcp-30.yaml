@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: MCP 3.0
+  version: "1.0"
+# Fixture da SPEC-004 (3.0): nullable em parâmetro, campo escalar e objeto,
+# e exclusiveMinimum booleano.
+servers:
+  - url: http://mcp30.example
+paths:
+  /things:
+    get: # things get
+      operationId: listThings
+      parameters:
+        - name: label
+          in: query
+          schema: {type: string, nullable: true}
+      responses:
+        "200": {description: ok}
+    post: # things create
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Thing'}
+      responses:
+        "201": {description: criado}
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        note: {type: string, nullable: true}
+        size: {type: integer, minimum: 0, exclusiveMinimum: true}
+        meta:
+          type: object
+          nullable: true
+          properties:
+            a: {type: string}

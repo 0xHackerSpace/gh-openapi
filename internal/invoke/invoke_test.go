@@ -263,12 +263,9 @@ func loadDoc(t *testing.T, body string) *openapi3.T {
 }
 
 // Pattern que o RE2 não compila não recusa valor; avisa e o resto valida.
-// A kin-openapi guarda o pattern compilado num cache global: cada versão
-// usa um pattern próprio para o aviso aparecer.
+// Cada versão usa um pattern próprio, como antes do aviso por chamada.
 func TestPatternForaDoRE2(t *testing.T) {
 	var avisos []string
-	Warn = func(m string) { avisos = append(avisos, m) }
-	t.Cleanup(func() { Warn = nil })
 	for _, v := range []string{"3.0.3", "3.1.0"} {
 		doc := loadDoc(t, `openapi: `+v+`
 info: {title: x, version: '1'}
@@ -287,14 +284,15 @@ paths:
       responses: {'200': {description: ok}}
 `)
 		o := spec.Operations(doc)[0]
-		avisos = nil
-		if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abc"}}, Body: []byte(`{"n":"zz"}`)}); err != nil {
-			t.Errorf("%s: pattern fora do RE2 recusou: %v", v, err)
+		req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abc"}}, Body: []byte(`{"n":"zz"}`)})
+		if err != nil {
+			t.Fatalf("%s: pattern fora do RE2 recusou: %v", v, err)
 		}
+		avisos = Warnings(req)
 		if len(avisos) == 0 || !strings.Contains(strings.Join(avisos, "\n"), "não foi conferido") {
 			t.Errorf("%s: sem aviso: %v", v, avisos)
 		}
-		_, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abcd"}}, Body: []byte(`{"n":"zzz"}`)})
+		_, _, err = Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abcd"}}, Body: []byte(`{"n":"zzz"}`)})
 		problema(t, err, "query", "q", "")
 		problema(t, err, "body", "n", "")
 	}

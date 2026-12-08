@@ -40,6 +40,8 @@ func ToolName(words []string) string {
 
 func isParam(seg string) bool { return strings.Contains(seg, "{") }
 
+var paramRe = regexp.MustCompile(`\{[^}]*\}`)
+
 func segments(path string) []string {
 	var out []string
 	for _, s := range strings.Split(path, "/") {
@@ -114,10 +116,9 @@ func basicNames(ops []spec.Operation) [][]string {
 	words := func(path string, skip int) []string {
 		var w []string
 		for _, s := range segments(path)[skip:] {
-			if isParam(s) {
-				continue
-			}
-			if n := norm(s); n != "" {
+			// Segmento misto (report-{year}, {name}.json): a parte literal
+			// é a palavra (decisão 4 da SPEC-004); {id} sozinho não dá nada.
+			if n := norm(paramRe.ReplaceAllString(s, "-")); n != "" {
 				w = append(w, n)
 			}
 		}
