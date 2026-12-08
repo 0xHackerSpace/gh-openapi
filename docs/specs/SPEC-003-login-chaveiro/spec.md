@@ -1,11 +1,11 @@
 ---
 id: SPEC-003
 titulo: Login com o token no chaveiro do sistema
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-05
+atualizado_em: 2026-12-07
 implementado_por: []
 ---
 
@@ -64,7 +64,7 @@ registrado, igual à do chaveiro.
 **Esquema.** A forma de envio vem dos `securitySchemes` da spec
 registrada. Esta fatia envia `http` `bearer` (header `Authorization:
 Bearer`), `apiKey` em header e `oauth2` ou `openIdConnect` com um token já
-obtido, enviado como `bearer` (ver questão 1). Quando a spec declara mais de
+obtido, enviado como `bearer` (decisão 1). Quando a spec declara mais de
 um esquema que esta fatia envia, o login pergunta qual usar, ou aceita a
 escolha por flag; quando não declara nenhum, vale `bearer`. Esquema que esta
 fatia não envia é recusado no login, com mensagem que o nomeia.
@@ -88,7 +88,7 @@ credencial.
 
 **Relação com o `-H` e com o token do `gh`.** Por chamada vale uma
 credencial só, nesta ordem: o `-H` da pessoa com o mesmo header do esquema;
-a credencial da API (variável de ambiente, senão chaveiro; ver questão 4);
+a credencial da API (variável de ambiente, senão chaveiro; decisão 4);
 o token do `gh`, pela regra do PR #7. Uma API com credencial própria nunca
 recebe o token do `gh`, mesmo que o host dela seja um que o `gh` conhece.
 Sem login nem variável, o comportamento de hoje não muda. `call` com spec
@@ -103,8 +103,14 @@ credencial dela no chaveiro.
 
 **Mudança de host.** Se `api refresh` (confirmado, SPEC-001-22) ou uma
 substituição (`api add` sobre nome existente) muda a origem do endereço
-base, a credencial gravada deixa de ser enviada, porque está presa à origem
-antiga. A confirmação diz isso antes de gravar (ver questão 2).
+base, a credencial gravada é apagada do chaveiro na mesma confirmação, que
+diz isso antes de gravar (decisão 2). Até lá, ela já não seria enviada,
+porque está presa à origem antiga.
+
+**`http`.** A credencial da API só vai por `https` ou, por `http`, a host de
+loopback (`localhost`, `127.0.0.0/8`, `::1`). Login numa API com endereço
+base `http` em outro host só é aceito com confirmação explícita, gravada com
+a credencial (decisão 5).
 
 **Sigilo.** O valor da credencial, venha do login, da variável, do `-H` ou
 do `gh`, não aparece em saída, erro, aviso, ajuda ou `--dry-run`. No
@@ -117,7 +123,7 @@ não repete o valor enviado, só o nome do header e a regra violada (issue
 lugar da credencial do esquema escolhido (o header `Authorization` em
 `http`, `oauth2` e `openIdConnect`, ou o header do `apiKey`) não vira flag
 do comando gerado; a credencial vem do login, da variável ou do `-H`. A
-fatia 4 herda essa regra para as tools (ver questão 3).
+fatia 4 herda essa regra para as tools (decisão 3; muda a SPEC-002-22).
 
 **Mealie.** O `securitySchemes` do Mealie declara `oauth2` com fluxo
 `password` e `tokenUrl` em `/api/auth/token` (não conferido na `v3.32.0`,
@@ -125,8 +131,8 @@ ver Notas). Esse fluxo pede usuário e senha num corpo
 `application/x-www-form-urlencoded`, que a SPEC-002-32 recusa. Nesta fatia
 o login no Mealie recebe um token já obtido: na prática, um token de API
 de longa duração criado no próprio Mealie, como o CI já faz
-(`scripts/mealie-ci.sh`). Login por usuário e senha fica para decisão
-(questão 1).
+(`scripts/mealie-ci.sh`). Login por usuário e senha fica fora desta versão
+(decisão 1).
 
 ## Critérios de aceitação
 
@@ -159,7 +165,7 @@ de longa duração criado no próprio Mealie, como o CI já faz
   gerados e `call` pelo nome autenticam, com a mesma regra de origem e de
   esquema da credencial do chaveiro.
 - **SPEC-003-10** — Com a variável e uma credencial no chaveiro, vale a
-  variável, e o estado diz isso (ver questão 4).
+  variável, e o estado diz isso (decisão 4).
 - **SPEC-003-11** — Variável definida vazia conta como ausente.
 
 ### Esquema
@@ -194,11 +200,21 @@ de longa duração criado no próprio Mealie, como o CI já faz
   é seguido; o erro nomeia o destino sem credencial na URL, e o código de
   saída é diferente de zero.
 - **SPEC-003-21** — Redirect na mesma origem é seguido e leva a credencial.
-- **SPEC-003-22** — Depois de `api refresh` ou substituição que muda a
-  origem do endereço base, a credencial gravada não é enviada à nova origem
-  até novo login, e a confirmação da mudança diz isso antes de gravar.
+- **SPEC-003-22** — `api refresh` ou substituição que muda a origem do
+  endereço base, numa API com credencial no chaveiro, pede confirmação que
+  diz, antes de gravar, que a credencial será apagada; confirmada, a
+  credencial é apagada do chaveiro e nada é enviado à nova origem até novo
+  login; recusada, nada muda (decisão 2).
 - **SPEC-003-23** — `call` com spec por caminho ou URL (sem registro) nunca
   envia credencial de login nem de variável `GH_OPENAPI_TOKEN_*`.
+- **SPEC-003-39** — A credencial da API só vai em requisição `https` ou
+  `http` a host de loopback (`localhost`, `127.0.0.0/8`, `::1`). Login numa
+  API com endereço base `http` em outro host pede confirmação explícita que
+  diz que a credencial irá sem criptografia; confirmado, isso fica gravado
+  com a credencial e ela é enviada a essa origem; sem terminal, ou sem
+  resposta afirmativa, o login é recusado sem gravar nada. A credencial da
+  variável de ambiente, que não passa por login, nunca vai por `http` fora
+  de loopback (decisão 5).
 
 ### Relação com `-H` e com o token do `gh`
 
@@ -244,6 +260,8 @@ de longa duração criado no próprio Mealie, como o CI já faz
   escolhido (header `Authorization` em `http`, `oauth2` e `openIdConnect`,
   ou o header do `apiKey`) não vira flag do comando gerado; a ajuda do
   comando diz que a autenticação vem de `api login`, da variável ou de `-H`.
+  Emenda a SPEC-002-22 (decisão 3); a fatia 4 aplica a mesma regra às
+  tools.
 
 ### Mealie real
 
@@ -258,7 +276,8 @@ de longa duração criado no próprio Mealie, como o CI já faz
 
 - Login pelo navegador, fluxos OAuth2 com troca de código, renovação de
   token e Entra ID (fatia 8).
-- Login por usuário e senha, salvo decisão em contrário (questão 1).
+- Login por usuário e senha (fluxo `password` do `oauth2`) e corpo
+  `application/x-www-form-urlencoded` (decisão 1).
 - `apiKey` em query ou cookie, `http` `basic`, `mutualTLS`, mais de uma
   credencial por API e requisitos que exigem dois esquemas juntos.
 - Conferir a credencial contra a API no login, e expiração.
@@ -272,50 +291,38 @@ de longa duração criado no próprio Mealie, como o CI já faz
 
 ## Questões em aberto
 
-**[PRECISA ESCLARECER] 1. Login por usuário e senha (Mealie).** O esquema do
-Mealie é `oauth2` `password`: o login troca usuário e senha por um token num
-corpo `application/x-www-form-urlencoded`, que a SPEC-002-32 recusa.
-Opções: (A) só token colado; no Mealie, um token de API de longa duração
-criado no próprio Mealie (o que o CI já faz). (B) A mais (A), `api login`
-suporta o fluxo `password`: pede usuário e senha sem eco, envia ao
-`tokenUrl` só na origem gravada e guarda o token recebido; o corpo form vale
-só para isso. (C) Liberar corpo form em geral agora (antecipa parte da
-fatia 6). **Recomendação: (A).** O token de sessão do Mealie expira, o que
-pede renovação (fatia 8); o token de API não expira e cobre o fluxo da
-fatia 4. (B) põe senha na extensão sem ganho para a v1.
+Nenhuma. As cinco dúvidas do rascunho foram decididas pelo Ian em
+2026-12-07, todas como o rascunho recomendava (abaixo).
 
-**[PRECISA ESCLARECER] 2. Credencial depois de mudança de host.** Quando
-`api refresh` ou substituição muda a origem, a credencial antiga: (A) é
-apagada na mesma confirmação; (B) fica inerte, presa à origem antiga, até
-novo login ou logout; o estado mostra a diferença. **Recomendação: (A).**
-Menos segredo esquecido no chaveiro, e a pessoa precisa logar de novo de
-qualquer jeito. Com (A), SPEC-003-22 passa a dizer "é apagada".
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 3. Parâmetro de credencial declarado na spec.** Se
-a spec declara o header `Authorization` (ou o do `apiKey`) como parâmetro,
-hoje ele vira flag (SPEC-002-22). Opções: (A) deixa de virar flag
-(SPEC-003-36) e a fatia 4 o tira das tools, o que muda a SPEC-002-22;
-(B) continua flag na CLI e só a fatia 4 o esconde. **Recomendação: (A).**
-Uma regra só para CLI e MCP, como o briefing pede; o `-H` cobre o uso
-manual. Aprovar (A) inclui ajustar a SPEC-002-22 ao implementar.
+Decididas pelo Ian em 2026-12-07 e já refletidas no texto e nos critérios
+acima.
 
-**[PRECISA ESCLARECER] 4. Variável e chaveiro ao mesmo tempo.** Opções:
-(A) vale a variável (como `GH_TOKEN` no `gh`); (B) vale o chaveiro, e a
-variável só sem chaveiro. **Recomendação: (A).** Permite trocar a
-credencial por um comando sem mexer no chaveiro, e o estado diz qual vale.
-
-**[PRECISA ESCLARECER] 5. Credencial por `http`.** A SPEC-001-25 aceita
-endereço base `http://` com aviso, e o Mealie do CI é
-`http://localhost:9000`. Opções: (A) envia por `http` com aviso a cada
-chamada; (B) só `https` ou host de loopback (`localhost`, `127.0.0.0/8`,
-`::1`); outro `http` é recusado no login; (C) como (B), mas outro `http`
-é aceito no login com confirmação explícita, gravada com a credencial.
-**Recomendação: (C).** Cobre o CI e um Mealie de casa por `http` sem
-mandar segredo em texto claro por descuido. A decisão vira critério.
+1. **Login por usuário e senha (Mealie): (A), só token colado.** O login
+   recebe um token já obtido; no Mealie, um token de API de longa duração
+   criado no próprio Mealie (o que o CI já faz). Sem fluxo `password` e sem
+   corpo `application/x-www-form-urlencoded` nesta fatia. Motivo: o token
+   de sessão do Mealie expira e pediria renovação (fatia 8); pôr senha na
+   extensão não traz ganho para a v1.
+2. **Credencial depois de mudança de host: (A), apagada na mesma
+   confirmação.** `api refresh` ou substituição que muda a origem apaga a
+   credencial do chaveiro, e a confirmação diz isso antes de gravar
+   (SPEC-003-22). Menos segredo esquecido no chaveiro.
+3. **Parâmetro de credencial declarado na spec: (A), deixa de virar flag**
+   na CLI e, na fatia 4, nas tools (SPEC-003-36). Emenda a SPEC-002-22
+   (nota no critério); a mudança de código fica nas tarefas desta fatia. O
+   `-H` cobre o uso manual.
+4. **Variável e chaveiro ao mesmo tempo: (A), vale a variável** (como
+   `GH_TOKEN` no `gh`), e `api status` diz qual vale (SPEC-003-10, 27).
+5. **Credencial por `http`: (C).** Só `https` ou loopback; outro `http` só
+   com confirmação explícita no login, gravada com a credencial
+   (SPEC-003-39, critério novo desta decisão).
 
 ## Notas de estado
 
-Rascunho do `produto` (2026-12-05). Não verificado:
+Rascunho do `produto` (2026-12-05); aprovada pelo Ian em 2026-12-07. Não
+verificado:
 
 - O `securitySchemes` do Mealie `v3.32.0`: o texto acima vem do padrão do
   FastAPI no Mealie (`oauth2` `password`, `tokenUrl` relativo) e do script

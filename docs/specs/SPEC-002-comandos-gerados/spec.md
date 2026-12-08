@@ -5,7 +5,7 @@ status: parcial
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-05
+atualizado_em: 2026-12-07
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -232,7 +232,9 @@ recusados, até a fatia 6.
 
 - **SPEC-002-22** — Todo parâmetro de path, query e header da operação está
   disponível como flag do comando gerado; parâmetro obrigatório ausente é
-  recusado com mensagem que nomeia a flag.
+  recusado com mensagem que nomeia a flag. Única exceção, desde a SPEC-003
+  (decisão do Ian, 2026-12-07): o parâmetro de header no lugar da
+  credencial não vira flag (SPEC-003-36); o `-H` cobre o uso manual.
 - **SPEC-002-23** — Flag que não existe na operação é recusada com mensagem
   que sugere ver a ajuda do comando.
 - **SPEC-002-24** — Nenhuma flag gerada esconde uma flag fixa (`-H`,
