@@ -18,7 +18,7 @@ Uso:
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
   gh openapi api <add|list|show|remove|refresh|login|logout|status> ...
-  gh openapi mcp <api>
+  gh openapi mcp <api> [--upload-dir PASTA]...
   gh openapi help
 
 <spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
@@ -66,7 +66,9 @@ tool com o nome do comando com "_" (recipes list -> recipes_list; acima de
 64 caracteres, encurtado). GET, HEAD e OPTIONS são só leitura; DELETE, PUT
 e PATCH, destrutivos. A tool valida como o comando, envia DELETE sem
 perguntar e usa a credencial do login ou da variável; nunca a recebe como
-entrada. "mcp" não pode ser nome de API. Exemplo de cliente:
+entrada. Upload pela tool só lê arquivos das pastas dadas por
+--upload-dir (sem ela, recusado). "mcp" não pode ser nome de API.
+Exemplo de cliente:
   claude mcp add mealie -- gh openapi mcp mealie
 Detalhes: gh openapi mcp --help.
 
@@ -84,6 +86,20 @@ call:
                            para o stderr
       --max-pages N        teto de páginas (padrão 100; só com --paginate)
       --max-items N        teto de itens (padrão 10000; só com --paginate)
+      --max-upload N       teto do total de arquivos da chamada, em MiB
+                           (padrão 100, de 1 a 1024)
+
+Upload de arquivos (corpo multipart/form-data ou arquivo inteiro): no
+multipart, -f campo=@CAMINHO indica um arquivo ('-' = entrada padrão, uma
+vez por chamada) e -f campo=@@texto envia o texto "@texto"; os outros
+campos vão por -f como texto. Corpo que é o arquivo inteiro vai por --input
+CAMINHO; com tipo curinga (image/*), o tipo vem da extensão ou de
+-H "Content-Type: ...". Nos comandos gerados, cada campo de arquivo é uma
+flag que recebe o caminho (repetível na lista). Com arquivo, o envio falha
+se ficar 30 s sem progresso; a resposta tem 30 s depois do envio; a chamada
+inteira, 10 min. Upload nunca segue redirect, nem na mesma origem, e nada é
+reenviado. --dry-run mostra as partes (caminho, nome, tamanho e tipo), nunca
+o conteúdo. application/x-www-form-urlencoded segue recusado.
 
 Cada requisição tem tempo máximo de 30 s, e cada resposta, teto de 10 MiB
 lidos; nada é reenviado. Com --paginate, cada página vai à origem da API

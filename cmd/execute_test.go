@@ -121,7 +121,8 @@ func TestCallValida(t *testing.T) {
 		{[]string{"createRecipe", "-f", "name=1"}, "campo name (-f name=...)"},
 		{[]string{"createRecipe", "-f", "servings=0", "-f", "name=a"}, "campo servings"},
 		{[]string{"createRecipe"}, "corpo"},
-		{[]string{"uploadRecipeImage", "-p", "slug=x"}, "multipart/form-data"},
+		// SPEC-006: multipart deixou de ser recusado; o corpo obrigatório ausente, não.
+		{[]string{"uploadRecipeImage", "-p", "slug=x"}, "corpo"},
 	} {
 		for _, dry := range []bool{false, true} {
 			args := append([]string{"call", nomes}, append(c.args, "--server", a.URL)...)

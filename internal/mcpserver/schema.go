@@ -22,6 +22,10 @@ type input struct {
 	params map[string]catalog.Param
 	paging string      // propriedade que pede todas as páginas; "" = não paginável
 	pg     spec.Paging // como seguir as páginas
+	// Upload (SPEC-006): campos de arquivo de body (campo -> lista), e se
+	// body é o caminho do arquivo inteiro.
+	files     map[string]bool
+	wholeFile bool
 }
 
 // pagingProp é a entrada que pede todas as páginas (SPEC-005-06).
@@ -123,17 +127,29 @@ func buildInput(e *catalog.Entry) input {
 		props[name] = map[string]any{"type": "boolean", "description": pagingDesc()}
 		in.paging, in.pg = name, pg
 	}
-	if e.Body.Kind == catalog.BodyJSON {
+	switch {
+	case e.Body.Kind == catalog.BodyFile:
+		// O nome body já é reservado contra parâmetros: nunca colide e é o
+		// mesmo em toda execução (SPEC-006-10).
+		props[bodyProp] = map[string]any{"type": "string", "description": "Caminho do arquivo enviado como corpo inteiro (" +
+			spec.Line(strings.Join(e.Body.Format.FileTypes, ", ")) + "), dentro da pasta autorizada do servidor."}
+		in.wholeFile = true
+	case (e.Body.Kind == catalog.BodyMultipart || e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "") && hasFile(e.Fields):
+		props[bodyProp] = multipartBody(c, e, &in)
+	case e.Body.Kind == catalog.BodyJSON || e.Body.Kind == catalog.BodyMultipart:
 		s := c.convert(e.Body.Schema)
 		desc := "Corpo JSON (" + spec.Line(e.Body.MediaType) + ")."
+		if e.Body.Kind == catalog.BodyMultipart {
+			desc = "Corpo multipart/form-data, só com campos de texto."
+		}
 		if d, ok := s["description"].(string); ok && d != "" {
 			desc += " " + d
 		}
 		s["description"] = desc
 		props[bodyProp] = s
-		if e.Body.Required {
-			required = append(required, bodyProp)
-		}
+	}
+	if props[bodyProp] != nil && e.Body.Required {
+		required = append(required, bodyProp)
 	}
 	in.schema = map[string]any{
 		"type":                 "object",
@@ -148,6 +164,57 @@ func buildInput(e *catalog.Entry) input {
 		in.schema["$defs"] = c.defs
 	}
 	return in
+}
+
+func hasFile(fs []catalog.Field) bool {
+	for _, f := range fs {
+		if f.File {
+			return true
+		}
+	}
+	return false
+}
+
+// pathDesc descreve a entrada de caminho de um campo de arquivo.
+const pathDesc = "Caminho do arquivo, dentro da pasta autorizada do servidor (relativo: à primeira pasta)."
+
+// multipartBody monta body campo a campo: campo de arquivo é o caminho
+// (lista: lista de caminhos), campo de texto o schema dele (SPEC-006-10).
+// Vale para multipart e para JSON + multipart (NetBox).
+func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
+	in.files = map[string]bool{}
+	props := map[string]any{}
+	var req []string
+	for _, f := range e.Fields {
+		if f.File {
+			in.files[f.Name] = f.List
+			var s map[string]any
+			if f.List {
+				s = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Lista de caminhos de arquivo, dentro da pasta autorizada do servidor (relativo: à primeira pasta)."}
+			} else {
+				s = map[string]any{"type": "string", "description": pathDesc}
+			}
+			if strings.Contains(spec.TypeName(f.Schema), "null") {
+				s["type"] = []any{s["type"], "null"}
+			}
+			props[f.Name] = s
+		} else {
+			props[f.Name] = c.convert(f.Schema)
+		}
+		if f.Required && (f.Schema == nil || f.Schema.Value == nil || !f.Schema.Value.ReadOnly) {
+			req = append(req, f.Name)
+		}
+	}
+	desc := "Corpo multipart/form-data: os campos de arquivo recebem o caminho do arquivo."
+	if e.Body.Kind == catalog.BodyJSON {
+		desc = "Corpo JSON (" + spec.Line(e.Body.MediaType) + "); com caminho num campo de arquivo, vai multipart/form-data com todos os campos."
+	}
+	s := map[string]any{"type": "object", "properties": props, "description": desc}
+	if len(req) > 0 {
+		sort.Strings(req)
+		s["required"] = req
+	}
+	return s
 }
 
 const componentPrefix = "#/components/schemas/"

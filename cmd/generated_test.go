@@ -65,7 +65,7 @@ func TestGeradoAjuda(t *testing.T) {
 		"-f slug=VALOR", "sem flag: mesmo nome do parâmetro slug", "-f server=VALOR", "flag fixa --server",
 		"-f settings=VALOR", "objeto, lista ou composição")
 	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "POST /api/recipes", "Subcomandos:", "url")
-	contem(t, mustRun(t, "nm", "recipes", "image", "create", "--help"), "multipart/form-data: formato não suportado")
+	contem(t, mustRun(t, "nm", "recipes", "image", "create", "--help"), "Corpo (multipart/form-data, obrigatório)", "--image CAMINHO", "--max-upload N")
 	contem(t, mustRun(t, "nm", "recipes", "bulk-update", "--help"), "array: use --input")
 	for _, h := range []string{"skip", "no-valid", "sem-valid"} {
 		if strings.Contains(out, h) {
@@ -128,7 +128,14 @@ func TestGeradoTodasAsOperacoes(t *testing.T) {
 				path = strings.ReplaceAll(path, "{"+p.Name+"}", "x")
 			}
 		}
-		if e.Body.Required {
+		switch {
+		case e.Body.Kind == catalog.BodyMultipart: // SPEC-006: um arquivo por campo de arquivo
+			for _, f := range e.Fields {
+				if f.File && f.Flag != "" {
+					args = append(args, "--"+f.Flag, arquivo(t, "x"))
+				}
+			}
+		case e.Body.Required:
 			b, ok := corpos[e.Op.ID]
 			if !ok {
 				b = `{}`
@@ -455,12 +462,18 @@ paths:
 	if a.n() != 2 || a.last() != "GET /busca " {
 		t.Errorf("GET opcional: %d %q", a.n(), a.last())
 	}
-	for _, args := range [][]string{{"call", "nj", "envia"}, {"nj", "busca", "create"}, {"call", "nj", "busca", "-f", "x=1"}} {
+	// SPEC-006-04: multipart opcional sem nada informado vai sem corpo.
+	mustRun(t, "call", "nj", "envia")
+	mustRun(t, "nj", "busca", "create")
+	if a.n() != 4 || a.last() != "POST /busca " {
+		t.Errorf("multipart opcional: %d %q", a.n(), a.last())
+	}
+	for _, args := range [][]string{{"call", "nj", "busca", "-f", "x=1"}} {
 		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "não é suportado") && !strings.Contains(err.Error(), "só JSON") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
-	if a.n() != 2 {
+	if a.n() != 4 {
 		t.Error("recusa enviou")
 	}
 }
@@ -519,7 +532,11 @@ func TestOpcionalNaoInformadoCLI(t *testing.T) {
 
 func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
 	registra(t)
-	for _, args := range [][]string{{"nm", "recipes", "image", "create", "--help"}, {"nm", "auth", "token", "create", "--help"}} {
+	// SPEC-006-04: o multipart (recipes image create) deixou de ser recusado.
+	if out := mustRun(t, "nm", "recipes", "image", "create", "--help"); strings.Contains(out, "recusa o envio") {
+		t.Errorf("multipart recusado na ajuda: %s", out)
+	}
+	for _, args := range [][]string{{"nm", "auth", "token", "create", "--help"}} {
 		out := mustRun(t, args...)
 		contem(t, out, "o comando recusa o envio")
 		if strings.Contains(out, "vai sem corpo") {

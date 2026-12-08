@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/IanOliv/gh-openapi/internal/files"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -34,6 +35,14 @@ type Input struct {
 	// (e do servidor MCP), nunca por parâmetro de tool. Nil: sem credencial
 	// própria, vale a regra do token do gh.
 	Auth *credential.Credential
+	// Arquivos (SPEC-006): no multipart, Body é o objeto com os campos de
+	// texto. Open diz de onde os arquivos podem ser lidos (nil: de lugar
+	// nenhum); MaxUpload é o teto do total (0 = CLIMaxUpload) e LimitNote,
+	// para a mensagem, como mudá-lo.
+	Files     []File
+	Open      files.Opener
+	MaxUpload int64
+	LimitNote string
 }
 
 // Base escolhe o endereço base: server (--server), senão o do registro,
@@ -102,15 +111,38 @@ func OptionalNonJSON(op spec.Operation) bool {
 // requisição e os bytes originais do corpo, que são os enviados.
 func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.Request, []byte, error) {
 	mt := ""
+	body := in.Body // o validado; no upload, os campos de texto com marcadores
+	vop := op       // a operação da validação; no upload, uma cópia
+	var up *plan
 	if rb := op.Op.RequestBody; rb != nil && rb.Value != nil && len(rb.Value.Content) > 0 {
-		var all []string
-		// Corpo só não JSON: recusado (SPEC-002-32), salvo GET e DELETE em
-		// que ele é opcional e nada foi informado; esses vão sem corpo.
-		if mt, all = spec.JSONMediaType(rb.Value.Content); mt == "" {
-			if len(in.Body) > 0 || !OptionalNonJSON(op) {
-				return nil, nil, &UnsupportedBodyError{MediaTypes: all}
+		f := spec.Format(rb.Value.Content)
+		var err error
+		switch {
+		// Multipart quando há arquivo de campo ou não há JSON; com JSON e
+		// multipart (NetBox), JSON sem arquivo (decisão 4).
+		case f.Multipart != "" && (hasFieldFile(in.Files) || f.JSON == ""):
+			if up, vop, body, err = planMultipart(op, f, in); err != nil {
+				return nil, nil, err
+			}
+			mt = "application/json" // a validação dos campos de texto
+		case f.JSON != "":
+			mt = f.JSON
+		case f.File != "":
+			if up, vop, err = planFile(op, f, in); err != nil {
+				return nil, nil, err
+			}
+			body = nil
+		default:
+			// Outro formato: recusado (SPEC-002-32, SPEC-006-04), salvo GET e
+			// DELETE em que ele é opcional e nada foi informado; esses vão
+			// sem corpo.
+			if len(in.Body) > 0 || len(in.Files) > 0 || !OptionalNonJSON(op) {
+				return nil, nil, &UnsupportedBodyError{MediaTypes: f.All}
 			}
 		}
+	}
+	if up == nil && len(in.Files) > 0 {
+		return nil, nil, errors.New("esta operação não recebe arquivo; nada foi enviado")
 	}
 
 	path := op.Path
@@ -158,15 +190,19 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	if len(query) > 0 {
 		full += "?" + query.Encode()
 	}
-	req, err := http.NewRequest(op.Method, full, bytes.NewReader(in.Body))
+	req, err := http.NewRequest(op.Method, full, bytes.NewReader(body))
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(in.Body) > 0 {
+	if len(body) > 0 {
 		if mt == "" {
 			mt = "application/json" // operação sem requestBody: como o call de antes
 		}
-		req.Header.Set("Content-Type", mt)
+		ct := mt
+		if strings.Contains(ct, "*") {
+			ct = "application/json" // */* ou application/* como JSON (SPEC-006-34)
+		}
+		req.Header.Set("Content-Type", ct)
 	}
 	for k, vs := range extra {
 		req.Header[k] = vs
@@ -195,8 +231,8 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			schemas = append(schemas, p.Value.Schema)
 		}
 	}
-	if len(in.Body) > 0 && mt != "" {
-		if rb := op.Op.RequestBody; rb != nil && rb.Value != nil {
+	if len(body) > 0 && mt != "" {
+		if rb := vop.Op.RequestBody; rb != nil && rb.Value != nil {
 			if c := rb.Value.Content[mt]; c != nil {
 				schemas = append(schemas, c.Schema)
 			}
@@ -204,14 +240,32 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 	st := stateOf(req)
 	st.warnings = append(st.warnings, patternWarnings(schemas)...)
-	if err := validate(doc, op, req, pathParams, in.Body, informed); err != nil {
+	if err := validate(doc, vop, req, pathParams, body, informed); err != nil {
 		var ve *ValidationError
 		if errors.As(err, &ve) {
 			ve.Warnings = append([]string(nil), st.warnings...)
 		}
 		return nil, nil, err
 	}
-	return req, in.Body, nil
+	if up == nil {
+		return req, in.Body, nil
+	}
+	// Arquivos só são abertos e lidos depois da validação dos campos.
+	data, ctype, parts, err := up.build(in)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Content-Type", ctype)
+	req.Body, req.ContentLength = io.NopCloser(bytes.NewReader(data)), int64(len(data))
+	req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
+	st.upload, st.format, st.parts = true, ctype, parts
+	for _, p := range parts {
+		st.withFile = st.withFile || p.File
+	}
+	if up.multipart {
+		st.format = "multipart/form-data" // sem o separador
+	}
+	return req, data, nil
 }
 
 // Warnings devolve os avisos da chamada preparada por Prepare (pattern não
@@ -332,7 +386,7 @@ func readOnlyMissing(op spec.Operation, p Problem) bool {
 	if rb == nil || rb.Value == nil {
 		return false
 	}
-	mt, _ := spec.JSONMediaType(rb.Value.Content)
+	mt := spec.Format(rb.Value.Content).JSON
 	if mt == "" {
 		return false
 	}
@@ -589,12 +643,35 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 // send é Send com a resposta (status e headers; o corpo já lido em data).
 func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 	parent := req.Context()
-	ctx, cancel := context.WithTimeout(parent, Timeout)
-	defer cancel()
+	st := stateOf(req)
+	upload := st != nil && st.withFile // multipart só com texto segue a regra comum
+	var ctx context.Context
+	var timer *uploadTimer
+	if upload {
+		// Com arquivo, regra de tempo própria (SPEC-006-24): sem progresso,
+		// resposta e teto total cancelam com a causa.
+		cctx, cancelCause := context.WithCancelCause(parent)
+		defer cancelCause(nil)
+		total := &uploadTimeoutError{fmt.Sprintf("o upload passou do teto de %s; nada foi reenviado; a requisição pode ter chegado à API", Minutes(UploadTotal))}
+		tctx, cancel := context.WithTimeoutCause(cctx, UploadTotal, total)
+		defer cancel()
+		ctx, timer = tctx, newUploadTimer(cancelCause)
+		defer timer.stop()
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(parent, Timeout)
+		defer cancel()
+	}
+	orig := req
 	req = req.WithContext(ctx) // ctx deriva do da requisição: o estado segue
 	req.Body = io.NopCloser(bytes.NewReader(body))
+	if upload {
+		req.Body, req.ContentLength = &progressReader{r: bytes.NewReader(body), u: timer}, int64(len(body))
+		// GetBody definido: o net/http consulta CheckRedirect também em 307/308.
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+	}
 	var c *http.Client
-	if st := stateOf(req); st != nil && st.own {
+	if st != nil && st.own {
 		c = &http.Client{Transport: Transport}
 		if st.attached {
 			c.CheckRedirect = sameOrigin(st.origin, st.api)
@@ -605,8 +682,19 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 			return nil, nil, err
 		}
 	}
+	if upload {
+		// Os dois clientes são novos por chamada: trocar a regra não vaza.
+		c.CheckRedirect = noRedirect(orig) // decisão 7
+	}
 	r, err := c.Do(req)
+	if timer != nil {
+		timer.done()
+	}
 	if err != nil {
+		var re *RedirectError
+		if errors.As(err, &re) {
+			return nil, nil, re
+		}
 		if e := ctxError(parent, ctx, req.Method); e != nil {
 			return nil, nil, e
 		}
@@ -639,9 +727,12 @@ var ErrCanceled = errors.New("chamada cancelada; nada foi reenviado")
 // ctxError diz se o erro veio do prazo de send (não do de quem chama) ou do
 // cancelamento de quem chama; nil quando não foi nenhum dos dois.
 func ctxError(parent, ctx context.Context, method string) error {
+	var ue *uploadTimeoutError
 	switch {
 	case parent.Err() != nil:
 		return ErrCanceled
+	case errors.As(context.Cause(ctx), &ue):
+		return ue
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		msg := fmt.Sprintf("a API não respondeu em %s (teto por requisição); nada foi reenviado", Seconds(Timeout))
 		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
