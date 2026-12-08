@@ -1,7 +1,7 @@
 ---
 spec: SPEC-003
 criado_em: 2026-12-07
-atualizado_em: 2026-12-07
+atualizado_em: 2026-12-08
 ---
 
 # Tarefas — SPEC-003
@@ -49,10 +49,11 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   `TestCall*Token*` idênticos (sem diff) e verdes antes e depois; diff de
   `token.go` só com o bloco extraído; aprovação do `seguranca` neste
   commit. · _(SPEC-003-26, apoio a SPEC-003-34)_
+  _Feito em commit isolado; pendente: aprovação do `seguranca`._
 
 ### Núcleo puro (`internal/credential`)
 
-- [ ] **T02** — Criar `testdata/auth.yaml` e `testdata/auth-um.yaml`
+- [x] **T02** — Criar `testdata/auth.yaml` e `testdata/auth-um.yaml`
   (ver Artefatos do plano) e `internal/credential/credential.go`:
   `Scheme`, `Credential`, `Schemes` (enviáveis em ordem estável e
   recusados com nome e tipo; padrão `bearer` sem `securitySchemes`),
@@ -69,7 +70,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 ### Chaveiro (`internal/keystore`)
 
-- [ ] **T03** — Adicionar `github.com/zalando/go-keyring` (versão estável
+- [x] **T03** — Adicionar `github.com/zalando/go-keyring` (versão estável
   mais recente; anotar no PR a versão e as indiretas que entram) e criar
   `internal/keystore`: item JSON (serviço `gh-openapi`, usuário = nome),
   `Save`, `Load`, `Delete` (devolve se havia), `Probe`, `ErrUnavailable`
@@ -80,7 +81,10 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   `Probe`, `Save` e `Load`, e o sentinela não aparece no erro; `go.mod` só
   com a dependência nova. · _(SPEC-003-03, SPEC-003-04, SPEC-003-06,
   SPEC-003-29, SPEC-003-30, SPEC-003-31)_
-- [ ] **T04** — `keystore.Effective(entry, doc)` e `Status`: variável
+  _go-keyring v0.2.8; indiretas: godbus/dbus/v5 v5.2.2, danieljoos/wincred
+  v1.2.3. No macOS a v0.2.8 grava por `security -i` com o comando na
+  entrada padrão (não em argv); conferido no código, falta o `seguranca`._
+- [x] **T04** — `keystore.Effective(entry, doc)` e `Status`: variável
   não vazia vale (origem do `Base` atual, `AllowHTTP` falso, esquema pela
   ordem estável, D2); senão item do chaveiro; senão nil; chaveiro
   indisponível sem variável → nil sem erro. `Status` diz se há item
@@ -92,7 +96,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 ### Envio (`internal/invoke`)
 
-- [ ] **T05** — `Input.Auth`; em `Prepare`, anexar antes da validação
+- [x] **T05** — `Input.Auth`; em `Prepare`, anexar antes da validação
   pelos quatro passos do plano (`-H` no mesmo header vence; origem exata;
   `https` ou loopback ou `AllowHTTP`; `Requires`), `Warn` sem valor quando
   não vai por origem ou por `http`; estado da chamada no contexto da
@@ -114,7 +118,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   testes de token de hoje verdes. · _(SPEC-003-12, SPEC-003-13,
   SPEC-003-16, SPEC-003-17, SPEC-003-18, SPEC-003-19, SPEC-003-20,
   SPEC-003-21, SPEC-003-24, SPEC-003-25, SPEC-003-26, SPEC-003-39)_
-- [ ] **T06** — Erro de validação de header sem o valor: em `problems`,
+- [x] **T06** — Erro de validação de header sem o valor: em `problems`,
   para `In == "header"`, motivo montado pela estrutura do erro
   (`ErrInvalidRequired`, `SchemaError.SchemaField`, `ParseError`, genérico)
   e pelo schema (tipo, `pattern`, `enum`), nunca pelo texto da biblioteca.
@@ -123,7 +127,10 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   (3.1): `Error()` e cada `Problem` sem o sentinela, com o nome do header e
   a regra; erros de path, query e corpo iguais aos de hoje (testes atuais
   sem mudança). · _(SPEC-003-35, SPEC-003-33)_
-- [ ] **T07** — `invoke.AuthHeaders(req)` (fonte `login`, `env`, `-H`
+  _Na 3.1 a mensagem da biblioteca repete o valor (pattern); confirmado.
+  `ParseError` mantém o texto fixo `an invalid <tipo>`, sem o valor, para
+  `TestHeaderPorH` seguir sem mudança._
+- [x] **T07** — `invoke.AuthHeaders(req)` (fonte `login`, `env`, `-H`
   para `Authorization`, `Proxy-Authorization` e `credential.Headers`, e
   `gh` por `ghToken`), e em `cmd`: o `--dry-run` imprime o header de
   credencial como `<Nome>: *** (<fonte>)`; `parseHeaders` sem o item no
@@ -137,7 +144,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 ### Catálogo
 
-- [ ] **T08** — `Param.Credential` em `internal/catalog`: header em
+- [x] **T08** — `Param.Credential` em `internal/catalog`: header em
   `credential.Headers(doc)` (sem caixa) sem flag, com o motivo; em
   `runEntry`, `-p` desse parâmetro recusado com a dica; em `commandHelp`,
   a linha `Autenticação: ...` quando a operação exige credencial e o
@@ -150,7 +157,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
 
 ### CLI
 
-- [ ] **T09** — Ligar a credencial em `call` e nos comandos gerados:
+- [x] **T09** — Ligar a credencial em `call` e nos comandos gerados:
   `keystore.Effective` só quando há `Entry` (registro); `TestMain` de
   `cmd` com `MockInit`. Verifica: item no mock → gerado e `call` pelo nome
   autenticam no `httptest`, inclusive numa segunda `cmd.Run` com
@@ -160,7 +167,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   origem → leva; redirect recusado sai com erro (código ≠ 0 em
   `main`). · _(SPEC-003-01, SPEC-003-09, SPEC-003-18, SPEC-003-20,
   SPEC-003-23)_
-- [ ] **T10** — `api login <nome> [--scheme]` em `cmd/auth.go`, na ordem
+- [x] **T10** — `api login <nome> [--scheme]` em `cmd/auth.go`, na ordem
   do plano (registro, esquemas, `http`, `Probe`, valor, `Save`); leitura
   sem eco com `golang.org/x/term` (D3) em terminal, `stdin` até EOF fora
   dele; `stdin` resolvido na hora (`nil` = `os.Stdin`). Verifica: valor
@@ -176,7 +183,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   sem gravar; variável definida → aviso de que ela vale. ·
   _(SPEC-003-01, SPEC-003-02, SPEC-003-04, SPEC-003-05, SPEC-003-06,
   SPEC-003-07, SPEC-003-14, SPEC-003-15, SPEC-003-32, SPEC-003-39)_
-- [ ] **T11** — `api logout <nome>` e `api status [<nome>]`; `apiUsage`
+- [x] **T11** — `api logout <nome>` e `api status [<nome>]`; `apiUsage`
   com os três. Verifica: logout apaga, e o gerado seguinte sai sem
   credencial; logout sem item → "não havia", código 0; logout com a
   variável → aviso; status: nenhuma, chaveiro, variável, os dois (item
@@ -185,7 +192,7 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   `TestApiUsoEAjuda` atualizado com `login`, `logout`, `status`. ·
   _(SPEC-003-10, SPEC-003-27, SPEC-003-28, SPEC-003-29, SPEC-003-30,
   SPEC-003-32)_
-- [ ] **T12** — Credencial em `api remove`, `api add` e `api refresh`:
+- [x] **T12** — Credencial em `api remove`, `api add` e `api refresh`:
   `remove` apaga o item e diz (indisponível: aviso, remoção segue); `add`
   de nome novo apaga item que sobrou; `refresh` e `add --force` com item e
   origem nova pedem a confirmação que cita a credencial (também para troca
@@ -197,17 +204,18 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   depois sai sem credencial para a nova origem; `http`→`https` no mesmo
   host pergunta; `add --force` idem; sem item, `TestApiRefresh` e os de
   `add --force` inalterados. · _(SPEC-003-22, SPEC-003-31)_
-- [ ] **T13** — Texto de uso em `cmd/cmd.go` e `README.md`: login (pela
+- [x] **T13** — Texto de uso em `cmd/cmd.go` e `README.md`: login (pela
   entrada padrão em scripts), variável `GH_OPENAPI_TOKEN_<NOME>` e que ela
   vale sobre o chaveiro, `status`, `logout`, ordem `-H` > credencial da
   API > token do `gh`, origem presa, `http` só em loopback ou com
   confirmação, parâmetro de credencial sem flag, máscara no `--dry-run`.
   Verifica: `TestSemArgumentosMostraAjuda` e `TestApiUsoEAjuda` verdes;
   leitura do `revisor`. · _(SPEC-003-32, SPEC-003-36)_
+  _Pendente: leitura do `revisor`._
 
 ### Sigilo e compatibilidade
 
-- [ ] **T14** — Varredura de sigilo em `cmd/auth_test.go`: com sentinelas
+- [x] **T14** — Varredura de sigilo em `cmd/auth_test.go`: com sentinelas
   distintos no chaveiro, na variável, no `-H` e no `gh`
   (`GH_ENTERPRISE_TOKEN`), rodar login, status, logout, ajuda de API e de
   comando, `--dry-run`, erro de validação de header, redirect recusado,
@@ -217,7 +225,8 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   add` com login feito e spec servida na mesma origem da base: a leitura
   da spec chega sem `Authorization`. Verifica: o teste verde; revisão do
   `seguranca`. · _(SPEC-003-03, SPEC-003-33)_
-- [ ] **T15** — e2e e CI: em `e2e/mealie_test.go`, API `e2e-login`,
+  _Pendente: revisão do `seguranca`._
+- [~] **T15** — e2e e CI: em `e2e/mealie_test.go`, API `e2e-login`,
   `GH_CONFIG_DIR` temporário; `credential.Schemes` sobre a spec real
   afirma o esquema do Mealie; `os.Stdin` = arquivo com `$MEALIE_TOKEN`,
   `api login`, `recipes create --name <único>`, `recipes list`, `recipes
@@ -230,23 +239,36 @@ recomendado. Afetam T08 (D1), T04 (D2), T10 (D3), T04 e T05 (D4).
   e à sessão principal (não mudar a regra 16 por conta própria).
   Verifica: job `e2e` verde no PR. · _(SPEC-003-01, SPEC-003-37,
   SPEC-003-38)_
-- [ ] **T16** — Compatibilidade: suíte completa; diff nos testes que já
+  _Código e `ci.yml` feitos; `go vet -tags e2e` verde. Não rodado: sem
+  Mealie nem docker nesta etapa; falta o job `e2e` verde no PR. O
+  `security` de `GET /api/recipes` foi conferido só no código-fonte do
+  Mealie v3.32.0 (`UserAPIRouter` depende de `OAuth2PasswordBearer`); o
+  teste afirma isso na spec servida e para se não for verdade. Sem
+  chaveiro no runner, cai no mock e avisa no log._
+- [x] **T16** — Compatibilidade: suíte completa; diff nos testes que já
   existiam limitado a `MockInit` nos `TestMain`, `TestApiUsoEAjuda` (T11)
   e `TestCallDryRunNaoMostraToken` (T07), anotados no PR; `token_test.go`
   sem diff; `go.mod` só com `go-keyring` (e `x/term` direta, se D3).
   Verifica: `make vet test build`; `git diff main -- go.mod
   internal/invoke/token_test.go`. · _(SPEC-003-26)_
+  _Testes antigos alterados: `MockInit` no `TestMain` de `cmd`;
+  `TestCallDryRunNaoMostraToken` (T07); `TestInputSemPular` (o campo
+  `Auth` entra em `Input`; não previsto no plano). `TestApiUsoEAjuda` não
+  mudou: o uso com login, logout e status tem teste novo. `token_test.go`
+  sem diff._
 
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha): unit e e2e no CI
+- [~] Todo critério de aceitação da spec foi exercitado (tabela de
+      cobertura do plano, linha a linha): unit e e2e no CI (unit sim; 37 e
+      38 dependem do job `e2e` no PR)
 - [ ] Manual: leitura sem eco num terminal real; chaveiro em macOS ou
       Windows, se houver máquina (senão, registrar como não verificado)
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+      (não feito: registrado nas Notas de estado como não verificado)
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. o esquema do Mealie na `v3.32.0`)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado

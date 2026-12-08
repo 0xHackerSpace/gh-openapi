@@ -1,7 +1,7 @@
 ---
 spec: SPEC-003
 criado_em: 2026-12-07
-atualizado_em: 2026-12-07
+atualizado_em: 2026-12-08
 ---
 
 # Plano — SPEC-003

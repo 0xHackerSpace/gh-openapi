@@ -26,4 +26,4 @@ Números não são reutilizados.
 |---|---|---|---|
 | [SPEC-001](./SPEC-001-registrar-api/spec.md) | Abrir OpenAPI 3.1 e registrar uma API por nome | implementada | automatizada |
 | [SPEC-002](./SPEC-002-comandos-gerados/spec.md) | Comandos e flags gerados da especificação, com apelidos | parcial | automatizada |
-| [SPEC-003](./SPEC-003-login-chaveiro/spec.md) | Login com o token no chaveiro do sistema | aprovada | ausente |
+| [SPEC-003](./SPEC-003-login-chaveiro/spec.md) | Login com o token no chaveiro do sistema | parcial | automatizada |

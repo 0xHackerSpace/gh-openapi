@@ -1,12 +1,25 @@
 ---
 id: SPEC-003
 titulo: Login com o token no chaveiro do sistema
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-07
-implementado_por: []
+atualizado_em: 2026-12-08
+implementado_por:
+  - internal/credential/credential.go
+  - internal/keystore/keystore.go
+  - internal/invoke/auth.go
+  - internal/invoke/invoke.go
+  - internal/invoke/token.go
+  - internal/catalog/catalog.go
+  - cmd/auth.go
+  - cmd/api.go
+  - cmd/call.go
+  - cmd/generated.go
+  - cmd/cmd.go
+  - e2e/mealie_test.go
+  - .github/workflows/ci.yml
 ---
 
 # SPEC-003 — Login com o token no chaveiro do sistema
@@ -321,8 +334,24 @@ acima.
 
 ## Notas de estado
 
-Rascunho do `produto` (2026-12-05); aprovada pelo Ian em 2026-12-07. Não
-verificado:
+**Implementação (2026-12-08, `implementador`, ramo `docs/spec-fatia-3`):
+parcial.** Todas as tarefas de T01 a T16 têm código. Exercitado por teste
+unitário (`go test ./...` e `go test -race ./...`, chaveiro sempre pelo
+mock da `go-keyring`): 01 a 36 e 39 (01 com segunda execução em outra
+pasta; 02 sem o terminal real; 14 e 39 com terminal simulado). Não
+exercitado: 37 e 38 (e2e escrito, `go vet -tags e2e` verde, mas não rodou:
+sem Mealie nem docker nesta etapa; falta o job `e2e` no PR); chaveiro real
+(Secret Service no CI, macOS, Windows); leitura sem eco num terminal real.
+
+Esquema do Mealie `v3.32.0`: conferido só no código-fonte (`UserAPIRouter`
+depende de `get_current_user`, que usa `OAuth2PasswordBearer` com
+`tokenUrl` `/api/auth/token`), o que faz o FastAPI declarar `security` por
+operação. A spec servida ainda não foi aberta; o e2e afirma o esquema e o
+`security` de `GET /api/recipes` e para se não conferirem.
+
+Decisões técnicas D1 a D4 do plano: todas (A), pelo Ian em 2026-12-07.
+
+Notas do rascunho (2026-12-05), mantidas para registro. Não verificado:
 
 - O `securitySchemes` do Mealie `v3.32.0`: o texto acima vem do padrão do
   FastAPI no Mealie (`oauth2` `password`, `tokenUrl` relativo) e do script
