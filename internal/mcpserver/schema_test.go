@@ -1,0 +1,147 @@
+package mcpserver
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/IanOliv/gh-openapi/internal/spec"
+)
+
+// Schema de entrada: parâmetros de path, query e header com tipo,
+// obrigatoriedade, enum e descrição; nomes de D1 (SPEC-004-12).
+func TestSchemaDosParametros(t *testing.T) {
+	cs, _ := conectar(t, mcpFixture, "http://x", nil, nil)
+	ts := tools(t, cs)
+	list := schemaOf(t, ts["items_list"])
+	p := list["properties"].(map[string]any)
+	want := []string{"q", "kind", "tagIds", "query_body", "query_filter_name", "n", "code", "X-Mode", "X-Code"}
+	if len(p) != len(want) {
+		t.Errorf("propriedades: %v", keys(p))
+	}
+	for _, k := range want {
+		if p[k] == nil {
+			t.Errorf("sem a propriedade %s: %v", k, keys(p))
+		}
+	}
+	if list["additionalProperties"] != false || list["type"] != "object" {
+		t.Errorf("raiz: %v", list)
+	}
+	q := p["q"].(map[string]any)
+	if q["type"] != "string" || q["maxLength"] != float64(5) || !strings.Contains(q["description"].(string), `query "q"`) || !strings.Contains(q["description"].(string), "busca") {
+		t.Errorf("q: %v", q)
+	}
+	if fmt.Sprint(p["kind"].(map[string]any)["enum"]) != "[a b]" || fmt.Sprint(p["X-Mode"].(map[string]any)["enum"]) != "[fast slow]" {
+		t.Errorf("enum: %v %v", p["kind"], p["X-Mode"])
+	}
+	if d := p["query_body"].(map[string]any)["description"].(string); !strings.Contains(d, `query "body"`) {
+		t.Errorf("parâmetro body: %q", d)
+	}
+	if d := p["query_filter_name"].(map[string]any)["description"].(string); !strings.Contains(d, `query "filter[name]"`) {
+		t.Errorf("filter[name]: %q", d)
+	}
+	if fmt.Sprint(p["tagIds"].(map[string]any)["type"]) != "[array null]" {
+		t.Errorf("tagIds: %v", p["tagIds"])
+	}
+	if list["required"] != nil {
+		t.Errorf("required: %v", list["required"])
+	}
+	get := schemaOf(t, ts["items_get"])
+	if fmt.Sprint(get["required"]) != "[slug]" || get["properties"].(map[string]any)["slug"].(map[string]any)["type"] != "string" {
+		t.Errorf("slug obrigatório: %v", get)
+	}
+	// Header de credencial da spec não vira propriedade (SPEC-003-36).
+	ca, _ := conectar(t, authFile, "http://x", nil, nil)
+	for name, tool := range tools(t, ca) {
+		for k := range props(t, tool) {
+			if strings.EqualFold(k, "Authorization") || strings.EqualFold(k, "X-API-Key") {
+				t.Errorf("%s: propriedade de credencial %s", name, k)
+			}
+		}
+	}
+}
+
+// Corpo JSON em body, com $ref em $defs, ciclo, slug no caminho e no corpo,
+// readOnly fora do required (SPEC-004-13, 32).
+func TestSchemaDoCorpo(t *testing.T) {
+	cs, _ := conectar(t, mcpFixture, "http://x", nil, nil)
+	ts := tools(t, cs)
+	up := schemaOf(t, ts["items_update"])
+	if fmt.Sprint(up["required"]) != "[body slug]" {
+		t.Errorf("required: %v", up["required"])
+	}
+	body := up["properties"].(map[string]any)["body"].(map[string]any)
+	if body["$ref"] != "#/$defs/Item" {
+		t.Errorf("body: %v", body)
+	}
+	item := up["$defs"].(map[string]any)["Item"].(map[string]any)
+	ip := item["properties"].(map[string]any)
+	if ip["slug"] == nil || ip["id"].(map[string]any)["readOnly"] != true || fmt.Sprint(ip["note"].(map[string]any)["type"]) != "[string null]" {
+		t.Errorf("Item: %v", item)
+	}
+	if fmt.Sprint(item["required"]) != "[name]" {
+		t.Errorf("Item required: %v", item["required"])
+	}
+	if p := schemaOf(t, ts["items_patch"]); fmt.Sprint(p["required"]) != "[slug]" {
+		t.Errorf("corpo opcional ficou obrigatório: %v", p["required"])
+	}
+	all := schemaOf(t, ts["compose_all_create"])
+	if base := all["$defs"].(map[string]any)["Base"].(map[string]any); fmt.Sprint(base["required"]) != "[name]" {
+		t.Errorf("readOnly no required: %v", base)
+	}
+	node := schemaOf(t, ts["nodes_create"])
+	n := node["$defs"].(map[string]any)["Node"].(map[string]any)
+	if n["properties"].(map[string]any)["children"].(map[string]any)["items"].(map[string]any)["$ref"] != "#/$defs/Node" {
+		t.Errorf("ciclo: %v", n)
+	}
+	// Corpo não JSON não vira body; GET sem corpo também não.
+	for _, name := range []string{"upload_create", "search_get", "items_get"} {
+		if props(t, ts[name])["body"] != nil {
+			t.Errorf("%s com body", name)
+		}
+	}
+	// Nenhuma entrada fora do que a operação aceita (SPEC-004-14).
+	for name, tool := range ts {
+		for k := range props(t, tool) {
+			switch strings.ToLower(k) {
+			case "server", "header", "headers", "dry_run", "dry-run", "yes", "token", "authorization", "skip_validation":
+				t.Errorf("%s: entrada %s", name, k)
+			}
+		}
+		if _, err := json.Marshal(tool.InputSchema); err != nil {
+			t.Errorf("%s: schema não é JSON: %v", name, err)
+		}
+	}
+}
+
+// 3.0: nullable vira o tipo com null; exclusiveMinimum booleano vira
+// numérico; TypeName legível (SPEC-004-30).
+func TestSchemaNullable30(t *testing.T) {
+	cs, _ := conectar(t, mcp30, "http://x", nil, nil)
+	ts := tools(t, cs)
+	if typ := fmt.Sprint(props(t, ts["things_get"])["label"].(map[string]any)["type"]); typ != "[string null]" {
+		t.Errorf("label: %s", typ)
+	}
+	thing := schemaOf(t, ts["things_create"])["$defs"].(map[string]any)["Thing"].(map[string]any)["properties"].(map[string]any)
+	if fmt.Sprint(thing["note"].(map[string]any)["type"]) != "[string null]" || fmt.Sprint(thing["meta"].(map[string]any)["type"]) != "[object null]" {
+		t.Errorf("Thing: %v", thing)
+	}
+	size := thing["size"].(map[string]any)
+	if size["exclusiveMinimum"] != float64(0) || size["minimum"] != nil {
+		t.Errorf("size: %v", size)
+	}
+	doc := load(t, mcp30)
+	s := doc.Components.Schemas["Thing"].Value.Properties
+	if spec.TypeName(s["note"]) != "string|null" || spec.TypeName(s["meta"]) != "object|null" || spec.TypeName(s["size"]) != "integer" {
+		t.Errorf("TypeName: %s %s %s", spec.TypeName(s["note"]), spec.TypeName(s["meta"]), spec.TypeName(s["size"]))
+	}
+}
+
+func keys(m map[string]any) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

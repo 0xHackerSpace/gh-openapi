@@ -12,9 +12,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -222,16 +224,41 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 		return ""
 	}
 	seen[s.Value] = true
-	if t := s.Value.Type.Slice(); len(t) > 0 {
-		return strings.Join(t, "|")
-	}
-	var names []string
-	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
-		if n := typeName(sub, seen); n != "" {
-			names = append(names, n)
+	names := s.Value.Type.Slice()
+	if len(names) == 0 {
+		for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
+			if n := typeName(sub, seen); n != "" {
+				names = append(names, n)
+			}
 		}
 	}
+	// nullable da 3.0 tem o mesmo resultado que null no tipo da 3.1
+	// (SPEC-004-30).
+	if s.Value.Nullable && len(names) > 0 && !slices.Contains(strings.Split(strings.Join(names, "|"), "|"), "null") {
+		names = append(names[:len(names):len(names)], "null")
+	}
 	return strings.Join(names, "|")
+}
+
+// Line tira de um texto vindo da spec os caracteres de controle (inclusive
+// quebras de linha e ESC), para ele não mexer no terminal nem no layout.
+func Line(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// Text é Line para texto de várias linhas: mantém só as quebras de linha.
+func Text(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // Enum devolve os valores permitidos do schema: o enum direto (já com $ref

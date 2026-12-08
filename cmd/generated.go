@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
-	"unicode"
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
@@ -455,26 +454,11 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	}
 }
 
-// line tira de um texto vindo da spec os caracteres de controle (inclusive
-// quebras de linha e ESC), para ele não mexer no terminal nem no layout.
-func line(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-}
-
-// text é line para texto de várias linhas: mantém só as quebras de linha.
-func text(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\n' && unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, s)
-}
+// line e text limpam texto vindo da spec (mesma regra do servidor MCP).
+var (
+	line = spec.Line
+	text = spec.Text
+)
 
 // flagForm mostra a flag booleana com a forma que desliga (--x=false).
 func flagForm(flag string, s *openapi3.SchemaRef) string {

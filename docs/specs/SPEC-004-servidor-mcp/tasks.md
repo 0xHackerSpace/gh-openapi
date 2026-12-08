@@ -80,7 +80,7 @@ omite, então o critério 15 fica como está).
 
 ### Servidor MCP (`internal/mcpserver`)
 
-- [ ] **T03** — Adicionar `github.com/modelcontextprotocol/go-sdk`
+- [x] **T03** — Adicionar `github.com/modelcontextprotocol/go-sdk`
   (estável mais recente; v1.9.0 é a do cache local) e conferir, num teste
   pequeno em `internal/mcpserver`, a API de baixo nível: `AddTool` com
   schema `json.RawMessage`, handler recebe `Arguments` crus, o SDK **não**
@@ -90,7 +90,7 @@ omite, então o critério 15 fica como está).
   argumentos ou recusar schema 2020-12 com `$defs`, parar e levar à sessão
   principal. Verifica: o teste verde; `go.mod` só com o SDK e indiretas;
   revisão do `seguranca` nas indiretas. · _(SPEC-004-01, SPEC-004-15)_
-- [ ] **T04** — `internal/mcpserver/schema.go` e `nullable` da 3.0 em
+- [x] **T04** — `internal/mcpserver/schema.go` e `nullable` da 3.0 em
   `spec.typeName` (`|null`). Schema de entrada por entrada do catálogo:
   propriedades dos parâmetros (menos `Credential`) com o nome de D1,
   `body` quando o corpo é JSON, `required`, `additionalProperties: false`;
