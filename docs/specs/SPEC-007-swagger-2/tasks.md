@@ -60,7 +60,7 @@ parado; ver a tarefa. T14: do `testador-real`.
 
 ### Antes de implementar
 
-- [~] **T01** — Sonda do Gitea **só no CI do PR** (plano, partes 9 e
+- [x] **T01** — Sonda do Gitea **só no CI do PR** (plano, partes 9 e
   11). O `implementador` escolhe a tag estável exata de `gitea/gitea`
   (nunca `latest`), cria `scripts/gitea-ci.sh` e o serviço `gitea` no job
   `e2e` do `ci.yml`, e um teste temporário `TestSondaGitea` (tag `e2e`)
@@ -252,7 +252,7 @@ parado; ver a tarefa. T14: do `testador-real`.
   `--dry-run` conferido contra a spec da tag). **Bloqueada** na parte da
   listagem com `--paginate`: a spec do Gitea não declara `Link` (ver
   T01); o teste lista sem `--paginate`. Não rodou: só o CI tem o Gitea.
-- [~] **T13** — Compatibilidade e log: suíte inteira com `-race` em
+- [x] **T13** — Compatibilidade e log: suíte inteira com `-race` em
   `spec`, `invoke` e `cmd`; testes que já existiam sem mudança, salvo os
   de recusa do 2.0 (e, com A na pergunta 1, os de `servers` antigos),
   listados no PR; `-count=20` nos testes de mensagem e nome do 2.0;
@@ -262,7 +262,7 @@ parado; ver a tarefa. T14: do `testador-real`.
   senha do admin, nem o sentinela aparecem. Verifica: `make vet test
   build`, `go vet -tags e2e ./e2e`, jobs `test` e `e2e` verdes. ·
   _(SPEC-007-37, SPEC-007-38, SPEC-007-39)_
-- [ ] **T14** — Manual (`testador-real`), plano parte 11. Pergunta 2
+- [x] **T14** — Manual (`testador-real`), plano parte 11. Pergunta 2
   respondida (A): binário do branch contra as
   fixtures 2.0 em loopback (`python3 -m http.server` numa pasta de
   rascunho): `api add` por URL e por arquivo, `list`, `show`, `call
@@ -280,9 +280,9 @@ parado; ver a tarefa. T14: do `testador-real`.
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 38
+- [x] Todo critério de aceitação da spec foi exercitado: unit 01 a 35, 38
       e 39; e2e 01, 02, 07, 33, 36 e 37; 40 a 45 se emendados
-- [ ] Sonda (T01) e manual (T14) feitos e comentados na issue
+- [x] Sonda (T01) e manual (T14) feitos e comentados na issue
 - [x] D1 e as perguntas 1 e 2 respondidas pelo Ian e refletidas no código
 - [x] `status` e `verificacao` da spec atualizados para o valor real
 - [x] `implementado_por` lista os arquivos que de fato a realizam

@@ -1,7 +1,7 @@
 ---
 id: SPEC-007
 titulo: Swagger 2.0
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
@@ -270,6 +270,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   decisão 1, registra a API pela URL da spec dela, faz login pela entrada
   padrão e, pelo comando gerado, pelo `call` e pela tool, cria, lista com
   `--paginate`, envia um arquivo `formData` e apaga o que criou.
+  _Emendado em 2026-12-08 (E2): o Gitea não declara o header `Link`, então
+  lista sem `--paginate`; a paginação 2.0 é provada por fixtures._
 - **SPEC-007-37** — O log desse teste não contém o token de teste nem o
   conteúdo dos arquivos enviados.
 
@@ -283,8 +285,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-42** — `$ref` externo cuja leitura é redirecionada (na mesma
   origem) para outra pasta é recusado com a referência e o destino; para
   a mesma pasta é aceito.
-- **SPEC-007-43** — Variável de `servers` com `default: ""` vale o texto
-  vazio. _(Bloqueado na implementação; ver "Notas de estado".)_
+- **SPEC-007-43** — _Retirado pelo dono em 2026-12-08 (E1)._ A biblioteca não
+  distingue `default: ""` de default ausente: os dois contam como ausente.
 - **SPEC-007-44** — Um item de `servers` com variável sem default não
   impede o uso de outro item utilizável; sem nenhum utilizável, a
   mensagem nomeia a variável.
@@ -462,3 +464,10 @@ Não verificado:
   foram conferidos; a paginação do e2e (36) pode não ser detectável pela
   spec do Gitea.
 - Specs de referência: confirmei só a versão de cada uma (nenhuma 2.0).
+
+**2026-12-08, estado: implementada.** E1 e E2 decididos pelo dono (acima).
+Manual (T14) contra fixtures em loopback com cliente MCP real: roteiro passou.
+Não exercitado: API 2.0 real fora do Gitea do CI, HTTPS de fato, upload pela
+tool contra servidor real, `csv`/`ssv`/`tsv` em `formData`. Fica um aviso
+repetido no `api refresh` quando há credencial.
+
