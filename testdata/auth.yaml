@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info:
+  title: Autenticação
+  version: "1"
+# Esquemas de todos os tipos: os quatro primeiros a extensão envia, os
+# demais recusa (SPEC-003-12, 15).
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: BeArEr}
+    chaveApi: {type: apiKey, in: header, name: X-API-Key}
+    oauth:
+      type: oauth2
+      flows:
+        password: {tokenUrl: /token, scopes: {}}
+    oidc: {type: openIdConnect, openIdConnectUrl: https://id.example/.well-known/openid-configuration}
+    naQuery: {type: apiKey, in: query, name: key}
+    noCookie: {type: apiKey, in: cookie, name: sess}
+    basico: {type: http, scheme: basic}
+    mtls: {type: mutualTLS}
+security:
+  - bearerAuth: []
+paths:
+  /itens:
+    get:
+      operationId: listItens
+      parameters:
+        - {name: Authorization, in: header, schema: {type: string}}
+        - {name: X-API-Key, in: header, schema: {type: string}}
+        - {name: X-Trace, in: header, schema: {type: string, enum: [a, b]}}
+        - {name: X-Pattern, in: header, schema: {type: string, pattern: "^[a-z]+$"}}
+        - {name: X-Curto, in: header, schema: {type: string, maxLength: 3}}
+        - {name: X-Num, in: header, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /itens/{id}:
+    delete:
+      operationId: deleteItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"204": {description: ok}}
+  /publico:
+    get:
+      operationId: getPublico
+      security: []
+      responses: {"200": {description: ok}}
+  /chave:
+    get:
+      operationId: getChave
+      security: [{chaveApi: []}]
+      responses: {"200": {description: ok}}
+  /oauth:
+    get:
+      operationId: getOauth
+      security: [{oauth: []}]
+      responses: {"200": {description: ok}}
+  /oidc:
+    get:
+      operationId: getOidc
+      security: [{oidc: []}]
+      responses: {"200": {description: ok}}
+  /outro:
+    get:
+      operationId: getOutro
+      servers: [{url: "http://outro.example"}]
+      responses: {"200": {description: ok}}

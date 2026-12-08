@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Autenticação, um esquema
+  version: "1"
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer}
+security:
+  - token: []
+paths:
+  /itens:
+    get:
+      operationId: listItens
+      parameters:
+        - {name: X-Trace, in: header, schema: {type: string, enum: [a, b]}}
+        - {name: X-Pattern, in: header, schema: {type: string, pattern: "^[a-z]+$"}}
+        - {name: X-Curto, in: header, schema: {type: string, maxLength: 3}}
+        - {name: X-Num, in: header, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /itens/{id}:
+    delete:
+      operationId: deleteItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {"204": {description: ok}}
+  /publico:
+    get:
+      operationId: getPublico
+      security: []
+      responses: {"200": {description: ok}}

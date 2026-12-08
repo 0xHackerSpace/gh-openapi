@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -12,12 +13,15 @@ import (
 	"github.com/spf13/pflag"
 )
 
-const apiUsage = `uso: gh openapi api <add|list|show|remove|refresh>
-  api add <nome> <origem> [--server URL] [--force]
+const apiUsage = `uso: gh openapi api <add|list|show|remove|refresh|login|logout|status>
+  api add <nome> <origem> [--server URL] [--force] [--yes]
   api list
   api show <nome>
   api remove <nome>
-  api refresh <nome> [--yes]`
+  api refresh <nome> [--yes]
+  api login <nome> [--scheme NOME]
+  api logout <nome>
+  api status [<nome>]`
 
 func apiCmd(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -25,6 +29,9 @@ func apiCmd(args []string, out io.Writer) error {
 	}
 	rest := args[1:]
 	switch args[0] {
+	case "help", "-h", "--help":
+		_, err := fmt.Fprintln(out, apiUsage)
+		return err
 	case "add":
 		return apiAdd(rest, out)
 	case "list":
@@ -35,6 +42,12 @@ func apiCmd(args []string, out io.Writer) error {
 		return apiRemove(rest, out)
 	case "refresh":
 		return apiRefresh(rest, out)
+	case "login":
+		return apiLogin(rest, out)
+	case "logout":
+		return apiLogout(rest, out)
+	case "status":
+		return apiStatus(rest, out)
 	default:
 		return fmt.Errorf("subcomando desconhecido %q\n%s", args[0], apiUsage)
 	}
@@ -44,31 +57,53 @@ func apiAdd(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api add", pflag.ContinueOnError)
 	server := fs.String("server", "", "endereço base das chamadas (padrão: servers da spec ou a origem)")
 	force := fs.Bool("force", false, "substitui um registro existente")
+	yes := fs.Bool("yes", false, "confirma apagar a credencial de login quando a origem muda")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return errors.New("uso: gh openapi api add <nome> <origem> [--server URL] [--force]")
+		return errors.New("uso: gh openapi api add <nome> <origem> [--server URL] [--force] [--yes]")
 	}
 	name := fs.Arg(0)
-	if !*force {
-		_, err := registry.Get(name)
-		if err == nil {
-			return fmt.Errorf("API `%s` já está registrada; use --force para substituir", name)
-		}
-		if !errors.Is(err, registry.ErrNotRegistered) {
-			return err
-		}
+	_, err := registry.Get(name)
+	// Registro ilegível com --force é substituído, como antes; conta como
+	// existente para a credencial antiga passar pela mesma confirmação.
+	exists := err == nil || (*force && !errors.Is(err, registry.ErrNotRegistered))
+	if err != nil && !exists && !errors.Is(err, registry.ErrNotRegistered) {
+		return err
+	}
+	if exists && !*force {
+		return fmt.Errorf("API `%s` já está registrada; use --force para substituir", name)
 	}
 	e, warnings, total, err := registry.Prepare(name, fs.Arg(1), *server)
 	if err != nil {
 		return err
+	}
+	stale := false
+	if exists {
+		var msg string
+		if msg, stale = staleCredential(name, e.Base); stale && !*yes {
+			ok, err := confirm(out, "Atenção: "+msg+". Gravar?")
+			if err != nil {
+				return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
+			}
+			if !ok {
+				return errors.New("registro cancelado; nada foi gravado")
+			}
+		}
 	}
 	if err := registry.Save(e); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "API `%s` registrada.\n\n", e.Name)
 	printEntry(out, e)
+	switch {
+	case !exists:
+		// Registro novo nunca recupera credencial que sobrou (SPEC-003-31).
+		dropCredential(out, name, " (sobra de um registro anterior)")
+	case stale:
+		dropCredential(out, name, "; faça login de novo")
+	}
 	printWarnings(out, warnings, total)
 	return warnAliases(out, e.Name)
 }
@@ -120,12 +155,13 @@ func apiRemove(args []string, out io.Writer) error {
 	if aliases != nil {
 		fmt.Fprintf(out, "Arquivo de apelidos %s apagado.\n", registry.AliasFile(args[0]))
 	}
+	dropCredential(out, args[0], "")
 	return nil
 }
 
 func apiRefresh(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api refresh", pflag.ContinueOnError)
-	yes := fs.Bool("yes", false, "confirma a mudança de host do endereço base")
+	yes := fs.Bool("yes", false, "confirma a mudança de host do endereço base e apagar a credencial de login")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -158,8 +194,16 @@ func apiRefresh(args []string, out io.Writer) error {
 	diff("Versão da API", line(old.APIVersion), line(e.APIVersion))
 	w.Flush()
 
-	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost && !*yes {
-		msg := fmt.Sprintf("o host do endereço base muda de %s para %s", oldHost, newHost)
+	var msgs []string
+	if oldHost, newHost := host(old.Base), host(e.Base); oldHost != newHost {
+		msgs = append(msgs, fmt.Sprintf("o host do endereço base muda de %s para %s", oldHost, newHost))
+	}
+	credMsg, stale := staleCredential(old.Name, e.Base)
+	if stale {
+		msgs = append(msgs, credMsg)
+	}
+	if len(msgs) > 0 && !*yes {
+		msg := strings.Join(msgs, "; ")
 		ok, err := confirm(out, "\nAtenção: "+msg+". Gravar?")
 		if err != nil {
 			return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
@@ -172,6 +216,9 @@ func apiRefresh(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "\nAPI `%s` atualizada.\n", e.Name)
+	if stale {
+		dropCredential(out, e.Name, "; faça login de novo")
+	}
 	printWarnings(out, warnings, total)
 	return warnAliases(out, e.Name)
 }
