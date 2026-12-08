@@ -30,3 +30,4 @@ Números não são reutilizados.
 | [SPEC-004](./SPEC-004-servidor-mcp/spec.md) | Servidor MCP com todas as operações como tools | parcial | automatizada |
 | [SPEC-005](./SPEC-005-paginacao/spec.md) | Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento | implementada | automatizada |
 | [SPEC-006](./SPEC-006-upload-arquivos/spec.md) | Upload de arquivos (multipart/form-data e corpo binário) | implementada | automatizada |
+| [SPEC-007](./SPEC-007-swagger-2/spec.md) | Swagger 2.0 | rascunho | ausente |
