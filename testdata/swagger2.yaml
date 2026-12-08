@@ -1,0 +1,264 @@
+swagger: "2.0"
+# Fixture da SPEC-007 (Swagger 2.0, YAML). Cada operação exercita uma regra;
+# o critério está no comentário. testdata/swagger2.json é a mesma API em
+# JSON, sem host e sem schemes.
+info:
+  title: Loja 2.0
+  version: "1.2.3"
+host: loja.example
+basePath: /api/v1
+schemes: [http, https]
+produces: [application/json]
+securityDefinitions:
+  token: {type: apiKey, in: header, name: Authorization}
+  chave_query: {type: apiKey, in: query, name: api_key}
+  basico: {type: basic}
+  oauth_implicito:
+    type: oauth2
+    flow: implicit
+    authorizationUrl: https://auth.example/autorizar
+    scopes: {ler: leitura}
+  oauth_senha:
+    type: oauth2
+    flow: password
+    tokenUrl: https://auth.example/token
+    scopes: {}
+  oauth_app:
+    type: oauth2
+    flow: application
+    tokenUrl: https://auth.example/token
+    scopes: {}
+  oauth_codigo:
+    type: oauth2
+    flow: accessCode
+    authorizationUrl: https://auth.example/autorizar
+    tokenUrl: https://auth.example/token
+    scopes: {}
+security:
+  - token: []
+parameters:
+  Limite: {name: limit, in: query, type: integer, minimum: 1, maximum: 50}
+  CorpoPet:
+    name: body
+    in: body
+    required: true
+    schema: {$ref: '#/definitions/Pet'}
+  Nota: {name: nota, in: formData, type: string, maxLength: 20}
+  # mesmo nome de uma definition: o campo não pode virar o schema Pet (12)
+  Pet: {name: apelido, in: formData, type: string, pattern: '^[a-z]+$'}
+responses:
+  NaoEncontrado:
+    description: não encontrado
+    schema: {$ref: '#/definitions/Erro'}
+definitions:
+  Pet:
+    type: object
+    required: [nome]
+    properties:
+      id: {type: integer, readOnly: true}
+      nome: {type: string, maxLength: 30}
+      tag: {type: string, x-nullable: true}
+      dono: {type: string}
+      status: {type: string, enum: [disponivel, vendido]}
+  Erro:
+    type: object
+    properties:
+      mensagem: {type: string}
+  PaginaPets:
+    type: object
+    properties:
+      next: {type: string}
+      items:
+        type: array
+        items: {$ref: '#/definitions/Pet'}
+paths:
+  /pets:
+    get: # pets list: Link em headers (33), lista csv sem collectionFormat (20), enum, limites e desvio (06)
+      operationId: listPets
+      parameters:
+        - $ref: '#/parameters/Limite'
+        - {name: tags, in: query, type: array, items: {type: string}}
+        - {name: status, in: query, type: string, enum: [disponivel, vendido]}
+        - {name: ordem, in: query, type: string, enum: [asc, desc], default: lado}
+        - {name: busca, in: query, type: string, maxLength: 5, pattern: '^[a-z]*$'}
+      responses:
+        "200":
+          description: ok
+          headers:
+            Link: {type: string}
+          schema:
+            type: array
+            items: {$ref: '#/definitions/Pet'}
+    post: # pets create: corpo por #/parameters (18, 19)
+      operationId: createPet
+      parameters:
+        - $ref: '#/parameters/CorpoPet'
+      responses:
+        "201":
+          description: criado
+          schema: {$ref: '#/definitions/Pet'}
+    head: # sem operationId (03)
+      responses:
+        "200": {description: ok}
+    options: # sem operationId (03)
+      responses:
+        "200": {description: ok}
+  /pets/{petId}:
+    parameters:
+      - {name: petId, in: path, required: true, type: integer, minimum: 1}
+    get: # pets get: resposta por #/responses (12)
+      operationId: getPet
+      schemes: [http] # não muda a URL (10)
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: '#/definitions/Pet'}
+        "404": {$ref: '#/responses/NaoEncontrado'}
+    put: # pets update: corpo inline, consumes da operação (19)
+      operationId: updatePet
+      consumes: [application/json]
+      parameters:
+        - name: pet
+          in: body
+          required: true
+          schema: {$ref: '#/definitions/Pet'}
+      responses:
+        "200": {description: ok}
+    patch: # pets patch: corpo por #/parameters com consumes próprio (19)
+      operationId: patchPet
+      consumes: [application/merge-patch+json]
+      parameters:
+        - $ref: '#/parameters/CorpoPet'
+      responses:
+        "200": {description: ok}
+    delete: # pets delete: security vazio (31)
+      operationId: deletePet
+      security: []
+      responses:
+        "204": {description: apagado}
+  /pets/{petId}/foto:
+    parameters:
+      - {name: petId, in: path, required: true, type: integer}
+    post: # pets foto create: formData com arquivo, sem consumes (24), refs formData (12)
+      operationId: uploadFoto
+      parameters:
+        - {name: arquivo, in: formData, type: file, required: true}
+        - $ref: '#/parameters/Nota'
+        - $ref: '#/parameters/Pet'
+        - {name: tamanho, in: formData, type: integer, minimum: 1, maximum: 10}
+      responses:
+        "200": {description: ok}
+  /pets/{petId}/anexo:
+    parameters:
+      - {name: petId, in: path, required: true, type: integer}
+    post: # pets anexo create: consumes só multipart (24)
+      operationId: uploadAnexo
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: arquivo, in: formData, type: file, required: true}
+        - {name: titulo, in: formData, type: string}
+      responses:
+        "200": {description: ok}
+  /pets/{petId}/misto:
+    parameters:
+      - {name: petId, in: path, required: true, type: integer}
+    post: # pets misto create: multipart e urlencoded juntos (24)
+      operationId: uploadMisto
+      consumes: [multipart/form-data, application/x-www-form-urlencoded]
+      parameters:
+        - {name: arquivo, in: formData, type: file, required: true}
+      responses:
+        "200": {description: ok}
+  /formulario:
+    post: # formulario create: formData sem arquivo, sem consumes (27)
+      operationId: enviarFormulario
+      parameters:
+        - {name: nome, in: formData, type: string}
+      responses:
+        "200": {description: ok}
+  /formulario-multipart:
+    post: # formulario-multipart create: multipart só de texto
+      operationId: enviarFormularioMultipart
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses:
+        "200": {description: ok}
+  /listas/{ids}:
+    parameters: # lista declarada no path item (20)
+      - {name: nivel, in: query, type: array, collectionFormat: multi, items: {type: string}}
+    get: # listas get: collectionFormat em query, header e path (20)
+      operationId: listas
+      parameters:
+        - {name: ids, in: path, required: true, type: array, items: {type: integer}}
+        - {name: csv, in: query, type: array, collectionFormat: csv, items: {type: string}}
+        - {name: ssv, in: query, type: array, collectionFormat: ssv, items: {type: string}}
+        - {name: tsv, in: query, type: array, collectionFormat: tsv, items: {type: integer}}
+        - {name: pipes, in: query, type: array, collectionFormat: pipes, items: {type: integer}}
+        - {name: multi, in: query, type: array, collectionFormat: multi, items: {type: string}}
+        - {name: ausente, in: query, type: array, items: {type: string}}
+        - {name: X-Ids, in: header, type: array, collectionFormat: pipes, items: {type: string}}
+      responses:
+        "200": {description: ok}
+  /formlistas:
+    post: # formlistas create: collectionFormat em formData (26)
+      operationId: formListas
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: arquivo, in: formData, type: file}
+        - {name: csv, in: formData, type: array, collectionFormat: csv, items: {type: string}}
+        - {name: ssv, in: formData, type: array, collectionFormat: ssv, items: {type: string}}
+        - {name: tsv, in: formData, type: array, collectionFormat: tsv, items: {type: string}}
+        - {name: pipes, in: formData, type: array, collectionFormat: pipes, items: {type: string}}
+        - {name: multi, in: formData, type: array, collectionFormat: multi, items: {type: string}}
+        - {name: ausente, in: formData, type: array, items: {type: string}}
+      responses:
+        "200": {description: ok}
+  /binario:
+    post: # binario create: corpo inteiro type file (28)
+      operationId: enviarBinario
+      consumes: [application/octet-stream]
+      parameters:
+        - {name: dados, in: body, required: true, schema: {type: file}}
+      responses:
+        "200": {description: ok}
+  /binario2:
+    post: # binario2 create: corpo inteiro string binary (28)
+      operationId: enviarBinario2
+      consumes: [application/octet-stream]
+      parameters:
+        - {name: dados, in: body, required: true, schema: {type: string, format: binary}}
+      responses:
+        "200": {description: ok}
+  /xml:
+    post: # xml create: só XML, recusado (19, SPEC-002-32)
+      operationId: enviarXML
+      consumes: [application/xml]
+      parameters:
+        - {name: dados, in: body, required: true, schema: {$ref: '#/definitions/Pet'}}
+      responses:
+        "200": {description: ok}
+  /pagina:
+    get: # pagina list: schema com next e a lista de itens (33)
+      operationId: paginaPets
+      parameters:
+        - {name: cursor, in: query, type: string}
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: '#/definitions/PaginaPets'}
+  /relatorio:
+    get: # relatorio list: produces da operação (22)
+      operationId: relatorio
+      produces: [text/csv]
+      responses:
+        "200":
+          description: ok
+          schema: {type: string}
+  /segredos:
+    get: # segredos list: security da operação (31)
+      operationId: listSegredos
+      security:
+        - oauth_senha: []
+      responses:
+        "200": {description: ok}

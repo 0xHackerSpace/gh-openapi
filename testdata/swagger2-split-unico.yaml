@@ -1,0 +1,104 @@
+swagger: "2.0"
+# A spec de swagger2-split/ num arquivo só, com os nomes que a junção das
+# referências externas dá (SPEC-007-14).
+info: {title: Dividida, version: "1"}
+host: dividida.example
+basePath: /v1
+definitions:
+  Pet:
+    type: object
+    properties:
+      apelido: {type: string}
+  Pet_2:
+    type: object
+    required: [nome]
+    properties:
+      nome: {type: string, maxLength: 10}
+      tag: {$ref: '#/definitions/Tag'}
+  Tag:
+    type: object
+    properties:
+      rotulo: {type: string}
+  Animal:
+    type: object
+    discriminator: tipo
+    required: [tipo]
+    properties:
+      tipo: {type: string}
+  No:
+    type: object
+    properties:
+      filhos:
+        type: array
+        items: {$ref: '#/definitions/No'}
+  Arquivo: {type: file}
+  Erro:
+    type: object
+    properties:
+      mensagem: {type: string}
+parameters:
+  Limite: {name: limit, in: query, type: integer, maximum: 10}
+  CorpoPet:
+    name: body
+    in: body
+    required: true
+    schema: {$ref: '#/definitions/Pet_2'}
+  Arquivo: {name: arquivo, in: formData, type: file, required: true}
+  Legenda: {name: legenda, in: formData, type: string, maxLength: 20}
+responses:
+  NaoEncontrado:
+    description: não encontrado
+    schema: {$ref: '#/definitions/Erro'}
+paths:
+  /animais:
+    get:
+      operationId: listAnimais
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: '#/definitions/Animal'}
+  /binario:
+    post:
+      operationId: enviarBinario
+      consumes: [application/octet-stream]
+      parameters:
+        - {name: dados, in: body, required: true, schema: {$ref: '#/definitions/Arquivo'}}
+      responses:
+        "200": {description: ok}
+  /nos:
+    get:
+      operationId: listNos
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: '#/definitions/No'}
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - $ref: '#/parameters/Limite'
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: array
+            items: {$ref: '#/definitions/Pet_2'}
+        "404": {$ref: '#/responses/NaoEncontrado'}
+    post:
+      operationId: createPet
+      parameters:
+        - $ref: '#/parameters/CorpoPet'
+      responses:
+        "201":
+          description: criado
+          schema: {$ref: '#/definitions/Pet'}
+  /pets/{id}/foto:
+    post:
+      operationId: uploadFoto
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: id, in: path, required: true, type: string}
+        - $ref: '#/parameters/Arquivo'
+        - $ref: '#/parameters/Legenda'
+      responses:
+        "200": {description: ok}

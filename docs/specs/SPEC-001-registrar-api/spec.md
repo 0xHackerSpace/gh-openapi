@@ -105,6 +105,10 @@ registrada.
 - **SPEC-001-05** — Uma spec com versão OpenAPI diferente de 3.0.x e 3.1.x
   (ex.: Swagger 2.0) é recusada com mensagem que nomeia a versão
   encontrada, sem stack trace.
+  _Emenda (SPEC-007-04, aprovação da SPEC-007, 2026-12-08): Swagger 2.0
+  (`swagger: "2.0"`) passa a ser aceito e usado como uma 3.x (SPEC-007).
+  Outro valor em `swagger` (ex.: `1.2`) e OpenAPI fora de 3.0.x e 3.1.x
+  (ex.: `3.2.0`) seguem recusados, com a versão na mensagem._
 
 ### Registrar
 

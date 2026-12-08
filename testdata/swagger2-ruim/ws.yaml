@@ -1,0 +1,9 @@
+swagger: "2.0"
+info: {title: Ruim, version: "1"}
+host: ruim.example
+schemes: [ws]
+paths:
+  /x:
+    get:
+      responses:
+        "200": {description: ok}

@@ -283,7 +283,7 @@ func (p *plan) build(in Input) ([]byte, string, []Part, error) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		ps, err := writeText(w, k, p.obj[k])
+		ps, err := writeText(w, k, p.obj[k], spec.Separator(spec.FieldCollection(p.props[k])))
 		if err != nil {
 			return nil, "", nil, err
 		}
@@ -317,8 +317,10 @@ var quote = strings.NewReplacer("\\", "\\\\", `"`, "\\\"", "\r", "%0D", "\n", "%
 // writeText escreve um campo de texto: escalar como texto (string sem
 // aspas; número e booleano com os dígitos como vieram), null omitido, lista
 // de escalares uma parte por item, objeto ou lista com objeto uma parte JSON
-// (SPEC-006-20).
-func writeText(w *multipart.Writer, k string, raw json.RawMessage) ([]Part, error) {
+// (SPEC-006-20). Com sep (collectionFormat de Swagger 2.0 que não é multi),
+// a lista de escalares vai numa parte só, com os itens juntados
+// (SPEC-007-26).
+func writeText(w *multipart.Writer, k string, raw json.RawMessage, sep string) ([]Part, error) {
 	raw = bytes.TrimSpace(raw)
 	scalar := func(v json.RawMessage) (string, bool) {
 		switch {
@@ -356,17 +358,26 @@ func writeText(w *multipart.Writer, k string, raw json.RawMessage) ([]Part, erro
 		}
 		if all {
 			var out []Part
+			var joined []string
 			for _, it := range items {
 				it = bytes.TrimSpace(it)
 				if bytes.Equal(it, []byte("null")) {
 					continue
 				}
 				s, _ := scalar(it)
+				if sep != "" {
+					joined = append(joined, s)
+					continue
+				}
 				p, err := text(s)
 				if err != nil {
 					return nil, err
 				}
 				out = append(out, p)
+			}
+			if len(joined) > 0 {
+				p, err := text(strings.Join(joined, sep))
+				return []Part{p}, err
 			}
 			return out, nil
 		}

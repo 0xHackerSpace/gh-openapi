@@ -1,0 +1,13 @@
+swagger: "2.0"
+info: {title: Ruim, version: "1"}
+host: ruim.example
+parameters:
+  Campo: {name: campo, in: formData, type: string}
+paths:
+  /pets:
+    post:
+      parameters:
+        - {name: b, in: body, schema: {type: object}}
+        - $ref: '#/parameters/Campo'
+      responses:
+        "200": {description: ok}

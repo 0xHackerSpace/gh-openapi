@@ -34,8 +34,9 @@ func TestLoadAbre31(t *testing.T) {
 
 func TestLoadRecusaVersao(t *testing.T) {
 	cases := map[string]string{
-		"2.0":   "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
-		"3.2.0": "openapi: 3.2.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
+		// SPEC-007-04: 2.0 passou a ser aceito; outro swagger segue recusado
+		"swagger 1.2": "swagger: \"1.2\"\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
+		"3.2.0":       "openapi: 3.2.0\ninfo: {title: x, version: \"1\"}\npaths: {}\n",
 	}
 	for want, body := range cases {
 		_, err := Load(writeSpec(t, body))
