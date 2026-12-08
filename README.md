@@ -73,7 +73,7 @@ demais restrições); se algo não confere, nada é enviado e a mensagem diz o
 que falhou. Não há como pular a validação: um header da spec enviado por
 `-H` também é validado. Campo `readOnly` não é exigido
 na requisição, e um `pattern` que o regexp do Go não aceita (ex.: lookahead)
-fica sem conferência, com aviso no stderr. DELETE, no comando gerado e em
+fica sem conferência, com aviso no stderr a cada chamada que o usa. DELETE, no comando gerado e em
 `call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
 obrigatório sem terminal.
 
@@ -166,6 +166,39 @@ enviado por `https`:
 Para qualquer outra API sem login nem variável, a requisição vai sem
 credencial; use `-H "Authorization: ..."`, que é enviado como informado.
 
+**Servidor MCP:** a mesma API registrada vira um servidor MCP local, pela
+entrada e saída padrão, em que cada operação é uma tool. Um processo serve
+uma API; para várias, uma entrada por API no cliente. Só API registrada
+(não arquivo nem URL).
+
+```bash
+claude mcp add mealie -- gh openapi mcp mealie   # Claude Code
+gh openapi mcp --help
+```
+
+A tool tem o nome do comando gerado (ou do apelido) com `_` no lugar de
+espaço e hífen (`recipes list` vira `recipes_list`). Nome acima de 64
+caracteres é encurtado de forma estável (55 caracteres, `_` e 8 dígitos do
+sha256 do nome inteiro); o comando segue com o nome inteiro, e `show` e o
+`--help` do comando mostram `Tool MCP: <nome>`. A entrada da tool tem uma
+propriedade por parâmetro de path, query e header, com o nome original
+(`<in>_<nome>` quando ele se repete, é `body` ou tem caractere fora de
+`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Não há entrada
+para credencial, header livre, servidor, `--dry-run`, `--yes` nem para pular
+a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
+destrutivos; POST não. A chamada passa pela mesma validação, credencial e
+envio do comando gerado, e DELETE vai sem perguntar (a proteção é a
+anotação no cliente). O resultado traz `HTTP <status>` e o corpo da
+resposta; status >= 400 vem como erro. Avisos (pattern não conferido,
+credencial não enviada) vêm no fim do resultado. A credencial vem do login
+ou da variável, com as regras acima; login e logout valem na chamada
+seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
+
+`mcp` é comando da extensão e não pode ser nome de API registrada; um
+registro antigo com esse nome segue em `list`, `show`, `call` e `api`, perde
+os comandos gerados (a extensão avisa para renomear) e pode ser servido com
+`gh openapi mcp mcp`.
+
 ## Desenvolvimento
 
 ```bash
@@ -178,7 +211,7 @@ gh openapi help
 Estrutura:
 
 - `main.go` — ponto de entrada, só repassa os argumentos
-- `cmd/` — comandos `list`, `show`, `call`, `api` e os gerados por API
+- `cmd/` — comandos `list`, `show`, `call`, `api`, `mcp` e os gerados por API
   registrada (testáveis sem subir o processo)
 - `internal/spec/` — carga da spec (política de `$ref`, versão, instantâneo,
   avisos de validação) e busca de operações
@@ -189,6 +222,9 @@ Estrutura:
   com a credencial da API (só na origem presa) ou a regra de token do `gh`
 - `internal/credential/` — esquemas enviáveis da spec, `security`, origem e
   nome da variável (sem I/O)
+- `internal/mcpserver/` — servidor MCP (`github.com/modelcontextprotocol/go-sdk`):
+  uma tool por operação, schema de entrada a partir da spec; nome,
+  validação, credencial e envio vêm de `catalog` e `invoke`
 - `internal/keystore/` — credencial no chaveiro do sistema
   (`github.com/zalando/go-keyring`) e credencial efetiva
 - `testdata/` — specs de exemplo usadas nos testes

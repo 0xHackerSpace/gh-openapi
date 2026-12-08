@@ -22,6 +22,7 @@ type callState struct {
 	source     string // "login" ou "env"
 	hNames     []string
 	docHeaders []string
+	warnings   []string // avisos desta chamada (Warnings)
 }
 
 type stateKey struct{}
@@ -47,9 +48,9 @@ func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) *ht
 		case req.Header.Get(h) != "":
 		case !credential.Requires(doc, op.Op, a.Scheme):
 		case o != a.Origin:
-			warn(fmt.Sprintf("a credencial de %s não foi enviada: %s difere da origem presa no login (%s)", a.API, o, a.Origin))
+			st.warnings = append(st.warnings, fmt.Sprintf("a credencial de %s não foi enviada: %s difere da origem presa no login (%s)", a.API, o, a.Origin))
 		case req.URL.Scheme != "https" && !credential.Loopback(req.URL.Hostname()) && !a.AllowHTTP:
-			warn(fmt.Sprintf("a credencial de %s não foi enviada: %s é http fora de loopback (sem criptografia)", a.API, o))
+			st.warnings = append(st.warnings, fmt.Sprintf("a credencial de %s não foi enviada: %s é http fora de loopback (sem criptografia)", a.API, o))
 		default:
 			v := a.Value
 			if a.Scheme.Kind == credential.Bearer {
@@ -60,12 +61,6 @@ func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) *ht
 		}
 	}
 	return req.WithContext(context.WithValue(req.Context(), stateKey{}, st))
-}
-
-func warn(msg string) {
-	if Warn != nil {
-		Warn(msg)
-	}
 }
 
 // sameOrigin recusa redirect para fora da origem presa (inclui https para

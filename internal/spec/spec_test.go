@@ -395,3 +395,20 @@ func TestJSONMediaType(t *testing.T) {
 		}
 	}
 }
+
+// nullable da 3.0 aparece como |null no tipo legível (SPEC-004-30).
+func TestTypeNameNullable(t *testing.T) {
+	doc, err := Load("../../testdata/mcp-30.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := doc.Components.Schemas["Thing"].Value.Properties
+	for k, want := range map[string]string{"note": "string|null", "meta": "object|null", "size": "integer"} {
+		if got := TypeName(s[k]); got != want {
+			t.Errorf("%s: %q, esperava %q", k, got, want)
+		}
+	}
+	if Line("a\x1b[31m\r\nb") != "a [31m  b" || Text("a\x1b\r\nb") != "a\nb" {
+		t.Errorf("Line/Text: %q %q", Line("a\x1b[31m\r\nb"), Text("a\x1b\r\nb"))
+	}
+}

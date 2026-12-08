@@ -12,8 +12,10 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/spec"
@@ -59,6 +61,9 @@ type Problem struct {
 // ValidationError lista o que não confere com o schema da operação.
 type ValidationError struct {
 	Problems []Problem
+	// Warnings são os avisos da chamada recusada (ex.: pattern não
+	// conferido), como Warnings(req) daria se ela seguisse.
+	Warnings []string
 }
 
 func (e *ValidationError) Error() string {
@@ -173,20 +178,49 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	for k := range used {
 		informed[k] = true
 	}
+	var schemas []*openapi3.SchemaRef
 	for _, p := range op.Params {
-		if p.Value == nil || p.Value.In != "header" {
+		if p.Value == nil {
 			continue
 		}
-		for k := range in.Header {
-			if strings.EqualFold(k, p.Value.Name) {
-				informed[p.Value.Name] = true
+		if p.Value.In == "header" {
+			for k := range in.Header {
+				if strings.EqualFold(k, p.Value.Name) {
+					informed[p.Value.Name] = true
+				}
+			}
+		}
+		if informed[p.Value.Name] {
+			schemas = append(schemas, p.Value.Schema)
+		}
+	}
+	if len(in.Body) > 0 && mt != "" {
+		if rb := op.Op.RequestBody; rb != nil && rb.Value != nil {
+			if c := rb.Value.Content[mt]; c != nil {
+				schemas = append(schemas, c.Schema)
 			}
 		}
 	}
+	st := stateOf(req)
+	st.warnings = append(st.warnings, patternWarnings(schemas)...)
 	if err := validate(doc, op, req, pathParams, in.Body, informed); err != nil {
+		var ve *ValidationError
+		if errors.As(err, &ve) {
+			ve.Warnings = append([]string(nil), st.warnings...)
+		}
 		return nil, nil, err
 	}
 	return req, in.Body, nil
+}
+
+// Warnings devolve os avisos da chamada preparada por Prepare (pattern não
+// conferido, credencial não enviada). São só desta chamada: nada fica de
+// uma chamada para outra.
+func Warnings(req *http.Request) []string {
+	if st := stateOf(req); st != nil {
+		return append([]string(nil), st.warnings...)
+	}
+	return nil
 }
 
 // validate confere a requisição contra o schema numa cópia dela: a
@@ -200,10 +234,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	input := &openapi3filter.RequestValidationInput{
 		Request:    clone,
 		PathParams: pathParams,
-		Route: &routers.Route{
-			Spec: doc, Path: op.Path, PathItem: doc.Paths.Value(op.Path),
-			Method: op.Method, Operation: op.Op,
-		},
+		Route:      route(doc, op, informed),
 		Options: &openapi3filter.Options{
 			MultiError:          true,
 			SkipSettingDefaults: true,
@@ -227,6 +258,50 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		return nil
 	}
 	return &ValidationError{Problems: keep}
+}
+
+// route é a rota da validação. shortcut: parâmetro de query informado com
+// tipo ["array", "null"] (ex.: tagIds do Immich) vai numa cópia sem o
+// "null", porque o decodificador de parâmetros da kin-openapi v0.153.0
+// recusa o tipo com "null" ("schema has non primitive type null"); em query
+// não há como mandar null. Rever ao atualizar a kin-openapi (SPEC-004-31).
+func route(doc *openapi3.T, op spec.Operation, informed map[string]bool) *routers.Route {
+	item, o := doc.Paths.Value(op.Path), op.Op
+	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
+		var out openapi3.Parameters
+		changed := false
+		for _, p := range ps {
+			if v := p.Value; v != nil && v.In == "query" && informed[v.Name] && v.Schema != nil && v.Schema.Value != nil &&
+				v.Schema.Value.Type.Includes("array") && v.Schema.Value.Type.Includes("null") {
+				var types openapi3.Types
+				for _, t := range v.Schema.Value.Type.Slice() {
+					if t != "null" {
+						types = append(types, t)
+					}
+				}
+				sv, pv := *v.Schema.Value, *v
+				sv.Type = &types
+				pv.Schema = &openapi3.SchemaRef{Value: &sv}
+				p = &openapi3.ParameterRef{Value: &pv}
+				changed = true
+			}
+			out = append(out, p)
+		}
+		return out, changed
+	}
+	if ps, ok := fix(o.Parameters); ok {
+		c := *o
+		c.Parameters = ps
+		o = &c
+	}
+	if item != nil {
+		if ps, ok := fix(item.Parameters); ok {
+			c := *item
+			c.Parameters = ps
+			item = &c
+		}
+	}
+	return &routers.Route{Spec: doc, Path: op.Path, PathItem: item, Method: op.Method, Operation: o}
 }
 
 // optionalAbsent diz se o problema é de um parâmetro opcional que não foi
@@ -265,7 +340,7 @@ func readOnlyMissing(op spec.Operation, p Problem) bool {
 		if s == nil || s.Value == nil {
 			return false
 		}
-		if prop, ok := s.Value.Properties[seg]; ok {
+		if prop := property(s, seg, map[*openapi3.Schema]bool{}); prop != nil {
 			s = prop
 		} else if _, err := strconv.Atoi(seg); err == nil && s.Value.Items != nil {
 			s = s.Value.Items
@@ -274,6 +349,26 @@ func readOnlyMissing(op spec.Operation, p Problem) bool {
 		}
 	}
 	return s != nil && s.Value != nil && s.Value.ReadOnly
+}
+
+// property acha a propriedade name no schema ou, descendo, nos subschemas
+// de allOf, anyOf e oneOf (SPEC-004-32); seen guarda contra ciclo.
+func property(s *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool) *openapi3.SchemaRef {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return nil
+	}
+	seen[s.Value] = true
+	if prop, ok := s.Value.Properties[name]; ok {
+		return prop
+	}
+	for _, subs := range []openapi3.SchemaRefs{s.Value.AllOf, s.Value.AnyOf, s.Value.OneOf} {
+		for _, sub := range subs {
+			if prop := property(sub, name, seen); prop != nil {
+				return prop
+			}
+		}
+	}
+	return nil
 }
 
 // problems achata os erros da biblioteca em (in, nome, regra).
@@ -466,32 +561,92 @@ func Send(req *http.Request, body []byte) (status string, code int, resp []byte,
 	return r.Status, r.StatusCode, data, nil
 }
 
-// Warn recebe os avisos da validação (ex.: pattern não conferido). Nil em
-// produção do pacote: quem chama decide onde mostrar.
-var Warn func(msg string)
-
 var uEscapeRe = regexp.MustCompile(`\\u([0-9A-Fa-f]{4})`)
 
 type matchAll struct{}
 
 func (matchAll) MatchString(string) bool { return true }
 
+// compiled guarda, por texto do pattern, o resultado de regexpCompile (só
+// cache: o aviso é decidido a cada chamada por patternWarnings).
+var compiled sync.Map
+
+type compileResult struct {
+	re  *regexp.Regexp
+	err error
+}
+
+// regexpCompile compila o pattern com o regexp do Go (RE2); \uXXXX vira
+// \x{XXXX}, como a kin-openapi faz com o compilador padrão.
+func regexpCompile(expr string) (*regexp.Regexp, error) {
+	if r, ok := compiled.Load(expr); ok {
+		c := r.(compileResult)
+		return c.re, c.err
+	}
+	re, err := regexp.Compile(uEscapeRe.ReplaceAllString(expr, `\x{$1}`))
+	compiled.Store(expr, compileResult{re, err})
+	return re, err
+}
+
 // shortcut: o pattern não conferido casa com tudo; sob not ou oneOf isso
 // ainda pode recusar um valor válido. Rever se aparecer em API real.
 //
-// lenientRegex compila o pattern com o regexp do Go (RE2). Um pattern que o
-// RE2 não aceita (ex.: lookahead) não pode recusar valor: fica sem
-// conferência e gera aviso; o resto da validação continua.
+// lenientRegex é o compilador da validação. Um pattern que o RE2 não aceita
+// (ex.: lookahead) não pode recusar valor: fica sem conferência, e o aviso
+// sai de patternWarnings; o resto da validação continua.
 func lenientRegex(expr string) (openapi3.RegexMatcher, error) {
-	// \uXXXX vira \x{XXXX}, como a kin-openapi faz com o compilador padrão.
-	re, err := regexp.Compile(uEscapeRe.ReplaceAllString(expr, `\x{$1}`))
+	re, err := regexpCompile(expr)
 	if err != nil {
-		if Warn != nil {
-			Warn(fmt.Sprintf("pattern %q não foi conferido: o regexp do Go não o aceita (%v)", expr, err))
-		}
 		return matchAll{}, nil
 	}
 	return re, nil
+}
+
+// patternWarnings percorre os schemas que a chamada usa (com composição,
+// items, properties e guarda de ciclo) e avisa cada pattern que o RE2 não
+// aceita. Não depende do cache de patterns da kin-openapi: o aviso sai em
+// toda chamada que usa o pattern (SPEC-004-27).
+func patternWarnings(schemas []*openapi3.SchemaRef) []string {
+	seen := map[*openapi3.Schema]bool{}
+	said := map[string]bool{}
+	var out []string
+	var walk func(*openapi3.SchemaRef)
+	walk = func(s *openapi3.SchemaRef) {
+		if s == nil || s.Value == nil || seen[s.Value] {
+			return
+		}
+		v := s.Value
+		seen[v] = true
+		if v.Pattern != "" {
+			if _, err := regexpCompile(v.Pattern); err != nil {
+				msg := fmt.Sprintf("pattern %q não foi conferido: o regexp do Go não o aceita (%v)", v.Pattern, err)
+				if !said[msg] {
+					said[msg] = true
+					out = append(out, msg)
+				}
+			}
+		}
+		for _, subs := range []openapi3.SchemaRefs{v.AllOf, v.AnyOf, v.OneOf} {
+			for _, sub := range subs {
+				walk(sub)
+			}
+		}
+		walk(v.Not)
+		walk(v.Items)
+		walk(v.AdditionalProperties.Schema)
+		names := make([]string, 0, len(v.Properties))
+		for n := range v.Properties {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			walk(v.Properties[n])
+		}
+	}
+	for _, s := range schemas {
+		walk(s)
+	}
+	return out
 }
 
 // dotSegments recusa segmento "." ou ".." no caminho montado que veio de um

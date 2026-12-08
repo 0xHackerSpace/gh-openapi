@@ -1,0 +1,245 @@
+openapi: 3.1.0
+info:
+  title: MCP
+  version: "1.0"
+# Fixture da SPEC-004: servidor MCP e itens da issue #10. Cada operação
+# exercita uma regra; o nome do comando está no comentário.
+servers:
+  - url: http://mcp.example
+security:
+  - bearer: []
+paths:
+  /items:
+    get: # items list
+      operationId: listItems
+      summary: Lista itens
+      description: "Linha 1\nLinha 2 \e[31mvermelho\r"
+      parameters:
+        - name: q
+          in: query
+          description: busca
+          schema: {type: string, maxLength: 5}
+        - name: kind
+          in: query
+          schema: {type: string, enum: [a, b]}
+        - name: tagIds
+          in: query
+          schema:
+            type: [array, "null"]
+            items: {type: integer}
+        - name: body
+          in: query
+          description: parâmetro chamado body
+          schema: {type: string}
+        - name: filter[name]
+          in: query
+          schema: {type: string}
+        - name: n
+          in: query
+          schema: {type: integer, format: int64}
+        - name: code
+          in: query
+          schema: {type: string, pattern: '^(?!x)'}
+        - name: X-Mode
+          in: header
+          schema: {type: string, enum: [fast, slow]}
+        - name: X-Code
+          in: header
+          schema: {type: string, pattern: '^[a-z]+$'}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Item'}}
+    post: # items create
+      operationId: createItem
+      summary: Cria um item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Item'}
+      responses:
+        "201": {description: criado}
+    delete: # items bulk-delete
+      operationId: deleteItems
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema: {type: array, items: {type: integer}}
+      responses:
+        "204": {description: apagados}
+  /items/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        description: identificador
+        schema: {type: string}
+    get: # items get
+      operationId: getItem
+      responses:
+        "200": {description: ok}
+    put: # items update
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Item'}
+      responses:
+        "200": {description: ok}
+    patch: # items patch
+      operationId: patchItem
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: ok}
+    delete: # items delete
+      operationId: deleteItem
+      responses:
+        "204": {description: apagado}
+    head: # items head
+      operationId: headItem
+      responses:
+        "200": {description: ok}
+    options: # items options
+      operationId: optionsItem
+      responses:
+        "200": {description: ok}
+  /nodes:
+    post: # nodes create ($ref cíclico)
+      operationId: createNode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Node'}
+      responses:
+        "201": {description: criado}
+  /public:
+    get: # public get (sem credencial)
+      operationId: getPublic
+      security: []
+      responses:
+        "200": {description: ok}
+  /upload:
+    post: # upload create (multipart obrigatório)
+      operationId: upload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object}
+      responses:
+        "200": {description: ok}
+  /search:
+    get: # search get (corpo não JSON opcional)
+      operationId: search
+      requestBody:
+        content:
+          text/plain:
+            schema: {type: string}
+      responses:
+        "200": {description: ok}
+  /report-{year}:
+    get: # report get (segmento misto)
+      operationId: getReport
+      parameters:
+        - name: year
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        "200": {description: ok}
+  /files/{name}.json:
+    get: # files json get (segmento misto)
+      operationId: getFile
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: ok}
+  /compose/all:
+    post: # compose all create
+      operationId: composeAll
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Base'}
+      responses:
+        "200": {description: ok}
+  /compose/any:
+    post: # compose any create
+      operationId: composeAny
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - {$ref: '#/components/schemas/Base'}
+      responses:
+        "200": {description: ok}
+  /compose/one:
+    post: # compose one create
+      operationId: composeOne
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {$ref: '#/components/schemas/Base'}
+      responses:
+        "200": {description: ok}
+  /a-very-long-resource-name-for-testing/another-quite-long-segment/and-one-more-segment-here:
+    get: # nome de tool acima de 64 caracteres
+      operationId: longHere
+      responses:
+        "200": {description: ok}
+  /a-very-long-resource-name-for-testing/another-quite-long-segment/and-one-more-segment-there:
+    get: # outro, com os mesmos 55 primeiros caracteres
+      operationId: longThere
+      responses:
+        "200": {description: ok}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Item:
+      type: object
+      required: [name]
+      properties:
+        slug: {type: string}
+        name: {type: string, maxLength: 10, description: nome do item}
+        n: {type: integer, format: int64}
+        code: {type: string, pattern: '^(?!x)'}
+        kind: {type: string, enum: [a, b]}
+        id: {type: integer, readOnly: true}
+        note: {type: [string, "null"]}
+        tags: {type: array, items: {type: string}}
+    Node:
+      type: object
+      properties:
+        name: {type: string}
+        children:
+          type: array
+          items: {$ref: '#/components/schemas/Node'}
+    Base:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer, readOnly: true}
+        name: {type: string}

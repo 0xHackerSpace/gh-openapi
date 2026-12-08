@@ -67,6 +67,19 @@ func ValidName(name string) error {
 	return nil
 }
 
+// ValidNewName é ValidName para um registro novo: recusa também mcp, o
+// comando que serve MCP (SPEC-004-04). Fica fora de ValidName para um
+// registro antigo com esse nome seguir em list, show, call e api.
+func ValidNewName(name string) error {
+	if err := ValidName(name); err != nil {
+		return err
+	}
+	if name == "mcp" {
+		return fmt.Errorf("nome reservado %q: é comando da extensão (gh openapi mcp)", name)
+	}
+	return nil
+}
+
 // Dir é a pasta dos registros.
 func Dir() string {
 	return filepath.Join(config.ConfigDir(), "openapi", "apis")

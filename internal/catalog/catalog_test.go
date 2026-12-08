@@ -171,8 +171,10 @@ func TestPrefixo(t *testing.T) {
 }
 
 // reverso reescreve nomes.yaml com os caminhos em ordem inversa.
-func reverso(t *testing.T) string {
-	b, err := os.ReadFile(nomes)
+func reverso(t *testing.T) string { return reversoDe(t, nomes) }
+
+func reversoDe(t *testing.T, path string) string {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,5 +508,86 @@ paths:
 		if p.Credential != (p.In == "header") {
 			t.Errorf("%s %s: %+v", p.In, p.Name, p)
 		}
+	}
+}
+
+const mcpFixture = "../../testdata/mcp.yaml"
+
+// Segmento misto: a parte literal vira palavra (SPEC-004-29).
+func TestSegmentoMisto(t *testing.T) {
+	c, _ := Build(load(t, mcpFixture), nil)
+	got := mapa(c)
+	for k, want := range map[string]string{
+		"GET /report-{year}":     "report get",
+		"GET /files/{name}.json": "files json get",
+		"GET /items/{slug}":      "items get",
+		"GET /items":             "items list",
+	} {
+		if got[k] != want {
+			t.Errorf("%s: %q, esperava %q", k, got[k], want)
+		}
+	}
+	if w := basicNames(spec.Operations(loadText(t, "openapi: 3.1.0\ninfo: {title: x, version: '1'}\npaths:\n  /a/{x}{y}: {get: {responses: {'200': {description: ok}}}}\n"))); fmt.Sprint(w) != "[[a get]]" {
+		t.Errorf("{x}{y} sem literal deu palavra: %v", w)
+	}
+}
+
+// Nome de tool: forma MCP, até 64 caracteres, encurtado de forma estável e
+// sem colidir; o comando segue inteiro (SPEC-004-09, 10, 28).
+func TestNomeDaTool(t *testing.T) {
+	doc := load(t, mcpFixture)
+	c, _ := Build(doc, nil)
+	valid := regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+	tools := map[string]string{}
+	var longos []*Entry
+	for _, e := range c.Entries {
+		if !valid.MatchString(e.Tool) {
+			t.Errorf("%s: tool %q fora de [a-z0-9_]{1,64}", e.Name(), e.Tool)
+		}
+		if prev, ok := tools[e.Tool]; ok {
+			t.Errorf("tool %s repetida: %s e %s", e.Tool, prev, e.Name())
+		}
+		tools[e.Tool] = e.Name()
+		if full := ToolName(e.Words); len(full) > MaxTool {
+			longos = append(longos, e)
+			if !strings.HasPrefix(e.Tool, full[:55]) || len(e.Tool) != 64 {
+				t.Errorf("curto de %s: %q", full, e.Tool)
+			}
+			if len(e.Name()) < 80 {
+				t.Errorf("comando encurtou: %q", e.Name())
+			}
+		} else if e.Tool != full {
+			t.Errorf("%s: tool %q, esperava %q", e.Name(), e.Tool, full)
+		}
+	}
+	if len(longos) != 2 || longos[0].Tool == longos[1].Tool {
+		t.Fatalf("esperava dois nomes longos distintos: %v", longos)
+	}
+	// Estável entre montagens e com outra ordem de operações.
+	for _, d := range []*openapi3.T{doc, loadText(t, reversoDe(t, mcpFixture))} {
+		c2, _ := Build(d, nil)
+		for _, e := range c2.Entries {
+			if tools[e.Tool] != e.Name() {
+				t.Errorf("outra montagem: %s -> %s", e.Name(), e.Tool)
+			}
+		}
+	}
+	// Apelido longo também encurta; o comando fica com o apelido inteiro.
+	alias := strings.Repeat("palavra-longa ", 6) + "x = GET /public"
+	c3, p := Build(doc, []byte(alias))
+	if len(p) != 0 {
+		t.Fatal(p)
+	}
+	for _, e := range c3.Entries {
+		if e.Op.Path == "/public" && (len(e.Tool) != 64 || !e.Alias || len(e.Name()) < 80) {
+			t.Errorf("apelido longo: %q / %q", e.Name(), e.Tool)
+		}
+	}
+	// Nome curto igual a um nome inteiro de outra operação usa 16 dígitos.
+	full := ToolName(longos[0].Words)
+	clash := &Catalog{Entries: []*Entry{{Words: longos[0].Words}, {Words: []string{shortTool(full, 8)}}}}
+	clash.toolNames()
+	if a, b := clash.Entries[0].Tool, clash.Entries[1].Tool; a == b || a != shortTool(full, 16) || len(a) != 64 {
+		t.Errorf("colisão: %q %q", a, b)
 	}
 }

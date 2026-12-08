@@ -119,6 +119,10 @@ registrada.
   mostra o formato aceito.
 - **SPEC-001-09** — Nomes que coincidem com comandos da extensão (`list`,
   `show`, `call`, `help` e `api`) são recusados.
+  _Emenda (SPEC-004-04, decisão 5 da SPEC-004, 2026-12-08): `mcp` também
+  é recusado em registro novo. Registro anterior chamado `mcp` segue em
+  `list`, `show`, `call` e `api`, sem comandos gerados, com aviso para
+  renomear._
 - **SPEC-001-10** — Registrar um nome que já existe não altera o registro
   existente, salvo pedido explícito de substituição.
 - **SPEC-001-11** — O registro sobrevive ao fim do processo e vale em

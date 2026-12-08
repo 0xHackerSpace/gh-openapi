@@ -169,6 +169,11 @@ recusados, até a fatia 6.
 
 - **SPEC-002-07** — O nome de toda operação segue a tabela de verbos desta
   spec, a partir das partes literais do caminho.
+  _Emenda (SPEC-004-29, decisão 4 da SPEC-004, 2026-12-08): a parte
+  literal de um segmento com parte literal e parâmetro também entra no
+  nome (`/report-{year}` dá `report`; `/files/{name}.json` dá `json`).
+  Antes, o segmento inteiro era descartado. Nomes sem segmento misto não
+  mudam._
 - **SPEC-002-08** — `bulk-<verbo>` é dado a PUT, PATCH ou DELETE na coleção
   exatamente quando o mesmo método existe no item dessa coleção. No Mealie,
   `PUT /api/recipes`, `PATCH /api/recipes`, `PUT /api/households/cookbooks`,

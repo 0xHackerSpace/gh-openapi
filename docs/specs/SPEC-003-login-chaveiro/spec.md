@@ -1,7 +1,7 @@
 ---
 id: SPEC-003
 titulo: Login com o token no chaveiro do sistema
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
@@ -363,6 +363,14 @@ Ajustes antes do merge (2026-12-08): `api --help` mostra o uso; `api add
 origem passa pela confirmação); `api status` diz quando a credencial vale
 mas não é enviada por `http` fora de loopback; `make e2e` roda com `-v` e
 diz se usou o chaveiro real ou o mock, sem imprimir o token.
+
+**CI (2026-12-08, run 47978081612, segundo a sessão principal; não
+conferido pelo `produto`):** job `e2e` verde contra Mealie `v3.32.0`,
+incluindo `TestLoginNoMealie` (SPEC-003-37 e 38, e a afirmação do esquema
+e do `security` de `GET /api/recipes` na spec servida). Eram os únicos
+critérios sem execução; a spec passa a `implementada`. Não conferido: se o
+log desse run diz `chaveiro: REAL` ou `MOCK`; chaveiro em macOS e Windows
+segue não verificado.
 
 Notas do rascunho (2026-12-05), mantidas para registro. Não verificado:
 
