@@ -1,0 +1,18 @@
+swagger: "2.0"
+info: {title: Swagger 2.0 com accessCode (SPEC-008), version: "1"}
+host: 127.0.0.1
+schemes: [http]
+securityDefinitions:
+  entra:
+    type: oauth2
+    flow: accessCode
+    authorizationUrl: "{{PROVEDOR}}/authorize"
+    tokenUrl: "{{PROVEDOR}}/token"
+    scopes: {escopo-a: a}
+security:
+  - entra: []
+paths:
+  /itens:
+    get:
+      operationId: listItens
+      responses: {"200": {description: ok}}
