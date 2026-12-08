@@ -19,6 +19,8 @@ import (
 const (
 	BodyNone        = "none"
 	BodyJSON        = "json"
+	BodyMultipart   = "multipart" // multipart/form-data (SPEC-006)
+	BodyFile        = "file"      // corpo inteiro é um arquivo (SPEC-006)
 	BodyUnsupported = "unsupported"
 )
 
@@ -47,7 +49,7 @@ type Param struct {
 // CredentialHint é o motivo de um parâmetro de credencial não ter flag.
 const CredentialHint = "credencial: use gh openapi api login, GH_OPENAPI_TOKEN_<API> ou -H"
 
-// Field é um campo de primeiro nível de corpo JSON objeto.
+// Field é um campo de primeiro nível de corpo JSON objeto ou multipart.
 type Field struct {
 	Name        string
 	Required    bool
@@ -56,16 +58,23 @@ type Field struct {
 	Enum        []any
 	Flag        string // vazio: só por -f ou --input
 	NoFlag      string // motivo de não ter flag
+	File        bool   // campo de arquivo do multipart: recebe caminho
+	List        bool   // campo de arquivo que aceita vários
 }
 
-// Body descreve o corpo da operação.
+// Body descreve o corpo da operação. Operação que aceita JSON e multipart
+// (NetBox) é BodyJSON com Format.Multipart preenchido: sem arquivo vai JSON.
 type Body struct {
-	Kind       string // BodyNone, BodyJSON ou BodyUnsupported
-	MediaType  string // o JSON escolhido
+	Kind       string // BodyNone, BodyJSON, BodyMultipart, BodyFile ou BodyUnsupported
+	MediaType  string // o JSON escolhido, o multipart ou o de arquivo inteiro
 	MediaTypes []string
 	Required   bool
-	Schema     *openapi3.SchemaRef
+	Schema     *openapi3.SchemaRef // do JSON, ou do multipart em BodyMultipart
+	Format     spec.BodyFormat
 }
+
+// Upload diz se a operação pode enviar arquivo.
+func (b Body) Upload() bool { return b.Format.Upload() }
 
 // Entry é uma operação com o nome final.
 type Entry struct {
@@ -101,7 +110,7 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 		e := &Entry{Op: o, Words: names[i], Generated: names[i]}
 		e.Params = params(o, creds)
 		e.Body = body(o.Op)
-		e.Fields = fields(e.Body, e.Params)
+		e.Fields = fields(e.Body, spec.FileFields(o), e.Params)
 		c.Entries = append(c.Entries, e)
 	}
 	problems := c.applyAliases(doc, aliases)
@@ -239,12 +248,17 @@ func body(op *openapi3.Operation) Body {
 	if rb == nil || rb.Value == nil || len(rb.Value.Content) == 0 {
 		return Body{Kind: BodyNone}
 	}
-	mt, all := spec.JSONMediaType(rb.Value.Content)
-	if mt == "" {
-		return Body{Kind: BodyUnsupported, MediaTypes: all, Required: rb.Value.Required}
+	f := spec.Format(rb.Value.Content)
+	b := Body{Kind: BodyUnsupported, MediaTypes: f.All, Required: rb.Value.Required, Format: f}
+	switch {
+	case f.JSON != "":
+		b.Kind, b.MediaType, b.Schema = BodyJSON, f.JSON, rb.Value.Content[f.JSON].Schema
+	case f.Multipart != "":
+		b.Kind, b.MediaType, b.Schema = BodyMultipart, f.Multipart, rb.Value.Content[f.Multipart].Schema
+	case f.File != "":
+		b.Kind, b.MediaType = BodyFile, f.File
 	}
-	return Body{Kind: BodyJSON, MediaType: mt, MediaTypes: all, Required: rb.Value.Required,
-		Schema: rb.Value.Content[mt].Schema}
+	return b
 }
 
 var scalarTypes = map[string]bool{"string": true, "number": true, "integer": true, "boolean": true, "null": true}
@@ -286,8 +300,10 @@ func Scalar(s *openapi3.SchemaRef) bool {
 	return true
 }
 
-func fields(b Body, ps []Param) []Field {
-	if b.Kind != BodyJSON || b.Schema == nil || b.Schema.Value == nil || len(b.Schema.Value.Properties) == 0 {
+// fields são os campos do corpo objeto (JSON ou multipart). Campo de arquivo
+// (files: só do multipart) ganha flag mesmo sendo lista.
+func fields(b Body, files map[string]bool, ps []Param) []Field {
+	if (b.Kind != BodyJSON && b.Kind != BodyMultipart) || b.Schema == nil || b.Schema.Value == nil || len(b.Schema.Value.Properties) == 0 {
 		return nil
 	}
 	s := b.Schema.Value
@@ -306,12 +322,13 @@ func fields(b Body, ps []Param) []Field {
 	for _, n := range names {
 		ref := s.Properties[n]
 		f := Field{Name: n, Schema: ref, Enum: spec.Enum(ref), Required: slices.Contains(s.Required, n)}
+		f.List, f.File = files[n]
 		if ref.Value != nil {
 			f.Description = ref.Value.Description
 		}
 		flag := norm(n)
 		switch {
-		case !Scalar(ref):
+		case !f.File && !Scalar(ref):
 			f.NoFlag = "objeto, lista ou composição"
 		case flag == "":
 			f.NoFlag = "nome sem letras nem dígitos"

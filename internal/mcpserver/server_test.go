@@ -224,7 +224,8 @@ func TestTools(t *testing.T) {
 			t.Errorf("%s: anotações %+v", name, a)
 		}
 	}
-	if d := ts["upload_create"].Description; !strings.Contains(d, "multipart/form-data") || !strings.Contains(d, "recusada") {
+	// SPEC-006-04: o multipart deixou de ser recusado.
+	if d := ts["upload_create"].Description; strings.Contains(d, "recusada") {
 		t.Errorf("upload: %q", d)
 	}
 	if d := ts["search_get"].Description; !strings.Contains(d, "text/plain (opcional)") {

@@ -95,8 +95,12 @@ func TestSchemaDoCorpo(t *testing.T) {
 	if n["properties"].(map[string]any)["children"].(map[string]any)["items"].(map[string]any)["$ref"] != "#/$defs/Node" {
 		t.Errorf("ciclo: %v", n)
 	}
-	// Corpo não JSON não vira body; GET sem corpo também não.
-	for _, name := range []string{"upload_create", "search_get", "items_get"} {
+	// Corpo não suportado não vira body; GET sem corpo também não. O
+	// multipart (upload_create) passou a ter body (SPEC-006-10).
+	if props(t, ts["upload_create"])["body"] == nil {
+		t.Error("upload_create sem body")
+	}
+	for _, name := range []string{"search_get", "items_get"} {
 		if props(t, ts[name])["body"] != nil {
 			t.Errorf("%s com body", name)
 		}

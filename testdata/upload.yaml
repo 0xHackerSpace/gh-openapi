@@ -1,0 +1,205 @@
+openapi: 3.1.0
+info:
+  title: Upload
+  version: "1.0"
+# Fixture da SPEC-006 (3.1): upload multipart e corpo inteiro. Cada
+# operação exercita uma regra; o nome do comando está no comentário.
+servers:
+  - url: http://upload.example
+security:
+  - bearer: []
+paths:
+  /recipes/{slug}/image:
+    put: # recipes image update (molde do Mealie)
+      operationId: updateRecipeImage
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/Body_image'}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {type: object}
+  /recipes/{slug}/assets:
+    post: # recipes assets create (anexo do Mealie)
+      operationId: uploadAsset
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, icon, extension, file]
+              properties:
+                name: {type: string}
+                icon: {type: string}
+                extension: {type: string}
+                file: {type: string, contentMediaType: application/octet-stream}
+      responses:
+        "200": {description: ok}
+  /ai:
+    post: # ai create (listas de arquivos, opcional com null, enum, booleano)
+      operationId: createWithAI
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                images:
+                  type: array
+                  items: {type: string, contentMediaType: application/octet-stream}
+                documents:
+                  anyOf:
+                    - {type: array, items: {type: string, contentMediaType: application/octet-stream}}
+                    - {type: "null"}
+                cover:
+                  anyOf:
+                    - {type: string, contentMediaType: application/octet-stream}
+                    - {type: "null"}
+                thumb:
+                  oneOf:
+                    - {type: "null"}
+                    - {type: string, contentMediaType: image/png}
+                kind: {type: string, enum: [fast, slow]}
+                tagged: {type: boolean, default: false}
+                count: {type: integer, minimum: 1}
+                note:
+                  anyOf: [{type: string}, {type: "null"}]
+                tags:
+                  type: array
+                  items: {type: string}
+                meta: {$ref: '#/components/schemas/Meta'}
+                metas:
+                  type: array
+                  items: {$ref: '#/components/schemas/Meta'}
+                not-file:
+                  anyOf: [{type: string, contentMediaType: application/octet-stream}, {type: integer}]
+                max-upload: {type: string}
+                input: {type: string}
+            encoding:
+              thumb: {contentType: image/png}
+              cover: {contentType: "image/*"}
+      responses:
+        "200": {description: ok}
+  /raw:
+    post: # raw create (octet-stream)
+      operationId: uploadRaw
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, contentMediaType: application/octet-stream}
+      responses:
+        "200": {description: ok}
+  /splash:
+    post: # splash create (image/*)
+      operationId: uploadSplash
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema: {type: string, contentEncoding: base64, contentMediaType: "image/*"}
+      responses:
+        "200": {description: ok}
+  /log:
+    post: # log create (text/plain binário)
+      operationId: uploadLog
+      requestBody:
+        content:
+          text/plain:
+            schema: {type: string, format: binary}
+      responses:
+        "200": {description: ok}
+  /textjson:
+    post: # textjson create (text/json)
+      operationId: createTextJSON
+      requestBody:
+        required: true
+        content:
+          text/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        "200": {description: ok}
+  /any-json:
+    post: # any-json create (*/* objeto)
+      operationId: createAnyJSON
+      requestBody:
+        content:
+          "*/*":
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+      responses:
+        "200": {description: ok}
+  /any-file:
+    post: # any-file create (*/* binário)
+      operationId: uploadAnyFile
+      requestBody:
+        content:
+          "*/*":
+            schema: {type: string, format: binary}
+      responses:
+        "200": {description: ok}
+  /app-file:
+    post: # app-file create (application/* binário)
+      operationId: uploadAppFile
+      requestBody:
+        content:
+          application/*:
+            schema: {type: string, contentMediaType: application/octet-stream}
+      responses:
+        "200": {description: ok}
+  /token:
+    post: # token create (urlencoded: segue recusado)
+      operationId: getToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                username: {type: string}
+      responses:
+        "200": {description: ok}
+  /plain:
+    post: # plain create (só campos de texto)
+      operationId: plainForm
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+      responses:
+        "200": {description: ok}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    Body_image:
+      type: object
+      required: [image, extension]
+      properties:
+        image: {type: string, contentMediaType: application/octet-stream}
+        extension: {type: string}
+    Meta:
+      type: object
+      properties:
+        id: {type: integer}

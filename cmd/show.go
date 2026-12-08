@@ -66,8 +66,40 @@ func show(args []string, out io.Writer) error {
 				}
 			}
 		}
+		if len(rb.Value.Content) > 0 {
+			fmt.Fprintf(out, "  envio: %s\n", bodyFormatLine(o))
+		}
 	}
 	return nil
+}
+
+// bodyFormatLine diz como o corpo é enviado e quais campos são arquivo
+// (SPEC-006-03).
+func bodyFormatLine(o spec.Operation) string {
+	f := spec.Format(o.Op.RequestBody.Value.Content)
+	var ff []string
+	for n, list := range spec.FileFields(o) {
+		d := line(n) + " (caminho)"
+		if list {
+			d = line(n) + " (vários caminhos)"
+		}
+		ff = append(ff, d)
+	}
+	sort.Strings(ff)
+	switch {
+	case f.Multipart != "" && f.JSON != "":
+		return fmt.Sprintf("JSON (%s); com arquivo indicado, multipart/form-data; arquivos: %s", line(f.JSON), strings.Join(ff, ", "))
+	case f.Multipart != "":
+		if len(ff) == 0 {
+			return "multipart/form-data, só campos de texto"
+		}
+		return "multipart/form-data; arquivos: " + strings.Join(ff, ", ")
+	case f.JSON != "":
+		return "JSON (" + line(f.JSON) + ")"
+	case f.File != "":
+		return "arquivo inteiro (" + line(strings.Join(f.FileTypes, ", ")) + "), por --input CAMINHO"
+	}
+	return "formato não suportado (" + line(strings.Join(f.All, ", ")) + ")"
 }
 
 // showCommand mostra o comando gerado da operação numa API registrada

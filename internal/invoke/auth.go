@@ -23,6 +23,9 @@ type callState struct {
 	hNames     []string
 	docHeaders []string
 	warnings   []string // avisos desta chamada (Warnings)
+	upload     bool     // leva arquivo (SPEC-006): tempo e redirect próprios
+	format     string   // formato do corpo do upload
+	parts      []Part
 }
 
 type stateKey struct{}

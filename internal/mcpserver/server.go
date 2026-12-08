@@ -18,6 +18,7 @@ import (
 
 	"github.com/IanOliv/gh-openapi/internal/catalog"
 	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/IanOliv/gh-openapi/internal/files"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -35,6 +36,11 @@ type Options struct {
 	// login e logout valerem sem reiniciar (SPEC-004-23). Nil: sem
 	// credencial própria.
 	Auth func() (*credential.Credential, error)
+	// Files abre os arquivos de upload, só das pastas autorizadas pela
+	// pessoa ao iniciar (Dirs, para a descrição); nil: upload desligado
+	// (SPEC-006-12, 13). Nenhuma entrada de tool muda isso.
+	Files files.Opener
+	Dirs  []string
 }
 
 // New monta o servidor com uma tool por entrada do catálogo, sem filtro
@@ -44,7 +50,7 @@ func New(o Options) *mcp.Server {
 	if version == "" {
 		version = "dev"
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "gh-openapi " + o.API, Version: version}, &mcp.ServerOptions{Instructions: instructions()})
+	s := mcp.NewServer(&mcp.Implementation{Name: "gh-openapi " + o.API, Version: version}, &mcp.ServerOptions{Instructions: instructions(o)})
 	for _, e := range o.Catalog.Entries {
 		in := buildInput(e)
 		schema, err := json.Marshal(in.schema)
@@ -55,7 +61,7 @@ func New(o Options) *mcp.Server {
 		}
 		s.AddTool(&mcp.Tool{
 			Name:        e.Tool,
-			Description: description(e, in),
+			Description: description(o, e, in),
 			InputSchema: json.RawMessage(schema),
 			Annotations: annotations(e.Op.Method),
 		}, handler(o, e, in))
@@ -64,18 +70,28 @@ func New(o Options) *mcp.Server {
 }
 
 // instructions diz uma vez, para o agente, os tetos de toda tool
-// (SPEC-005-02, 29).
-func instructions() string {
+// (SPEC-005-02, 29) e a regra do upload (SPEC-006-03).
+func instructions(o Options) string {
 	return fmt.Sprintf("Cada tool é uma operação da API. Toda requisição tem tempo máximo de %s e toda resposta, teto de %s lidos; nada é reenviado. "+
 		"O corpo da resposta (ou, com %s=true, a lista de itens) tem teto de %s no resultado da tool; as linhas de status, resumo e avisos ficam fora dele. "+
-		"Sem paginar, corpo acima do teto é erro: use filtros ou página menor. Só as tools com a linha \"Paginável\" na descrição buscam todas as páginas; as outras não têm a entrada %s.",
-		invoke.Seconds(invoke.Timeout), invoke.Size(invoke.MaxBody), pagingProp, invoke.Size(int64(invoke.ToolLimits.Bytes)), pagingProp)
+		"Sem paginar, corpo acima do teto é erro: use filtros ou página menor. Só as tools com a linha \"Paginável\" na descrição buscam todas as páginas; as outras não têm a entrada %s. ",
+		invoke.Seconds(invoke.Timeout), invoke.Size(invoke.MaxBody), pagingProp, invoke.Size(int64(invoke.ToolLimits.Bytes)), pagingProp) + uploadRule(o)
+}
+
+// uploadRule é a regra do upload pela tool, para Instructions e descrição.
+func uploadRule(o Options) string {
+	if o.Files == nil {
+		return "Upload de arquivo desligado neste servidor (iniciado sem --upload-dir): as tools de upload recusam arquivo."
+	}
+	return fmt.Sprintf("Upload: os campos de arquivo recebem o caminho de um arquivo dentro de %s (caminho relativo: à primeira pasta); fora delas, a chamada é recusada. "+
+		"Teto de %s por chamada, fixo; o envio falha se ficar %s sem progresso, a resposta tem %s e a chamada inteira, %s; upload nunca segue redirect.",
+		spec.Line(strings.Join(o.Dirs, ", ")), invoke.Size(invoke.ToolMaxUpload), invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
 }
 
 // description traz METHOD /path, o resumo e a descrição da operação, sem
 // caracteres de controle (SPEC-004-11), a linha Paginável (SPEC-005-02) e o
 // formato do corpo não suportado.
-func description(e *catalog.Entry, in input) string {
+func description(o Options, e *catalog.Entry, in input) string {
 	parts := []string{e.Op.Method + " " + spec.Line(e.Op.Path)}
 	if s := strings.TrimSpace(spec.Line(e.Op.Op.Summary)); s != "" {
 		parts = append(parts, s)
@@ -85,6 +101,25 @@ func description(e *catalog.Entry, in input) string {
 	}
 	if in.paging != "" {
 		parts = append(parts, "Paginável: com "+in.paging+"=true, "+pagingDesc())
+	}
+	if in.wholeFile || len(in.files) > 0 {
+		line := "Corpo " + spec.Line(e.Body.MediaType) + ": body é o caminho do arquivo inteiro."
+		if !in.wholeFile {
+			var names []string
+			for n, list := range in.files {
+				d := spec.Line(n) + " recebe o caminho de um arquivo"
+				if list {
+					d = spec.Line(n) + " recebe uma lista de caminhos"
+				}
+				names = append(names, d)
+			}
+			sort.Strings(names)
+			line = "Corpo multipart/form-data: " + strings.Join(names, "; ") + "."
+			if e.Body.Kind == catalog.BodyJSON {
+				line += " Sem caminho, o corpo vai JSON."
+			}
+		}
+		parts = append(parts, line+" "+uploadRule(o))
 	}
 	if e.Body.Kind == catalog.BodyUnsupported {
 		mts := spec.Line(strings.Join(e.Body.MediaTypes, ", "))
@@ -136,11 +171,12 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 				res, err = errorResult("erro interno ao chamar a tool; nada foi enviado ou o envio não terminou"), nil
 			}
 		}()
-		values, body, paginate, msg := arguments(req.Params.Arguments, in)
+		values, body, upFiles, paginate, msg := arguments(req.Params.Arguments, in)
 		if msg != "" {
 			return errorResult(msg + "; nada foi enviado"), nil
 		}
-		call := invoke.Input{Params: values, Body: body}
+		// O teto e as pastas são do servidor, nunca da entrada da tool.
+		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixo"}
 		if o.Auth != nil {
 			if call.Auth, err = o.Auth(); err != nil {
 				return errorResult(err.Error()), nil
@@ -203,14 +239,14 @@ func single(status string, code int, data []byte, warnings []string) *mcp.CallTo
 // elemento, null não informado; objeto é recusado. body vai com os bytes
 // recebidos; a entrada de paginação (true, false ou null) vira paginate.
 // Chave que não é propriedade da tool é recusada, sem o valor.
-func arguments(raw json.RawMessage, in input) (values map[string][]string, body []byte, paginate bool, msg string) {
+func arguments(raw json.RawMessage, in input) (values map[string][]string, body []byte, up []invoke.File, paginate bool, msg string) {
 	values = map[string][]string{}
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return values, nil, false, ""
+		return values, nil, nil, false, ""
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return nil, nil, false, "os argumentos não são um objeto JSON"
+		return nil, nil, nil, false, "os argumentos não são um objeto JSON"
 	}
 	keys := make([]string, 0, len(args))
 	for k := range args {
@@ -220,8 +256,12 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 	for _, k := range keys {
 		v := bytes.TrimSpace(args[k])
 		if k == bodyProp && in.schema["properties"].(map[string]any)[bodyProp] != nil {
-			if !bytes.Equal(v, []byte("null")) {
-				body = v
+			if bytes.Equal(v, []byte("null")) {
+				continue
+			}
+			var m string
+			if body, up, m = bodyFiles(v, in); m != "" {
+				return nil, nil, nil, false, m
 			}
 			continue
 		}
@@ -231,26 +271,95 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 				paginate = true
 			case "false", "null":
 			default:
-				return nil, nil, false, k + ": use true ou false"
+				return nil, nil, nil, false, k + ": use true ou false"
 			}
 			continue
 		}
 		p, ok := in.params[k]
 		if !ok && in.paging == "" && k == pagingProp {
-			return nil, nil, false, "a operação não é paginável (a spec não declara next nem Link)"
+			return nil, nil, nil, false, "a operação não é paginável (a spec não declara next nem Link)"
 		}
 		if !ok {
-			return nil, nil, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
+			return nil, nil, nil, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
 		}
 		vs, ok := scalars(v)
 		if !ok {
-			return nil, nil, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
+			return nil, nil, nil, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
 		}
 		if len(vs) > 0 {
 			values[p.Name] = vs
 		}
 	}
-	return values, body, paginate, ""
+	return values, body, up, paginate, ""
+}
+
+// bodyFiles separa de body os caminhos de arquivo (SPEC-006-10): no corpo
+// inteiro, body é o caminho; no multipart, cada campo de arquivo é um
+// caminho ou uma lista deles, e o resto segue com os bytes recebidos.
+func bodyFiles(v json.RawMessage, in input) ([]byte, []invoke.File, string) {
+	path := func(r json.RawMessage) (string, bool) {
+		var s string
+		if len(r) == 0 || r[0] != '"' || json.Unmarshal(r, &s) != nil {
+			return "", false
+		}
+		return s, true
+	}
+	if in.wholeFile {
+		s, ok := path(v)
+		if !ok {
+			return nil, nil, bodyProp + ": informe o caminho do arquivo (texto)"
+		}
+		return nil, []invoke.File{{Path: s}}, ""
+	}
+	if len(in.files) == 0 || v[0] != '{' {
+		return v, nil, ""
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(v, &obj) != nil {
+		return v, nil, "" // o validador diz o que está errado
+	}
+	keys := make([]string, 0, len(in.files))
+	for k := range in.files {
+		if _, ok := obj[k]; ok {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return v, nil, "" // sem arquivo: os bytes como vieram (NetBox vai JSON)
+	}
+	sort.Strings(keys)
+	var up []invoke.File
+	for _, k := range keys {
+		r := bytes.TrimSpace(obj[k])
+		delete(obj, k)
+		bad := bodyProp + "/" + spec.Line(k) + ": informe o caminho do arquivo (texto)"
+		switch {
+		case bytes.Equal(r, []byte("null")):
+		case len(r) > 0 && r[0] == '[':
+			var items []json.RawMessage
+			if !in.files[k] || json.Unmarshal(r, &items) != nil {
+				return nil, nil, bad
+			}
+			for _, it := range items {
+				s, ok := path(bytes.TrimSpace(it))
+				if !ok {
+					return nil, nil, bad
+				}
+				up = append(up, invoke.File{Field: k, Path: s})
+			}
+		default:
+			s, ok := path(r)
+			if !ok {
+				return nil, nil, bad
+			}
+			up = append(up, invoke.File{Field: k, Path: s})
+		}
+	}
+	if len(obj) == 0 {
+		return nil, up, ""
+	}
+	b, _ := json.Marshal(obj) // RawMessage: dígitos intactos (SPEC-004-33)
+	return b, up, ""
 }
 
 // scalars converte um valor JSON de parâmetro em texto; false quando é

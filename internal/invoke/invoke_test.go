@@ -82,7 +82,8 @@ func TestPrepareMonta(t *testing.T) {
 }
 
 func TestPrepareRecusaCorpoNaoJSON(t *testing.T) {
-	for id, mt := range map[string]string{"uploadRecipeImage": "multipart/form-data", "getToken": "application/x-www-form-urlencoded"} {
+	// SPEC-006-04: multipart deixou de ser recusado por formato; urlencoded segue.
+	for id, mt := range map[string]string{"getToken": "application/x-www-form-urlencoded"} {
 		req, _, err := prepare(t, nomes, id, Input{Params: map[string][]string{"slug": {"x"}}, Body: []byte(`{}`)})
 		var ue *UnsupportedBodyError
 		if req != nil || !errors.As(err, &ue) || !strings.Contains(err.Error(), mt) {
@@ -224,7 +225,9 @@ func TestInputSemPular(t *testing.T) {
 	for i := 0; i < ty.NumField(); i++ {
 		got = append(got, ty.Field(i).Name)
 	}
-	if strings.Join(got, ",") != "Params,Body,Header,Auth" { // Auth: SPEC-003, preenchido pelo código, nunca por tool
+	// Auth: SPEC-003, preenchido pelo código, nunca por tool. Files, Open,
+	// MaxUpload e LimitNote: SPEC-006; nenhum pula a validação.
+	if strings.Join(got, ",") != "Params,Body,Header,Auth,Files,Open,MaxUpload,LimitNote" {
 		t.Errorf("campos de Input mudaram: %v", got)
 	}
 }
@@ -393,7 +396,7 @@ paths:
 		{"GET /opt", "", true},
 		{"DELETE /opt", "", true},
 		{"GET /opt", "x", false},
-		{"DELETE /opt", "{}", false},
+		{"DELETE /opt", "{}", true}, // SPEC-006: multipart sem campo nem arquivo vai sem corpo
 		{"POST /opt", "", false},
 		{"GET /req", "", false},
 	} {

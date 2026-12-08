@@ -95,7 +95,7 @@ func TestChamadaResultado(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{"upload_create", nil, "multipart/form-data"},
+		{"upload_create", nil, "body: value is required"}, // SPEC-006-04: multipart aceito; corpo obrigatório
 		{"items_list", map[string]any{"Authorization": "x"}, "parâmetro desconhecido: Authorization"},
 		{"items_list", map[string]any{"server": "http://outro"}, "parâmetro desconhecido: server"},
 		{"items_list", map[string]any{"body": "x"}, "parâmetro desconhecido: body"},

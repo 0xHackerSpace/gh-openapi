@@ -418,13 +418,12 @@ func TestEntradas(t *testing.T) {
 	if e := entry(t, c, "PUT /api/recipes"); e.Body.Kind != BodyJSON || len(e.Fields) != 0 {
 		t.Errorf("corpo array: %+v %v", e.Body, e.Fields)
 	}
-	for k, mt := range map[string]string{
-		"POST /api/recipes/{slug}/image": "multipart/form-data",
-		"POST /api/auth/token":           "application/x-www-form-urlencoded",
-	} {
-		if e := entry(t, c, k); e.Body.Kind != BodyUnsupported || fmt.Sprint(e.Body.MediaTypes) != "["+mt+"]" {
-			t.Errorf("%s: %+v", k, e.Body)
-		}
+	// SPEC-006: multipart passa a ser upload; urlencoded segue recusado.
+	if e := entry(t, c, "POST /api/recipes/{slug}/image"); e.Body.Kind != BodyMultipart || e.Body.MediaType != "multipart/form-data" {
+		t.Errorf("multipart: %+v", e.Body)
+	}
+	if e := entry(t, c, "POST /api/auth/token"); e.Body.Kind != BodyUnsupported || fmt.Sprint(e.Body.MediaTypes) != "[application/x-www-form-urlencoded]" {
+		t.Errorf("urlencoded: %+v", e.Body)
 	}
 	if e := entry(t, c, "GET /api/recipes"); e.Body.Kind != BodyNone {
 		t.Errorf("sem corpo: %+v", e.Body)

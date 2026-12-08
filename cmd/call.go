@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/IanOliv/gh-openapi/internal/files"
 	"github.com/IanOliv/gh-openapi/internal/invoke"
 	"github.com/IanOliv/gh-openapi/internal/registry"
 	"github.com/IanOliv/gh-openapi/internal/spec"
@@ -24,11 +25,12 @@ func call(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("call", pflag.ContinueOnError)
 	params := fs.StringArrayP("param", "p", nil, "parâmetro nome=valor")
 	fields := fs.StringArrayP("field", "f", nil, "campo do corpo chave=valor")
-	input := fs.String("input", "", "arquivo com o corpo ('-' = stdin)")
+	inputFile := fs.String("input", "", "arquivo com o corpo ('-' = stdin)")
 	headers := fs.StringArrayP("header", "H", nil, "header K:V")
 	server := fs.String("server", "", "sobrescreve o servidor da spec")
 	dry := fs.Bool("dry-run", false, "mostra a requisição sem enviar")
 	yes := fs.Bool("yes", false, "envia DELETE sem perguntar")
+	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "teto do total de arquivos, em MiB")
 	addPagingFlags(fs, callPaging)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -61,21 +63,56 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	body, err := buildBody(*fields, *input)
+	// Arquivos (SPEC-006): -f campo=@caminho no multipart, --input no corpo
+	// inteiro arquivo; as mesmas regras do comando gerado.
+	var up []invoke.File
+	var body []byte
+	if wholeFile(op) && *inputFile != "" {
+		if len(*fields) > 0 {
+			return fmt.Errorf("o corpo desta operação é o arquivo inteiro: use só --input CAMINHO")
+		}
+		up = []invoke.File{{Path: *inputFile}}
+	} else {
+		items, fromF, err := fileFields(*fields, multipartFiles(op))
+		if err != nil {
+			return err
+		}
+		if err := stdinOnce(*inputFile, fromF); err != nil {
+			return err
+		}
+		up = fromF
+		if body, err = buildBody(items, *inputFile); err != nil {
+			return err
+		}
+	}
+	maxUp, err := maxUploadFlag(fs, "max-upload")
 	if err != nil {
 		return err
+	}
+	if fs.Changed("max-upload") && len(up) == 0 {
+		return fmt.Errorf("--max-upload só vale com arquivo; nada foi enviado")
 	}
 	// Credencial de login ou variável só para API registrada (SPEC-003-23).
 	auth, err := effective(reg, doc)
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth}
+	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth,
+		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
 	for k, v := range values {
 		in.Params[k] = []string{v}
 	}
 
 	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)
+}
+
+// wholeFile diz se o corpo da operação é o arquivo inteiro (SPEC-006).
+func wholeFile(op spec.Operation) bool {
+	rb := op.Op.RequestBody
+	if rb == nil || rb.Value == nil {
+		return false
+	}
+	return spec.Format(rb.Value.Content).File != "" // só sem JSON nem multipart
 }
 
 // callLabel nomeia no erro de validação o que a pessoa usou em call.
@@ -180,7 +217,24 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		for _, k := range keys {
 			fmt.Fprintf(out, "%s: %s\n", line(k), lines[k])
 		}
-		if len(body) > 0 {
+		// O corpo de upload nunca é impresso: só as partes (SPEC-006-29, 30).
+		if format, parts, ok := invoke.Upload(req); ok {
+			fmt.Fprintf(out, "\nCorpo: %s\n", line(format))
+			for _, p := range parts {
+				what := "campo " + line(p.Field) + ": "
+				switch {
+				case p.File && p.Field == "":
+					what = ""
+					fallthrough
+				case p.File:
+					fmt.Fprintf(out, "  %sarquivo %s, enviado como %s, %d bytes, %s\n", what, line(p.Path), line(p.Filename), p.Size, line(p.ContentType))
+				case p.ContentType != "":
+					fmt.Fprintf(out, "  %sJSON %s\n", what, line(p.Text))
+				default:
+					fmt.Fprintf(out, "  %stexto %q\n", what, p.Text)
+				}
+			}
+		} else if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}
 		if pg != nil {
@@ -309,15 +363,15 @@ func parsePairs(items []string, sep string) (map[string]string, error) {
 // buildBody monta o corpo JSON de --input ou de -f. Cada valor de -f é
 // interpretado como JSON quando válido (números, booleanos, objetos);
 // caso contrário vira string.
-func buildBody(fields []string, input string) ([]byte, error) {
-	if input != "" && len(fields) > 0 {
+func buildBody(fields []string, file string) ([]byte, error) {
+	if file != "" && len(fields) > 0 {
 		return nil, fmt.Errorf("use --input ou -f, não os dois")
 	}
-	if input == "-" {
-		return io.ReadAll(os.Stdin)
+	if file == "-" {
+		return io.ReadAll(input())
 	}
-	if input != "" {
-		return os.ReadFile(input)
+	if file != "" {
+		return os.ReadFile(file)
 	}
 	if len(fields) == 0 {
 		return nil, nil

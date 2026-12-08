@@ -283,30 +283,14 @@ func enum(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) []any {
 	return vals
 }
 
-// JSONMediaType escolhe o media type JSON de um conteúdo: application/json
-// (com ou sem parâmetros, como charset), senão o primeiro (em ordem
-// alfabética) terminado em +json. Devolve também
-// todos os media types, ordenados; mt fica vazio quando nenhum é JSON.
+// JSONMediaType escolhe o media type JSON de um conteúdo pela regra de
+// Format: application/json (com ou sem parâmetros, como charset), senão o
+// primeiro (em ordem alfabética) terminado em +json, senão text/json, senão
+// */* ou application/* sem schema binário. Devolve também todos os media
+// types, ordenados; mt fica vazio quando nenhum é JSON.
 func JSONMediaType(content openapi3.Content) (mt string, all []string) {
-	for t := range content {
-		all = append(all, t)
-	}
-	sort.Strings(all)
-	base := func(t string) string {
-		b, _, _ := strings.Cut(t, ";")
-		return strings.ToLower(strings.TrimSpace(b))
-	}
-	for _, t := range all {
-		if base(t) == "application/json" {
-			return t, all
-		}
-	}
-	for _, t := range all {
-		if strings.HasSuffix(base(t), "+json") {
-			return t, all
-		}
-	}
-	return "", all
+	f := Format(content)
+	return f.JSON, f.All
 }
 
 // maxWarnings é quantos avisos de validação Warnings devolve.

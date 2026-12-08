@@ -142,7 +142,7 @@ func TestMCPNoMealie(t *testing.T) {
 	st, ct := mcp.NewInMemoryTransports()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- cmd.ServeMCP(ctx, api, st, os.Stderr) }()
+	go func() { done <- cmd.ServeMCP(ctx, api, st, os.Stderr, nil) }()
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "e2e", Version: "1"}, nil).Connect(context.Background(), ct, nil)
 	if err != nil {
 		t.Fatal(err)
