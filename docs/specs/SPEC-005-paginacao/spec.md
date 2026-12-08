@@ -1,12 +1,21 @@
 ---
 id: SPEC-005
 titulo: Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
 atualizado_em: 2026-12-08
-implementado_por: []
+implementado_por:
+  - internal/spec/paging.go
+  - internal/invoke/invoke.go
+  - internal/invoke/pages.go
+  - internal/mcpserver/schema.go
+  - internal/mcpserver/server.go
+  - cmd/call.go
+  - cmd/generated.go
+  - cmd/show.go
+  - cmd/cmd.go
 ---
 
 # SPEC-005 — Busca automática de todas as páginas, com limites de resposta, timeout e cancelamento
@@ -331,8 +340,9 @@ Não verificado:
 
 - O texto das issues #15 e #10 (sem acesso ao GitHub nesta etapa): os
   itens da #10 vêm do pedido da sessão principal; conferir contra a issue.
-- A forma real do `next` do Mealie `v3.32.0` (relativo ou absoluto, com ou
-  sem o prefixo `/api`): a spec só diz `string | null`. O e2e (35) confere.
+- A forma real do `next` do Mealie `v3.32.0`: conferida depois na sonda
+  (T01): relativo, sem `/api`, com os filtros; ver a emenda da
+  SPEC-005-11. O e2e (35) confere de novo.
 - Quantas operações do Mealie e do NetBox ficam pagináveis por SPEC-005-01
   (no Mealie, 31 operações têm `page` em query; não medido quantas
   declaram `next`).
@@ -340,3 +350,32 @@ Não verificado:
   o `call` contra o GitHub segue páginas por SPEC-005-01).
 - O comportamento do NetBox atrás de proxy com `next` em `http://`: conhecido
   de uso, não testado aqui.
+
+**Implementação (2026-12-08, `implementador`, ramo `docs/spec-fatia-5`):
+parcial.** T01 (sonda, feita antes) e T02 a T10 com código e teste; T11
+escrito e não rodado; T12 local; T13 (manual) não feito. Nenhuma
+dependência nova (`go.mod` e `go.sum` sem diff contra a `main`). D1
+(completar o prefixo do `next` relativo pelo caminho da operação) emenda a
+SPEC-005-11; D2 aceita o pior caso de memória da CLI.
+
+Exercitado por teste unitário (`go test ./...` e `go test -race ./...`,
+chaveiro sempre pelo mock, servidores `httptest`, cliente MCP do SDK por
+transporte em memória): 01 a 34 e 38. Não exercitado: 35 a 37 (e2e em
+`e2e/paginacao_test.go`, `go vet -tags e2e` verde, sem Mealie nem docker
+nesta etapa; falta o job `e2e` do PR) e o manual (T13).
+
+Achados da implementação:
+
+- Fechar a sessão pelo `ClientSession.Close` do SDK v1.9.1 é gracioso:
+  espera a chamada em andamento terminar antes de fechar o transporte, então
+  o servidor só vê a conexão cair depois. O teste de 33 fecha o transporte
+  do cliente direto (o que acontece quando o cliente cai ou fecha a entrada
+  padrão): o servidor cancela a chamada e a requisição HTTP fecha em menos
+  de 1 s, como o plano leu no código.
+- O `net/http` repete uma vez, por conta própria, um GET cuja conexão
+  reusada (keep-alive) cai antes de qualquer resposta. É do transporte
+  padrão, valia antes desta fatia e não atinge o prazo (30 s): estouro de
+  prazo nunca é repetido. Numa busca de páginas isso pode pedir a mesma
+  página duas vezes, nunca a seguinte; o teste de 24 aceita isso.
+- `NetBox` e header `Link` seguem só em fixture; Ctrl-C na CLI sem teste
+  automatizado (padrão do Go, a observar no manual).
