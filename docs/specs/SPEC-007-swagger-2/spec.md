@@ -1,7 +1,7 @@
 ---
 id: SPEC-007
 titulo: Swagger 2.0
-status: rascunho
+status: aprovada
 verificacao: ausente
 origem: fluxo
 criado_em: 2026-12-08
@@ -289,34 +289,48 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 
 ## Questões em aberto
 
-**[PRECISA ESCLARECER] 1. API 2.0 real do teste de ponta a ponta.** Nenhuma
-das specs de referência é 2.0, e o critério 36 precisa de uma API real.
-(A) Gitea descartável no CI (2.0, anexo de release por `formData` de
-arquivo, token em header; mesma API do firepanda). (B) Petstore v2
-descartável (`swaggerapi/petstore`; tem `uploadFile` `formData` e
-`apiKey`, mas é demo). (C) Só fixtures no CI, e um teste manual contra o
-Gitea do firepanda. Recomendação: A.
+Nenhuma. As três dúvidas do rascunho foram decididas em 2026-12-08 (ver
+"Decisões do dono").
 
-**[PRECISA ESCLARECER] 2. Esquema da base.** `schemes` pode listar vários
-ou nenhum. (A) Com vários, `https` se estiver na lista, senão `http`; sem
-`schemes`, o esquema da URL de onde a spec foi lida (padrão do 2.0), e
-`https` para spec lida de arquivo. (B) O primeiro listado; sem `schemes`,
-sempre `https` (o que a biblioteca faz hoje). (C) Como A, mas `schemes`
-com `http` e `https` pede `--server` no registro. Recomendação: A (B põe
-`http` na frente quando a spec lista `[http, https]` e erra a base de
-spec servida por `http` sem `schemes`).
+## Decisões do dono
 
-**[PRECISA ESCLARECER] 3. `formData` sem arquivo.** No 2.0 é comum
-(Petstore v2 `updatePetWithForm`), e o envio seria
-`application/x-www-form-urlencoded`, que a decisão 6 da SPEC-006 deixou de
-fora. (A) Segue recusado, como na 3.x, com comando e ajuda. (B) Aceitar
-urlencoded só para `formData` do 2.0. (C) Aceitar urlencoded em toda
-versão (reabre a decisão 6; o login por senha do Mealie viraria entrada de
-tool). Recomendação: A.
+Decididas pelo Ian em 2026-12-08, todas como recomendado (opção A de
+cada uma):
+
+1. **API 2.0 real do teste de ponta a ponta (A).** Gitea descartável no CI
+   do GitHub, com versão fixada (2.0, anexo de release por `formData` de
+   arquivo, token em header). Nada sobe no firepanda. Descartadas:
+   Petstore v2 (demo) e só fixtures com teste manual no Gitea do
+   firepanda.
+2. **Esquema da base (A).** Com `host`: `https` se estiver em `schemes`,
+   senão `http`; sem `schemes`, o esquema da URL de onde a spec foi lida;
+   spec lida de arquivo, sem `schemes`, usa `https`. Descartadas: o
+   primeiro listado (põe `http` na frente em `[http, https]`) e pedir
+   `--server` quando há os dois.
+3. **`formData` sem arquivo (A).** O envio seria
+   `application/x-www-form-urlencoded`, que segue recusado como na 3.x
+   (decisão 6 da SPEC-006), com o comando e a ajuda dizendo o motivo.
+   Descartadas: aceitar urlencoded só no 2.0 ou em toda versão.
 
 ## Notas de estado
 
-Rascunho de 2026-12-08 (`produto`). Lido: `CLAUDE.md`, `README.md`,
+Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
+"Decisões do dono"). Na aprovação, esta spec emendou SPEC-001-05 (nota de
+emenda no critério): Swagger 2.0 passa a ser aceito.
+
+**Itens da fatia 7 nas limitações (texto lido pelo `planejador`,
+2026-12-08).** O texto da issue não é o que o rascunho supôs (ver "Não
+verificado" abaixo): são seis defeitos da leitura 3.x, não o endereço
+base do 2.0. Colisão de nome em `InternalizeRefs` que perde schema
+externo sem erro; `servers` relativo que funciona pelo nome e falha no uso
+direto por URL; `$ref` externo redirecionado que resolve os relativos
+contra a URL antiga; em `servers`, `default: ""` recusado como ausente,
+variável sem default no segundo item que aborta mesmo com o primeiro
+utilizável e `:{port}` com default inválido que cai calado na origem.
+Nenhum critério acima os cobre; o plano propõe os critérios e leva a
+inclusão ao dono (pergunta 1 do plano).
+
+Lido: `CLAUDE.md`, `README.md`,
 `docs/specs/README.md`, SPEC-001 (spec e trechos do plano), SPEC-003
 (envio), SPEC-006, `internal/spec/spec.go`, e na `kin-openapi` v0.153.0 o
 pacote `openapi2` (só tipos e leitura) e o `openapi2conv` inteiro.
