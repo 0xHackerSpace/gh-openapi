@@ -95,7 +95,7 @@ func TestOrigin(t *testing.T) {
 		return Origin(u)
 	}
 	for in, want := range map[string]string{
-		"https://API.Example.com/x":  "https://api.example.com:443",
+		"https://API.Example.com/x":   "https://api.example.com:443",
 		"https://api.example.com:443": "https://api.example.com:443",
 		"http://h":                    "http://h:80",
 		"HTTP://h:8080/a?b":           "http://h:8080",

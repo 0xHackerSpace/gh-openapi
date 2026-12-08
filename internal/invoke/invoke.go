@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/IanOliv/gh-openapi/internal/credential"
 	"github.com/IanOliv/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -26,6 +27,10 @@ type Input struct {
 	Params map[string][]string // nome original -> valores (array: repetidos)
 	Body   []byte              // JSON pronto, ou nil
 	Header http.Header         // -H
+	// Auth é a credencial da API registrada, preenchida pelo código da CLI
+	// (e do servidor MCP), nunca por parâmetro de tool. Nil: sem credencial
+	// própria, vale a regra do token do gh.
+	Auth *credential.Credential
 }
 
 // Base escolhe o endereço base: server (--server), senão o do registro,
@@ -160,6 +165,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	for k, vs := range extra {
 		req.Header[k] = vs
 	}
+	req = attach(doc, op, req, in)
 
 	// Header da spec enviado por -H também é informado: ele vai na
 	// requisição, então é validado (nome comparado sem caixa).
@@ -393,16 +399,29 @@ func clean(msg string) string {
 	return prefixRe.ReplaceAllString(strings.TrimSpace(s), "")
 }
 
-// Send envia a requisição de Prepare com a regra de token do gh e devolve a
-// resposta inteira.
+// Send envia a requisição de Prepare e devolve a resposta inteira. Com
+// credencial própria da API o cliente nunca é o do gh; sem ela, vale a regra
+// de token do gh.
 func Send(req *http.Request, body []byte) (status string, code int, resp []byte, err error) {
 	req.Body = io.NopCloser(bytes.NewReader(body))
-	c, err := client(req.URL)
-	if err != nil {
+	var c *http.Client
+	if st := stateOf(req); st != nil && st.own {
+		c = &http.Client{Transport: Transport}
+		if st.attached {
+			c.CheckRedirect = sameOrigin(st.origin, st.api)
+		}
+	} else if c, err = client(req.URL); err != nil {
 		return "", 0, nil, err
 	}
 	r, err := c.Do(req)
 	if err != nil {
+		// O net/http põe no erro a URL do redirect como veio, com senha.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			if u, perr := url.Parse(ue.URL); perr == nil {
+				ue.URL = u.Redacted()
+			}
+		}
 		return "", 0, nil, err
 	}
 	defer r.Body.Close()

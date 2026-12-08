@@ -1,0 +1,118 @@
+package invoke
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// callState é o que Prepare decidiu sobre a credencial; vai no contexto da
+// requisição para Send e o --dry-run saberem sem mudar assinatura.
+type callState struct {
+	own        bool   // a API tem credencial própria (login ou variável)
+	attached   bool   // e ela foi anexada
+	api        string // nome da API, para mensagens
+	origin     string // origem presa
+	header     string // header anexado
+	source     string // "login" ou "env"
+	hNames     []string
+	docHeaders []string
+}
+
+type stateKey struct{}
+
+func stateOf(req *http.Request) *callState {
+	st, _ := req.Context().Value(stateKey{}).(*callState)
+	return st
+}
+
+// attach anexa a credencial da API quando, ao mesmo tempo: a requisição não
+// traz já o header do esquema (-H vence); a operação exige o esquema; a
+// origem é a presa; e é https, ou http em loopback ou confirmado no login.
+// Fora disso avisa (sem o valor) e não anexa.
+func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) *http.Request {
+	st := &callState{docHeaders: credential.Headers(doc)}
+	for k := range in.Header {
+		st.hNames = append(st.hNames, k)
+	}
+	if a := in.Auth; a != nil {
+		st.own, st.api, st.origin = true, a.API, a.Origin
+		h := a.Scheme.Header
+		switch o := credential.Origin(req.URL); {
+		case req.Header.Get(h) != "":
+		case !credential.Requires(doc, op.Op, a.Scheme):
+		case o != a.Origin:
+			warn(fmt.Sprintf("a credencial de %s não foi enviada: %s difere da origem presa no login (%s)", a.API, o, a.Origin))
+		case req.URL.Scheme != "https" && !credential.Loopback(req.URL.Hostname()) && !a.AllowHTTP:
+			warn(fmt.Sprintf("a credencial de %s não foi enviada: %s é http fora de loopback (sem criptografia)", a.API, o))
+		default:
+			v := a.Value
+			if a.Scheme.Kind == credential.Bearer {
+				v = "Bearer " + v
+			}
+			req.Header.Set(h, v)
+			st.attached, st.header, st.source = true, h, a.Source
+		}
+	}
+	return req.WithContext(context.WithValue(req.Context(), stateKey{}, st))
+}
+
+func warn(msg string) {
+	if Warn != nil {
+		Warn(msg)
+	}
+}
+
+// sameOrigin recusa redirect para fora da origem presa (inclui https para
+// http) numa requisição que levou a credencial, com o limite de 10 saltos.
+func sameOrigin(origin, api string) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("parou após 10 redirects")
+		}
+		if credential.Origin(req.URL) != origin {
+			return fmt.Errorf("redirect para %s não seguido: levaria a credencial de %s", req.URL.Redacted(), api)
+		}
+		return nil
+	}
+}
+
+// AuthHeader é um header que autentica a chamada e de onde ele vem:
+// "login", "env", "-H", "-p" ou "gh".
+type AuthHeader struct {
+	Name, Source string
+}
+
+// AuthHeaders diz quais headers da requisição de Prepare são de credencial
+// e a fonte de cada um, para o --dry-run mascarar. Inclui o Authorization
+// que o gh poria, que não está na requisição.
+func AuthHeaders(req *http.Request) []AuthHeader {
+	st := stateOf(req)
+	if st == nil {
+		st = &callState{}
+	}
+	var out []AuthHeader
+	for k := range req.Header {
+		switch {
+		case st.attached && http.CanonicalHeaderKey(k) == http.CanonicalHeaderKey(st.header):
+			out = append(out, AuthHeader{k, st.source})
+		case credential.HasFold([]string{"Authorization", "Proxy-Authorization"}, k) || credential.HasFold(st.docHeaders, k):
+			src := "-p"
+			if credential.HasFold(st.hNames, k) {
+				src = "-H"
+			}
+			out = append(out, AuthHeader{k, src})
+		}
+	}
+	if !st.own && req.Header.Get("Authorization") == "" {
+		if _, _, token := ghToken(req.URL); token != "" {
+			out = append(out, AuthHeader{"Authorization", "gh"})
+		}
+	}
+	return out
+}
