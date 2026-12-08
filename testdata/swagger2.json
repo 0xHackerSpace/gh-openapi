@@ -453,6 +453,17 @@
       }
     },
     "/listas/{ids}": {
+      "parameters": [
+        {
+          "name": "nivel",
+          "in": "query",
+          "type": "array",
+          "collectionFormat": "multi",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "listas",
         "parameters": [

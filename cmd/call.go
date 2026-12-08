@@ -99,8 +99,8 @@ func call(args []string, out io.Writer) error {
 	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
 	// gerado (SPEC-007-20); escalar fica com o último, como antes.
 	list := map[string]bool{}
-	for _, p := range op.Op.Parameters {
-		if p.Value != nil && p.Value.Schema != nil && p.Value.Schema.Value != nil && p.Value.Schema.Value.Type.Is("array") {
+	for _, p := range op.Params { // os do path item também (como no Prepare)
+		if p.Value != nil && p.Value.Schema != nil && p.Value.Schema.Value != nil && p.Value.Schema.Value.Type.Includes("array") {
 			list[p.Value.Name] = true
 		}
 	}

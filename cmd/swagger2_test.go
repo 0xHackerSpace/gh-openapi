@@ -190,6 +190,10 @@ func TestSwagger2Equivalencia(t *testing.T) {
 			[]string{"loja", "listas", "get", "--ids", "1", "--multi", "a", "--multi", "b"},
 			[]string{"call", "loja", "listas", "-p", "ids=1", "-p", "multi=a", "-p", "multi=b"},
 			"listas_get", `{"ids":[1],"multi":["a","b"]}`},
+		{"lista do path item",
+			[]string{"loja", "listas", "get", "--ids", "1", "--nivel", "a", "--nivel", "b"},
+			[]string{"call", "loja", "listas", "-p", "ids=1", "-p", "nivel=a", "-p", "nivel=b"},
+			"listas_get", `{"ids":[1],"nivel":["a","b"]}`},
 		{"formData listas",
 			[]string{"loja", "formlistas", "create", "-f", `csv=["a","b"]`, "-f", `multi=["x","y"]`, "-f", `tsv=["c","d"]`},
 			[]string{"call", "loja", "formListas", "-f", `csv=["a","b"]`, "-f", `multi=["x","y"]`, "-f", `tsv=["c","d"]`},
@@ -557,10 +561,32 @@ func TestSwagger2ToolEntradas(t *testing.T) {
 		names = append(names, k)
 	}
 	sort.Strings(names)
-	if strings.Join(names, ",") != "X-Ids,ausente,csv,ids,multi,pipes,ssv,tsv" {
+	if strings.Join(names, ",") != "X-Ids,ausente,csv,ids,multi,nivel,pipes,ssv,tsv" {
 		t.Errorf("entradas: %v", names)
 	}
 	if fmt.Sprint(in["tsv"].(map[string]any)["type"]) != "array" {
 		t.Errorf("tsv: %v", in["tsv"])
+	}
+}
+
+// SPEC-007-20 e 38 numa 3.1: -p repetido acumula em lista, também com
+// type [array, null]; em escalar vale o último.
+func TestCallListaRepetida31(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	os.WriteFile(f, []byte(`openapi: 3.1.0
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /x:
+    get:
+      operationId: x
+      parameters:
+        - {name: tags, in: query, schema: {type: [array, "null"], items: {type: string}}}
+        - {name: n, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+`), 0o600)
+	out := mustRun(t, "call", f, "x", "-p", "tags=a", "-p", "tags=b", "-p", "n=1", "-p", "n=2", "--dry-run")
+	if !strings.HasPrefix(out, "GET https://h.example/x?n=2&tags=a&tags=b\n") {
+		t.Errorf("dry-run: %s", out)
 	}
 }

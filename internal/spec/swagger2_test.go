@@ -339,12 +339,12 @@ func TestSwagger2RefsEListas(t *testing.T) {
 	}
 
 	o := mustFind(t, doc, "listas")
-	want := map[string]string{"ids": "csv", "csv": "csv", "ssv": "ssv", "tsv": "tsv", "pipes": "pipes", "multi": "multi", "ausente": "csv", "X-Ids": "pipes"}
+	want := map[string]string{"ids": "csv", "csv": "csv", "ssv": "ssv", "tsv": "tsv", "pipes": "pipes", "multi": "multi", "ausente": "csv", "X-Ids": "pipes", "nivel": "multi"}
 	for _, p := range o.Params {
 		if got := Collection(p.Value); got != want[p.Value.Name] {
 			t.Errorf("%s: %q", p.Value.Name, got)
 		}
-		if p.Value.In == "query" && (p.Value.Style != "form" || p.Value.Explode == nil || *p.Value.Explode != (p.Value.Name == "multi")) {
+		if p.Value.In == "query" && (p.Value.Style != "form" || p.Value.Explode == nil || *p.Value.Explode != (want[p.Value.Name] == "multi")) {
 			t.Errorf("%s: estilo %q %v", p.Value.Name, p.Value.Style, p.Value.Explode)
 		}
 	}

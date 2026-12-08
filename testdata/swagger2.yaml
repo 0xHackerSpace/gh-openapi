@@ -185,6 +185,8 @@ paths:
       responses:
         "200": {description: ok}
   /listas/{ids}:
+    parameters: # lista declarada no path item (20)
+      - {name: nivel, in: query, type: array, collectionFormat: multi, items: {type: string}}
     get: # listas get: collectionFormat em query, header e path (20)
       operationId: listas
       parameters:
