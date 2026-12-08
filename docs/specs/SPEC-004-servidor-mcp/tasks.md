@@ -236,13 +236,19 @@ omite, então o critério 15 fica como está).
   /api/households/shopping/items?ids=`), não na spec servida. Não
   conferido: se o `PUT`/`PATCH /api/recipes` do Mealie acha a receita
   pelo `id` do corpo como o teste supõe._
-- [ ] **T16** — Compatibilidade e log: suíte completa, com `-race` em
+- [~] **T16** — Compatibilidade e log: suíte completa, com `-race` em
   `invoke`, `mcpserver` e `cmd`; diff nos testes que já existiam limitado
   aos de aviso (`Warn` → `Warnings`) e aos registrados em T10, anotados no
   PR; `git diff main -- go.mod` só com o SDK e indiretas. O `verificador`
   lê o log do job `e2e` e confirma que o token não aparece (só `***`).
   Verifica: `make vet test build`; job `test` e `e2e` verdes. ·
   _(SPEC-004-38, SPEC-004-40)_
+  _Local verde: `make vet test build`, `go test -race ./...`, `go vet
+  -tags e2e ./e2e`, `gofmt -l`, `go mod tidy -diff`. Testes antigos
+  alterados: `invoke/auth_test.go` e `invoke/invoke_test.go` (avisos por
+  `Warnings`) e `cmd/api_test.go` (`TestUsoPeloNome`, linha `Tool MCP:`).
+  `go.mod`: só o SDK v1.9.1 como direta e indiretas dele. Falta: jobs do
+  PR e a leitura do log pelo `verificador`._
 - [ ] **T17** — Manual (`testador-real`), no Mealie de teste do firepanda
   (`http://192.168.0.102:9925`, liberado), pela parte 7 do plano: depende
   de D3 (decidida: `api login` num pty, com chaveiro isolado e não o do
@@ -259,14 +265,15 @@ omite, então o critério 15 fica como está).
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado (tabela de
-      cobertura do plano, linha a linha): unit e e2e no CI
+- [~] Todo critério de aceitação da spec foi exercitado (tabela de
+      cobertura do plano, linha a linha): unit sim (01 a 33, 40); e2e
+      escrito, falta rodar no CI (34 a 38)
 - [ ] Manual (39) feito pelo `testador-real`, ou registrado como não
       verificado nas Notas de estado
 - [ ] Itens da issue #10 fechados por esta fatia marcados na issue
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incl. plano de refeições, segmento misto e nomes
       > 64 no Mealie `v3.32.0`, versão do SDK, paralelismo do SDK)
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado

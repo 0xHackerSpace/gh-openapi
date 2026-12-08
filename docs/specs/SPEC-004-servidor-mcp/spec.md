@@ -1,12 +1,27 @@
 ---
 id: SPEC-004
 titulo: Servidor MCP com todas as operações como tools
-status: aprovada
-verificacao: ausente
+status: parcial
+verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
 atualizado_em: 2026-12-08
-implementado_por: []
+implementado_por:
+  - internal/mcpserver/server.go
+  - internal/mcpserver/schema.go
+  - cmd/mcp.go
+  - cmd/cmd.go
+  - cmd/api.go
+  - cmd/call.go
+  - cmd/generated.go
+  - cmd/show.go
+  - internal/catalog/catalog.go
+  - internal/catalog/names.go
+  - internal/invoke/invoke.go
+  - internal/invoke/auth.go
+  - internal/spec/spec.go
+  - internal/registry/registry.go
+  - e2e/mcp_test.go
 ---
 
 # SPEC-004 — Servidor MCP com todas as operações como tools
@@ -345,3 +360,57 @@ Rascunho de 2026-12-08 (`produto`); aprovada pelo Ian no mesmo dia (ver
   (SPEC-004-21).
 - O Mealie do firepanda: inacessível no briefing; SPEC-004-39 depende dele
   ou de outro Mealie que o Ian veja.
+
+**Implementação (2026-12-08, `implementador`, ramo `docs/spec-fatia-4`):
+parcial.** T01 a T14 com código e teste; T15 escrito e não rodado; T16
+local; T17 (manual) não feito. SDK: `github.com/modelcontextprotocol/go-sdk`
+**v1.9.1** (a estável mais recente no proxy em 2026-12-08), única
+dependência direta nova; indiretas novas: `google/jsonschema-go`,
+`segmentio/encoding`, `segmentio/asm`, `yosida95/uritemplate/v3`,
+`golang.org/x/oauth2`, `golang.org/x/sync`, `golang.org/x/time`.
+
+Exercitado por teste unitário (`go test ./...` e `go test -race ./...`,
+chaveiro sempre pelo mock, cliente MCP do próprio SDK por transporte em
+memória ou por pipes): 01 a 33 e 40. Não exercitado: 34 a 38 (e2e em
+`e2e/mcp_test.go`, `go vet -tags e2e` verde, sem Mealie nem docker nesta
+etapa; falta o job `e2e` do PR) e 39 (manual, `testador-real`). O binário
+real por stdio só foi exercitado no caminho de erro (nome não registrado:
+código 1, saída padrão vazia); o caminho feliz em processo separado está
+no e2e.
+
+Conferido na implementação:
+
+- O SDK v1.9.1 **não** valida argumentos no `AddTool` de baixo nível (o
+  handler recebe `json.RawMessage`) e aceita o schema 2020-12 com `$defs`
+  como `json.RawMessage`. `ToolAnnotations.ReadOnlyHint` é `bool` sem
+  `omitempty`: `readOnlyHint` falso sai explícito, então o texto de 15
+  vale como está (D4 não precisou ser aplicada). `idempotentHint` também
+  sai sempre, falso (fora de escopo derivá-lo).
+- O SDK atende `tools/call` em paralelo (`jsonrpc2.Async` para toda
+  chamada fora do `initialize`); o teste de 21 roda 20 chamadas
+  simultâneas com `-race`.
+- A kin-openapi v0.153.0 recusa parâmetro de query com tipo
+  `["array","null"]` no decodificador ("schema has non primitive type
+  null"); a validação usa uma cópia do parâmetro sem o `null` quando há
+  valor (31, `shortcut:` em `invoke.route`).
+- Com a 3.1 a kin-openapi só usa o validador 2020-12 quando o schema tem
+  recurso da 2020-12 (ex.: tipo com `null`); com `$ref` interno e sem esse
+  recurso, cai no validador 3.0, que já ignorava `readOnly` sob
+  composição. O teste de 32 usa o caminho 2020-12.
+- Inteiro até `9223372036854775807` com `format: int64` passa a validação
+  e vai com os mesmos dígitos (33), no comando, no `call -f` e na tool.
+- O aviso de pattern varre o schema inteiro do corpo enviado (não só os
+  campos informados): um pattern não RE2 em qualquer campo do corpo avisa
+  em toda chamada com corpo.
+- Plano de refeições e `bulk-*` do Mealie `v3.32.0`: conferidos no
+  código-fonte, não na spec servida (ver T15).
+
+Mudanças em testes antigos (40): `invoke/auth_test.go` (`avisos` lê
+`Warnings(req)`), `invoke/invoke_test.go` (`TestPatternForaDoRE2` lê
+`Warnings(req)`), `cmd/api_test.go` (`TestUsoPeloNome` aceita a linha
+`Tool MCP:` no `show` por nome, SPEC-004-28).
+
+Não verificado: segmento misto e nomes acima de 64 caracteres na spec do
+Mealie (o e2e da SPEC-002 confere os nomes; se mudarem, ele falha);
+tamanho da resposta de `tools/list` no Mealie (o e2e registra no log);
+cliente MCP real (Claude Code); o texto da issue #10.
