@@ -105,7 +105,7 @@ omite, então o critério 15 fica como está).
   infinito e com `$defs`; 3.0 `nullable` → `["string","null"]`;
   `TypeName` com `string|null`; todo schema gerado é JSON válido e aceito
   pelo SDK. · _(SPEC-004-12, SPEC-004-13, SPEC-004-14, SPEC-004-30)_
-- [ ] **T05** — `mcpserver.New`: uma tool por entrada, nome `e.Tool`,
+- [x] **T05** — `mcpserver.New`: uma tool por entrada, nome `e.Tool`,
   descrição (`METHOD /path`, resumo, descrição, linha de corpo não
   suportado) com `spec.Line`/`spec.Text` (movidas de `cmd`, que passa a
   usá-las por `var line = spec.Line`), anotações da decisão 2 com
@@ -117,7 +117,7 @@ omite, então o critério 15 fica como está).
   destrutivas, POST não; tool de corpo `multipart` obrigatório existe e
   cita o formato. · _(SPEC-004-08, SPEC-004-09, SPEC-004-11, SPEC-004-15,
   SPEC-004-16)_
-- [ ] **T06** — Handler da tool (parte 4, passos 1 a 8): argumentos crus
+- [x] **T06** — Handler da tool (parte 4, passos 1 a 8): argumentos crus
   → `invoke.Input` (texto, dígitos de número, booleano, array, `null`
   como ausente, objeto recusado, chave desconhecida recusada), `body` com
   os bytes recebidos, `Auth` a cada chamada, `Prepare`/`Send`, resultado
@@ -134,7 +134,7 @@ omite, então o critério 15 fica como está).
   parâmetro chegam com os mesmos dígitos; query array. · _(SPEC-004-07,
   SPEC-004-13, SPEC-004-14, SPEC-004-16, SPEC-004-18, SPEC-004-19,
   SPEC-004-20, SPEC-004-26, SPEC-004-31, SPEC-004-33)_
-- [ ] **T07** — Concorrência, com `-race`: 20 chamadas simultâneas (de
+- [x] **T07** — Concorrência, com `-race`: 20 chamadas simultâneas (de
   goroutines, pelo mesmo cliente em memória) a tools diferentes, metade
   com pattern não RE2, com valores distintos ecoados pelo `httptest`; a
   segunda chamada da mesma tool com pattern no mesmo servidor. Verifica:

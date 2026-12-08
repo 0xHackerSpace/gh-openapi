@@ -81,6 +81,12 @@ func novaAPI(t *testing.T) *api {
 	return a
 }
 
+func (a *api) set(path string, code int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.status[path] = code
+}
+
 func (a *api) pedidos() []pedido {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -178,5 +184,50 @@ func TestSDKBaixoNivel(t *testing.T) {
 	b, _ := json.Marshal(ts["items_create"].Annotations)
 	if !strings.Contains(string(b), `"readOnlyHint":false`) || !strings.Contains(string(b), `"destructiveHint":false`) {
 		t.Errorf("anotações de POST não explícitas: %s", b)
+	}
+}
+
+// T05: uma tool por operação, com o nome do catálogo, descrição limpa e
+// anotações da decisão 2 (SPEC-004-08, 09, 11, 15, 16).
+func TestTools(t *testing.T) {
+	for _, f := range []string{mcpFixture, nomes, authFile, mcp30} {
+		cs, c := conectar(t, f, "http://x", nil, nil)
+		ts := tools(t, cs)
+		if len(ts) != len(c.Entries) {
+			t.Errorf("%s: %d tools, %d operações", f, len(ts), len(c.Entries))
+		}
+		for _, e := range c.Entries {
+			if ts[e.Tool] == nil {
+				t.Errorf("%s: sem a tool %s", f, e.Tool)
+			}
+		}
+	}
+	cs, _ := conectar(t, nomes, "http://x", nil, []byte("receitas listar = GET /api/recipes\n"))
+	ts := tools(t, cs)
+	if ts["receitas_listar"] == nil || ts["recipes_exports_get_by_slug"] == nil || ts["recipes_list"] != nil {
+		t.Errorf("nomes do Mealie ou apelido: %v", len(ts))
+	}
+
+	cs, _ = conectar(t, mcpFixture, "http://x", nil, nil)
+	ts = tools(t, cs)
+	d := ts["items_list"].Description
+	if !strings.HasPrefix(d, "GET /items\n\nLista itens\n\nLinha 1\nLinha 2") || strings.ContainsAny(d, "\x1b\r") {
+		t.Errorf("descrição: %q", d)
+	}
+	for name, want := range map[string][2]bool{
+		"items_list": {true, false}, "items_get": {true, false}, "items_head": {true, false}, "items_options": {true, false},
+		"items_create": {false, false}, "items_update": {false, true}, "items_patch": {false, true},
+		"items_delete": {false, true}, "items_bulk_delete": {false, true},
+	} {
+		a := ts[name].Annotations
+		if a == nil || a.ReadOnlyHint != want[0] || a.DestructiveHint == nil || *a.DestructiveHint != want[1] {
+			t.Errorf("%s: anotações %+v", name, a)
+		}
+	}
+	if d := ts["upload_create"].Description; !strings.Contains(d, "multipart/form-data") || !strings.Contains(d, "recusada") {
+		t.Errorf("upload: %q", d)
+	}
+	if d := ts["search_get"].Description; !strings.Contains(d, "text/plain (opcional)") {
+		t.Errorf("search: %q", d)
 	}
 }
