@@ -199,7 +199,7 @@ omite, então o critério 15 fica como está).
   recusado, rede, 401, pânico provocado no handler por teste) e o `stderr`
   capturado sem nenhum sentinela. Verifica: o teste verde; revisão do
   `seguranca`. · _(SPEC-004-25)_
-- [ ] **T14** — Ajuda e documentação: `usageText` com `gh openapi mcp
+- [x] **T14** — Ajuda e documentação: `usageText` com `gh openapi mcp
   <api>` e o bloco "Servidor MCP" (uma API por processo, stdio, nome com
   `_` e encurtamento, anotações, credencial, `mcp` reservado, exemplo
   `claude mcp add mealie -- gh openapi mcp mealie`); `gh openapi mcp

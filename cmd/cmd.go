@@ -18,6 +18,7 @@ Uso:
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
   gh openapi api <add|list|show|remove|refresh|login|logout|status> ...
+  gh openapi mcp <api>
   gh openapi help
 
 <spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
@@ -58,6 +59,16 @@ Valores de parâmetros e corpo são validados contra a spec antes do envio,
 também em --dry-run, nos comandos gerados e em call; não há como pular.
 DELETE pede confirmação no terminal; --yes envia sem perguntar e, sem
 terminal, é obrigatório.
+
+Servidor MCP: gh openapi mcp <api> serve a API registrada como tools MCP
+pela entrada e saída padrão (uma API por processo). Cada operação é uma
+tool com o nome do comando com "_" (recipes list -> recipes_list; acima de
+64 caracteres, encurtado). GET, HEAD e OPTIONS são só leitura; DELETE, PUT
+e PATCH, destrutivos. A tool valida como o comando, envia DELETE sem
+perguntar e usa a credencial do login ou da variável; nunca a recebe como
+entrada. "mcp" não pode ser nome de API. Exemplo de cliente:
+  claude mcp add mealie -- gh openapi mcp mealie
+Detalhes: gh openapi mcp --help.
 
 call:
   -p, --param nome=valor   parâmetro de path, query ou header (repetível)

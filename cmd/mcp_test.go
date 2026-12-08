@@ -581,3 +581,14 @@ func TestCLIItensDaIssue10(t *testing.T) {
 		t.Errorf("objeto nullable: %s", b)
 	}
 }
+
+// T14: a ajuda geral e a do comando mostram como iniciar o servidor e como
+// configurá-lo num cliente MCP (SPEC-004-05).
+func TestMCPAjuda(t *testing.T) {
+	isolate(t)
+	contem(t, mustRun(t, "help"), "gh openapi mcp <api>", "claude mcp add mealie -- gh openapi mcp mealie")
+	for _, flag := range []string{"--help", "-h"} {
+		contem(t, mustRun(t, "mcp", flag), "uso: gh openapi mcp <api>", "entrada e", "recipes_list",
+			"só leitura", "destrutivos", "GH_OPENAPI_TOKEN_<NOME>", "claude mcp add mealie -- gh openapi mcp mealie")
+	}
+}
