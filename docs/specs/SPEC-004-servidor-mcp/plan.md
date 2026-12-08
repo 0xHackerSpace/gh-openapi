@@ -268,7 +268,12 @@ regra de chaveiro do `TestLoginNoMealie` (real se houver, senão
   - 34: `ListTools` devolve 288; anotações de `recipes_list` (só leitura)
     e da tool de `DELETE /api/recipes/{slug}` (destrutiva), e de uma
     PUT/PATCH (destrutiva) e uma POST (não); nenhuma propriedade com nome
-    de header de credencial (`Authorization`) nem livre.
+    de header de credencial (`Authorization`) nem livre. Nomes como
+    `token` ou `server` só são aceitos quando são parâmetro de path ou
+    query que a própria spec declara (no Mealie, o `token` de
+    compartilhamento de `households_mealplans_ical_get` e
+    `utils_download_get`): é entrada da API (SPEC-004-12), não a
+    credencial (SPEC-004-14).
   - 35: pelas tools, cria 7 receitas (nome único), lê o `id` de cada uma
     (`recipes_get`), lista com `search`; cria no plano de refeições uma
     entrada por dia de uma semana fixa no futuro distante (para não

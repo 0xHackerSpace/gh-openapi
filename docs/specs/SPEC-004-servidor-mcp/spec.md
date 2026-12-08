@@ -414,3 +414,15 @@ Não verificado: segmento misto e nomes acima de 64 caracteres na spec do
 Mealie (o e2e da SPEC-002 confere os nomes; se mudarem, ele falha);
 tamanho da resposta de `tools/list` no Mealie (o e2e registra no log);
 cliente MCP real (Claude Code); o texto da issue #10.
+
+**CI do PR (2026-12-08, run 47983699940):** `test` verde; `e2e` falhou em
+`TestMCPNoMealie` por dois erros do teste, não do servidor: (1) a
+asserção de 34 recusava a entrada `token` de `households_mealplans_ical_get`
+e `utils_download_get`, que é parâmetro de query da própria API (token de
+compartilhamento) e deve ser declarado (12); agora o teste só aceita esses
+nomes quando a spec os declara como path ou query; (2) o `bulk-delete`
+pela CLI ia sem `--yes`. Até a falha passaram: 288 tools, anotações,
+nomes, `tools/list` com 456.578 bytes, o cardápio da semana (35) e os
+verbos `list`, `get`, `create`, `patch`, `update`, `bulk-update` e
+`bulk-patch` pelo comando e pela tool. Ainda não rodaram: `bulk-delete`,
+`delete`, a conferência dos verbos, 36 e o processo separado.

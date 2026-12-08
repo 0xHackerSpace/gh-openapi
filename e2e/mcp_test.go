@@ -179,6 +179,19 @@ func TestMCPNoMealie(t *testing.T) {
 	if s.byKey["GET /api/recipes"] != "recipes_list" || s.byKey["GET /api/recipes/{slug}/exports"] != "recipes_exports_get_by_slug" {
 		t.Errorf("nomes: %s %s", s.byKey["GET /api/recipes"], s.byKey["GET /api/recipes/{slug}/exports"])
 	}
+	// Parâmetro de path ou query que a spec declara (ex.: o token de
+	// compartilhamento do ical do Mealie) é entrada legítima (SPEC-004-12);
+	// fora disso, nenhuma entrada de credencial, servidor, header livre,
+	// simulação ou confirmação (SPEC-004-14).
+	declared := map[string]map[string]bool{}
+	for _, e := range c.Entries {
+		declared[e.Tool] = map[string]bool{}
+		for _, p := range e.Params {
+			if !p.Credential && (p.In == "path" || p.In == "query") {
+				declared[e.Tool][p.Name] = true
+			}
+		}
+	}
 	for name, tool := range s.tools {
 		b, _ := json.Marshal(tool.InputSchema)
 		var sch struct {
@@ -188,7 +201,9 @@ func TestMCPNoMealie(t *testing.T) {
 		for k := range sch.Properties {
 			switch strings.ToLower(k) {
 			case "authorization", "token", "server", "header", "headers", "dry_run", "yes":
-				t.Errorf("%s: entrada %s", name, k)
+				if !declared[name][k] {
+					t.Errorf("%s: entrada %s", name, k)
+				}
 			}
 		}
 	}
@@ -316,7 +331,7 @@ func TestMCPNoMealie(t *testing.T) {
 		}
 		return col.CreatedItems[0].ID
 	}
-	cli("bulk-delete", "households", "shopping", "items", "bulk-delete", "--ids", item("cli"))
+	cli("bulk-delete", "households", "shopping", "items", "bulk-delete", "--ids", item("cli"), "--yes")
 	tool("bulk-delete", "DELETE /api/households/shopping/items", map[string]any{"ids": []string{item("tool")}})
 	n := len(recipes)
 	cli("delete", "recipes", "delete", "--slug", recipes[n-1], "--yes")
