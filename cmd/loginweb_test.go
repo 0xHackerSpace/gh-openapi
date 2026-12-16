@@ -378,8 +378,9 @@ func TestLoginWebEnderecos(t *testing.T) {
 func TestLoginWebNavegador(t *testing.T) {
 	w := novoWeb(t, "web", oauthFix)
 	errw := capturaStderr(t)
+	done := make(chan struct{})
 	oauth.OpenBrowser = func(u string) error {
-		go w.p.Browse(u) // a pessoa abre a URL à mão
+		go func() { defer close(done); w.p.Browse(u) }() // a pessoa abre a URL à mão
 		return errors.New("sem navegador")
 	}
 	w.p.Set(func(p *oauthtest.Provider) { p.WrongFirst = true })
@@ -388,6 +389,7 @@ func TestLoginWebNavegador(t *testing.T) {
 	if err != nil || !strings.Contains(errw.String(), "Aviso: o navegador não abriu (sem navegador)") {
 		t.Fatalf("%v\n%s\n%s", err, out, errw.String())
 	}
+	<-done // o login termina antes de Browse registrar a página final
 	pages := strings.Join(w.p.Pages, "\n")
 	if !strings.Contains(pages, "Retorno inválido") || !strings.Contains(pages, "Login concluído") {
 		t.Errorf("páginas: %q", pages)
