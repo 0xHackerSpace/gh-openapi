@@ -1,7 +1,25 @@
 # gh-openapi
 
+[![ci](https://github.com/IanOliv/gh-openapi/actions/workflows/ci.yml/badge.svg)](https://github.com/IanOliv/gh-openapi/actions/workflows/ci.yml)
+[![Licença: MPL-2.0](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](LICENSE)
+[![Go 1.26.7](https://img.shields.io/badge/go-1.26.7-00ADD8?logo=go&logoColor=white)](go.mod)
+
 Extensão do [GitHub CLI](https://cli.github.com) (`gh`), escrita em Go com
 [go-gh](https://github.com/cli/go-gh).
+
+Documentação: [guias por recurso](docs/README.md) ·
+[especificações](docs/specs/README.md) · [como contribuir](CONTRIBUTING.md) ·
+[changelog](CHANGELOG.md) · [segurança](SECURITY.md)
+
+## Instalação
+
+```bash
+gh extension install IanOliv/gh-openapi
+gh extension upgrade openapi
+```
+
+Enquanto o repositório for privado, a instalação exige um `gh` autenticado
+com acesso a ele (ou use o desenvolvimento local na seção **Desenvolvimento**).
 
 ## Uso
 
@@ -438,6 +456,9 @@ os comandos gerados (a extensão avisa para renomear) e pode ser servido com
 ```bash
 make build     # compila ./gh-openapi
 make test      # go test ./...
+make vet       # go vet ./...
+make e2e       # contra Mealie e Gitea de teste (veja CONTRIBUTING.md)
+make changelog # gera o CHANGELOG.md (exige git-cliff)
 make install   # instala a extensão local: gh extension install .
 gh openapi help
 ```
@@ -480,3 +501,10 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 Depois, qualquer pessoa instala com `gh extension install IanOliv/gh-openapi`.
+
+## Contribuindo e licença
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md), o [Código de Conduta](CODE_OF_CONDUCT.md)
+e a política de [segurança](SECURITY.md). Mudanças em [CHANGELOG.md](CHANGELOG.md).
+
+Licenciado sob a [Mozilla Public License 2.0](LICENSE).

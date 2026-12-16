@@ -1,0 +1,36 @@
+name: Bug
+description: Algo não funciona como esperado
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vulnerabilidade de segurança não vai aqui: use o relato privado (veja SECURITY.md).
+        Não cole tokens, `client_id` de tenant real nem conteúdo do chaveiro.
+  - type: textarea
+    id: o-que-aconteceu
+    attributes:
+      label: O que aconteceu
+      description: E o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Como reproduzir
+      description: Comandos e a spec (ou um trecho mínimo dela). Use `--dry-run` quando possível.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão da extensão
+      description: Saída de `gh extension list`.
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Sistema e versão do gh
+      description: Ex. Linux x86_64, gh 2.x (saída de `gh --version`).

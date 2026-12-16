@@ -1,0 +1,22 @@
+name: Funcionalidade
+description: Sugerir uma funcionalidade ou melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: O que você não consegue fazer hoje, e com qual API.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Como imagina que funcione (comando, flag, tool MCP).
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
