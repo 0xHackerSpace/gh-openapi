@@ -222,7 +222,7 @@ compartilhado entre processos); a trava entre processos, em T03.
 
 ### Manual
 
-- [ ] **T14** — _(pronta para o Ian: roteiro no plano, parte 10;
+- [x] **T14** — _(pronta para o Ian: roteiro no plano, parte 10;
   `testdata/entra-graph-me.yaml`; resumo do Entra no README)_ Teste manual do **Ian** no Entra ID real, no Linux,
   pelo roteiro do plano (parte 10): App Registration de cliente público,
   `redirect_uri` de D1, spec local de `GET /me`, login pela spec (com
