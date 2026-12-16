@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cli/gh-extension-precompile@76961aa3bd1123d0a6fd42d0a41aca0696937c39 # v2.2.0
+        # Sem isto a action compila com Go 1.18 e o go.mod exige 1.27.
+        with:
+          go_version_file: go.mod
       # Resumo da publicação: tag, commit, binários e checksums do release.
       - name: resumo do release
         if: always()

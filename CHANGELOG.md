@@ -2,7 +2,16 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
-## [Não lançado]
+## [1.0.0-rc.1] - 2026-12-16
+
+
+### Build e CI
+
+- Bump golang.org/x/term from 0.47.0 to 0.49.0 (#26)
+- Bump github.com/spf13/pflag from 1.0.5 to 1.1.0 (#27)
+- Bump github.com/getkin/kin-openapi from 0.153.0 to 0.154.0 (#28)
+- Bump github.com/cli/go-gh/v2 from 2.17.0 to 2.17.1 (#29)
+- Bump github.com/zalando/go-keyring from 0.2.8 to 0.2.9 (#31)
 
 
 ### Correções
@@ -14,6 +23,7 @@ Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Com
 
 - **SPEC-008:** Registra o teste manual no Entra real (T14)
 - **SPEC-008:** Revisão do seguranca e spec implementada
+- Práticas de open source, docs por recurso e summaries no CI e no release (#23) (#25)
 
 
 ### Funcionalidades
@@ -33,4 +43,9 @@ Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Com
 ### Outros
 
 - Preparar processo, agentes, modelos e CI com Mealie (#3)
+
+
+### Testes
+
+- **SPEC-008:** Espera o Browse antes de ler as páginas em TestLoginWebNavegador (#30)
 
