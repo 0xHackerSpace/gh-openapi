@@ -453,7 +453,7 @@ func markParam(v *openapi3.Parameter, p *openapi2.Parameter) {
 	}
 	v.Extensions[collectionKey] = collection(cf)
 	if v.In == "query" {
-		v.Style, v.Explode = openapi3.SerializationForm, openapi3.Ptr(cf == "multi")
+		v.Style, v.Explode = openapi3.SerializationForm, new(cf == "multi")
 	}
 }
 
