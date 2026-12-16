@@ -1,0 +1,22 @@
+# Limitações conhecidas
+
+- Corpo `application/x-www-form-urlencoded` é recusado no envio (o comando e a
+  ajuda existem). O mesmo vale para `formData` sem arquivo no Swagger 2.0.
+- Corpo XML e extensões de fornecedor que mudam comportamento (`x-ms-*`) não
+  são suportados. Swagger 1.x também não.
+- Esquemas de segurança recusados no login: `apiKey` em query ou cookie,
+  `http basic`, `mutualTLS`.
+- Tetos: 30 s por requisição, 10 MiB por resposta; paginação com 100 páginas e
+  10.000 itens na CLI e 20 páginas, 1.000 itens e 256 KiB na tool MCP; upload
+  com 100 MiB na CLI e 20 MiB na tool.
+- `pattern` que o regexp do Go não aceita (ex.: lookahead) fica sem
+  conferência, com aviso no stderr.
+- Login pelo navegador: só cliente público, sem `client_secret`; não há
+  revogação do token ao sair; exige chaveiro.
+- Hard link e ponto de montagem dentro de uma pasta de `--upload-dir` não são
+  detectados.
+- A spec de uma API registrada fica fixa até `api refresh`; o servidor MCP lê
+  spec e apelidos só ao iniciar.
+
+Detalhes e justificativas no [README](../README.md) e nas
+[especificações](specs/README.md).

@@ -1,4 +1,4 @@
-.PHONY: build test vet install e2e
+.PHONY: build test vet install e2e changelog
 build:
 	go build -o gh-openapi .
 test:
@@ -12,3 +12,6 @@ install: build
 # (scripts/mealie-ci.sh) e GITEA_URL e GITEA_TOKEN (scripts/gitea-ci.sh)
 e2e:
 	go test -v -count=1 -tags e2e ./e2e
+# gera o CHANGELOG.md a partir dos commits (Conventional Commits); exige o git-cliff
+changelog:
+	git cliff -o CHANGELOG.md
