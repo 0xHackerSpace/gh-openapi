@@ -236,9 +236,9 @@ compartilhado entre processos); a trava entre processos, em T03.
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado: unit 01 a 38 e
+- [x] Todo critério de aceitação da spec foi exercitado: unit 01 a 38 e
       40; e2e 20 (chaveiro real do runner) e 41; manual 39 (Ian)
-- [ ] Revisão do `seguranca` pela lista do plano (parte 11)
+- [x] Revisão do `seguranca` pela lista do plano (parte 11)
 - [x] D1 e D2 respondidas pelo Ian e refletidas no código
 - [x] `status` e `verificacao` da spec atualizados para o valor real
       (`parcial`, `automatizada`; vira `implementada` depois de T14 e do CI)

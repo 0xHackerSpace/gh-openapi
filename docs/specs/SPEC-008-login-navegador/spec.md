@@ -1,11 +1,11 @@
 ---
 id: SPEC-008
 titulo: Login pelo navegador (OAuth2 e Entra ID)
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-16
 implementado_por:
   - internal/oauth/oauth.go
   - internal/oauth/loopback.go
@@ -446,6 +446,65 @@ Não testado no Entra real: duas renovações ao mesmo tempo (29) e se o
 Entra troca o token de renovação a cada uso (o `status` não mostra valor
 nem tamanho). Tamanho real dos tokens do tenant não medido (o login
 gravou sem `ErrTooBig`).
+
+**Revisão do `seguranca` (plano, parte 11, 2026-12-16).** Leitura do
+código em `010abd5` (`internal/oauth/*`, `internal/keystore/*`,
+`internal/credential/credential.go`, `cmd/loginweb.go`, `cmd/auth.go`,
+`internal/invoke/auth.go`) e `go test -race` de `oauth`, `keystore`,
+`credential` e `cmd` (verde); `GOOS=windows` e `GOOS=darwin go build`
+ok. Aprovada, sem achado que bloqueie. Item a item:
+
+- Receptor: ok. Escuta em `127.0.0.1:0` (`loopback.go:30`); 403 para
+  `RemoteAddr` fora de loopback, 400 para `Host` diferente, 404 fora de
+  `GET /callback` (`loopback.go:83-91`); `state` de 32 bytes de
+  `crypto/rand` por login, comparado com `subtle.ConstantTimeCompare`
+  antes de olhar `error` ou `code` (`:94`); um retorno só (`done` sob
+  mutex); fecha no código, no erro, no `Timeout` e no Ctrl+C
+  (`signal.NotifyContext`); páginas fixas com `no-store`, `no-referrer`,
+  CSP `default-src 'none'` e `nosniff`.
+- PKCE: ok. Verificador de 32 bytes de `crypto/rand`, `S256` fixo em
+  `AuthURL`; nenhum caminho para `plain` no pacote.
+- Endereços: ok. `CheckEndpoint` (https, ou http em loopback; sem
+  `usuário:senha@` nem fragmento) na descoberta, na autorização e no
+  token (`loginweb.go:96-99` e em todo `post`); `issuer` comparado
+  exato; confirmação para endereços da spec fora da origem da API
+  (`loginweb.go:128`); a renovação usa o `TokenURL` gravado
+  (`ensure.go:30`), nunca a spec atual. A descoberta pelo
+  `openIdConnectUrl` é um `GET` sem credencial antes da confirmação,
+  como o plano aceita.
+- Para onde vai cada segredo: ok. Código e token de renovação só no
+  `POST` ao endereço de token; o cliente do provedor não põe header de
+  autenticação e não segue redirect (`oauth.go:108-115`); o token de
+  acesso só por `attach` (origem presa, https ou loopback) e redirect
+  para fora da origem recusado (`invoke/auth.go`); o token do `gh` só
+  entra quando a API não tem credencial própria.
+- Chaveiro: ok. Partes de uma gen gravadas antes do principal, soma
+  SHA-256 conferida na leitura (sem mistura); principal só com `gen`,
+  `n` e `sum`; `#pending` para restos; `Delete` apaga principal, partes
+  e `#pending`; trava em `<config>/openapi/locks/<api>.lock`, vazia,
+  `0600` em pasta `0700`, `flock` solto na morte do processo; nome da
+  API restrito a `^[a-z][a-z0-9-]*$` (sem travessia de caminho). Achado
+  menor: se o chaveiro falhar ao apagar uma parte, `Delete`
+  (`keystore.go:290`) não grava `#pending` com a gen, como `retire`
+  faz, e o `set` de `#pending` em `save` (`keystore.go:153`) pode
+  sobrescrever o ponteiro de restos que `dropPending` não conseguiu
+  apagar; nos dois casos sobra parte com segredo que nenhum logout acha.
+  Só com erro do chaveiro no meio; não corrigido.
+- Navegador: ok. `exec.Command` sem shell, URL como último argumento
+  único; a URL passa por `CheckEndpoint` antes; lançador de
+  `GH_BROWSER`, `browser` do `gh config` ou `BROWSER`. A URL impressa no
+  stderr leva `state` e o desafio PKCE (não o verificador), como
+  previsto.
+- Sigilo: ok. Erro de rede reescrito com só o host (`oauth.go:125-139`);
+  erro do provedor só com `error` e `error_description` saneados
+  (`Clean`: controle e `Cf` viram espaço, 200 runes); `status` não
+  mostra valor de token; testes de sentinela em `oauth` e `cmd`.
+- `client_secret`: ok, nenhuma flag nem campo. `go.mod` e `go.sum` sem
+  diff desde `7300f04`.
+
+Não verificado nesta revisão: `LockFileEx` no Windows real, `security`
+no macOS real. O job `e2e` do CI de `010abd5` passou (`TestLoginWebChaveiro`
+no chaveiro do runner, critério 20, e o e2e do Mealie, critério 41).
 
 
 **Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
