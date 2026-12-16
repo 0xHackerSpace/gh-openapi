@@ -410,6 +410,43 @@ resumo no README); job `e2e` do CI (Mealie, Gitea e chaveiro real);
 navegador real (`xdg-open`, `open`, `rundll32`); leitura da chave
 `browser` do `gh config`.
 
+**Teste manual no Entra (Ian, T14, 2026-12-16).** Linux, binário da
+`main` em `871f168` (`make install`), App Registration de cliente público
+com `http://127.0.0.1/callback` (D1 A aceito pelo Entra com porta
+qualquer: 34189, 41489, 44935), spec de `testdata/entra-graph-me.yaml`.
+Passou:
+
+- Login pela spec (07): resumo com as origens
+  `https://login.microsoftonline.com:443` e
+  `https://graph.microsoft.com:443`, pergunta de confirmação, navegador,
+  login, gravação no chaveiro com validade (cerca de 75 a 85 min).
+- Login pelo emissor (04): `--issuer` com o GUID do tenant, sem
+  pergunta, "Endereços vêm de: descoberta"; `offline_access` entrou no
+  pedido mesmo sem estar em `--scope`.
+- Chamada pela CLI (`graph me get`, JSON do perfil) e `--dry-run`
+  (`Authorization: *** (login)`); chamada pela tool `me_get` via
+  `claude -p` (HTTP 200).
+- `api status` sem valor de token, com "Token de renovação: sim".
+- Logout com aviso de que os tokens seguem válidos; `status` sem
+  credencial; `me get` depois do logout dá 401 (`Access token is
+  empty`); `api remove`.
+
+Observado: o Entra devolve token de renovação, mas "Escopos concedidos"
+mostra `profile openid email https://graph.microsoft.com/User.Read`, sem
+`offline_access`. Na confirmação `[s/N]`, responder `y` cancela o login
+(só `s` aceita); nada é gravado.
+
+Renovação (10), rodada pela sessão do Claude com o login do Ian: com o
+token vencido às 03:44:47 (`status` mostrava "vencido"), `graph me get`
+às 03:46 renovou sem novo login e devolveu o perfil; a validade passou a
+05:15:05 e o `status` seguiu com "Token de renovação: sim". Logo depois,
+duas chamadas simultâneas passaram, mas com o token já renovado.
+
+Não testado no Entra real: duas renovações ao mesmo tempo (29) e se o
+Entra troca o token de renovação a cada uso (o `status` não mostra valor
+nem tamanho). Tamanho real dos tokens do tenant não medido (o login
+gravou sem `ErrTooBig`).
+
 
 **Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
 A. Na aprovação, esta spec emendou a SPEC-003 (notas nos critérios 06,
