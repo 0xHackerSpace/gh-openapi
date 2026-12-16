@@ -71,9 +71,10 @@ jobs:
         ports:
           - 9000:9000
       # Swagger 2.0 real (SPEC-007, decisão 1): Gitea descartável, tag exata
-      # (nunca latest); só no runner, nada no homelab.
+      # (nunca latest); só no runner, nada no homelab. Vem do registry do
+      # próprio Gitea: o pull anônimo do Docker Hub falhou no runner.
       gitea:
-        image: gitea/gitea:28.4.0
+        image: docker.gitea.com/gitea:28.4.0
         ports:
           - 3000:3000
         env:

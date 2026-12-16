@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Espera o Gitea descartável do CI (serviço gitea do job e2e, imagem
-# gitea/gitea:28.4.0, tag exata), cria o admin e um token de API. Exporta
+# docker.gitea.com/gitea:28.4.0, tag exata), cria o admin e um token de API. Exporta
 # GITEA_URL e GITEA_TOKEN pelo GITHUB_ENV. Senha e token nunca vão para o
 # log: são mascarados antes de qualquer uso e nunca impressos.
 # Não use contra um Gitea de verdade.
