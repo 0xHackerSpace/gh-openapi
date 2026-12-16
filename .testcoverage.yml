@@ -1,0 +1,18 @@
+# go-test-coverage (vladopajic/go-test-coverage): limites do CI.
+# Local: go test -coverprofile=cover.out -covermode=atomic ./... &&
+#   go run github.com/vladopajic/go-test-coverage/v2@latest --config=.testcoverage.yml
+profile: cover.out
+
+threshold:
+  # Total medido em 2026-12-16: 89,3%. Folga de ~4 pontos para não travar PR pequeno.
+  total: 85
+  # Menor pacote real hoje: internal/keystore, 83,2%.
+  package: 80
+
+exclude:
+  paths:
+    # Só repassa os argumentos para cmd (0% por desenho).
+    - ^main\.go$
+    # Provedor OAuth falso usado pelos testes (50,9%): código de apoio de teste,
+    # não é produto; medir cobertura dele só adiciona ruído.
+    - ^internal/oauth/oauthtest/

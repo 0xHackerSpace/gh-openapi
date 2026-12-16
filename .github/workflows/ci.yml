@@ -3,18 +3,66 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    # pull-requests: comentário de cobertura no PR; actions: baixar o
+    # main.breakdown da última execução verde da main (diff de cobertura).
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - run: go test ./...
+      # Testes com resumo por pacote no job summary; o perfil de cobertura
+      # (cover.out) alimenta o go-test-coverage abaixo.
+      - uses: robherley/go-test-action@2f859e0c8769d755d3174eecb9af8f64660827f3 # v1.1.0
+        with:
+          testArguments: -coverprofile=cover.out -covermode=atomic ./...
       # Login pelo navegador (SPEC-008): receptor, renovação e travas com -race.
       - run: go test -race ./internal/oauth/... ./internal/keystore ./cmd
+      - run: go tool cover -html=cover.out -o coverage.html
+        if: always() && hashFiles('cover.out') != ''
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && hashFiles('coverage.html') != ''
+        with:
+          name: coverage-html
+          path: coverage.html
+      # Cobertura da main (breakdown) para mostrar a diferença no PR. A action
+      # oficial não baixa artifact de outra execução; esta, de terceiros, sim.
+      - name: baixa main.breakdown
+        id: download-main-breakdown
+        if: github.event_name == 'pull_request'
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
+        with:
+          branch: main
+          workflow: ci.yml
+          workflow_conclusion: success
+          name: main.breakdown
+          if_no_artifact_found: warn
+      # Limites em .testcoverage.yml. Comentário no PR só quando o token pode
+      # escrever (PR de fork vem com token somente leitura).
+      # shortcut: sem badge de cobertura por enquanto; com o repo privado ele
+      # não aparece para terceiros. Quando o repo ficar público, gravar o badge
+      # do go-test-coverage numa branch (docs/badge.md da action) e linkar no README.
+      - uses: vladopajic/go-test-coverage@ea9375dbb658d88563d407afcf2a02463c81edea # v2.23.1
+        with:
+          config: ./.testcoverage.yml
+          comment-report: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          breakdown-file-name: ${{ github.ref_name == 'main' && 'main.breakdown' || '' }}
+          diff-base-breakdown-file-name: ${{ steps.download-main-breakdown.outputs.found_artifact == 'true' && 'main.breakdown' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_name == 'main' && github.event_name == 'push'
+        with:
+          name: main.breakdown
+          path: main.breakdown
+          if-no-files-found: error
   e2e:
     runs-on: ubuntu-latest
     services:
@@ -35,12 +83,14 @@ jobs:
           GITEA__service__DISABLE_REGISTRATION: "true"
           GITEA__api__ENABLE_SWAGGER: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: ./scripts/mealie-ci.sh
-      - run: ./scripts/gitea-ci.sh
+      - id: mealie
+        run: ./scripts/mealie-ci.sh
+      - id: gitea
+        run: ./scripts/gitea-ci.sh
         env:
           GITEA_CONTAINER: ${{ job.services.gitea.id }}
       # Chaveiro real (Secret Service) para o login do e2e (SPEC-003-37,
@@ -49,8 +99,26 @@ jobs:
       # só usam o chaveiro real com GH_OPENAPI_E2E_REAL_KEYRING=1, posta só
       # aqui dentro; sem ela, o mock.
       - run: sudo apt-get update && sudo apt-get install -y gnome-keyring
-      - run: |
+      - id: chaveiro
+        run: |
           dbus-run-session -- bash -c '
             pw=$(head -c 24 /dev/urandom | base64)
             printf "%s" "$pw" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             GH_OPENAPI_E2E_REAL_KEYRING=1 make e2e'
+      # Resumo dos alvos do e2e, mesmo se um passo falhar. Só nomes e
+      # resultados: nenhum valor de secret, URL de token ou credencial.
+      # O passo "chaveiro" roda make e2e, que exercita os três alvos.
+      - name: resumo do e2e
+        if: always()
+        run: |
+          {
+            echo "### e2e"
+            echo
+            echo "| Alvo | Resultado |"
+            echo "|---|---|"
+            echo "| Mealie (preparo) | ${{ steps.mealie.outcome }} |"
+            echo "| Gitea, Swagger 2.0 (preparo) | ${{ steps.gitea.outcome }} |"
+            echo "| Chaveiro real + testes e2e | ${{ steps.chaveiro.outcome }} |"
+            echo
+            echo "Job: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
