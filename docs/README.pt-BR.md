@@ -9,6 +9,7 @@ cada comportamento continua nele e nas especificações.
 | Guia | Assunto | Especificação |
 |---|---|---|
 | [Registrar uma API](registrar-api.pt-BR.md) | `api add/list/show/refresh/remove`, endereço base | [SPEC-001](specs/SPEC-001-registrar-api/spec.md) |
+| [Criar uma spec](criar-spec.pt-BR.md) | `init`, template mínimo de OpenAPI 3.1 | [SPEC-009](specs/SPEC-009-init/spec.md) |
 | [Comandos gerados e apelidos](comandos-gerados.pt-BR.md) | um comando por operação, flags, apelidos | [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md) |
 | [Login com token](login-token.pt-BR.md) | token no chaveiro, `GH_OPENAPI_TOKEN_<NOME>`, token do `gh` | [SPEC-003](specs/SPEC-003-login-chaveiro/spec.md) |
 | [Login pelo navegador](login-navegador.pt-BR.md) | OAuth2 (PKCE), Entra ID | [SPEC-008](specs/SPEC-008-login-navegador/spec.md) |

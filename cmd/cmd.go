@@ -13,6 +13,7 @@ import (
 const usageText = `gh openapi — query APIs described by an OpenAPI specification
 
 Usage:
+  gh openapi init [FILE] [--title TEXT] [--server URL] [--component NAME]... [--force]
   gh openapi <api> <resource...> <verb> [flags]
   gh openapi list <spec> [--tag T] [--filter TEXT]
   gh openapi show <spec> <operationId | "METHOD /path">
@@ -32,6 +33,11 @@ without host, its source); ws and wss do not count. A list in query, header,
 path and formData is serialized per collectionFormat (csv when absent). formData with a
 file is a multipart upload; formData without a file would be urlencoded and
 is refused.
+
+init (writes a minimal OpenAPI 3.1 YAML template; default file openapi.yaml,
+default --title "My API", default --server https://api.example.com; refuses
+to overwrite an existing file without --force; does not register the API):
+  gh openapi init --help
 
 api (registrations by name, kept in the gh configuration):
   api add <name> <source> [--server URL] [--force] [--yes]
@@ -161,6 +167,8 @@ func Run(args []string, out io.Writer) error {
 	}
 	rest := args[1:]
 	switch args[0] {
+	case "init":
+		return initCmd(rest, out)
 	case "list":
 		return list(rest, out)
 	case "show":
