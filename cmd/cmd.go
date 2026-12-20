@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/spf13/pflag"
 )
 
 const usageText = `gh openapi — query APIs described by an OpenAPI specification
@@ -171,6 +172,14 @@ it to them is not followed. For another API, use -H "Authorization: ...".
 
 // Run executa a extensão com os argumentos (sem o nome do binário).
 func Run(args []string, out io.Writer) error {
+	// --help num FlagSet já imprimiu a ajuda: não é erro (#41).
+	if err := dispatch(args, out); !errors.Is(err, pflag.ErrHelp) {
+		return err
+	}
+	return nil
+}
+
+func dispatch(args []string, out io.Writer) error {
 	if len(args) == 0 {
 		_, err := fmt.Fprint(out, usageText)
 		return err

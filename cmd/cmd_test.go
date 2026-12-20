@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
+	"github.com/spf13/pflag"
 	"github.com/zalando/go-keyring"
 )
 
@@ -302,5 +303,27 @@ paths:
 	if err != nil || !regexp.MustCompile(`(?m)^  c +query +object$`).MatchString(out) ||
 		!regexp.MustCompile(`(?m)^  d +query +string\|null$`).MatchString(out) {
 		t.Fatalf("show: %q %v", out, err)
+	}
+}
+
+// --help e -h dos subcomandos com FlagSet não são erro (#41).
+func TestAjudaDosSubcomandosNaoEErro(t *testing.T) {
+	for _, c := range [][]string{{"api", "add"}, {"api", "refresh"}, {"api", "login"}, {"call"}, {"list"}, {"init"}, {"mcp"}} {
+		for _, h := range []string{"--help", "-h"} {
+			if _, err := run(t, append(append([]string{}, c...), h)...); err != nil {
+				t.Errorf("%v %s: %v", c, h, err)
+			}
+		}
+	}
+}
+
+// As flags de paginação do call têm descrição na ajuda (#41).
+func TestFlagsDePaginacaoTemDescricao(t *testing.T) {
+	fs := pflag.NewFlagSet("call", pflag.ContinueOnError)
+	addPagingFlags(fs, callPaging)
+	for _, n := range callPaging {
+		if fs.Lookup(n).Usage == "" {
+			t.Errorf("--%s sem descrição", n)
+		}
 	}
 }

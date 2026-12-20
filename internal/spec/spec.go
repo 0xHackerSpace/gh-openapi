@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -451,6 +452,7 @@ func Warnings(ctx context.Context, doc *openapi3.T) ([]string, int) {
 	if is31(doc) {
 		// a biblioteca só reconhece os patches 3.1 que lista
 		opts = append(opts, openapi3.IsOpenAPI31OrLater())
+		doc = withoutPathItems(doc)
 	}
 	if err := doc.Validate(ctx, opts...); err != nil {
 		collect(err)
@@ -459,6 +461,20 @@ func Warnings(ctx context.Context, doc *openapi3.T) ([]string, int) {
 		return all[:maxWarnings], len(all)
 	}
 	return all, len(all)
+}
+
+// withoutPathItems devolve uma cópia rasa da spec sem components.pathItems
+// (3.1): o kin-openapi não conhece o campo e o acusa como extra, mas os
+// $ref para ele já foram resolvidos na carga (#43). A spec não muda.
+func withoutPathItems(doc *openapi3.T) *openapi3.T {
+	if doc.Components == nil || doc.Components.Extensions["pathItems"] == nil {
+		return doc
+	}
+	d, c := *doc, *doc.Components
+	c.Extensions = maps.Clone(c.Extensions)
+	delete(c.Extensions, "pathItems")
+	d.Components = &c
+	return &d
 }
 
 // Operations devolve todas as operações, ordenadas por caminho e método.
