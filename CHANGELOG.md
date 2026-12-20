@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.2.1] - 2026-12-20
+
+
+### Correções
+
+- MCP: schema `false` vira `{"not":{}}` em vez de `{}`, e as restrições escritas ao lado de um `$ref` chegam ao schema da tool (#39, #40)
+- Teto de 64 MiB na leitura da spec remota e de cada `$ref` externo (#6)
+- `show` mostra o tipo de parâmetro declarado por `content`, sem `string` repetido (#6)
+- Grupo chamado com flag e sem verbo dá erro (#10)
+- Parâmetro `in: cookie` informado por `-p` é recusado, com a dica de usar `-H` (#10)
+- Lista em query com `explode: false`, `spaceDelimited` ou `pipeDelimited` vai num valor só (#10)
+
 ## [1.2.0] - 2026-12-20
 
 
