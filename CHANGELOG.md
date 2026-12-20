@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.0.1] - 2026-12-20
+
+
+### Correções
+
+- Revisão do inglês da CLI e do README: o prefixo de erro saía como `erro:`; termos padronizados (limit, directory, registration, refresh, canceled) e alinhamento do `api show`
+
 ## [1.0.0] - 2026-12-20
 
 
