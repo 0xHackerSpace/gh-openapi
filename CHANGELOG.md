@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.2.2] - 2026-12-20
+
+
+### Correções
+
+- `--help` de `api add`, `call`, `list`, `api refresh` e `api login` sai com código 0, sem o erro `pflag: help requested`; `--paginate`, `--max-pages` e `--max-items` ganharam descrição (#41)
+- MCP: o schema da tool leva `if/then/else`, `propertyNames`, `patternProperties`, `dependentRequired`, `dependentSchemas`, `contains` e `unevaluated*` (#42)
+- `components.pathItems` (OpenAPI 3.1) não gera mais o aviso falso de validação (#43)
+
 ## [1.2.1] - 2026-12-20
 
 
