@@ -49,7 +49,8 @@ func TestComponentSchemasDetalhe(t *testing.T) {
 	contem(t, mustRun(t, "component:schemas", schemas31, "Cat"), "createOwner  POST /owners  request body")
 	contem(t, mustRun(t, "component:schemas", schemas31, "Nothing"), "Type: none (false schema", "no operation")
 	contem(t, mustRun(t, "component:schemas", schemas31, "Anything"), "Type: any value")
-	contem(t, mustRun(t, "component:schemas", schemas31, "Money"), "Type: integer", "Constraints: minimum 0")
+	contem(t, mustRun(t, "component:schemas", schemas31, "Money"), "Type: integer", "Constraints: minimum 0",
+		"listPets   GET /pets   parameter maxPrice, response 200")
 }
 
 // SPEC-010-14 a 16: erros, ajuda, API registrada e nome reservado.

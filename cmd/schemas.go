@@ -20,8 +20,9 @@ Without NAME, lists the schemas in components.schemas with their title or the
 first line of their description. With NAME, shows the schema: type,
 composition (one of, any of, all of merged, discriminator), each field with
 type, required, constraints and the first line of its description, and the
-operations that use it (directly or through another schema; request or
-response). Response schemas of each operation are not shown.
+operations that use it (directly or through another schema; parameter,
+request body or response; callbacks and webhooks are not followed). Response
+schemas of each operation are not shown.
 `
 
 const schemaPrefix = "#/components/schemas/"
@@ -331,8 +332,9 @@ func sortedContent(c openapi3.Content) []*openapi3.SchemaRef {
 	return out
 }
 
-// refers diz se r é o schema name ou o alcança por propriedades, itens,
-// composição, not ou additionalProperties. seen cobre ciclos.
+// refers diz se r é o schema name ou o alcança por qualquer subschema
+// (propriedades, itens, composição, condicionais, $defs...). seen cobre
+// ciclos. Callbacks e webhooks não contam (SPEC-010, decisão 9).
 func refers(r *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool) bool {
 	if r == nil {
 		return false
@@ -345,14 +347,17 @@ func refers(r *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool) 
 	}
 	seen[r.Value] = true
 	v := r.Value
-	subs := []*openapi3.SchemaRef{v.Items, v.Not, v.AdditionalProperties.Schema}
+	subs := []*openapi3.SchemaRef{v.Items, v.Not, v.AdditionalProperties.Schema, v.Contains, v.PropertyNames,
+		v.If, v.Then, v.Else, v.ContentSchema, v.UnevaluatedItems.Schema, v.UnevaluatedProperties.Schema}
+	for _, m := range []openapi3.Schemas{v.Properties, v.PatternProperties, v.DependentSchemas, v.Defs} {
+		for _, p := range m {
+			subs = append(subs, p)
+		}
+	}
 	subs = append(subs, v.AllOf...)
 	subs = append(subs, v.AnyOf...)
 	subs = append(subs, v.OneOf...)
 	subs = append(subs, v.PrefixItems...)
-	for _, p := range v.Properties {
-		subs = append(subs, p)
-	}
 	for _, s := range subs {
 		if refers(s, name, seen) {
 			return true

@@ -78,9 +78,11 @@ por flag (fica uma linha, que cabe em `grep`).
    `array of X`, `one of: A | B`, ou o tipo da spec. Schemas booleanos:
    `any value` (`true`) e `none` (`false`).
 9. **Onde é usado:** as operações que alcançam o schema, direto ou por outro
-   schema (propriedades, itens, composição, `not`, `additionalProperties`),
-   com o lugar: `parameter X`, `request body`, `response <código>`. A
-   comparação é pelo `$ref`, porque na 3.1 um `$ref` com irmãos é uma cópia.
+   schema (qualquer subschema: propriedades, itens, composição, condicionais,
+   `$defs`...), com o lugar: `parameter X`, `request body`, `response
+   <código>`. Callbacks, webhooks e headers de resposta não são seguidos: um
+   schema usado só ali aparece com `no operation`. A comparação é pelo
+   `$ref`, porque na 3.1 um `$ref` com irmãos é uma cópia.
 10. **Nome reservado:** `component:schemas` entra na lista de `ValidNewName`,
     como `init`. Na prática o `:` já é recusado pela regra de nomes, então o
     erro visto é o de nome inválido.

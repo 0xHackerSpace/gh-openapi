@@ -41,9 +41,9 @@ func TestConstraints(t *testing.T) {
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	one := 100.0
+	one := 1e6
 	got = strings.Join(Constraints(openapi3.NewSchemaRef("", &openapi3.Schema{Min: &zero, Max: &one, MaxLength: &ten, WriteOnly: true})), ", ")
-	if got != "minimum 0, maximum 100, max length 10, write-only" {
+	if got != "minimum 0, maximum 1000000, max length 10, write-only" {
 		t.Errorf("got %s", got)
 	}
 	if Constraints(nil) != nil || Constraints(&openapi3.SchemaRef{}) != nil {

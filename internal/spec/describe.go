@@ -3,6 +3,7 @@ package spec
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -48,26 +49,26 @@ func Constraints(s *openapi3.SchemaRef) []string {
 	}
 	if v.Min != nil {
 		if v.ExclusiveMin.IsTrue() {
-			add("exclusive minimum %v", *v.Min)
+			add("exclusive minimum %s", num(*v.Min))
 		} else {
-			add("minimum %v", *v.Min)
+			add("minimum %s", num(*v.Min))
 		}
 	}
 	if v.ExclusiveMin.Value != nil {
-		add("exclusive minimum %v", *v.ExclusiveMin.Value)
+		add("exclusive minimum %s", num(*v.ExclusiveMin.Value))
 	}
 	if v.Max != nil {
 		if v.ExclusiveMax.IsTrue() {
-			add("exclusive maximum %v", *v.Max)
+			add("exclusive maximum %s", num(*v.Max))
 		} else {
-			add("maximum %v", *v.Max)
+			add("maximum %s", num(*v.Max))
 		}
 	}
 	if v.ExclusiveMax.Value != nil {
-		add("exclusive maximum %v", *v.ExclusiveMax.Value)
+		add("exclusive maximum %s", num(*v.ExclusiveMax.Value))
 	}
 	if v.MultipleOf != nil {
-		add("multiple of %v", *v.MultipleOf)
+		add("multiple of %s", num(*v.MultipleOf))
 	}
 	switch {
 	case v.MinLength > 0 && v.MaxLength != nil:
@@ -105,6 +106,9 @@ func Constraints(s *openapi3.SchemaRef) []string {
 	}
 	return out
 }
+
+// num escreve um número sem notação científica (1000000, não 1e+06).
+func num(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 
 // jsonText escreve um valor da spec como JSON compacto (texto entre aspas).
 func jsonText(x any) string {
