@@ -55,7 +55,7 @@ func TestGeradoAjuda(t *testing.T) {
 		"create", "also a command group", "exports")
 	out := mustRun(t, "nm", "recipes", "list", "--help")
 	contem(t, out, "gh openapi nm recipes list [flags]", "GET /api/recipes", "Lista receitas",
-		"--per-page", "query perPage: integer. itens por página",
+		"--per-page", "query perPage: integer, minimum 1. itens por página",
 		"--order-direction", "(values: asc, desc)", "--tags", "--accept-language", "header accept-language",
 		"-p input=VALUE", "no flag: same as the fixed flag --input", "Fixed flags", "validation cannot be skipped")
 	out = mustRun(t, "nm", "recipes", "update", "--help")

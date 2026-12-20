@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info: {title: Schemas, version: "1"}
+servers: [{url: "http://localhost/v1"}]
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - name: q
+          in: query
+          description: "Busca livre por nome.\nSegunda linha que não aparece no resumo."
+          schema: {type: string, minLength: 2, maxLength: 80, pattern: "^[a-z ]+$"}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: maxPrice
+          in: query
+          schema: {$ref: '#/components/schemas/Money'}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Pet'}}
+    post:
+      operationId: createPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PetInput'}
+      responses:
+        "201":
+          description: criado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pet'}
+  /owners:
+    post:
+      operationId: createOwner
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Owner'}
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    Money:
+      type: integer
+      description: Valor em centavos.
+      minimum: 0
+    PetInput:
+      title: Entrada de pet
+      type: object
+      required: [name, kind]
+      properties:
+        id: {type: integer, readOnly: true}
+        name:
+          type: string
+          maxLength: 40
+          description: "Nome do pet, como aparece na ficha. Este texto é longo de propósito para passar dos oitenta caracteres do corte."
+        kind: {type: string, enum: [cat, dog]}
+        price:
+          $ref: '#/components/schemas/Money'
+          description: Preço de venda.
+        cost:
+          $ref: '#/components/schemas/Money'
+    Pet:
+      description: "Pet completo.\nCom os campos de leitura."
+      allOf:
+        - $ref: '#/components/schemas/PetInput'
+        - type: object
+          required: [createdAt]
+          properties:
+            createdAt: {type: string, format: date-time, readOnly: true}
+    Owner:
+      type: object
+      properties:
+        pet: {$ref: '#/components/schemas/Animal'}
+        tags:
+          type: array
+          items: {type: string}
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+      $defs:
+        Local: {type: string}
+    Animal:
+      oneOf:
+        - $ref: '#/components/schemas/Cat'
+        - $ref: '#/components/schemas/Dog'
+      discriminator:
+        propertyName: kind
+        mapping:
+          cat: '#/components/schemas/Cat'
+          dog: '#/components/schemas/Dog'
+    Cat:
+      type: object
+      properties: {kind: {const: cat}}
+    Dog:
+      type: object
+      properties: {kind: {const: dog}}
+    Anything: true
+    Nothing: false

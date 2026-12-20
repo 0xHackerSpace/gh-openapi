@@ -89,8 +89,8 @@ func propNames(ps []catalog.Param) []string {
 // buildInput monta a entrada da tool de uma entrada do catálogo: uma
 // propriedade por parâmetro (menos o de credencial, SPEC-003-36) e body
 // quando o corpo é JSON. Nada além do que a operação aceita (SPEC-004-14).
-func buildInput(e *catalog.Entry) input {
-	c := &converter{defs: map[string]any{}}
+func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
+	c := &converter{defs: map[string]any{}, comps: comps}
 	props := map[string]any{}
 	var required []string
 	in := input{params: map[string]catalog.Param{}}
@@ -225,6 +225,7 @@ const componentPrefix = "#/components/schemas/"
 // da 3.0 viram a forma 2020-12, e palavras só do OpenAPI saem.
 type converter struct {
 	defs     map[string]any
+	comps    openapi3.Schemas // components.schemas da spec: fonte dos $defs
 	visiting map[*openapi3.Schema]bool
 }
 
@@ -234,11 +235,22 @@ func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
 	}
 	if name, ok := strings.CutPrefix(r.Ref, componentPrefix); ok && name != "" && !strings.Contains(name, "/") {
 		key := strings.Trim(nonProp.ReplaceAllString(name, "_"), "_")
+		// Na 3.1 um $ref com irmãos (description, restrições) chega como
+		// cópia do alvo com os irmãos aplicados: o $defs vem do componente,
+		// e o description de quem usa vai ao lado do $ref (SPEC-010).
+		target := r.Value
+		if t := c.comps[name]; t != nil && t.Value != nil {
+			target = t.Value
+		}
 		if _, done := c.defs[key]; !done {
 			c.defs[key] = map[string]any{} // reserva antes: cobre o ciclo
-			c.defs[key] = c.value(r.Value)
+			c.defs[key] = c.value(target)
 		}
-		return map[string]any{"$ref": "#/$defs/" + key}
+		out := map[string]any{"$ref": "#/$defs/" + key}
+		if d := r.Value.Description; d != "" && d != target.Description {
+			out["description"] = spec.Text(d)
+		}
+		return out
 	}
 	if c.visiting == nil {
 		c.visiting = map[*openapi3.Schema]bool{}

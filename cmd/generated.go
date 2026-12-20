@@ -521,7 +521,16 @@ func parseHeaders(items []string) (http.Header, error) {
 	return h, nil
 }
 
-func describe(typ string, required bool, desc string, enum []any) string {
+// describe resume um parâmetro ou campo numa linha: tipo, obrigatório,
+// restrições curtas, a primeira linha do description (cortada) e os valores
+// do enum (SPEC-010). Sem description próprio, vale o do schema.
+func describe(s *openapi3.SchemaRef, required bool, desc string, enum []any) string {
+	return describeAs(spec.TypeName(s), s, required, desc, enum)
+}
+
+// describeAs é describe com o texto do tipo dado (component:schemas mostra o
+// nome do schema referenciado no lugar do tipo).
+func describeAs(typ string, s *openapi3.SchemaRef, required bool, desc string, enum []any) string {
 	var parts []string
 	if typ != "" {
 		parts = append(parts, typ)
@@ -529,18 +538,22 @@ func describe(typ string, required bool, desc string, enum []any) string {
 	if required {
 		parts = append(parts, "required")
 	}
-	s := line(strings.Join(parts, ", "))
-	if desc != "" {
-		s += ". " + line(strings.TrimSpace(desc))
+	parts = append(parts, spec.Constraints(s)...)
+	out := line(strings.Join(parts, ", "))
+	if desc == "" && s != nil && s.Value != nil {
+		desc = s.Value.Description
+	}
+	if d := spec.Summary(desc); d != "" {
+		out += ". " + d
 	}
 	if len(enum) > 0 {
 		vals := make([]string, len(enum))
 		for i, v := range enum {
 			vals[i] = line(fmt.Sprint(v))
 		}
-		s += " (values: " + strings.Join(vals, ", ") + ")"
+		out += " (values: " + strings.Join(vals, ", ") + ")"
 	}
-	return s
+	return out
 }
 
 const fixedFlagsHelp = `Fixed flags:
@@ -574,7 +587,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
-			d := describe(spec.TypeName(p.Schema), p.Required, p.Description, p.Enum)
+			d := describe(p.Schema, p.Required, p.Description, p.Enum)
 			switch {
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
@@ -623,12 +636,12 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 				if f.Required {
 					d += ", required"
 				}
-				if f.Description != "" {
-					d += ". " + line(strings.TrimSpace(f.Description))
+				if sum := spec.Summary(f.Description); sum != "" {
+					d += ". " + sum
 				}
 				fmt.Fprintf(w, "  --%s PATH\tfield %s: %s\n", f.Flag, line(f.Name), d)
 			case f.Flag != "":
-				fmt.Fprintf(w, "  --%s\tfield %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
+				fmt.Fprintf(w, "  --%s\tfield %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum))
 			}
 		}
 		for _, f := range e.Fields {
@@ -637,7 +650,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 				if f.File {
 					v = "@PATH"
 				}
-				fmt.Fprintf(w, "  -f %s=%s\tfield %s: %s; no flag: %s\n", line(f.Name), v, line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
+				fmt.Fprintf(w, "  -f %s=%s\tfield %s: %s; no flag: %s\n", line(f.Name), v, line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum), line(f.NoFlag))
 			}
 		}
 	}

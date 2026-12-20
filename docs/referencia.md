@@ -10,7 +10,8 @@
 |---|---|
 | `gh openapi list <spec> [--tag T] [--filter TEXT]` | lists the operations |
 | `gh openapi init [FILE] [--title TEXT] [--server URL] [--component NAME]... [--force]` | writes a minimal OpenAPI 3.1 template |
-| `gh openapi show <spec> <op>` | the operation's parameters and body |
+| `gh openapi show <spec> <op>` | the operation's parameters and body, with constraints and descriptions |
+| `gh openapi component:schemas <spec> [NAME]` | lists the schemas in `components.schemas`, or shows one ([schemas](schemas.md)) |
 | `gh openapi call <spec> <op> [flags]` | calls the operation |
 | `gh openapi <api> <resource...> <verb> [flags]` | generated command (registered API) |
 | `gh openapi api add <name> <source> [--server URL] [--force] [--yes]` | registers |

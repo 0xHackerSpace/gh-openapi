@@ -36,6 +36,7 @@ S=https://raw.githubusercontent.com/github/rest-api-description/main/description
 gh openapi list $S --filter "repos/get"          # operations (id, method, path, summary)
 gh openapi list $S --tag repos                   # filter by tag
 gh openapi show $S repos/get                     # operation parameters and body
+gh openapi component:schemas $S repository       # a schema of components.schemas
 gh openapi call $S repos/get -p owner=cli -p repo=cli
 gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 ```
@@ -43,6 +44,11 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 The operation is given by its `operationId` or by `"METHOD /path"`. Path,
 query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
 (repeatable) or `--input file`. `--server URL` overrides the spec's server.
+`show` and the `--help` of generated commands list each parameter and field
+with its constraints (format, pattern, limits, default...) and the first line
+of its description; `component:schemas` lists the schemas of
+`components.schemas` or shows one, with the operations that use it. See
+[Component schemas](docs/schemas.md).
 
 **Start a spec:** `gh openapi init [FILE] [--title TEXT] [--server URL] [--force]`
 writes a minimal, valid OpenAPI 3.1 template (default `openapi.yaml`; never

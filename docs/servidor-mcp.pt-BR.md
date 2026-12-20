@@ -17,6 +17,9 @@ gh openapi mcp --help
   `Tool MCP: <nome>`.
 - Entrada: uma propriedade por parâmetro e o corpo JSON em `body`. Não há
   entrada para credencial, header livre, servidor, `--dry-run` ou `--yes`.
+  O description e as restrições de cada parâmetro e campo vão inteiros ao
+  schema de entrada, inclusive um description escrito ao lado de um `$ref`
+  (3.1).
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem

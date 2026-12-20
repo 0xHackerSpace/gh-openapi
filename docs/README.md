@@ -10,6 +10,7 @@ detailed text of each behavior stays there and in the specifications.
 |---|---|---|
 | [Registering an API](registrar-api.md) | `api add/list/show/refresh/remove`, base URL | [SPEC-001](specs/SPEC-001-registrar-api/spec.md) |
 | [Creating a spec](criar-spec.md) | `init`, minimal OpenAPI 3.1 template | [SPEC-009](specs/SPEC-009-init/spec.md) |
+| [Component schemas](schemas.md) | `component:schemas`, descriptions and constraints in the help | [SPEC-010](specs/SPEC-010-component-schemas/spec.md) |
 | [Generated commands and aliases](comandos-gerados.md) | one command per operation, flags, aliases | [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md) |
 | [Token login](login-token.md) | token in the keychain, `GH_OPENAPI_TOKEN_<NAME>`, `gh` token | [SPEC-003](specs/SPEC-003-login-chaveiro/spec.md) |
 | [Browser login](login-navegador.md) | OAuth2 (PKCE), Entra ID | [SPEC-008](specs/SPEC-008-login-navegador/spec.md) |

@@ -17,6 +17,7 @@ Usage:
   gh openapi <api> <resource...> <verb> [flags]
   gh openapi list <spec> [--tag T] [--filter TEXT]
   gh openapi show <spec> <operationId | "METHOD /path">
+  gh openapi component:schemas <spec> [NAME]
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
   gh openapi api <add|list|show|remove|refresh|login|logout|status> ...
   gh openapi mcp <api> [--upload-dir DIR]...
@@ -38,6 +39,12 @@ init (writes a minimal OpenAPI 3.1 YAML template; default file openapi.yaml,
 default --title "My API", default --server https://api.example.com; refuses
 to overwrite an existing file without --force; does not register the API):
   gh openapi init --help
+
+component:schemas (the schemas in components.schemas): without NAME, lists
+them with their title or the first line of their description; with NAME,
+shows type, composition, fields (type, required, constraints, first line of
+the description) and the operations that use it.
+  gh openapi component:schemas --help
 
 api (registrations by name, kept in the gh configuration):
   api add <name> <source> [--server URL] [--force] [--yes]
@@ -81,8 +88,11 @@ delete; bulk-<verb> on the collection), e.g.: gh openapi mealie recipes list.
   gh openapi <api> [<resource...>] --help   lists the commands of each level
   gh openapi <api> <command> --help         operation, flags and body fields
 Each parameter and scalar body field becomes a flag (perPage -> --per-page);
-those without a flag (name clashes with a fixed flag, or object/list values)
-are passed with -p name=value and -f key=value. The fixed flags are those of call, plus --yes and --help.
+those without a flag (name clashes with a fixed flag, object/list values, or
+readOnly fields) are passed with -p name=value and -f key=value. The help and
+show list, for each one, the type, the constraints in short form (format,
+pattern, minimum/maximum, length, items, default...) and the first line of
+the description, cut at 80 characters. The fixed flags are those of call, plus --yes and --help.
 Aliases: <gh config>/openapi/apis/<api>.aliases, one line per alias,
 "<words> = <operationId | METHOD /path>"; the alias replaces the generated
 name. api show shows the file and the refused entries.
@@ -173,6 +183,8 @@ func Run(args []string, out io.Writer) error {
 		return list(rest, out)
 	case "show":
 		return show(rest, out)
+	case "component:schemas":
+		return componentSchemas(rest, out)
 	case "call":
 		return call(rest, out)
 	case "api":

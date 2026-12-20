@@ -18,7 +18,11 @@ gh openapi mealie recipes delete --slug cake     # asks; --yes skips
 
 - Path, query and header parameters become lowercase, hyphenated flags
   (`perPage` becomes `--per-page`); so do top-level scalar fields of the JSON
-  body. The rest goes through `-p name=value`, `-f key=value` or `--input`.
+  body, except `readOnly` ones. The rest goes through `-p name=value`,
+  `-f key=value` or `--input`.
+- The command's `--help` shows, for each flag, the type, `required`, the
+  constraints in short form and the first line of the description (cut at 80
+  characters); see [Component schemas](schemas.md).
 - Before sending (also in `--dry-run`), parameters and body are validated
   against the operation's schema; if anything does not match, nothing is sent.
 - DELETE asks in the terminal; `--yes` skips it and is required without a

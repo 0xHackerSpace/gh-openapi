@@ -18,7 +18,11 @@ gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
 
 - Parâmetros de path, query e header viram flags em minúsculas com hífen
   (`perPage` vira `--per-page`); campos escalares de primeiro nível do corpo
-  JSON também. O resto vai por `-p nome=valor`, `-f chave=valor` ou `--input`.
+  JSON também, menos os `readOnly`. O resto vai por `-p nome=valor`,
+  `-f chave=valor` ou `--input`.
+- O `--help` do comando mostra, para cada flag, o tipo, `required`, as
+  restrições em forma curta e a primeira linha do description (cortada em 80
+  caracteres); veja [Schemas de components](schemas.pt-BR.md).
 - Antes de enviar (também em `--dry-run`), parâmetros e corpo são validados
   contra o schema da operação; se algo não confere, nada é enviado.
 - DELETE pergunta no terminal; `--yes` pula e é obrigatório sem terminal.

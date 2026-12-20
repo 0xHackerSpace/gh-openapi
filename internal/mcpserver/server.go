@@ -51,8 +51,12 @@ func New(o Options) *mcp.Server {
 		version = "dev"
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "gh-openapi " + o.API, Version: version}, &mcp.ServerOptions{Instructions: instructions(o)})
+	var comps openapi3.Schemas
+	if o.Doc != nil && o.Doc.Components != nil {
+		comps = o.Doc.Components.Schemas
+	}
 	for _, e := range o.Catalog.Entries {
-		in := buildInput(e)
+		in := buildInput(e, comps)
 		schema, err := json.Marshal(in.schema)
 		if err != nil {
 			// shortcut: valor da spec que não vira JSON (não acontece com
