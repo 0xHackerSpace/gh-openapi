@@ -193,6 +193,10 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				vfix.query.Set(name, strings.Join(vs, ","))
 				break
 			}
+			if qs := querySep(p.Value); qs != "" {
+				query.Add(name, strings.Join(vs, qs)) // o validador lê pelo style declarado
+				break
+			}
 			for _, v := range vs {
 				query.Add(name, v)
 			}
@@ -410,6 +414,31 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool) *router
 		}
 	}
 	return &routers.Route{Spec: doc, Path: op.Path, PathItem: item, Method: op.Method, Operation: o}
+}
+
+// querySep é o separador de uma lista em query da 3.x que vai num valor só:
+// form sem explode (vírgula), spaceDelimited e pipeDelimited. "" = um valor
+// por item (form com explode, o padrão).
+func querySep(p *openapi3.Parameter) string {
+	if p.Schema == nil || p.Schema.Value == nil || !p.Schema.Value.Type.Includes("array") {
+		return ""
+	}
+	explode := p.Explode == nil || *p.Explode
+	switch p.Style {
+	case "", openapi3.SerializationForm:
+		if !explode {
+			return ","
+		}
+	case openapi3.SerializationSpaceDelimited:
+		if !explode {
+			return " "
+		}
+	case openapi3.SerializationPipeDelimited:
+		if !explode {
+			return "|"
+		}
+	}
+	return ""
 }
 
 // optionalAbsent diz se o problema é de um parâmetro opcional que não foi
