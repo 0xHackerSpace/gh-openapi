@@ -409,7 +409,8 @@ func TestSwagger2SoComAChave(t *testing.T) {
 	if _, err := Load("../../testdata/petstore.yaml"); err != nil || n != 0 {
 		t.Errorf("3.x: %v, %d leituras 2.0", err, n)
 	}
-	if _, err := Load(sw2YAML); err != nil || n != 1 {
+	// 2: a leitura e a conferência de que o instantâneo reabre.
+	if _, err := Load(sw2YAML); err != nil || n != 2 {
 		t.Errorf("2.0: %v, %d leituras 2.0", err, n)
 	}
 }

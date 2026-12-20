@@ -417,3 +417,57 @@ func TestTypeNameNullable(t *testing.T) {
 		t.Errorf("Line/Text: %q %q", Line("a\x1b[31m\r\nb"), Text("a\x1b\r\nb"))
 	}
 }
+
+// $defs aninhado ao lado de $ref (issue #35) e $defs direto no componente:
+// o que Read aceita reabre por LoadSnapshot com o mesmo schema.
+func TestReadDefsReabreDoInstantaneo(t *testing.T) {
+	casos := map[string]string{
+		"aninhado": `
+    C:
+      type: object
+      properties:
+        extra:
+          $defs:
+            Flag: {type: boolean}
+          $ref: '#/components/schemas/C/properties/extra/$defs/Flag'`,
+		"direto": `
+    C:
+      type: object
+      $defs:
+        Flag: {type: boolean}
+      properties:
+        extra:
+          $ref: '#/components/schemas/C/$defs/Flag'`,
+	}
+	for nome, schemas := range casos {
+		t.Run(nome, func(t *testing.T) {
+			p := writeSpec(t, `openapi: 3.1.0
+info: {title: t, version: "1"}
+servers: [{url: "https://x.example.com"}]
+paths:
+  /a:
+    get:
+      operationId: getA
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/C'}
+components:
+  schemas:`+schemas+"\n")
+			_, data, _, err := Read(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := LoadSnapshot(data)
+			if err != nil {
+				t.Fatalf("instantâneo não reabre: %v", err)
+			}
+			extra := doc.Components.Schemas["C"].Value.Properties["extra"]
+			if extra == nil || extra.Value == nil || !extra.Value.Type.Is("boolean") {
+				t.Fatalf("extra não resolveu para boolean: %+v", extra)
+			}
+		})
+	}
+}
