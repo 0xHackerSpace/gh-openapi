@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/IanOliv/gh-openapi/cmd"
+	"github.com/0xHackerSpace/gh-openapi/cmd"
 )
 
 func main() {

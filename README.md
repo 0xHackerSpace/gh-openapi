@@ -1,6 +1,6 @@
 # gh-openapi
 
-[![ci](https://github.com/IanOliv/gh-openapi/actions/workflows/ci.yml/badge.svg)](https://github.com/IanOliv/gh-openapi/actions/workflows/ci.yml)
+[![ci](https://github.com/0xHackerSpace/gh-openapi/actions/workflows/ci.yml/badge.svg)](https://github.com/0xHackerSpace/gh-openapi/actions/workflows/ci.yml)
 [![Licença: MPL-2.0](https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-brightgreen)](LICENSE)
 [![Go 1.26.7](https://img.shields.io/badge/go-1.26.7-00ADD8?logo=go&logoColor=white)](go.mod)
 
@@ -14,7 +14,7 @@ Documentação: [guias por recurso](docs/README.md) ·
 ## Instalação
 
 ```bash
-gh extension install IanOliv/gh-openapi
+gh extension install 0xHackerSpace/gh-openapi
 gh extension upgrade openapi
 ```
 
@@ -500,7 +500,7 @@ Estrutura:
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-Depois, qualquer pessoa instala com `gh extension install IanOliv/gh-openapi`.
+Depois, qualquer pessoa instala com `gh extension install 0xHackerSpace/gh-openapi`.
 
 ## Contribuindo e licença
 

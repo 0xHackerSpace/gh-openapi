@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/files"
+	"github.com/0xHackerSpace/gh-openapi/internal/files"
 )
 
 const sw2 = "../../testdata/swagger2.yaml"

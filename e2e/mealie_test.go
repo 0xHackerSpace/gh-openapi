@@ -15,11 +15,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/cmd"
-	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/registry"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/cmd"
+	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 func TestChamadaAutenticadaNoMealie(t *testing.T) {

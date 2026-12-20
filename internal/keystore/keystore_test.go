@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/registry"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/zalando/go-keyring"
 )

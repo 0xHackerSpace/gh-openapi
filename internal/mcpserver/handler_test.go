@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 )
 
 // bearer é a credencial de teste presa à origem do servidor de teste.

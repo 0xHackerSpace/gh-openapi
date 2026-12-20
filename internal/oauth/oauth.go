@@ -25,7 +25,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 )
 
 // Transport fica nil em produção; os testes o trocam por um que recusa

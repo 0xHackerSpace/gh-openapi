@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/cmd"
-	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/cmd"
+	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

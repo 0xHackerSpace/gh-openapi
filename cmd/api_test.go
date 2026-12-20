@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 )
 
 const fakeToken = "ghp_tokenfalso0123456789"

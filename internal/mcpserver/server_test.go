@@ -11,9 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )

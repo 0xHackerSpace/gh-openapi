@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/files"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/files"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"

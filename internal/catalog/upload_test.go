@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 // SPEC-006-01, 06: corpo multipart e arquivo inteiro no catálogo; campos de

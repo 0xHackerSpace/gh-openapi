@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 // Erro de validação de header nomeia o header e a regra, sem repetir o

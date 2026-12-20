@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/keystore"
 )
 
 // now é o relógio da renovação; trocável em teste.

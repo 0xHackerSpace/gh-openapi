@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IanOliv/gh-openapi/internal/catalog"
-	"github.com/IanOliv/gh-openapi/internal/invoke"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
+	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )
 

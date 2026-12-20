@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IanOliv/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 )
 
 const usageText = `gh openapi — consulta APIs descritas por uma especificação OpenAPI

@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 // Limits são os tetos de uma busca de páginas. Bytes 0 = sem teto de lista.

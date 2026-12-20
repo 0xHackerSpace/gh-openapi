@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/IanOliv/gh-openapi/internal/oauth/oauthtest"
+	"github.com/0xHackerSpace/gh-openapi/internal/oauth/oauthtest"
 	"github.com/zalando/go-keyring"
 )
 

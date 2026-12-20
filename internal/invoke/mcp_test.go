@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 const mcpFixture = "../../testdata/mcp.yaml"

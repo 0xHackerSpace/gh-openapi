@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/invoke"
+	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/zalando/go-keyring"
 )
 

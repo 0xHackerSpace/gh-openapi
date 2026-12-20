@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IanOliv/gh-openapi/internal/registry"
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 func show(args []string, out io.Writer) error {

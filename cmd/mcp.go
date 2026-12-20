@@ -12,11 +12,11 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/files"
-	"github.com/IanOliv/gh-openapi/internal/invoke"
-	"github.com/IanOliv/gh-openapi/internal/mcpserver"
-	"github.com/IanOliv/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/files"
+	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
+	"github.com/0xHackerSpace/gh-openapi/internal/mcpserver"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/pflag"
 )

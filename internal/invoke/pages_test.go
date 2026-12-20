@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 const pagFixture = "../../testdata/paginacao.yaml"

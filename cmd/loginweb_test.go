@@ -14,10 +14,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
-	"github.com/IanOliv/gh-openapi/internal/oauth"
-	"github.com/IanOliv/gh-openapi/internal/oauth/oauthtest"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/keystore"
+	"github.com/0xHackerSpace/gh-openapi/internal/oauth"
+	"github.com/0xHackerSpace/gh-openapi/internal/oauth/oauthtest"
 )
 
 const (

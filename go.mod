@@ -1,4 +1,4 @@
-module github.com/IanOliv/gh-openapi
+module github.com/0xHackerSpace/gh-openapi
 
 go 1.27
 

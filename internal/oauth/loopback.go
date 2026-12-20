@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 )
 
 // Timeout é quanto o receptor espera o retorno do navegador; trocável em

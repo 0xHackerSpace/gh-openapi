@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/files"
-	"github.com/IanOliv/gh-openapi/internal/keystore"
-	"github.com/IanOliv/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/files"
+	"github.com/0xHackerSpace/gh-openapi/internal/keystore"
+	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 )
 
 const (

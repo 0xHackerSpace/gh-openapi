@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IanOliv/gh-openapi/internal/spec"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 )
 
 // Schema de entrada: parâmetros de path, query e header com tipo,

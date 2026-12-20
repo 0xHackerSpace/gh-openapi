@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IanOliv/gh-openapi/internal/credential"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/cli/go-gh/v2/pkg/config"
 	"github.com/zalando/go-keyring"
 )
