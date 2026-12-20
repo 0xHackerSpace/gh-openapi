@@ -42,4 +42,75 @@ receitas nova = create_one_api_recipes_post
 Palavras só com letras minúsculas, dígitos e hífen. Entrada inválida é
 recusada com o número da linha e a operação fica com o nome gerado.
 
-Veja o [README](../README.pt-BR.md) e a [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).
+Detalhes abaixo; veja também a [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).
+
+## Detalhes
+
+**Comandos gerados:** cada operação de uma API registrada vira um comando,
+montado em tempo de execução a partir da spec gravada (nenhum código é
+gerado). O nome são as palavras do caminho, sem o prefixo comum a todos (no
+Mealie, `/api`), mais um verbo: `list`, `get`, `create`, `update`, `patch`,
+`delete`, e `bulk-<verbo>` para PUT, PATCH e DELETE na coleção quando o item
+tem o mesmo método. Colisões recebem `-by-<parâmetro>` e, se preciso, um
+sufixo numérico.
+
+```bash
+gh openapi mealie --help                         # recursos
+gh openapi mealie recipes --help                 # comandos do recurso
+gh openapi mealie recipes list --per-page 10     # GET /api/recipes?perPage=10
+gh openapi mealie recipes create --name Bolo     # autentica com o login (abaixo)
+gh openapi mealie recipes patch --slug bolo --description "de cenoura"
+gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
+```
+
+Cada parâmetro de path, query e header vira uma flag em minúsculas com hífen
+(`perPage` vira `--per-page`), e cada campo escalar de primeiro nível do
+corpo JSON também (inclusive `string|null`; `null` vira nulo). Campos objeto
+ou lista, corpos que não são objeto, e parâmetros ou campos com o nome de uma
+flag fixa (ou o campo com o nome de um parâmetro, como `slug` em
+`recipes update`) vão por `-p nome=valor`, `-f chave=valor` ou `--input`; a
+ajuda do comando diz qual. As flags fixas são as de `call` (`-p`, `-f`,
+`--input`, `-H`, `--server`, `--dry-run`) mais `--yes` e `--help`. Flag
+booleana: `--x` envia `true` e `--x=false` envia `false`. `show` de uma API
+registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Operações
+com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
+comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
+opcional vão sem corpo quando nenhum é informado.
+
+Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
+são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
+demais restrições); se algo não confere, nada é enviado e a mensagem diz o
+que falhou. Não há como pular a validação: um header da spec enviado por
+`-H` também é validado. Campo `readOnly` não é exigido
+na requisição, e um `pattern` que o regexp do Go não aceita (ex.: lookahead)
+fica sem conferência, com aviso no stderr a cada chamada que o usa. DELETE, no comando gerado e em
+`call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
+obrigatório sem terminal.
+
+**Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
+dá outro nome a uma operação, e esse nome **substitui** o gerado:
+
+```
+# <apelido> = <operationId | METHOD /path>
+receitas listar = GET /api/recipes
+receitas nova = create_one_api_recipes_post
+```
+
+Palavras só com letras minúsculas, dígitos e hífen. Entrada com formato
+inválido, alvo inexistente, apelido repetido, segunda entrada para a mesma
+operação ou nome igual ao gerado de outra operação é recusada com o número
+da linha (`api show`, a ajuda e os erros a listam) e a operação fica com o
+nome gerado. `api refresh` e `api add --force` mantêm o arquivo e avisam as
+entradas que deixaram de valer; `api remove` apaga o arquivo.
+
+O endereço base é o `--server` informado; senão o primeiro `servers`
+absoluto da spec; senão o derivado da URL de origem. Item de `servers` com
+variável sem default, ou que não vira URL válida (ex.: porta `abc`), é
+pulado; se nenhum servir, o erro nomeia o item. No uso direto por URL, a
+base é a mesma que o registro pela mesma URL daria. Um nome registrado vence
+um arquivo de mesmo nome (`./nome` usa o arquivo). Referências `$ref`
+externas só são seguidas dentro da origem da spec (mesmo esquema, host e
+porta, ou arquivos sob a pasta da spec), também no uso direto por caminho ou
+URL; redirecionada para outra pasta, é recusada (os relativos dela
+resolveriam errado). Duas referências externas com o mesmo nome ficam as
+duas na cópia registrada.

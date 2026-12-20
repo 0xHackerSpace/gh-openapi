@@ -43,3 +43,28 @@
 | `GH_OPENAPI_TOKEN_<NAME>` | the API's token (name in uppercase, `-` becomes `_`), in place of the keychain |
 | `GH_CONFIG_DIR` | the `gh` configuration directory where the registry lives |
 | `GH_BROWSER`, `BROWSER` | browser for the `--web` login |
+
+## Details
+
+Reads a Swagger 2.0, OpenAPI 3.0 or 3.1 specification (file or URL, JSON or
+YAML) and lets you explore and call the mapped operations.
+
+```bash
+S=https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json
+
+gh openapi list $S --filter "repos/get"          # operations (id, method, path, summary)
+gh openapi list $S --tag repos                   # filter by tag
+gh openapi show $S repos/get                     # operation parameters and body
+gh openapi component:schemas $S repository       # a schema of components.schemas
+gh openapi call $S repos/get -p owner=cli -p repo=cli
+gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
+```
+
+The operation is given by its `operationId` or by `"METHOD /path"`. Path,
+query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
+(repeatable) or `--input file`. `--server URL` overrides the spec's server.
+`show` and the `--help` of generated commands list each parameter and field
+with its constraints (format, pattern, limits, default...) and the first line
+of its description; `component:schemas` lists the schemas of
+`components.schemas` or shows one, with the operations that use it. See
+[Component schemas](schemas.md).

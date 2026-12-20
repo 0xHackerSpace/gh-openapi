@@ -3,8 +3,8 @@
 **English** · [Português](README.pt-BR.md)
 
 Per-feature usage guides for the `gh openapi` extension. The repository
-[README](../README.md) covers installation and the overview; the full,
-detailed text of each behavior stays there and in the specifications.
+[README](../README.md) covers installation and a quick tour; each guide
+starts with a summary and ends with the full, detailed text of each behavior.
 
 | Guide | Subject | Specification |
 |---|---|---|
@@ -20,6 +20,7 @@ detailed text of each behavior stays there and in the specifications.
 | [Swagger 2.0](swagger2.md) | what differs from 3.x | [SPEC-007](specs/SPEC-007-swagger-2/spec.md) |
 | [Command reference](referencia.md) | commands, fixed flags, variables | |
 | [Known limitations](limitacoes.md) | limits, refusals | |
+| [Development](desenvolvimento.md) | `make` targets, code layout, release, demo GIFs | |
 
 The [specifications](specs/README.md) are project documentation (what and why,
 in Portuguese), not usage guides.

@@ -28,3 +28,39 @@ gh openapi mcp --help
   files. See [Upload](upload.md).
 
 See [SPEC-004](specs/SPEC-004-servidor-mcp/spec.md).
+
+## Details
+
+**MCP server:** the same registered API becomes a local MCP server, over
+standard input and output, in which each operation is a tool. One process
+serves one API; for several, one entry per API in the client. Registered APIs
+only (not a file or URL).
+
+```bash
+claude mcp add mealie -- gh openapi mcp mealie   # Claude Code
+gh openapi mcp --help
+```
+
+The tool has the name of the generated command (or of the alias) with `_` in
+place of space and hyphen (`recipes list` becomes `recipes_list`). A name over
+64 characters is shortened in a stable way (55 characters, `_` and 8 digits of
+the sha256 of the full name); the command keeps the full name, and `show` and
+the command's `--help` show `MCP tool: <name>`. The tool's input has one
+property per path, query and header parameter, with the original name
+(`<in>_<name>` when it repeats, is `body` or has a character outside
+`[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. There is no input
+for a credential, a free header, the server, `--dry-run`, `--yes` or for
+skipping validation. GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH
+are destructive; POST is not. The call goes through the same validation,
+credential and sending as the generated command, and DELETE is sent without
+asking (the only safeguard is the client honoring the destructive annotation). The result carries
+`HTTP <status>` and the response body; status >= 400 comes as an error.
+Warnings (unchecked pattern, credential not sent) come at the end of the
+result. The credential comes from the login or the variable, with the rules
+above; login and logout apply to the next call, without a restart. Spec and
+aliases are read at startup.
+
+`mcp` is a command of the extension and cannot be the name of a registered
+API; an old registration with that name keeps working in `list`, `show`,
+`call` and `api`, loses its generated commands (the extension warns you to
+rename it) and can be served with `gh openapi mcp mcp`.

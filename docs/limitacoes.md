@@ -23,5 +23,5 @@
 - The spec of a registered API stays fixed until `api refresh`; the MCP server
   reads the spec and aliases only at startup.
 
-Details and rationale in the [README](../README.md) and the
+Details in each [guide](README.md); rationale in the
 [specifications](specs/README.md).
