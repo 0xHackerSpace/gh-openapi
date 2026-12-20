@@ -154,9 +154,9 @@ type pageOpts struct {
 // addPagingFlags põe as flags de paginação (paginate, max-pages,
 // max-items, com os nomes dados) no conjunto de flags.
 func addPagingFlags(fs *pflag.FlagSet, names [3]string) {
-	fs.Bool(names[0], false, "")
-	fs.Int(names[1], invoke.CLILimits.Pages, "")
-	fs.Int(names[2], invoke.CLILimits.Items, "")
+	fs.Bool(names[0], false, "follow the pages indicated by the API; the output is a JSON list with only the items, and the summary (pages, items, stop reason, how to continue) goes to stderr")
+	fs.Int(names[1], invoke.CLILimits.Pages, "page limit (only works with --"+names[0]+")")
+	fs.Int(names[2], invoke.CLILimits.Items, "item limit (only works with --"+names[0]+")")
 }
 
 // pagingFlags lê as flags de paginação. Recusa, sem enviar, os tetos sem
