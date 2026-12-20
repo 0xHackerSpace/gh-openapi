@@ -44,6 +44,11 @@ The operation is given by its `operationId` or by `"METHOD /path"`. Path,
 query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
 (repeatable) or `--input file`. `--server URL` overrides the spec's server.
 
+**Start a spec:** `gh openapi init [FILE] [--title TEXT] [--server URL] [--force]`
+writes a minimal, valid OpenAPI 3.1 template (default `openapi.yaml`; never
+overwrites without `--force`; does not register the API). Then
+`gh openapi list ./openapi.yaml`. See [Creating a spec](docs/criar-spec.md).
+
 **Registry by name:** register the API once and use the name in place of the
 spec. The registry keeps a copy of the spec and the base URL of the calls,
 both fixed at registration time, in `<gh config>/openapi/apis/` (honors
@@ -477,7 +482,7 @@ gh openapi help
 Layout:
 
 - `main.go` — entry point, just forwards the arguments
-- `cmd/` — the `list`, `show`, `call`, `api`, `mcp` commands and those
+- `cmd/` — the `init`, `list`, `show`, `call`, `api`, `mcp` commands and those
   generated per registered API (testable without starting the process)
 - `internal/spec/` — spec loading (`$ref` policy, version, Swagger 2.0
   conversion, snapshot, validation warnings) and operation lookup

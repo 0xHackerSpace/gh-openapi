@@ -74,8 +74,8 @@ func ValidNewName(name string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
-	if name == "mcp" {
-		return fmt.Errorf("reserved name %q: it is an extension command (gh openapi mcp)", name)
+	if name == "mcp" || name == "init" {
+		return fmt.Errorf("reserved name %q: it is an extension command (gh openapi %s)", name, name)
 	}
 	return nil
 }
@@ -221,6 +221,15 @@ func Insecure(source string) bool {
 	return err == nil && u.Scheme == "http"
 }
 
+// CheckServer vale para o --server: URL http(s) absoluta, sem credencial
+// embutida. É a mesma regra do registro (api add) e do init.
+func CheckServer(server string) error {
+	if !isURL(server) {
+		return fmt.Errorf("--server must be an absolute http(s) URL")
+	}
+	return checkURL("--server", server)
+}
+
 // baseFor escolhe o endereço base (SPEC-001-28): o informado; senão o
 // primeiro servers absoluto; senão, com origem URL, o primeiro servers
 // relativo resolvido contra ela ("" vale "/", "//host" ganha o esquema da
@@ -232,10 +241,7 @@ func Insecure(source string) bool {
 // (SPEC-007-09). source é o endereço final de onde a spec foi lida.
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
-		if !isURL(server) {
-			return "", "", fmt.Errorf("--server must be an absolute http(s) URL")
-		}
-		if err := checkURL("--server", server); err != nil {
+		if err := CheckServer(server); err != nil {
 			return "", "", err
 		}
 		return strings.TrimRight(server, "/"), BaseInformado, nil

@@ -44,6 +44,11 @@ A operação é indicada pelo `operationId` ou por `"METHOD /path"`. Parâmetros
 de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
 (repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec.
 
+**Começar uma spec:** `gh openapi init [ARQUIVO] [--title TEXTO] [--server URL] [--force]`
+grava um template mínimo e válido de OpenAPI 3.1 (padrão `openapi.yaml`; nunca
+sobrescreve sem `--force`; não registra a API). Depois,
+`gh openapi list ./openapi.yaml`. Veja [Criar uma spec](docs/criar-spec.pt-BR.md).
+
 **Registro por nome:** registre a API uma vez e use o nome no lugar da spec.
 O registro guarda uma cópia da spec e o endereço base das chamadas, fixados
 no momento do registro, em `<config do gh>/openapi/apis/` (respeita
@@ -470,7 +475,7 @@ gh openapi help
 Estrutura:
 
 - `main.go` — ponto de entrada, só repassa os argumentos
-- `cmd/` — comandos `list`, `show`, `call`, `api`, `mcp` e os gerados por API
+- `cmd/` — comandos `init`, `list`, `show`, `call`, `api`, `mcp` e os gerados por API
   registrada (testáveis sem subir o processo)
 - `internal/spec/` — carga da spec (política de `$ref`, versão, conversão do
   Swagger 2.0, instantâneo, avisos de validação) e busca de operações

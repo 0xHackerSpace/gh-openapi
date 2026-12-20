@@ -9,6 +9,7 @@
 | Command | What it does |
 |---|---|
 | `gh openapi list <spec> [--tag T] [--filter TEXT]` | lists the operations |
+| `gh openapi init [FILE] [--title TEXT] [--server URL] [--force]` | writes a minimal OpenAPI 3.1 template |
 | `gh openapi show <spec> <op>` | the operation's parameters and body |
 | `gh openapi call <spec> <op> [flags]` | calls the operation |
 | `gh openapi <api> <resource...> <verb> [flags]` | generated command (registered API) |
