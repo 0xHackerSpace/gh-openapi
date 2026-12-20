@@ -145,13 +145,13 @@ func PagingLine(op Operation) string {
 	if !ok {
 		return "Pageable: no"
 	}
-	next := "next field"
+	next := "`next` field"
 	if p.Next == NextLink {
-		next = "header Link"
+		next = "Link header"
 	}
 	items := "the list itself"
 	if p.Items != "" {
-		items = Line(p.Items)
+		items = "`" + Line(p.Items) + "`"
 	}
-	return "Pageable: yes, via the next page in " + next + "; items in " + items
+	return "Pageable: yes (next page: " + next + "; items: " + items + ")"
 }

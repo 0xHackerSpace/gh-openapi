@@ -220,7 +220,7 @@ func TestToolTetos(t *testing.T) {
 	invoke.MaxBody = 1000
 	text, isErr = chamar(t, cs, "api_recipes_list", map[string]any{"paginate": true})
 	invoke.MaxBody = old
-	if !isErr || !strings.Contains(text, "per-response limit") {
+	if !isErr || !strings.Contains(text, "the limit of ") {
 		t.Errorf("MaxBody: %.300q", text)
 	}
 	p.set(nil)

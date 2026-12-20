@@ -25,7 +25,7 @@ func Ensure(ctx context.Context, c *credential.Credential) (*credential.Credenti
 	}
 	api := c.API
 	fail := func(why string) error {
-		return fmt.Errorf("renewing the login of %s failed (%s): log in again with gh openapi api login --web %s; nothing was sent", api, why, api)
+		return fmt.Errorf("refreshing the login of %s failed (%s): log in again with gh openapi api login --web %s; nothing was sent", api, why, api)
 	}
 	errGone := errors.New("login deleted")
 	cur, err := keystore.Update(ctx, api, func(cur *credential.Credential) (*credential.Credential, error) {

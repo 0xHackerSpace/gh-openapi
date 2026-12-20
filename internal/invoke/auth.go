@@ -52,9 +52,9 @@ func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) *ht
 		case req.Header.Get(h) != "":
 		case !credential.Requires(doc, op.Op, a.Scheme):
 		case o != a.Origin:
-			st.warnings = append(st.warnings, fmt.Sprintf("the credential of %s was not sent: %s differs from the origin pinned at login (%s)", a.API, o, a.Origin))
+			st.warnings = append(st.warnings, fmt.Sprintf("the credential for %s was not sent: %s differs from the origin pinned at login (%s)", a.API, o, a.Origin))
 		case req.URL.Scheme != "https" && !credential.Loopback(req.URL.Hostname()) && !a.AllowHTTP:
-			st.warnings = append(st.warnings, fmt.Sprintf("the credential of %s was not sent: %s is http outside loopback (unencrypted)", a.API, o))
+			st.warnings = append(st.warnings, fmt.Sprintf("the credential for %s was not sent: %s is http outside loopback (unencrypted)", a.API, o))
 		default:
 			v := a.Value
 			if a.Scheme.Kind == credential.Bearer {
@@ -75,7 +75,7 @@ func sameOrigin(origin, api string) func(*http.Request, []*http.Request) error {
 			return errors.New("stopped after 10 redirects")
 		}
 		if credential.Origin(req.URL) != origin {
-			return fmt.Errorf("redirect to %s not followed: it would carry the credential of %s", req.URL.Redacted(), api)
+			return fmt.Errorf("redirect to %s not followed: it would carry the credential for %s", req.URL.Redacted(), api)
 		}
 		return nil
 	}

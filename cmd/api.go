@@ -56,9 +56,9 @@ func apiCmd(args []string, out io.Writer) error {
 
 func apiAdd(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api add", pflag.ContinueOnError)
-	server := fs.String("server", "", "base URL for calls (default: spec servers or the source)")
-	force := fs.Bool("force", false, "replaces an existing registration")
-	yes := fs.Bool("yes", false, "confirms deleting the login credential when the origin changes")
+	server := fs.String("server", "", "set the base URL for calls (default: spec servers or the source)")
+	force := fs.Bool("force", false, "replace an existing registration")
+	yes := fs.Bool("yes", false, "confirm deleting the login credential when the origin changes")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -169,7 +169,7 @@ func apiRemove(args []string, out io.Writer) error {
 
 func apiRefresh(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api refresh", pflag.ContinueOnError)
-	yes := fs.Bool("yes", false, "confirms the change of origin (scheme, host or port) of the base URL and deleting the login credential")
+	yes := fs.Bool("yes", false, "confirm the change of origin (scheme, host or port) of the base URL and deleting the login credential")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -264,7 +264,7 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 func printAliases(out io.Writer, name string) error {
 	file := registry.AliasFile(name)
 	if data, err := registry.Aliases(name); err != nil || data == nil {
-		fmt.Fprintf(out, "Aliases:        none (create %s)\n", file)
+		fmt.Fprintf(out, "Aliases:      none (create %s)\n", file)
 		return err
 	}
 	_, _, c, problems, err := apiCatalog(name)
@@ -277,7 +277,7 @@ func printAliases(out io.Writer, name string) error {
 			n++
 		}
 	}
-	fmt.Fprintf(out, "Aliases:        %s (%d valid)\n", file, n)
+	fmt.Fprintf(out, "Aliases:      %s (%d valid)\n", file, n)
 	writeProblems(out, name, problems)
 	if len(problems) > 0 {
 		fmt.Fprintln(out)
@@ -307,7 +307,7 @@ func warnAliases(out io.Writer, name string) error {
 func baseFromLabel(v string) string {
 	switch v {
 	case registry.BaseInformado:
-		return "given"
+		return "from --server"
 	case registry.BaseOrigem:
 		return "from source"
 	}

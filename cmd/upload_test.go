@@ -310,11 +310,11 @@ func TestUploadCallEShow(t *testing.T) {
 	}
 	for _, s := range []string{"up", upFixture} {
 		out := mustRun(t, "show", s, "createWithAI")
-		contem(t, out, "send: multipart/form-data; files: cover (path), documents (several paths), images (several paths), thumb (path)")
+		contem(t, out, "sent as: multipart/form-data; files: cover (path), documents (several paths), images (several paths), thumb (path)")
 	}
-	contem(t, mustRun(t, "show", upFixture, "uploadSplash"), "send: whole file (image/*), via --input PATH")
-	contem(t, mustRun(t, "show", up30Fixture, "createDeviceType"), "send: JSON (application/json); with a file given, multipart/form-data; files: front_image (path), rear_image (path)")
-	contem(t, mustRun(t, "show", upFixture, "getToken"), "send: unsupported format (application/x-www-form-urlencoded)")
+	contem(t, mustRun(t, "show", upFixture, "uploadSplash"), "sent as: whole file (image/*), via --input PATH")
+	contem(t, mustRun(t, "show", up30Fixture, "createDeviceType"), "sent as: JSON (application/json); with a file given, multipart/form-data; files: front_image (path), rear_image (path)")
+	contem(t, mustRun(t, "show", upFixture, "getToken"), "sent as: unsupported format (application/x-www-form-urlencoded)")
 	contem(t, mustRun(t), "--max-upload N", "-f field=@PATH", "--upload-dir")
 }
 
@@ -368,7 +368,7 @@ func TestUploadTool(t *testing.T) {
 	}
 	defer d.Close()
 	cs, errw = servirUp(t, "up", d)
-	contem(t, errw.String(), "upload through the tool: files only from "+dir, "cap of 20 MiB per call")
+	contem(t, errw.String(), "upload through the tool: files only from "+dir, "limit of 20 MiB per call")
 	ts = nomesDasTools(t, cs)
 	desc := ts["ai_create"].Description
 	contem(t, desc, "images takes a list of paths", "cover takes the path of one file", dir, "20 MiB", "never follows redirects")

@@ -55,7 +55,7 @@ func TestPaginacaoNoMealie(t *testing.T) {
 	loginPelaEntrada(t, api, token)
 
 	// 01: recipes list é paginável.
-	if out := runCmd(t, api, "recipes", "list", "--help"); !strings.Contains(out, "Pageable: yes, via the next page in next field; items in items") {
+	if out := runCmd(t, api, "recipes", "list", "--help"); !strings.Contains(out, "Pageable: yes (next page: `next` field; items: `items`)") {
 		t.Errorf("recipes list não é paginável: %.500s", out)
 	}
 	// Formato real do next (D1), redigido.

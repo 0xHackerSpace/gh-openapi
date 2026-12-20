@@ -114,7 +114,7 @@ func TestAny(t *testing.T) {
 	}
 	if os.Geteuid() != 0 {
 		_, _, _, err := open(t, Any(nil), semLer)
-		wantErr(t, err, "no read permission")
+		wantErr(t, err, "permission denied")
 	}
 }
 

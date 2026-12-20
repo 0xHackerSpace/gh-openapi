@@ -72,8 +72,8 @@ func New(o Options) *mcp.Server {
 // instructions diz uma vez, para o agente, os tetos de toda tool
 // (SPEC-005-02, 29) e a regra do upload (SPEC-006-03).
 func instructions(o Options) string {
-	return fmt.Sprintf("Each tool is an API operation. Every request has a maximum time of %s and every response a limit of %s read; nothing is resent. "+
-		"The response body (or, with %s=true, the list of items) is capped at %s in the tool result; status, summary and warning lines are not counted. "+
+	return fmt.Sprintf("Each tool is an API operation. Each request times out after %s and reads at most %s of response; nothing is resent. "+
+		"The response body (or, with %s=true, the list of items) is limited to %s in the tool result; status, summary and warning lines are not counted. "+
 		"Without paging, a body above the limit is an error: use filters or a smaller page. Only tools with the line \"Pageable\" in the description fetch all pages; the others do not have the %s input. ",
 		invoke.Seconds(invoke.Timeout), invoke.Size(invoke.MaxBody), pagingProp, invoke.Size(int64(invoke.ToolLimits.Bytes)), pagingProp) + uploadRule(o)
 }
@@ -84,7 +84,7 @@ func uploadRule(o Options) string {
 		return "File upload is disabled on this server (started without --upload-dir): upload tools refuse files."
 	}
 	return fmt.Sprintf("Upload: file fields take the path of a file inside %s (relative path: to the first directory); outside them, the call is refused. "+
-		"Limit of %s per call, fixed; the upload fails if it makes no progress for %s, the response has %s and the whole call %s; upload never follows redirects.",
+		"Limit of %s per call, fixed; the upload fails if it makes no progress for %s; the response must arrive within %s after the upload finishes; the whole call must finish within %s; upload never follows redirects.",
 		spec.Line(strings.Join(o.Dirs, ", ")), invoke.Size(invoke.ToolMaxUpload), invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
 }
 
@@ -116,7 +116,7 @@ func description(o Options, e *catalog.Entry, in input) string {
 			sort.Strings(names)
 			line = "multipart/form-data body: " + strings.Join(names, "; ") + "."
 			if e.Body.Kind == catalog.BodyJSON {
-				line += " Without a path, the body goes as JSON."
+				line += " Without a path, the body is sent as JSON."
 			}
 		}
 		parts = append(parts, line+" "+uploadRule(o))
@@ -190,7 +190,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 		var ve *invoke.ValidationError
 		switch {
 		case errors.As(err, &ve):
-			lines := []string{"values invalid for the spec; nothing was sent:"}
+			lines := []string{"invalid values for the spec; nothing was sent:"}
 			for _, p := range ve.Problems {
 				lines = append(lines, fmt.Sprintf("  - %s: %s", label(e, in, p), spec.Line(p.Reason)))
 			}

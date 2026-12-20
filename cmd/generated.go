@@ -94,9 +94,9 @@ func writeProblems(w io.Writer, api string, problems []catalog.Problem) {
 func groupHelp(out io.Writer, api string, c *catalog.Catalog, prefix []string, problems []catalog.Problem) {
 	p := prog(api, prefix)
 	if len(prefix) == 0 {
-		fmt.Fprintf(out, "Commands of API %s: %s <resource...> <verb> [flags]\n\n", api, p)
+		fmt.Fprintf(out, "Commands for API %s: %s <resource...> <verb> [flags]\n\n", api, p)
 	} else {
-		fmt.Fprintf(out, "Commands of %s:\n\n", p)
+		fmt.Fprintf(out, "Commands under %s:\n\n", p)
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, ch := range c.Children(prefix) {
@@ -478,7 +478,7 @@ func fieldValue(s *openapi3.SchemaRef, v string) (json.RawMessage, error) {
 	if t["boolean"] && (v == "true" || v == "false") {
 		return json.RawMessage(v), nil
 	}
-	return nil, fmt.Errorf("%q is not %s", v, spec.TypeName(s))
+	return nil, fmt.Errorf("%q is not of type %s", v, spec.TypeName(s))
 }
 
 // genLabel nomeia no erro de validação a flag do comando gerado.
@@ -514,7 +514,7 @@ func parseHeaders(items []string) (http.Header, error) {
 		k, v, ok := strings.Cut(it, ":")
 		if !ok {
 			// Sem repetir o item: pode ser uma credencial sem o nome (SPEC-003-33).
-			return nil, fmt.Errorf("-H no. %d has no ':'; use -H \"Name: value\"", i+1)
+			return nil, fmt.Errorf("-H #%d has no ':'; use -H \"Name: value\"", i+1)
 		}
 		h.Set(strings.TrimSpace(k), strings.TrimSpace(v))
 	}
@@ -544,20 +544,20 @@ func describe(typ string, required bool, desc string, enum []any) string {
 }
 
 const fixedFlagsHelp = `Fixed flags:
-  -p, --param name=value   parameter without its own flag (repeatable)
-  -f, --field key=value    body field (repeatable; JSON value or text)
-      --input file         body from a file ('-' = stdin); does not mix with fields
-  -H, --header K:V         extra header (repeatable)
-      --server URL         overrides the base URL for this call only
-      --dry-run            validates and shows the request without sending it
-      --yes                sends DELETE without asking
-  -h, --help               this help
+  -p, --param name=value   set a parameter without its own flag (repeatable)
+  -f, --field key=value    set a body field (repeatable; JSON value or text)
+      --input file         read the body from a file ('-' = stdin); cannot be combined with fields
+  -H, --header K:V         add a header (repeatable)
+      --server URL         override the base URL for this call only
+      --dry-run            validate and show the request without sending it
+      --yes                send DELETE without asking
+  -h, --help               show this help
 
 Boolean flag: --x sends true; --x=false sends false.
 
-Values are validated against the spec before sending; it cannot be bypassed.
-Each request has a maximum time of 30 s, and each response, a cap of 10 MiB
-read; nothing is resent.
+Values are validated against the spec before sending; validation cannot be skipped.
+Each request times out after 30 s and reads at most 10 MiB of response;
+nothing is resent.
 `
 
 func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
@@ -588,7 +588,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	switch e.Body.Kind {
 	case catalog.BodyUnsupported:
 		if invoke.OptionalNonJSON(e.Op) {
-			fmt.Fprintf(w, "\nBody %s (optional): unsupported format; without a body the operation goes without one, with a body (-f, --input) it is refused.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+			fmt.Fprintf(w, "\nBody %s (optional): unsupported format; the operation is sent without a body if none is given; refused with -f/--input.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		} else {
 			fmt.Fprintf(w, "\nBody %s: unsupported format; the command refuses to send.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		}
@@ -645,12 +645,12 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	if e.Body.Upload() {
 		fmt.Fprintf(out, "\nUpload:\n")
 		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		fmt.Fprintf(w, "  --%s N\tcap on the total of files in the call, in MiB (default %d, from 1 to %d)\n", freeFlag(e, "max-upload"), invoke.CLIMaxUpload>>20, invoke.MaxUploadLimit>>20)
+		fmt.Fprintf(w, "  --%s N\ttotal upload size limit per call, in MiB (default %d, from 1 to %d)\n", freeFlag(e, "max-upload"), invoke.CLIMaxUpload>>20, invoke.MaxUploadLimit>>20)
 		if e.Body.Format.Multipart != "" {
 			fmt.Fprintf(w, "  -f field=@PATH\tfile in a file field; -f field=@@text sends the text \"@text\"\n")
 		}
 		w.Flush()
-		fmt.Fprintf(out, "With a file, the upload fails after %s without progress; after the upload, the response has %s; the whole call, %s. Upload never follows a redirect; nothing is resent. '-' (standard input) counts once per call.\n",
+		fmt.Fprintf(out, "With a file, the upload fails after %s without progress; after the upload, the response must arrive within %s after the upload finishes; the whole call, %s. Upload never follows a redirect; nothing is resent. '-' (standard input) counts once per call.\n",
 			invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
 	}
 	if subs := c.Children(e.Words); len(subs) > 0 {
@@ -666,11 +666,11 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 		n := pagingNames(e)
 		fmt.Fprintf(out, "\nFetching all pages:\n")
 		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		fmt.Fprintf(w, "  --%s\tfollows the pages indicated by the API; the output is a JSON list with only the items, and the summary (pages, items, stop reason, how to continue) goes to stderr\n", n[0])
-		fmt.Fprintf(w, "  --%s N\tpage cap (default %d; only with --%s)\n", n[1], invoke.CLILimits.Pages, n[0])
-		fmt.Fprintf(w, "  --%s N\titem cap (default %d; only with --%s)\n", n[2], invoke.CLILimits.Items, n[0])
+		fmt.Fprintf(w, "  --%s\tfollow the pages indicated by the API; the output is a JSON list with only the items, and the summary (pages, items, stop reason, how to continue) goes to stderr\n", n[0])
+		fmt.Fprintf(w, "  --%s N\tpage limit (default %d; only works with --%s)\n", n[1], invoke.CLILimits.Pages, n[0])
+		fmt.Fprintf(w, "  --%s N\titem limit (default %d; only works with --%s)\n", n[2], invoke.CLILimits.Items, n[0])
 		w.Flush()
-		fmt.Fprintln(out, "A cap is not an error: the summary says how to continue. A next-page link outside the API's origin stops the fetch with an error, without asking anything there.")
+		fmt.Fprintln(out, "Reaching a limit is not an error: the summary says how to continue. A next-page link outside the API's origin stops the fetch with an error, without sending any request there.")
 	}
 	fmt.Fprintf(out, "\n%s", fixedFlagsHelp)
 	writeProblems(out, api, problems)

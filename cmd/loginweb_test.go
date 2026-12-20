@@ -204,8 +204,8 @@ func TestLoginWebRecusas(t *testing.T) {
 		{[]string{"--scheme", "chave"}, "the scheme chave (apiKey in header) has no browser login; provide --issuer, or --auth-url and --token-url"},
 		{[]string{"--scheme", "senha"}, "the scheme senha (oauth2 password) has no browser login"},
 		{[]string{"--scheme", "chave", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "the scheme chave (apiKey in header) does not receive the browser token"},
-		{[]string{"--auth-url", w.p.AuthURL()}, "--auth-url and --token-url go together"},
-		{[]string{"--token-url", w.p.TokenURL()}, "--auth-url and --token-url go together"},
+		{[]string{"--auth-url", w.p.AuthURL()}, "--auth-url and --token-url must be given together"},
+		{[]string{"--token-url", w.p.TokenURL()}, "--auth-url and --token-url must be given together"},
 		{[]string{"--issuer", w.p.URL, "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "not both"},
 		{[]string{"--scheme", "entra", "--auth-url", "http://exemplo.com/a", "--token-url", w.p.TokenURL()}, "authorization URL: http://exemplo.com:80 is not https"},
 		{[]string{"--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", "http://exemplo.com/t"}, "token URL: http://exemplo.com:80 is not https"},
@@ -279,7 +279,7 @@ func TestLoginWebPelaSpec(t *testing.T) {
 	if !strings.Contains(ordem, "client_id:") || !strings.Contains(ordem, "Continue?") {
 		t.Error("o resumo e a confirmação não vieram antes do navegador")
 	}
-	if !strings.Contains(errw.String(), "Open in the browser if it does not open: "+w.p.AuthURL()+"?") {
+	if !strings.Contains(errw.String(), "If the browser does not open, visit: "+w.p.AuthURL()+"?") {
 		t.Errorf("stderr sem a URL: %q", errw.String())
 	}
 	if pr := w.p.Problems(); len(pr) > 0 {

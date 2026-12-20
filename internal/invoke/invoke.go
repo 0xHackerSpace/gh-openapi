@@ -82,7 +82,7 @@ func (e *ValidationError) Error() string {
 	for _, p := range e.Problems {
 		name := p.Name
 		if name == "" {
-			name = "corpo"
+			name = "body"
 		}
 		fmt.Fprintf(&b, "\n  - %s (%s): %s", name, p.In, p.Reason)
 	}
@@ -545,9 +545,9 @@ func headerReason(re *openapi3filter.RequestError) string {
 		return fmt.Sprintf("does not satisfy %s (type %s)", rule, typ)
 	case errors.As(re.Err, &pe):
 		if strings.HasPrefix(pe.Reason, "an invalid ") { // texto fixo da biblioteca, sem o valor
-			return fmt.Sprintf("is not %s (%s)", typ, pe.Reason)
+			return fmt.Sprintf("is not of type %s (%s)", typ, pe.Reason)
 		}
-		return "is not " + typ
+		return "is not of type " + typ
 	}
 	return fmt.Sprintf("does not match the schema (%s)", typ)
 }
@@ -647,7 +647,7 @@ type TooLargeError struct {
 }
 
 func (e *TooLargeError) Error() string {
-	return fmt.Sprintf("the response exceeded %s (per-response limit); the extension stopped reading. The request was sent (HTTP %s)", Size(e.Limit), e.Status)
+	return fmt.Sprintf("the response exceeded the limit of %s and the extension stopped reading it. The request was sent (HTTP %s)", Size(e.Limit), e.Status)
 }
 
 // Size escreve um tamanho em bytes como KiB ou MiB quando exato.

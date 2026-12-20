@@ -118,7 +118,7 @@ func (r *Receiver) handler(state string, send func(result)) http.Handler {
 const (
 	pageOK      = "Login complete. You can close this tab and return to the terminal."
 	pageRefused = "The provider refused the login; see the message in the terminal. You can close this tab."
-	pageInvalid = "Invalid response for this login (state missing or different). You can close this tab."
+	pageInvalid = "Invalid response for this login (state missing or mismatched). You can close this tab."
 	pageDone    = "This login was already completed. You can close this tab."
 )
 

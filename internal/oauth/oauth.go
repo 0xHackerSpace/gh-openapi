@@ -133,9 +133,9 @@ func do(req *http.Request, what string) (int, string, []byte, error) {
 		case errors.As(err, &ue) && ue.Timeout():
 			return 0, "", nil, fmt.Errorf("the %s (%s) did not respond within %s", what, req.URL.Host, reqTimeout)
 		case errors.As(err, &ue):
-			return 0, "", nil, fmt.Errorf("failed to talk to the %s (%s): %s", what, req.URL.Host, Clean(ue.Err.Error()))
+			return 0, "", nil, fmt.Errorf("could not reach the %s (%s): %s", what, req.URL.Host, Clean(ue.Err.Error()))
 		}
-		return 0, "", nil, fmt.Errorf("failed to talk to the %s (%s)", what, req.URL.Host)
+		return 0, "", nil, fmt.Errorf("could not reach the %s (%s)", what, req.URL.Host)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))

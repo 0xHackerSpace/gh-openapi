@@ -84,14 +84,14 @@ func registered(name string) (*registry.Entry, *openapi3.T, error) {
 func apiLogin(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api login", pflag.ContinueOnError)
 	fs.SetOutput(stderr)
-	want := fs.String("scheme", "", "securitySchemes scheme to use")
+	want := fs.String("scheme", "", "use this securitySchemes scheme")
 	var w webFlags
-	fs.BoolVar(&w.on, "web", false, "browser login (OAuth2 with PKCE)")
-	fs.StringVar(&w.clientID, "client-id", "", "client_id of the public client App Registration")
-	fs.StringVar(&w.issuer, "issuer", "", "OIDC issuer (URL discovery)")
-	fs.StringVar(&w.auth, "auth-url", "", "authorization URL")
-	fs.StringVar(&w.token, "token-url", "", "token URL")
-	fs.StringArrayVar(&w.scopes, "scope", nil, "requested scope (repeatable)")
+	fs.BoolVar(&w.on, "web", false, "log in through the browser (OAuth2 with PKCE)")
+	fs.StringVar(&w.clientID, "client-id", "", "set the client_id of the public client App Registration")
+	fs.StringVar(&w.issuer, "issuer", "", "use this OIDC issuer URL for discovery")
+	fs.StringVar(&w.auth, "auth-url", "", "use this authorization URL")
+	fs.StringVar(&w.token, "token-url", "", "use this token URL")
+	fs.StringArrayVar(&w.scopes, "scope", nil, "request this scope (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func pickScheme(out io.Writer, sendable []credential.Scheme, refused []string, w
 				return credential.Scheme{}, fmt.Errorf("the scheme %s is not sent by this extension; nothing was written", line(r))
 			}
 		}
-		return credential.Scheme{}, fmt.Errorf("the spec does not declare the scheme %q; sendable: %s", line(want), line(strings.Join(names, ", ")))
+		return credential.Scheme{}, fmt.Errorf("the spec does not declare the scheme %q; supported: %s", line(want), line(strings.Join(names, ", ")))
 	}
 	switch {
 	case len(sendable) == 0:
@@ -194,7 +194,7 @@ func pickScheme(out io.Writer, sendable []credential.Scheme, refused []string, w
 	case len(sendable) == 1:
 		return sendable[0], nil
 	case !isTerminal():
-		return credential.Scheme{}, fmt.Errorf("the spec declares more than one sendable scheme (%s): choose with --scheme; nothing was written", line(strings.Join(names, ", ")))
+		return credential.Scheme{}, fmt.Errorf("the spec declares more than one supported scheme (%s): choose with --scheme; nothing was written", line(strings.Join(names, ", ")))
 	}
 	fmt.Fprintln(out, "Authentication schemes in the spec:")
 	for i, s := range sendable {
@@ -316,7 +316,7 @@ func printStatus(out io.Writer, e *registry.Entry) {
 	case c != nil:
 		fmt.Fprintf(w, "Credential:\tkeychain\n")
 	case keystore.Env(e.Name) != "":
-		fmt.Fprintf(w, "Credential:\t%s variable set, but the spec has no sendable scheme\n", env)
+		fmt.Fprintf(w, "Credential:\t%s variable set, but the spec has no supported scheme\n", env)
 	case st.SchemeMissing:
 		fmt.Fprintf(w, "Credential:\tkeychain, with the scheme %s that the spec no longer sends (log in again)\n", line(st.Stored.Scheme.Label()))
 	default:
@@ -335,7 +335,7 @@ func printStatus(out io.Writer, e *registry.Entry) {
 			if c.Source == "env" {
 				why = "the variable is never sent over http outside loopback"
 			}
-			fmt.Fprintf(w, "Sending:\tnot sent: http outside loopback (%s)\n", why)
+			fmt.Fprintf(w, "Sent:\tno (http outside loopback; %s)\n", why)
 		}
 	}
 	cur := st.Current

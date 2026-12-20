@@ -23,14 +23,14 @@ import (
 
 func call(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("call", pflag.ContinueOnError)
-	params := fs.StringArrayP("param", "p", nil, "parameter name=value")
-	fields := fs.StringArrayP("field", "f", nil, "body field key=value")
-	inputFile := fs.String("input", "", "file with the body ('-' = stdin)")
-	headers := fs.StringArrayP("header", "H", nil, "header K:V")
-	server := fs.String("server", "", "overrides the spec's server")
-	dry := fs.Bool("dry-run", false, "shows the request without sending it")
-	yes := fs.Bool("yes", false, "sends DELETE without asking")
-	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "cap on the total of files, in MiB")
+	params := fs.StringArrayP("param", "p", nil, "set a parameter as name=value")
+	fields := fs.StringArrayP("field", "f", nil, "set a body field as key=value")
+	inputFile := fs.String("input", "", "read the request body from a file ('-' = stdin)")
+	headers := fs.StringArrayP("header", "H", nil, "add a header as K:V")
+	server := fs.String("server", "", "override the spec's server")
+	dry := fs.Bool("dry-run", false, "show the request without sending it")
+	yes := fs.Bool("yes", false, "send DELETE without asking")
+	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "total upload size limit per call, in MiB")
 	addPagingFlags(fs, callPaging)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -194,7 +194,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	if errors.As(err, &ve) {
 		warnAll(ve.Warnings)
 		var b strings.Builder
-		b.WriteString("values invalid for the spec; nothing was sent:")
+		b.WriteString("invalid values for the spec; nothing was sent:")
 		for _, p := range ve.Problems {
 			name := label(p)
 			if p.In == "header" && in.Header.Get(p.Name) != "" {
@@ -262,7 +262,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 			return fmt.Errorf("%s was not sent: confirm with --yes (no terminal to ask)", target)
 		}
 		if !ok {
-			return fmt.Errorf("%s cancelled; nothing was sent", target)
+			return fmt.Errorf("%s canceled; nothing was sent", target)
 		}
 	}
 

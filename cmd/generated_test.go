@@ -49,15 +49,15 @@ func arquivo(t *testing.T, conteudo string) string {
 func TestGeradoAjuda(t *testing.T) {
 	a, _ := registra(t)
 	for _, args := range [][]string{{"nm"}, {"nm", "--help"}} {
-		contem(t, mustRun(t, args...), "Commands of API nm", "recipes", "(group)", "gh openapi nm <word> --help")
+		contem(t, mustRun(t, args...), "Commands for API nm", "recipes", "(group)", "gh openapi nm <word> --help")
 	}
-	contem(t, mustRun(t, "nm", "recipes"), "Commands of gh openapi nm recipes", "list", "GET /api/recipes", "bulk-update",
+	contem(t, mustRun(t, "nm", "recipes"), "Commands under gh openapi nm recipes", "list", "GET /api/recipes", "bulk-update",
 		"create", "also a command group", "exports")
 	out := mustRun(t, "nm", "recipes", "list", "--help")
 	contem(t, out, "gh openapi nm recipes list [flags]", "GET /api/recipes", "Lista receitas",
 		"--per-page", "query perPage: integer. itens por página",
 		"--order-direction", "(values: asc, desc)", "--tags", "--accept-language", "header accept-language",
-		"-p input=VALUE", "no flag: same as the fixed flag --input", "Fixed flags", "it cannot be bypassed")
+		"-p input=VALUE", "no flag: same as the fixed flag --input", "Fixed flags", "validation cannot be skipped")
 	out = mustRun(t, "nm", "recipes", "update", "--help")
 	contem(t, out, "PUT /api/recipes/{slug}", "--slug", "path slug: string, required. identificador da receita",
 		"--name", "field name: string, required. nome da receita", "--description", "string|null",
@@ -67,7 +67,7 @@ func TestGeradoAjuda(t *testing.T) {
 	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "POST /api/recipes", "Subcommands:", "url")
 	contem(t, mustRun(t, "nm", "recipes", "image", "create", "--help"), "Body (multipart/form-data, required)", "--image PATH", "--max-upload N")
 	contem(t, mustRun(t, "nm", "recipes", "bulk-update", "--help"), "array: use --input")
-	for _, h := range []string{"skip", "no-valid", "sem-valid"} {
+	for _, h := range []string{"--skip", "--no-valid", "--sem-valid"} {
 		if strings.Contains(out, h) {
 			t.Errorf("ajuda com flag de pular validação %q", h)
 		}
@@ -524,7 +524,7 @@ func TestOpcionalNaoInformadoCLI(t *testing.T) {
 	}
 	// Ajuda do corpo não JSON opcional (GET) não diz que refuses to send.
 	out := mustRun(t, "stripe", "customers", "list", "--help")
-	contem(t, out, "without a body the operation goes without one", "with a body (-f, --input) it is refused")
+	contem(t, out, "the operation is sent without a body if none is given", "refused with -f/--input")
 	if strings.Contains(out, "refuses to send") {
 		t.Errorf("ajuda de GET opcional diz que recusa: %s", out)
 	}
@@ -539,7 +539,7 @@ func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
 	for _, args := range [][]string{{"nm", "auth", "token", "create", "--help"}} {
 		out := mustRun(t, args...)
 		contem(t, out, "the command refuses to send")
-		if strings.Contains(out, "goes without one") {
+		if strings.Contains(out, "sent without a body if none is given") {
 			t.Errorf("%v: %s", args, out)
 		}
 	}

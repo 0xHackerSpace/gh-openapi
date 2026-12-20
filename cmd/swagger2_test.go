@@ -440,8 +440,8 @@ func TestSwagger2Paginacao(t *testing.T) {
 	isolate(t)
 	s := paginas(t)
 	mustRun(t, "api", "add", "loja", sw2YAML, "--server", s.URL)
-	contem(t, mustRun(t, "show", "loja", "listPets"), "Pageable: yes, via the next page in header Link")
-	contem(t, mustRun(t, "show", "loja", "paginaPets"), "Pageable: yes, via the next page in next field")
+	contem(t, mustRun(t, "show", "loja", "listPets"), "Pageable: yes (next page: Link header")
+	contem(t, mustRun(t, "show", "loja", "paginaPets"), "Pageable: yes (next page: `next` field")
 	capturaStderr(t)
 	for _, cmd := range [][]string{{"loja", "pets", "list", "--paginate"}, {"loja", "pagina", "list", "--paginate"}} {
 		out := mustRun(t, cmd...)

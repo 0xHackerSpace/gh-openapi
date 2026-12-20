@@ -24,16 +24,16 @@ Usage:
 <spec> is the name of a registered API, a local file or an http(s) URL
 (JSON or YAML; Swagger 2.0, OpenAPI 3.0 or 3.1). A registered name wins over
 a file with the same name; use ./name for the file. External references
-($ref) are only followed within the spec's source.
+($ref) are only followed within the spec's origin.
 
 Swagger 2.0: the base comes from host, basePath and schemes (https if
 listed, otherwise http; without schemes, the scheme the spec was read from;
 without host, its source); ws and wss do not count. A list in query, header,
-path and formData goes by collectionFormat (csv when absent). formData with a
+path and formData is serialized per collectionFormat (csv when absent). formData with a
 file is a multipart upload; formData without a file would be urlencoded and
 is refused.
 
-api (registry by name, kept in the gh configuration):
+api (registrations by name, kept in the gh configuration):
   api add <name> <source> [--server URL] [--force] [--yes]
                            registers the spec and pins the base URL of calls
   api list                 lists the registered APIs
@@ -57,11 +57,11 @@ api (registry by name, kept in the gh configuration):
                            URLs: the flags, otherwise the authorizationCode
                            flow or the openIdConnectUrl of the scheme; ones
                            from the spec and outside the API's origin ask for
-                           confirmation on the terminal.
+                           confirmation in the terminal.
                            Scopes: --scope, otherwise those of the flow;
                            offline_access is added if the discovery lists it.
-                           The token is renewed automatically before sending
-                           (CLI and MCP, never in --dry-run); if the renewal
+                           The token is refreshed automatically before sending
+                           (CLI and MCP, never in --dry-run); if the refresh
                            fails, log in again.
                            Requires the system keychain
   api logout <name>        deletes the credential from the keychain (the
@@ -75,15 +75,15 @@ delete; bulk-<verb> on the collection), e.g.: gh openapi mealie recipes list.
   gh openapi <api> [<resource...>] --help   lists the commands of each level
   gh openapi <api> <command> --help         operation, flags and body fields
 Each parameter and scalar body field becomes a flag (perPage -> --per-page);
-those without a flag (same as a fixed flag, object, list) go by -p name=value
-and -f key=value. The fixed flags are those of call, plus --yes and --help.
+those without a flag (name clashes with a fixed flag, or object/list values)
+are passed with -p name=value and -f key=value. The fixed flags are those of call, plus --yes and --help.
 Aliases: <gh config>/openapi/apis/<api>.aliases, one line per alias,
 "<words> = <operationId | METHOD /path>"; the alias replaces the generated
 name. api show shows the file and the refused entries.
 
 Parameter and body values are validated against the spec before sending,
-also in --dry-run, in generated commands and in call; it cannot be
-bypassed. DELETE asks for confirmation on the terminal; --yes sends without
+also in --dry-run, in generated commands and in call; validation cannot be
+skipped. DELETE asks for confirmation in the terminal; --yes sends without
 asking and, without a terminal, is required.
 
 MCP server: gh openapi mcp <api> serves the registered API as MCP tools over
@@ -93,55 +93,55 @@ characters, shortened). GET, HEAD and OPTIONS are read-only; DELETE, PUT and
 PATCH, destructive. The tool validates like the command, sends DELETE without
 asking and uses the credential from the login or the variable; it never
 receives it as input. Upload through the tool only reads files from the
-folders given by --upload-dir (without it, refused). "mcp" cannot be an API
+directories given by --upload-dir (without it, refused). "mcp" cannot be an API
 name.
 Client example:
   claude mcp add mealie -- gh openapi mcp mealie
 Details: gh openapi mcp --help.
 
 call:
-  -p, --param name=value   path, query or header parameter (repeatable)
-  -f, --field key=value    JSON body field (repeatable; JSON value or text)
-      --input file         request body from a file ('-' = stdin)
-  -H, --header K:V         extra header (repeatable)
-      --server URL         overrides the server (from the spec or the registry) for this call only
-      --dry-run            shows the request without sending it
-      --yes                sends DELETE without asking
-      --paginate           follows the pages indicated by the API (pageable
+  -p, --param name=value   set a path, query or header parameter (repeatable)
+  -f, --field key=value    set a JSON body field (repeatable; JSON value or text)
+      --input file         read the request body from a file ('-' = stdin)
+  -H, --header K:V         add a header (repeatable)
+      --server URL         override the server (from the spec or the registration) for this call only
+      --dry-run            show the request without sending it
+      --yes                send DELETE without asking
+      --paginate           follow the pages indicated by the API (pageable
                            GET operation: the spec declares next or the Link
                            header); the output is a list with only the items,
                            the summary goes to stderr
-      --max-pages N        page cap (default 100; only with --paginate)
-      --max-items N        item cap (default 10000; only with --paginate)
-      --max-upload N       cap on the total of files in the call, in MiB
+      --max-pages N        page limit (default 100; only works with --paginate)
+      --max-items N        item limit (default 10000; only works with --paginate)
+      --max-upload N       total upload size limit per call, in MiB
                            (default 100, from 1 to 1024)
 
 File upload (multipart/form-data body or whole file): in multipart,
 -f field=@PATH indicates a file ('-' = standard input, once per call) and
--f field=@@text sends the text "@text"; the other fields go by -f as text. A
-body that is the whole file goes by --input PATH; with a wildcard type
+-f field=@@text sends the text "@text"; pass the other fields with -f as text.
+A body that is the whole file: use --input PATH; with a wildcard type
 (image/*), the type comes from the extension or from -H "Content-Type: ...".
 In generated commands, each file field is a flag that takes the path
 (repeatable on a list). With a file, the upload fails after 30 s without
-progress; the response has 30 s after the upload; the whole call, 10 min.
-Upload never follows a redirect, not even to the same origin, and nothing is
+progress; the response must arrive within 30 s after the upload
+finishes; the whole call, 10 min. Upload never follows a redirect, not even to the same origin, and nothing is
 resent. --dry-run shows the parts (path, name, size and type), never the
 content. application/x-www-form-urlencoded remains refused.
 
-Each request has a maximum time of 30 s, and each response, a cap of 10 MiB
-read; nothing is resent. With --paginate, each page goes to the API's origin
+Each request times out after 30 s and reads at most 10 MiB of response;
+nothing is resent. With --paginate, each page goes to the API's origin
 with the same credential rules; a next-page link outside it stops the fetch
-with an error, without asking anything there. The generated commands of a
+with an error, without sending any request there. The generated commands of a
 pageable operation have the same flags (openapi-<name> if a parameter
-already has the name), and the MCP tool, the paginate input.
+already has the name), and the MCP tool has a paginate input.
 
 Credential of a registered API: api login, or the variable
 GH_OPENAPI_TOKEN_<NAME> (uppercase, "-" becomes "_"), which wins over the
 keychain. It goes only to the origin (scheme, host and port) of the login's
 base URL, on the operations whose security requires it; over http, only
 loopback or with confirmation at login (the variable, never). A redirect to
-another origin is not followed. One credential counts per call: -H on the
-same header, otherwise the API's, otherwise the gh token.
+another origin is not followed. Only one credential is sent per call, in this
+order: -H on the same header, then the API's, then the gh token.
 The spec's credential header does not become a flag; in --dry-run it
 appears masked with the source (login, env, -H, gh).
 

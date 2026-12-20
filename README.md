@@ -39,7 +39,7 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 ```
 
 The operation is given by its `operationId` or by `"METHOD /path"`. Path,
-query and header parameters go in `-p name=value`; the JSON body goes in `-f`
+query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
 (repeatable) or `--input file`. `--server URL` overrides the spec's server.
 
 **Registry by name:** register the API once and use the name in place of the
@@ -85,7 +85,7 @@ flag: `--x` sends `true` and `--x=false` sends `false`. `show` for a
 registered API also shows the generated command (`Command: gh openapi <api> ...`).
 Operations with a `multipart/form-data` or `application/x-www-form-urlencoded`
 body have a command and help, but refuse to send; GET and DELETE where that
-body is optional go without a body when none is given.
+body is optional are sent without a body when none is given.
 
 Before sending, also under `--dry-run` and also in `call`, parameters and body
 are validated against the operation's schema (required, type, `enum` and the
@@ -114,15 +114,15 @@ the operation keeps its generated name. `api refresh` and `api add --force`
 keep the file and warn about the entries that stopped applying; `api remove`
 deletes the file.
 
-The base URL is the given `--server`; otherwise the first absolute `servers`
+The base URL is `--server` when given; otherwise the first absolute `servers`
 entry of the spec; otherwise the one derived from the source URL. A `servers`
 item with a variable without a default, or that does not become a valid URL
 (e.g. port `abc`), is skipped; if none is usable, the error names the item. In
 direct use by URL, the base is the same one registering that URL would give. A
 registered name wins over a file with the same name (`./name` uses the file).
 External `$ref` references are only followed inside the spec's origin (same
-scheme, host and port, or files under the spec's folder), also in direct use
-by path or URL; if redirected to another folder, it is refused (its relative
+scheme, host and port, or files under the spec's directory), also in direct use
+by path or URL; if redirected to another directory, it is refused (its relative
 references would resolve wrongly). Two external references with the same name
 both stay in the registered copy.
 
@@ -149,8 +149,8 @@ refused at login.
 
 The credential is tied to the **origin** (scheme, host and port) of the base
 URL at the time of login and is only sent in requests to that exact origin, on
-operations whose `security` names the scheme (`security: []` goes without).
-`--server` with another origin goes without it, with a warning on stderr; a
+operations whose `security` names the scheme (`security: []` is sent without it).
+`--server` with another origin is sent without it, with a warning on stderr; a
 redirect to another origin or from `https` to `http` is not followed. Over
 `http`, it only goes to `localhost`, `127.0.0.0/8` or `::1`; for any other
 `http` host, the login asks for explicit confirmation. `api refresh` or
@@ -160,8 +160,8 @@ confirming (`--yes`); `api remove` deletes it too.
 Without a keychain (container, CI, Linux without a secrets service), use the
 variable `GH_OPENAPI_TOKEN_<NAME>`, with the name in uppercase and `-` replaced
 by `_` (`mealie-home` reads `GH_OPENAPI_TOKEN_MEALIE_HOME`). It takes
-precedence over the keychain, is tied to the registry's current origin, uses
-the first sendable scheme (global `security` first, then by name; `api status`
+precedence over the keychain, is tied to the registration's current origin, uses
+the first supported scheme (global `security` first, then by name; `api status`
 shows which), and never goes over `http` outside loopback. Each call uses a
 single credential, in this order: the `-H` with the same header as the scheme;
 the API's own (variable, otherwise keychain); the `gh` token. An API with its
@@ -181,72 +181,72 @@ sent over `https`:
 - the `github.com` login goes only to `github.com`, `api.github.com`,
   `uploads.github.com` and `codeload.github.com`, including in an `https`
   redirect between them (e.g. tarball and zipball); any other `*.github.com`
-  goes without a token;
+  is sent without a token;
 - another host that `gh` knows (configured in `gh` or in `GH_HOST`, such as a
   GitHub Enterprise, `*.ghe.com` or `github.localhost`) receives its own token
   only on the exact host, without subdomains; an `api_host` different from the
-  host goes without a token, and the port is not checked;
+  host is sent without a token, and the port is not checked;
 - `http` and any other host never receive the token, even with
   `GH_ENTERPRISE_TOKEN` in the environment. A redirect that would take the
   token to them is not followed: `call` fails with the destination.
   `--dry-run` shows only `Authorization: *** (gh)`.
 
-For any other API without a login or variable, the request goes without a
+For any other API without a login or variable, the request is sent without a
 credential; use `-H "Authorization: ..."`, which is sent as given.
 
 **Browser login (OAuth2, Entra ID):** for APIs without a long-lived token,
 `api login --web` opens the browser, receives the token from the provider and
-renews it by itself. Authorization code flow with PKCE (`S256`), returning to a
+refreshes it by itself. Authorization code flow with PKCE (`S256`), returning to a
 temporary receiver at `http://127.0.0.1:<port>/callback` (it only accepts
 connections from the computer itself and the `state` of this login; it waits
 up to 5 minutes or Ctrl+C). Public client only: `client_id` is required and
 there is no `client_secret` in a flag, prompt or variable.
 
 ```bash
-gh openapi api login graph --web --client-id <id>          # addresses and scopes from the spec
+gh openapi api login graph --web --client-id <id>          # URLs and scopes from the spec
 gh openapi api login graph --web --client-id <id> \
   --issuer https://login.microsoftonline.com/<tenant>/v2.0 --scope https://graph.microsoft.com/User.Read
 gh openapi api login graph --web --client-id <id> \
   --auth-url https://provider/authorize --token-url https://provider/token --scope api
 ```
 
-- **Provider addresses**, in this order: the flags (`--issuer`, whose OIDC
-  discovery gives the addresses; or `--auth-url` and `--token-url` together);
+- **Provider URLs**, in this order: the flags (`--issuer`, whose OIDC
+  discovery gives the URLs; or `--auth-url` and `--token-url` together);
   the `authorizationCode` flow of the `oauth2` scheme (`--scheme` chooses;
   Swagger 2.0 `accessCode` counts); the `openIdConnectUrl` of an
-  `openIdConnect` scheme. A relative address is resolved against the base URL.
+  `openIdConnect` scheme. A relative URL is resolved against the base URL.
   In discovery, the document's `issuer` must equal the requested one (in Entra,
   use the tenant GUID; `common` and `organizations` do not pass). Only `https`,
   or `http` on loopback.
 - **Confirmation:** before opening the browser, the login shows the origins of
-  the API and of the authorization and token addresses, the `client_id` and the
-  scopes. Addresses that come from the spec and are outside the API's origin
+  the API and of the authorization and token URLs, the `client_id` and the
+  scopes. URLs that come from the spec and are outside the API's origin
   (whoever controls them receives the code and the refresh token) ask for
-  confirmation in the terminal; without a terminal, give the addresses by flag.
+  confirmation in the terminal; without a terminal, give the URLs by flag.
 - **Scopes:** `--scope` (repeatable); without it, those of the spec's flow;
   with none, the login is refused. `offline_access` is added when discovery
   lists it in `scopes_supported` (without discovery, request it with `--scope`
   if the provider requires it to return the refresh token).
-- **Renewal:** before each call (CLI and MCP tools), a token that has expired
-  or expires within 60 s is renewed at the token address stored at login (an
-  `api refresh` that changes the addresses in the spec does not change this),
+- **Refresh:** before each call (CLI and MCP tools), a token that has expired
+  or expires within 60 s is refreshed at the token URL stored at login (an
+  `api refresh` that changes the URLs in the spec does not change this),
   and the new pair is stored. Never in `--dry-run`. Without an expiry given by
-  the provider, the token is used until the API refuses it. If renewal fails,
+  the provider, the token is used until the API refuses it. If the refresh fails,
   the call is not sent and the error says to redo `gh openapi api login --web
-  <name>`; no other command opens the browser. CLI and MCP server renewing at
+  <name>`; no other command opens the browser. CLI and MCP server refreshing at
   the same time do not get in each other's way (lock in
   `<gh config>/openapi/locks/`, empty file).
 - **Sending:** the same rules as the pasted token (pinned origin, `security`,
   `https` or loopback, redirect). With `--issuer`, `--auth-url` or
-  `--token-url`, the scheme must go in `Authorization: Bearer`: `apiKey` is
+  `--token-url`, the scheme must be sent as `Authorization: Bearer`: `apiKey` is
   refused. The variable `GH_OPENAPI_TOKEN_<NAME>` takes precedence over the
-  login, without renewal.
+  login, without refresh.
 - **Keychain:** required (without it, `--web` is refused; use the variable with
   a pasted token). The credential is split into several keychain items
   (`gh-openapi`, users `<api>` and `<api>#...`), to fit the limits of Windows
-  and macOS; cap of 32,000 bytes. `api status` shows the `client_id`, the
+  and macOS; limit of 32,000 bytes. `api status` shows the `client_id`, the
   origins, the granted scopes, the expiry, whether there is a refresh token and
-  whether the last renewal was refused; never values. `api logout` and
+  whether the last refresh was refused; never values. `api logout` and
   `api remove` delete everything; the tokens remain valid at the provider until
   they expire (there is no revocation).
 - **Remote machine:** the receiver's port appears in the `redirect_uri` of the
@@ -288,8 +288,8 @@ property per path, query and header parameter, with the original name
 for a credential, a free header, the server, `--dry-run`, `--yes` or for
 skipping validation. GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH
 are destructive; POST is not. The call goes through the same validation,
-credential and sending as the generated command, and DELETE goes without
-asking (the protection is the annotation in the client). The result carries
+credential and sending as the generated command, and DELETE is sent without
+asking (the only safeguard is the client honoring the destructive annotation). The result carries
 `HTTP <status>` and the response body; status >= 400 comes as an error.
 Warnings (unchecked pattern, credential not sent) come at the end of the
 result. The credential comes from the login or the variable, with the rules
@@ -311,9 +311,9 @@ gh openapi call mealie "GET /api/recipes" -p perPage=50 --paginate
 
 `--paginate` (and, in MCP, the `paginate: true` input of pageable tools)
 makes the first request as it would be without the flag, with the same
-parameters and validation, and follows the address the API indicates (`next`
+parameters and validation, and follows the URL the API indicates (`next`
 or `Link rel="next"`) until it indicates no other page or sends an empty page.
-A relative link is resolved from the page's address; if it starts with `/` and
+A relative link is resolved from the page's URL; if it starts with `/` and
 is only the tail of the requested path (Mealie sends `/recipes?page=2` for
 `/api/recipes`), it gets the missing prefix, without changing the origin. The
 output is a JSON list with only the items, in the order received (the
@@ -325,10 +325,10 @@ first request. If a parameter or field of the operation is already called
 `paginate`, `max-pages` or `max-items`, it keeps the flag and pagination uses
 `--openapi-<name>` (in the tool, `openapi_paginate`).
 
-Caps: in the CLI, 100 pages and 10,000 items per fetch (`--max-pages`,
-`--max-items`, only with `--paginate`); in the tool, 20 pages, 1,000 items and
-256 KiB of list, fixed. Reaching a cap is not an error: the summary gives the
-address to continue (and, when the cut fell in the middle of a page, how many
+Limits: in the CLI, 100 pages and 10,000 items per fetch (`--max-pages`,
+`--max-items`, only works with `--paginate`); in the tool, 20 pages, 1,000 items and
+256 KiB of list, fixed. Reaching a limit is not an error: the summary gives the
+URL to continue (and, when the cut fell in the middle of a page, how many
 items of it to discard). Each page goes to the same origin with the same
 credential, redirect and `gh` token rules; a next-page link outside the API's
 origin (another host, another port, `https` to `http`), with a user and
@@ -341,12 +341,12 @@ first page comes out as without `--paginate`. The CLI keeps the list in
 memory: in the worst case, 100 pages of up to 10 MiB.
 
 **Time and size:** every request to the API (generated command, `call`, tool,
-paginated or not) has a maximum time of 30 s (upload with a file: its own
-rule, below) and every response a cap of 10 MiB read; above that, the call
+paginated or not) times out after 30 s (upload with a file: its own
+rule, below) and reads at most 10 MiB of response; above that, the call
 fails with the limit in the error, and nothing is resent. In the tool, the
 body of a non-paginated response above 256 KiB becomes an error with the
 status and the size (the request was sent; use filters or a smaller page).
-Cancelling the call in the MCP client, or closing the connection, interrupts
+Canceling the call in the MCP client, or closing the connection, interrupts
 the request in progress and no following page is requested; Ctrl-C does the
 same in the CLI.
 
@@ -371,7 +371,7 @@ JSON. In `-f`, `field=@PATH` marks a file and `field=@@text` sends the text
 `@text`; a file field without `@` and `@` on a text field are refused (on a
 JSON-only operation, `-f` does not change). A whole body goes through
 `--input PATH`. `-` reads from standard input, once per call. Each part
-carries the file name without the folder and the type declared in the spec
+carries the file name without the directory and the type declared in the spec
 (`encoding.contentType` or a concrete `contentMediaType`, other than the
 generic `application/octet-stream`), otherwise the one from the extension,
 otherwise `application/octet-stream`; text goes as text, a list of scalars one
@@ -386,7 +386,7 @@ remains refused.
 
 In the tool, the file field of `body` takes the path (list: list of paths)
 and, for a whole body, `body` is the path. The server only reads files inside
-the folders given by `--upload-dir` (repeatable; a relative path applies to
+the directories given by `--upload-dir` (repeatable; a relative path applies to
 the first):
 
 ```bash
@@ -394,25 +394,25 @@ claude mcp add mealie -- gh openapi mcp mealie --upload-dir ~/recipe-photos
 ```
 
 Without `--upload-dir`, the upload tools exist but refuse files, without
-reading anything or calling the API. A path outside the folder (absolute, `..`,
+reading anything or calling the API. A path outside the directory (absolute, `..`,
 a symbolic link that leaves it, or an absolute link, even pointing inside) is
-refused with the same error whether or not the file exists; folder, pipe,
+refused with the same error whether or not the file exists; directory, pipe,
 socket and device are also refused, without hanging. `--upload-dir` refuses at
-startup an empty path, the root, the home folder and everything above it,
-`/proc`, `/sys`, `/dev` and a folder that contains the `gh` configuration
-(where its token lives), comparing the path and the folder's identity. The
-folder is opened at startup: swapping it for a link afterwards does not change
-the target. Hard links and mount points inside the folder are not detected:
-authorize a folder containing only what may be sent. No tool input changes the
-folder, cap or header.
+startup an empty path, the root, the home directory and everything above it,
+`/proc`, `/sys`, `/dev` and a directory that contains the `gh` configuration
+(where its token lives), comparing the path and the directory's identity. The
+directory is opened at startup: swapping it for a link afterwards does not change
+the target. Hard links and mount points inside the directory are not detected:
+authorize a directory containing only what may be sent. No tool input changes the
+directory, limit or header.
 
-Upload caps and time: the total of files in a call has a cap of 100 MiB in the
+Upload limits and time: the total upload size per call is limited to 100 MiB in the
 CLI (`--max-upload N`, in MiB, from 1 to 1024; `--openapi-max-upload` if the
-operation already has that name; only with a file) and a fixed 20 MiB in the
+operation already has that name; only works with a file) and a fixed 20 MiB in the
 tool; above that, nothing is sent. The body is built in memory (about the size
-of the files). With a file, sending fails after 30 s without progress; after
-sending, the response has 30 s; the whole call, 10 min; nothing is resent. An
-upload with a file never follows a redirect, even on the same origin: the call
+of the files). With a file, sending fails after 30 s without progress; the
+response must arrive within 30 s after the upload finishes; the whole call,
+10 min; nothing is resent. An upload with a file never follows a redirect, even on the same origin: the call
 fails with the destination. Text-only multipart follows the time and redirect
 of the other calls. The credential follows the usual rules (pinned origin,
 `gh` token).
@@ -433,7 +433,7 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
 - Body: the `in: body` parameter, in the format of the operation's `consumes`,
   otherwise the global one; with none, JSON. The response follows the
   operation's `produces`, otherwise the global one, otherwise JSON.
-- Lists in query, header, path and `formData` go by `collectionFormat`: `csv`
+- Lists in query, header, path and `formData` are serialized per `collectionFormat`: `csv`
   (also when absent) `a,b`, `ssv` `a b`, `tsv` with a tab, `pipes` `a|b`,
   `multi` repeated (in `formData`, one part per item). In `call`, a repeated
   `-p` on a list parameter accumulates the items (`-p tags=a -p tags=b`), in
@@ -485,7 +485,7 @@ Layout:
 - `internal/invoke/` — builds, validates against the schema and sends the
   request, with the API's credential (only on the pinned origin) or the `gh`
   token rule
-- `internal/credential/` — the spec's sendable schemes, `security`, origin and
+- `internal/credential/` — the spec's supported schemes, `security`, origin and
   variable name (no I/O)
 - `internal/mcpserver/` — MCP server (`github.com/modelcontextprotocol/go-sdk`):
   one tool per operation, input schema from the spec; name, validation,
@@ -494,7 +494,7 @@ Layout:
   (`github.com/zalando/go-keyring`; browser login in several parts, with atomic
   swap), inter-process lock and effective credential
 - `internal/oauth/` — browser login (OIDC discovery, PKCE, loopback receiver,
-  exchange, renewal, browser), standard library only; `oauth/oauthtest` is the
+  exchange, refresh, browser), standard library only; `oauth/oauthtest` is the
   fake provider used by the tests
 - `testdata/` — example specs used in the tests
 - `e2e/`, `scripts/mealie-ci.sh` and `scripts/gitea-ci.sh` — tests against a

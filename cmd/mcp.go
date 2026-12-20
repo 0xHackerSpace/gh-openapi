@@ -34,7 +34,8 @@ recipes_list); a name above 64 characters is shortened in a stable way
 (see "MCP tool:" in gh openapi show or in the command's --help). GET, HEAD
 and OPTIONS are read-only; DELETE, PUT and PATCH are destructive; POST is
 not. The tool validates the values like the generated command and sends
-DELETE without asking: the protection is the annotation in the client.
+DELETE without asking: the only safeguard is the client honoring the
+destructive annotation.
 
 The credential comes from api login or from the variable
 GH_OPENAPI_TOKEN_<NAME>, with the same rules as the commands; it is never a
@@ -42,18 +43,18 @@ tool input. Login and logout take effect on the next call, without a
 restart. The spec and aliases are read at startup.
 
 File upload (multipart/form-data or whole body): the tool receives the file
-path, and only reads files inside the folders authorized by --upload-dir
+path, and only reads files inside the directories authorized by --upload-dir
 (repeatable); a relative path is relative to the first one. Without
 --upload-dir, the upload tools exist but refuse files. A path outside the
-folder (absolute, "..", a symbolic link that leaves it, or an absolute link,
+directory (absolute, "..", a symbolic link that leaves it, or an absolute link,
 even one pointing inside) is refused without reading anything; so are a
-folder, pipe, socket and device. --upload-dir refuses at startup the root,
-the home folder and everything above it, /proc, /sys, /dev and a folder that
-contains the gh configuration. Hard links and mount points inside the folder
-are not detected: authorize a folder holding only what may be sent. The
-total of files in a call is capped at 20 MiB, fixed. With a file, the upload
-fails after 30 s without progress; the response has 30 s after the upload;
-the whole call, 10 min; upload never follows a redirect.
+directory, pipe, socket and device. --upload-dir refuses at startup the root,
+the home directory and everything above it, /proc, /sys, /dev and a
+directory that contains the gh configuration. Hard links and mount points inside the directory
+are not detected: authorize a directory holding only what may be sent. The
+total upload size per call is limited to 20 MiB, fixed. With a file, the upload
+fails after 30 s without progress; the response must arrive within 30 s after
+the upload finishes; the whole call, 10 min; upload never follows a redirect.
 
 Example (Claude Code):
   claude mcp add mealie -- gh openapi mcp mealie
@@ -129,7 +130,7 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Catalog: c, Auth: auth}
 	if dirs != nil {
 		opts.Files, opts.Dirs = dirs, dirs.Paths()
-		fmt.Fprintf(errw, "upload through the tool: files only from %s (relative path = %s); cap of %s per call\n",
+		fmt.Fprintf(errw, "upload through the tool: files only from %s (relative path = %s); limit of %s per call\n",
 			line(strings.Join(dirs.Paths(), ", ")), line(dirs.Paths()[0]), invoke.Size(invoke.ToolMaxUpload))
 	} else {
 		fmt.Fprintln(errw, "upload through the tool is off: no --upload-dir")

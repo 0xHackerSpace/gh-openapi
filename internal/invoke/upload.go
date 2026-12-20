@@ -88,7 +88,7 @@ func (e *TooBigError) Error() string {
 
 // ErrNoUploadDir é a recusa de arquivo quando nenhum arquivo pode ser lido
 // (servidor MCP sem pasta autorizada; SPEC-006-13).
-var ErrNoUploadDir = errors.New("this tool does not read files: the MCP server was started without an authorized directory. Ask the person to restart it with gh openapi mcp <api> --upload-dir <directory>; nothing was sent")
+var ErrNoUploadDir = errors.New("this tool does not read files: the MCP server was started without an authorized directory. Ask the user to restart it with gh openapi mcp <api> --upload-dir <directory>. Nothing was sent")
 
 // plan é o envio com arquivo decidido por Prepare, montado depois da
 // validação.
@@ -126,13 +126,13 @@ func planMultipart(op spec.Operation, f spec.BodyFormat, in Input) (*plan, spec.
 	rb := op.Op.RequestBody.Value
 	mt := rb.Content[f.Multipart]
 	if in.Header.Get("Content-Type") != "" {
-		return nil, op, nil, errors.New("-H Content-Type does not apply to multipart/form-data: the boundary belongs to the extension; nothing was sent")
+		return nil, op, nil, errors.New("-H Content-Type does not apply to multipart/form-data: the extension sets the boundary; nothing was sent")
 	}
 	fileFields := spec.FileFields(op)
 	obj := map[string]json.RawMessage{}
 	if b := bytes.TrimSpace(in.Body); len(b) > 0 {
 		if b[0] != '{' || json.Unmarshal(b, &obj) != nil {
-			return nil, op, nil, errors.New("the body is multipart/form-data: text fields go as a JSON object; nothing was sent")
+			return nil, op, nil, errors.New("the body is multipart/form-data: pass the text fields as a JSON object; nothing was sent")
 		}
 	}
 	for k := range obj {

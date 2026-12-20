@@ -67,7 +67,7 @@ func show(args []string, out io.Writer) error {
 			}
 		}
 		if len(rb.Value.Content) > 0 {
-			fmt.Fprintf(out, "  send: %s\n", bodyFormatLine(o))
+			fmt.Fprintf(out, "  sent as: %s\n", bodyFormatLine(o))
 		}
 	}
 	return nil

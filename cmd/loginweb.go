@@ -36,7 +36,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	// 1. Flags.
 	switch {
 	case (f.auth == "") != (f.token == ""):
-		return errors.New("--auth-url and --token-url go together" + noneSaved)
+		return errors.New("--auth-url and --token-url must be given together" + noneSaved)
 	case f.issuer != "" && f.auth != "":
 		return errors.New("use --issuer or --auth-url and --token-url, not both" + noneSaved)
 	case strings.TrimSpace(f.clientID) == "":
@@ -149,7 +149,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 		return fmt.Errorf("no system randomness: %v%s", err, noneSaved)
 	}
 	authURL := oauth.AuthURL(ep, f.clientID, rcv.RedirectURI(), state, challenge, scopes)
-	fmt.Fprintf(stderr, "Open in the browser if it does not open: %s\n", authURL)
+	fmt.Fprintf(stderr, "If the browser does not open, visit: %s\n", authURL)
 	fmt.Fprintf(stderr, "Waiting for the callback on %s (up to %s; Ctrl+C cancels).\n", rcv.RedirectURI(), oauth.Timeout)
 	if err := oauth.OpenBrowser(authURL); err != nil {
 		fmt.Fprintf(stderr, "Warning: the browser did not open (%s); open the URL above by hand.\n", line(err.Error()))

@@ -19,7 +19,7 @@ func TestErroDeHeaderSemValor(t *testing.T) {
 			{"X-Trace", "SENTINELA-enum", "enum"},
 			{"X-Pattern", "SENTINELA-1", "pattern ^[a-z]+$"},
 			{"X-Curto", "SENTINELA", "maxLength 3"},
-			{"X-Num", "SENTINELA", "is not integer"},
+			{"X-Num", "SENTINELA", "is not of type integer"},
 		} {
 			for _, by := range []string{"-p", "-H"} {
 				in := Input{}

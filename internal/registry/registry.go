@@ -121,7 +121,7 @@ func Get(name string) (*Entry, error) {
 	}
 	var e Entry
 	if err := json.Unmarshal(data, &e); err != nil {
-		return nil, fmt.Errorf("registry entry of %q unreadable: %w", name, err)
+		return nil, fmt.Errorf("registration of %q unreadable: %w", name, err)
 	}
 	return &e, nil
 }
@@ -258,7 +258,7 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 				if errors.As(err, &ue) && ue.Err != nil {
 					why = ue.Err.Error() // sem a URL, que pode ter senha
 				}
-				err = fmt.Errorf("spec servers: %s does not become a valid URL (%s); provide --server", spec.Line(noUser(s.URL)), spec.Line(why))
+				err = fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s); provide --server", spec.Line(noUser(s.URL)), spec.Line(why))
 			}
 		}
 		if err != nil {
@@ -314,7 +314,7 @@ func expand(s *openapi3.Server) (string, error) {
 		return m
 	})
 	if missing != "" {
-		return "", fmt.Errorf("spec servers uses the variable {%s} without a default (%s); provide --server", missing, noUser(s.URL))
+		return "", fmt.Errorf("a spec server uses the variable {%s} without a default (%s); provide --server", missing, noUser(s.URL))
 	}
 	return out, nil
 }
@@ -370,7 +370,7 @@ func Resolve(arg string) (*openapi3.T, string, *Entry, error) {
 		if err == nil {
 			doc, err := spec.LoadSnapshot([]byte(e.Spec))
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("registry entry of %q: %w", arg, err)
+				return nil, "", nil, fmt.Errorf("registration of %q: %w", arg, err)
 			}
 			return doc, e.Base, e, nil
 		}

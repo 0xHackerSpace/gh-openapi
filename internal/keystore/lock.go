@@ -34,7 +34,7 @@ func Lock(ctx context.Context, api string) (unlock func(), err error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, lockWait)
 	defer cancel()
-	busy := fmt.Errorf("another process is writing or renewing the login of %s (lock busy); try again", api)
+	busy := fmt.Errorf("another process is writing or refreshing the login of %s (lock busy); try again", api)
 	sem, _ := local.LoadOrStore(api, make(chan struct{}, 1))
 	select {
 	case sem.(chan struct{}) <- struct{}{}:

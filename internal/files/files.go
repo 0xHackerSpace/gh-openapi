@@ -75,7 +75,7 @@ func regular(f *os.File, path string) (io.ReadCloser, string, int64, error) {
 }
 
 func notRegular(path string, m fs.FileMode) error {
-	kind := "special type"
+	kind := "special file"
 	switch {
 	case m.IsDir():
 		kind = "directory"
@@ -96,7 +96,7 @@ func reason(path string, err error) error {
 	case errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("%s does not exist", path)
 	case errors.Is(err, fs.ErrPermission):
-		return fmt.Errorf("%s: no read permission", path)
+		return fmt.Errorf("%s: permission denied", path)
 	}
 	var pe *fs.PathError
 	if errors.As(err, &pe) {

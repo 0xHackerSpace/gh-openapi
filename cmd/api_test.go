@@ -197,7 +197,7 @@ func TestApiListShowRemove(t *testing.T) {
 		}
 	}
 	out = mustRun(t, "api", "show", "b")
-	for _, want := range []string{"Name:", "Source:", "OpenAPI:", "3.1.0", "Title:", "API version:", "0.1.0", "Operations:", "2", "https://b.example/api (given)", "Updated at:"} {
+	for _, want := range []string{"Name:", "Source:", "OpenAPI:", "3.1.0", "Title:", "API version:", "0.1.0", "Operations:", "2", "https://b.example/api (from --server)", "Updated at:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("api show sem %q: %q", want, out)
 		}

@@ -748,7 +748,7 @@ func TestStatusVariavelHTTP(t *testing.T) {
 	mustRun(t, "api", "add", "a", authUm, "--server", "http://api.exemplo.test")
 	t.Setenv("GH_OPENAPI_TOKEN_A", sentEnv)
 	out := mustRun(t, "api", "status", "a")
-	if !strings.Contains(out, "not sent: http outside loopback") || !strings.Contains(out, "the variable is never") {
+	if !strings.Contains(out, "no (http outside loopback") || !strings.Contains(out, "the variable is never") {
 		t.Errorf("status: %q", out)
 	}
 	semSentinela(t, "status", out)

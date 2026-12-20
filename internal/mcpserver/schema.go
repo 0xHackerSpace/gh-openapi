@@ -207,7 +207,7 @@ func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
 	}
 	desc := "multipart/form-data body: file fields take the file path."
 	if e.Body.Kind == catalog.BodyJSON {
-		desc = "JSON body (" + spec.Line(e.Body.MediaType) + "); with a path in a file field, it goes as multipart/form-data with all fields."
+		desc = "JSON body (" + spec.Line(e.Body.MediaType) + "); with a path in a file field, it is sent as multipart/form-data with all fields."
 	}
 	s := map[string]any{"type": "object", "properties": props, "description": desc}
 	if len(req) > 0 {

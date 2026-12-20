@@ -454,7 +454,7 @@ func TestMCPCredencial(t *testing.T) {
 	os.WriteFile(filepath.Join(registry.Dir(), "loja.json"), b, 0o600)
 	cs2, _ := servir(t, "loja")
 	text, _ = chamarTool(t, cs2, "items_list", nil)
-	if auth() != "" || !strings.Contains(text, "warning: the credential of loja was not sent") {
+	if auth() != "" || !strings.Contains(text, "warning: the credential for loja was not sent") {
 		t.Errorf("outra origem: %q %q", auth(), text)
 	}
 }

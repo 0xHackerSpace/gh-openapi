@@ -148,9 +148,9 @@ func TestPaginacaoAjudaEShow(t *testing.T) {
 	a := novasReceitas(t, false)
 	registraPag(t, a)
 	contem(t, mustRun(t, "pag", "api", "recipes", "list", "--help"),
-		"Pageable: yes, via the next page in next field; items in items",
+		"Pageable: yes (next page: `next` field; items: `items`)",
 		"--paginate", "--max-pages N", "default 100", "--max-items N", "default 10000", "30 s", "10 MiB")
-	contem(t, mustRun(t, "pag", "lista", "list", "--help"), "Pageable: yes, via the next page in header Link; items in the list itself")
+	contem(t, mustRun(t, "pag", "lista", "list", "--help"), "Pageable: yes (next page: Link header; items: the list itself)")
 	out := mustRun(t, "pag", "simples", "list", "--help")
 	contem(t, out, "Pageable: no")
 	if strings.Contains(out, "--paginate") || strings.Contains(out, "--max-pages") {
@@ -305,7 +305,7 @@ func TestPaginacaoErros(t *testing.T) {
 	old := invoke.MaxBody
 	invoke.MaxBody = 50
 	for _, args := range [][]string{{"pag", "api", "recipes", "list"}, {"pag", "api", "recipes", "list", "--paginate"}, {"call", "pag", "listRecipes"}} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "exceeded 50 bytes (per-response limit)") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "exceeded the limit of 50 bytes") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
