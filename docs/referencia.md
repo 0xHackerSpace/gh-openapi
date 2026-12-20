@@ -1,41 +1,43 @@
-# Referência de comandos
+# Command reference
 
-`<spec>` é o nome de uma API registrada, um arquivo local ou uma URL http(s).
-`<op>` é o `operationId` ou `"METHOD /path"`. A ajuda embutida
-(`gh openapi help`) é a fonte completa.
+**English** · [Português](referencia.pt-BR.md)
 
-| Comando | O que faz |
+`<spec>` is the name of a registered API, a local file or an http(s) URL.
+`<op>` is the `operationId` or `"METHOD /path"`. The built-in help
+(`gh openapi help`) is the complete source.
+
+| Command | What it does |
 |---|---|
-| `gh openapi list <spec> [--tag T] [--filter TEXTO]` | lista as operações |
-| `gh openapi show <spec> <op>` | parâmetros e corpo da operação |
-| `gh openapi call <spec> <op> [flags]` | chama a operação |
-| `gh openapi <api> <recurso...> <verbo> [flags]` | comando gerado (API registrada) |
-| `gh openapi api add <nome> <origem> [--server URL] [--force] [--yes]` | registra |
-| `gh openapi api list \| show <nome> \| remove <nome>` | consulta e remove |
-| `gh openapi api refresh <nome> [--yes]` | relê a origem |
-| `gh openapi api login <nome> [--scheme NOME]` | guarda o token no chaveiro |
-| `gh openapi api login <nome> --web --client-id ID [--issuer URL \| --auth-url URL --token-url URL] [--scope ESCOPO]...` | login pelo navegador |
-| `gh openapi api logout <nome>` / `api status [<nome>]` | apaga / mostra a origem da credencial |
-| `gh openapi mcp <api> [--upload-dir PASTA]...` | servidor MCP |
+| `gh openapi list <spec> [--tag T] [--filter TEXT]` | lists the operations |
+| `gh openapi show <spec> <op>` | the operation's parameters and body |
+| `gh openapi call <spec> <op> [flags]` | calls the operation |
+| `gh openapi <api> <resource...> <verb> [flags]` | generated command (registered API) |
+| `gh openapi api add <name> <source> [--server URL] [--force] [--yes]` | registers |
+| `gh openapi api list \| show <name> \| remove <name>` | queries and removes |
+| `gh openapi api refresh <name> [--yes]` | rereads the source |
+| `gh openapi api login <name> [--scheme NAME]` | stores the token in the keychain |
+| `gh openapi api login <name> --web --client-id ID [--issuer URL \| --auth-url URL --token-url URL] [--scope SCOPE]...` | browser login |
+| `gh openapi api logout <name>` / `api status [<name>]` | deletes / shows where the credential comes from |
+| `gh openapi mcp <api> [--upload-dir DIR]...` | MCP server |
 
-## Flags fixas de `call` (e dos comandos gerados)
+## Fixed flags of `call` (and of generated commands)
 
-| Flag | Efeito |
+| Flag | Effect |
 |---|---|
-| `-p, --param nome=valor` | parâmetro de path, query ou header (repetível) |
-| `-f, --field chave=valor` | campo do corpo JSON; `campo=@CAMINHO` envia arquivo |
-| `--input arquivo` | corpo inteiro (`-` lê da entrada padrão) |
-| `-H, --header K:V` | header (repetível) |
-| `--server URL` | troca o servidor da spec |
-| `--dry-run` | mostra a requisição sem enviar |
-| `--yes` | envia DELETE sem perguntar |
-| `--paginate`, `--max-pages`, `--max-items` | [paginação](paginacao.md) |
-| `--max-upload N` | teto de upload em MiB ([upload](upload.md)) |
+| `-p, --param name=value` | path, query or header parameter (repeatable) |
+| `-f, --field key=value` | JSON body field; `field=@PATH` uploads a file |
+| `--input file` | whole body (`-` reads from standard input) |
+| `-H, --header K:V` | header (repeatable) |
+| `--server URL` | overrides the spec's server |
+| `--dry-run` | shows the request without sending it |
+| `--yes` | sends DELETE without asking |
+| `--paginate`, `--max-pages`, `--max-items` | [pagination](paginacao.md) |
+| `--max-upload N` | upload limit in MiB ([upload](upload.md)) |
 
-## Variáveis de ambiente
+## Environment variables
 
-| Variável | Uso |
+| Variable | Use |
 |---|---|
-| `GH_OPENAPI_TOKEN_<NOME>` | token da API (nome em maiúsculas, `-` vira `_`), no lugar do chaveiro |
-| `GH_CONFIG_DIR` | pasta de configuração do `gh` onde fica o registro |
-| `GH_BROWSER`, `BROWSER` | navegador do login `--web` |
+| `GH_OPENAPI_TOKEN_<NAME>` | the API's token (name in uppercase, `-` becomes `_`), in place of the keychain |
+| `GH_CONFIG_DIR` | the `gh` configuration directory where the registry lives |
+| `GH_BROWSER`, `BROWSER` | browser for the `--web` login |

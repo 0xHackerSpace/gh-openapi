@@ -1,27 +1,30 @@
-# Registrar uma API
+# Registering an API
 
-Registre uma API uma vez e use o nome no lugar da spec (arquivo ou URL).
+**English** · [Português](registrar-api.pt-BR.md)
+
+Register an API once and use its name in place of the spec (file or URL).
 
 ```bash
-gh openapi api add mealie https://mealie.exemplo/openapi.json   # mostra o que ficou valendo
+gh openapi api add mealie https://mealie.example/openapi.json   # shows what took effect
 gh openapi list mealie
 gh openapi api list
 gh openapi api show mealie
-gh openapi api refresh mealie     # relê a origem
+gh openapi api refresh mealie     # rereads the source
 gh openapi api remove mealie
 ```
 
-- O registro guarda uma cópia da spec e o endereço base das chamadas, fixados
-  no momento do registro, em `<config do gh>/openapi/apis/` (respeita
-  `GH_CONFIG_DIR`). Nunca guarda credencial: ela fica no chaveiro (veja
-  [Login com token](login-token.md)).
-- `api refresh` mostra o que mudou antes de gravar. Mudança de esquema, host
-  ou porta do endereço base pede confirmação (`--yes` pula) e apaga a
-  credencial. `api add --force` sobrescreve um registro existente.
-- Endereço base: o `--server` informado; senão o primeiro `servers` absoluto
-  da spec; senão o derivado da URL de origem.
-- Um nome registrado vence um arquivo de mesmo nome (`./nome` usa o arquivo).
-- `mcp` é comando da extensão e não pode ser nome de API registrada.
-- Referências `$ref` externas só são seguidas dentro da origem da spec.
+- The registration keeps a copy of the spec and the base URL of calls, both
+  pinned at registration time, in `<gh config>/openapi/apis/` (honors
+  `GH_CONFIG_DIR`). It never stores credentials: they live in the keychain (see
+  [Token login](login-token.md)).
+- `api refresh` shows what changed before writing. A change in the scheme, host
+  or port of the base URL asks for confirmation (`--yes` skips it) and deletes
+  the credential. `api add --force` overwrites an existing registration.
+- Base URL: the `--server` given; otherwise the first absolute `servers` entry
+  in the spec; otherwise the one derived from the source URL.
+- A registered name wins over a file with the same name (`./name` uses the
+  file).
+- `mcp` is an extension command and cannot be the name of a registered API.
+- External `$ref` references are only followed within the spec's origin.
 
-Veja o [README](../README.md) e a [SPEC-001](specs/SPEC-001-registrar-api/spec.md).
+See the [README](../README.md) and [SPEC-001](specs/SPEC-001-registrar-api/spec.md).

@@ -9,8 +9,8 @@
 An extension for the [GitHub CLI](https://cli.github.com) (`gh`), written in Go
 with [go-gh](https://github.com/cli/go-gh).
 
-Documentation (in Portuguese): [per-feature guides](docs/README.md) ·
-[specifications](docs/specs/README.md) · [how to contribute](CONTRIBUTING.md) ·
+Documentation: [per-feature guides](docs/README.md) ·
+[specifications, in Portuguese](docs/specs/README.md) · [how to contribute](CONTRIBUTING.md) ·
 [changelog](CHANGELOG.md) · [security](SECURITY.md)
 
 ## Installation

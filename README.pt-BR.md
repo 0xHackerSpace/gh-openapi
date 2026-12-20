@@ -9,7 +9,7 @@
 Extensão do [GitHub CLI](https://cli.github.com) (`gh`), escrita em Go com
 [go-gh](https://github.com/cli/go-gh).
 
-Documentação: [guias por recurso](docs/README.md) ·
+Documentação: [guias por recurso](docs/README.pt-BR.md) ·
 [especificações](docs/specs/README.md) · [como contribuir](CONTRIBUTING.md) ·
 [changelog](CHANGELOG.md) · [segurança](SECURITY.md)
 

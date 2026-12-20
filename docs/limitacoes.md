@@ -1,22 +1,24 @@
-# Limitações conhecidas
+# Known limitations
 
-- Corpo `application/x-www-form-urlencoded` é recusado no envio (o comando e a
-  ajuda existem). O mesmo vale para `formData` sem arquivo no Swagger 2.0.
-- Corpo XML e extensões de fornecedor que mudam comportamento (`x-ms-*`) não
-  são suportados. Swagger 1.x também não.
-- Esquemas de segurança recusados no login: `apiKey` em query ou cookie,
+**English** · [Português](limitacoes.pt-BR.md)
+
+- A `application/x-www-form-urlencoded` body is refused on send (the command and
+  its help exist). The same goes for `formData` without a file in Swagger 2.0.
+- XML bodies and vendor extensions that change behavior (`x-ms-*`) are not
+  supported. Neither is Swagger 1.x.
+- Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
-- Tetos: 30 s por requisição, 10 MiB por resposta; paginação com 100 páginas e
-  10.000 itens na CLI e 20 páginas, 1.000 itens e 256 KiB na tool MCP; upload
-  com 100 MiB na CLI e 20 MiB na tool.
-- `pattern` que o regexp do Go não aceita (ex.: lookahead) fica sem
-  conferência, com aviso no stderr.
-- Login pelo navegador: só cliente público, sem `client_secret`; não há
-  revogação do token ao sair; exige chaveiro.
-- Hard link e ponto de montagem dentro de uma pasta de `--upload-dir` não são
-  detectados.
-- A spec de uma API registrada fica fixa até `api refresh`; o servidor MCP lê
-  spec e apelidos só ao iniciar.
+- Limits: 30 s per request, 10 MiB per response; pagination with 100 pages and
+  10,000 items in the CLI, and 20 pages, 1,000 items and 256 KiB in the MCP
+  tool; upload with 100 MiB in the CLI and 20 MiB in the tool.
+- A `pattern` that Go's regexp does not accept (e.g. lookahead) is not checked,
+  with a warning on stderr.
+- Browser login: public client only, no `client_secret`; the token is not
+  revoked on logout; requires the keychain.
+- Hard links and mount points inside an `--upload-dir` directory are not
+  detected.
+- The spec of a registered API stays fixed until `api refresh`; the MCP server
+  reads the spec and aliases only at startup.
 
-Detalhes e justificativas no [README](../README.md) e nas
-[especificações](specs/README.md).
+Details and rationale in the [README](../README.md) and the
+[specifications](specs/README.md).

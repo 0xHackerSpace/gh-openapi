@@ -1,39 +1,42 @@
-# Comandos gerados e apelidos
+# Generated commands and aliases
 
-Cada operação de uma API registrada vira um comando, montado em tempo de
-execução a partir da spec gravada (nenhum código é gerado). O nome são as
-palavras do caminho, sem o prefixo comum a todos, mais um verbo: `list`,
-`get`, `create`, `update`, `patch`, `delete` e `bulk-<verbo>`. Colisões
-recebem `-by-<parâmetro>` e, se preciso, um sufixo numérico.
+**English** · [Português](comandos-gerados.pt-BR.md)
+
+Each operation of a registered API becomes a command, built at run time from the
+stored spec (no code is generated). The name is the words of the path, without
+the prefix common to all of them, plus a verb: `list`, `get`, `create`,
+`update`, `patch`, `delete` and `bulk-<verb>`. Collisions get `-by-<parameter>`
+and, if needed, a numeric suffix.
 
 ```bash
-gh openapi mealie --help                         # recursos
-gh openapi mealie recipes --help                 # comandos do recurso
+gh openapi mealie --help                         # resources
+gh openapi mealie recipes --help                 # commands of the resource
 gh openapi mealie recipes list --per-page 10     # GET /api/recipes?perPage=10
-gh openapi mealie recipes create --name Bolo
-gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
+gh openapi mealie recipes create --name Cake
+gh openapi mealie recipes delete --slug cake     # asks; --yes skips
 ```
 
-- Parâmetros de path, query e header viram flags em minúsculas com hífen
-  (`perPage` vira `--per-page`); campos escalares de primeiro nível do corpo
-  JSON também. O resto vai por `-p nome=valor`, `-f chave=valor` ou `--input`.
-- Antes de enviar (também em `--dry-run`), parâmetros e corpo são validados
-  contra o schema da operação; se algo não confere, nada é enviado.
-- DELETE pergunta no terminal; `--yes` pula e é obrigatório sem terminal.
-- `show` de uma API registrada mostra o comando gerado.
+- Path, query and header parameters become lowercase, hyphenated flags
+  (`perPage` becomes `--per-page`); so do top-level scalar fields of the JSON
+  body. The rest goes through `-p name=value`, `-f key=value` or `--input`.
+- Before sending (also in `--dry-run`), parameters and body are validated
+  against the operation's schema; if anything does not match, nothing is sent.
+- DELETE asks in the terminal; `--yes` skips it and is required without a
+  terminal.
+- `show` on a registered API prints the generated command.
 
-## Apelidos
+## Aliases
 
-O arquivo opcional `<config do gh>/openapi/apis/<api>.aliases` dá outro nome a
-uma operação, e esse nome substitui o gerado:
+The optional file `<gh config>/openapi/apis/<api>.aliases` gives an operation
+another name, and that name replaces the generated one:
 
 ```
-# <apelido> = <operationId | METHOD /path>
-receitas listar = GET /api/recipes
-receitas nova = create_one_api_recipes_post
+# <alias> = <operationId | METHOD /path>
+recipes browse = GET /api/recipes
+recipes new = create_one_api_recipes_post
 ```
 
-Palavras só com letras minúsculas, dígitos e hífen. Entrada inválida é
-recusada com o número da linha e a operação fica com o nome gerado.
+Words use only lowercase letters, digits and hyphens. An invalid entry is
+refused with its line number and the operation keeps the generated name.
 
-Veja o [README](../README.md) e a [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).
+See the [README](../README.md) and [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).

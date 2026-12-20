@@ -1,30 +1,32 @@
-# Login com token
+# Token login
 
-Cada API registrada pode ter uma credencial própria, guardada no chaveiro do
-sistema (nunca em arquivo).
+**English** · [Português](login-token.pt-BR.md)
+
+Each registered API can have its own credential, stored in the system keychain
+(never in a file).
 
 ```bash
-gh openapi api login mealie                          # pede o token sem eco
-printf '%s' "$TOKEN" | gh openapi api login mealie   # scripts e CI
-gh openapi api login minha-api --scheme chaveApi     # spec com mais de um esquema
-gh openapi api status [mealie]                       # de onde vem; nunca o valor
+gh openapi api login mealie                          # prompts for the token, no echo
+printf '%s' "$TOKEN" | gh openapi api login mealie   # scripts and CI
+gh openapi api login my-api --scheme apiKeyAuth     # spec with more than one scheme
+gh openapi api status [mealie]                       # where it comes from; never the value
 gh openapi api logout mealie
 ```
 
-- O token nunca vai por flag nem argumento.
-- A forma de envio vem dos `securitySchemes` da spec: `http bearer`, `oauth2`
-  e `openIdConnect` vão em `Authorization: Bearer`; `apiKey` em header vai no
-  header declarado, com o valor puro. Recusados: `apiKey` em query ou cookie,
-  `http basic`, `mutualTLS`.
-- A credencial fica presa à origem (esquema, host e porta) do endereço base e
-  só vai para essa origem. Por `http`, só para loopback.
-- Sem chaveiro (container, CI), use `GH_OPENAPI_TOKEN_<NOME>`, com o nome em
-  maiúsculas e `-` trocado por `_` (`mealie-casa` lê
-  `GH_OPENAPI_TOKEN_MEALIE_CASA`).
-- Por chamada vale uma credencial só: `-H` com o header do esquema; a da API
-  (variável, senão chaveiro); o token do `gh`. Uma API com credencial própria
-  nunca recebe o token do `gh`.
-- No `--dry-run` o header de credencial aparece mascarado, com a fonte.
+- The token never goes through a flag or an argument.
+- How it is sent comes from the spec's `securitySchemes`: `http bearer`,
+  `oauth2` and `openIdConnect` go in `Authorization: Bearer`; an `apiKey` in a
+  header goes in the declared header, with the raw value. Refused: `apiKey` in
+  query or cookie, `http basic`, `mutualTLS`.
+- The credential is pinned to the origin (scheme, host and port) of the base URL
+  and is only sent to that origin. Over `http`, only to loopback.
+- Without a keychain (container, CI), use `GH_OPENAPI_TOKEN_<NAME>`, with the
+  name in uppercase and `-` replaced by `_` (`mealie-home` reads
+  `GH_OPENAPI_TOKEN_MEALIE_HOME`).
+- Only one credential is sent per call: `-H` with the scheme's header; then the
+  API's (variable, otherwise keychain); then the `gh` token. An API with its own
+  credential never receives the `gh` token.
+- In `--dry-run` the credential header appears masked, with its source.
 
-Veja o [README](../README.md) (regras do token do `gh` por host) e a
+See the [README](../README.md) (the rules for the `gh` token per host) and
 [SPEC-003](specs/SPEC-003-login-chaveiro/spec.md).

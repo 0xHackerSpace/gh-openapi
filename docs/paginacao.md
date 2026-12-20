@@ -1,9 +1,11 @@
-# Paginação
+# Pagination
 
-Uma operação é paginável quando é GET e a spec diz onde está a próxima página
-(campo `next` no objeto ou header `Link`) e onde estão os itens. A ajuda do
-comando e `show` dizem `Paginável: sim` ou `não`. A busca só acontece quando
-pedida:
+**English** · [Português](paginacao.pt-BR.md)
+
+An operation is pageable when it is a GET and the spec says where the next page
+is (a `next` field in the object, or the `Link` header) and where the items
+are. The command help and `show` print `Pageable: yes` or `Pageable: no`.
+Pages are fetched only when requested:
 
 ```bash
 gh openapi mealie recipes list --per-page 50 --paginate | jq length
@@ -11,13 +13,13 @@ gh openapi mealie recipes list --paginate --max-pages 5 --max-items 200
 gh openapi call mealie "GET /api/recipes" -p perPage=50 --paginate
 ```
 
-- A saída é uma lista JSON só com os itens; o resumo (páginas, itens, motivo
-  de parada) vai para o stderr.
-- Tetos na CLI: 100 páginas e 10.000 itens (`--max-pages`, `--max-items`). Na
-  tool MCP: 20 páginas, 1.000 itens e 256 KiB, fixos. Atingir um teto não é
-  erro: o resumo diz como continuar.
-- Link de próxima página fora da origem da API encerra a busca com erro.
-- Em operação não paginável, `--paginate` é recusado sem enviar.
-- Toda requisição tem tempo máximo de 30 s e resposta máxima de 10 MiB.
+- The output is a JSON list with only the items; the summary (pages, items,
+  reason for stopping) goes to stderr.
+- Limits in the CLI: 100 pages and 10,000 items (`--max-pages`, `--max-items`).
+  In the MCP tool: 20 pages, 1,000 items and 256 KiB, fixed. Reaching a limit is
+  not an error: the summary says how to continue.
+- A next-page link outside the API's origin stops the fetch with an error.
+- On a non-pageable operation, `--paginate` is refused without sending.
+- Every request has a 30 s timeout and a 10 MiB response limit.
 
-Veja o [README](../README.md) e a [SPEC-005](specs/SPEC-005-paginacao/spec.md).
+See the [README](../README.md) and [SPEC-005](specs/SPEC-005-paginacao/spec.md).
