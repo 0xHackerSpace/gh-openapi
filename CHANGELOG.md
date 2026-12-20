@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.0.0-rc.2] - 2026-12-20
+
+
+### Build e CI
+
+- Baixa o Gitea do e2e de docker.gitea.com
+
+
+### Refatoração
+
+- Módulo Go passa a github.com/0xHackerSpace/gh-openapi
+
 ## [1.0.0-rc.1] - 2026-12-16
 
 
