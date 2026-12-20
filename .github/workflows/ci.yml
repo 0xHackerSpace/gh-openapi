@@ -11,7 +11,8 @@ jobs:
     # pull-requests: comentário de cobertura no PR; actions: baixar o
     # main.breakdown da última execução verde da main (diff de cobertura).
     permissions:
-      contents: read
+      # write só para gravar o badge de cobertura na branch badges.
+      contents: write
       pull-requests: write
       actions: read
     steps:
@@ -48,15 +49,16 @@ jobs:
           if_no_artifact_found: warn
       # Limites em .testcoverage.yml. Comentário no PR só quando o token pode
       # escrever (PR de fork vem com token somente leitura).
-      # shortcut: sem badge de cobertura por enquanto; com o repo privado ele
-      # não aparece para terceiros. Quando o repo ficar público, gravar o badge
-      # do go-test-coverage numa branch (docs/badge.md da action) e linkar no README.
+      # Badge de cobertura: no push ao main o go-test-coverage grava o SVG na
+      # branch badges (docs/badge.md da action); o README aponta para ele.
       - uses: vladopajic/go-test-coverage@ea9375dbb658d88563d407afcf2a02463c81edea # v2.23.1
         with:
           config: ./.testcoverage.yml
           comment-report: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
           breakdown-file-name: ${{ github.ref_name == 'main' && 'main.breakdown' || '' }}
           diff-base-breakdown-file-name: ${{ steps.download-main-breakdown.outputs.found_artifact == 'true' && 'main.breakdown' || '' }}
+          git-token: ${{ github.ref_name == 'main' && github.event_name == 'push' && secrets.GITHUB_TOKEN || '' }}
+          git-branch: badges
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_name == 'main' && github.event_name == 'push'
         with:

@@ -3,6 +3,8 @@
 **English** · [Português](README.pt-BR.md)
 
 [![ci](https://github.com/0xHackerSpace/gh-openapi/actions/workflows/ci.yml/badge.svg)](https://github.com/0xHackerSpace/gh-openapi/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/0xHackerSpace/gh-openapi)](https://goreportcard.com/report/github.com/0xHackerSpace/gh-openapi)
+[![coverage](https://raw.githubusercontent.com/0xHackerSpace/gh-openapi/badges/.badges/main/coverage.svg)](https://github.com/0xHackerSpace/gh-openapi/actions/workflows/ci.yml)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-brightgreen)](LICENSE)
 [![Go 1.26.7](https://img.shields.io/badge/go-1.26.7-00ADD8?logo=go&logoColor=white)](go.mod)
 
