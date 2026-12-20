@@ -195,11 +195,11 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 	case q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "":
 		p.fail("code_challenge_method %q", q.Get("code_challenge_method"))
 	case !stateRe.MatchString(q.Get("state")):
-		p.fail("state curto ou fora de base64url")
+		p.fail("state too short or not base64url")
 	}
 	u, err := url.Parse(redirect)
 	if err != nil {
-		http.Error(w, "redirect_uri inválido", http.StatusBadRequest)
+		http.Error(w, "invalid redirect_uri", http.StatusBadRequest)
 		return
 	}
 	back := url.Values{"state": {q.Get("state")}}
@@ -250,19 +250,19 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(f.Get("code_verifier")))
 		switch {
 		case !ok:
-			oauthErr(w, "invalid_grant", "código desconhecido ou já usado")
+			oauthErr(w, "invalid_grant", "unknown or already used code")
 			return
 		case base64.RawURLEncoding.EncodeToString(sum[:]) != c.challenge:
-			oauthErr(w, "invalid_grant", "verificador PKCE não confere")
+			oauthErr(w, "invalid_grant", "PKCE verifier does not match")
 			return
 		case f.Get("redirect_uri") != c.redirect || f.Get("client_id") != c.clientID:
-			oauthErr(w, "invalid_grant", "redirect_uri ou client_id diferente")
+			oauthErr(w, "invalid_grant", "different redirect_uri or client_id")
 			return
 		}
 	case "refresh_token":
 		rt := f.Get("refresh_token")
 		if p.TokenMode == TokenRefuse || !p.refresh[rt] {
-			oauthErr(w, "invalid_grant", "token de renovação recusado")
+			oauthErr(w, "invalid_grant", "refresh token refused")
 			return
 		}
 		delete(p.refresh, rt) // rotação: o anterior deixa de valer
@@ -361,7 +361,7 @@ type loopbackOnly struct{}
 func (loopbackOnly) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := r.URL.Hostname()
 	if ip := net.ParseIP(h); h != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return nil, errors.New("teste: host fora de loopback recusado: " + h)
+		return nil, errors.New("test: non-loopback host refused: " + h)
 	}
 	return http.DefaultTransport.RoundTrip(r)
 }

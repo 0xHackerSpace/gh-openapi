@@ -27,7 +27,7 @@ type webFlags struct {
 	scopes                        []string
 }
 
-const noneSaved = "; nada foi gravado"
+const noneSaved = "; nothing was written"
 
 // apiLoginWeb é api login --web (SPEC-008, plano parte 4): nada é gravado
 // até a troca do código dar certo, e nada vai à rede antes de conferir as
@@ -36,11 +36,11 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	// 1. Flags.
 	switch {
 	case (f.auth == "") != (f.token == ""):
-		return errors.New("--auth-url e --token-url vão juntos" + noneSaved)
+		return errors.New("--auth-url and --token-url go together" + noneSaved)
 	case f.issuer != "" && f.auth != "":
-		return errors.New("use --issuer ou --auth-url e --token-url, não os dois" + noneSaved)
+		return errors.New("use --issuer or --auth-url and --token-url, not both" + noneSaved)
 	case strings.TrimSpace(f.clientID) == "":
-		return errors.New("falta o client_id: informe --client-id <id> (da App Registration de cliente público)" + noneSaved)
+		return errors.New("missing client_id: provide --client-id <id> (from the public client App Registration)" + noneSaved)
 	}
 	// 2. Registro.
 	e, doc, err := registered(name)
@@ -49,7 +49,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	}
 	// 3. Chaveiro, antes de qualquer rede (SPEC-008-10).
 	if err := keystore.Probe(); err != nil {
-		return fmt.Errorf("%v: o login pelo navegador precisa dele; para um token colado use a variável %s%s", err, credential.EnvName(name), noneSaved)
+		return fmt.Errorf("%v: browser login needs it; for a pasted token use the %s variable%s", err, credential.EnvName(name), noneSaved)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -70,7 +70,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 			ep.Token, err = absURL(nil, f.token, "--token-url")
 		}
 	case f.issuer != "":
-		from = "descoberta (--issuer)"
+		from = "discovery (--issuer)"
 		ep, err = oauth.Discover(ctx, f.issuer, true)
 	case sch.Type == "oauth2":
 		from = "spec"
@@ -94,10 +94,10 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	}
 	// 6. https ou loopback (SPEC-008-05).
 	if err := oauth.CheckEndpoint(ep.Auth); err != nil {
-		return fmt.Errorf("endereço de autorização: %v%s", err, noneSaved)
+		return fmt.Errorf("authorization URL: %v%s", err, noneSaved)
 	}
 	if err := oauth.CheckEndpoint(ep.Token); err != nil {
-		return fmt.Errorf("endereço de token: %v%s", err, noneSaved)
+		return fmt.Errorf("token URL: %v%s", err, noneSaved)
 	}
 	// 7. Escopos (SPEC-008-09).
 	scopes := f.scopes
@@ -105,7 +105,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 		scopes = specScopes
 	}
 	if len(scopes) == 0 {
-		return errors.New("nenhum escopo: informe --scope (repetível)" + noneSaved)
+		return errors.New("no scope: provide --scope (repeatable)" + noneSaved)
 	}
 	if slices.Contains(ep.ScopesSupported, "offline_access") && !slices.Contains(scopes, "offline_access") {
 		scopes = append(slices.Clone(scopes), "offline_access")
@@ -117,21 +117,21 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	}
 	// 9. Resumo (SPEC-008-06).
 	authO, tokenO := credential.Origin(ep.Auth), credential.Origin(ep.Token)
-	fmt.Fprintf(out, "Login de %s pelo navegador:\n", name)
+	fmt.Fprintf(out, "Browser login for %s:\n", name)
 	fmt.Fprintf(out, "  API:                     %s\n", origin)
-	fmt.Fprintf(out, "  Endereço de autorização: %s\n", line(authO))
-	fmt.Fprintf(out, "  Endereço de token:       %s\n", line(tokenO))
-	fmt.Fprintf(out, "  Endereços vêm de:        %s\n", from)
+	fmt.Fprintf(out, "  Authorization URL:       %s\n", line(authO))
+	fmt.Fprintf(out, "  Token URL:               %s\n", line(tokenO))
+	fmt.Fprintf(out, "  URLs come from:          %s\n", from)
 	fmt.Fprintf(out, "  client_id:               %s\n", line(f.clientID))
-	fmt.Fprintf(out, "  Escopos:                 %s\n", line(strings.Join(scopes, " ")))
+	fmt.Fprintf(out, "  Scopes:                  %s\n", line(strings.Join(scopes, " ")))
 	// 10. Confirmação de endereços da spec em outra origem (SPEC-008-07).
 	if strings.HasPrefix(from, "spec") && (authO != origin || tokenO != origin) {
-		ok, err := confirm(out, fmt.Sprintf("Os endereços do provedor vêm da spec e não estão em %s; quem os controla recebe o código e o token de renovação. Continuar?", origin))
+		ok, err := confirm(out, fmt.Sprintf("The provider URLs come from the spec and are not on %s; whoever controls them receives the code and the refresh token. Continue?", origin))
 		if err != nil {
-			return errors.New("os endereços do provedor vêm da spec e não estão na origem da API; sem terminal para confirmar, informe os endereços por flag (--issuer, ou --auth-url e --token-url)" + noneSaved)
+			return errors.New("the provider URLs come from the spec and are not on the API origin; without a terminal to confirm, provide the URLs by flag (--issuer, or --auth-url and --token-url)" + noneSaved)
 		}
 		if !ok {
-			return errors.New("login cancelado" + noneSaved)
+			return errors.New("login canceled" + noneSaved)
 		}
 	}
 	// 11. Receptor, navegador e troca.
@@ -142,25 +142,25 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	defer rcv.Close()
 	state, err := oauth.NewState()
 	if err != nil {
-		return fmt.Errorf("sem aleatoriedade do sistema: %v%s", err, noneSaved)
+		return fmt.Errorf("no system randomness: %v%s", err, noneSaved)
 	}
 	verifier, challenge, err := oauth.NewPKCE()
 	if err != nil {
-		return fmt.Errorf("sem aleatoriedade do sistema: %v%s", err, noneSaved)
+		return fmt.Errorf("no system randomness: %v%s", err, noneSaved)
 	}
 	authURL := oauth.AuthURL(ep, f.clientID, rcv.RedirectURI(), state, challenge, scopes)
-	fmt.Fprintf(stderr, "Abra no navegador, se ele não abrir: %s\n", authURL)
-	fmt.Fprintf(stderr, "Esperando o retorno em %s (até %s; Ctrl+C cancela).\n", rcv.RedirectURI(), oauth.Timeout)
+	fmt.Fprintf(stderr, "Open in the browser if it does not open: %s\n", authURL)
+	fmt.Fprintf(stderr, "Waiting for the callback on %s (up to %s; Ctrl+C cancels).\n", rcv.RedirectURI(), oauth.Timeout)
 	if err := oauth.OpenBrowser(authURL); err != nil {
-		fmt.Fprintf(stderr, "Aviso: o navegador não abriu (%s); abra a URL acima à mão.\n", line(err.Error()))
+		fmt.Fprintf(stderr, "Warning: the browser did not open (%s); open the URL above by hand.\n", line(err.Error()))
 	}
 	code, err := rcv.Wait(ctx, state)
 	if err != nil {
-		return fmt.Errorf("login pelo navegador: %v%s", err, suffix(err))
+		return fmt.Errorf("browser login: %v%s", err, suffix(err))
 	}
 	tok, err := oauth.Exchange(ctx, ep, f.clientID, code, verifier, rcv.RedirectURI())
 	if err != nil {
-		return fmt.Errorf("troca do código: %v%s", err, noneSaved)
+		return fmt.Errorf("code exchange: %v%s", err, noneSaved)
 	}
 	granted := tok.Granted
 	if len(granted) == 0 {
@@ -173,23 +173,23 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	if err := keystore.Save(c); err != nil {
 		return fmt.Errorf("%v%s", err, suffix(err))
 	}
-	when := "validade desconhecida"
+	when := "expiry unknown"
 	if !tok.Expiry.IsZero() {
-		when = "o token vence em " + tok.Expiry.Local().Format(time.DateTime)
+		when = "the token expires at " + tok.Expiry.Local().Format(time.DateTime)
 	}
-	fmt.Fprintf(out, "Login de %s pelo navegador gravado no chaveiro (esquema %s), presa a %s; %s.\n", name, line(s.Label()), origin, when)
+	fmt.Fprintf(out, "Browser login for %s saved in the keychain (scheme %s), pinned to %s; %s.\n", name, line(s.Label()), origin, when)
 	if tok.Refresh == "" {
-		fmt.Fprintln(out, "Aviso: o provedor não devolveu token de renovação; quando o token vencer, refaça o login (peça offline_access com --scope, se o provedor exigir).")
+		fmt.Fprintln(out, "Warning: the provider did not return a refresh token; when the token expires, log in again (request offline_access with --scope if the provider requires it).")
 	}
 	if keystore.Env(name) != "" {
-		fmt.Fprintf(out, "Aviso: a variável %s está definida e vale sobre o chaveiro.\n", credential.EnvName(name))
+		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", credential.EnvName(name))
 	}
 	return nil
 }
 
 // suffix evita repetir "nada foi gravado" quando a mensagem já diz.
 func suffix(err error) string {
-	if strings.Contains(err.Error(), "nada foi gravado") {
+	if strings.Contains(err.Error(), "nothing was written") {
 		return ""
 	}
 	return noneSaved
@@ -201,11 +201,11 @@ func absURL(base *url.URL, raw, what string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	switch {
 	case err != nil || raw == "":
-		return nil, fmt.Errorf("%s inválido", what)
+		return nil, fmt.Errorf("invalid %s", what)
 	case u.IsAbs():
 		return u, nil
 	case base == nil:
-		return nil, fmt.Errorf("%s precisa ser endereço absoluto (https://...)", what)
+		return nil, fmt.Errorf("%s must be an absolute URL (https://...)", what)
 	}
 	return base.ResolveReference(u), nil
 }
@@ -250,9 +250,9 @@ func webScheme(out io.Writer, doc *openapi3.T, want string, byFlag bool) (creden
 			others = append(others, fmt.Sprintf("%s (%s)", n, kind(def(n))))
 		}
 	}
-	hint := "informe --issuer, ou --auth-url e --token-url"
+	hint := "provide --issuer, or --auth-url and --token-url"
 	if byFlag {
-		hint = "o token do navegador só vai em Authorization: Bearer"
+		hint = "the browser token is only sent in Authorization: Bearer"
 	}
 	if want != "" {
 		for _, s := range cands {
@@ -262,19 +262,19 @@ func webScheme(out io.Writer, doc *openapi3.T, want string, byFlag bool) (creden
 		}
 		if _, exists := defs[want]; exists {
 			if byFlag {
-				return credential.Scheme{}, nil, fmt.Errorf("o esquema %s (%s) não recebe o token do navegador: %s%s", line(want), kind(def(want)), hint, noneSaved)
+				return credential.Scheme{}, nil, fmt.Errorf("the scheme %s (%s) does not receive the browser token: %s%s", line(want), kind(def(want)), hint, noneSaved)
 			}
-			return credential.Scheme{}, nil, fmt.Errorf("o esquema %s (%s) não tem login pelo navegador; %s%s", line(want), kind(def(want)), hint, noneSaved)
+			return credential.Scheme{}, nil, fmt.Errorf("the scheme %s (%s) has no browser login; %s%s", line(want), kind(def(want)), hint, noneSaved)
 		}
-		return credential.Scheme{}, nil, fmt.Errorf("a spec não declara o esquema %q%s", line(want), noneSaved)
+		return credential.Scheme{}, nil, fmt.Errorf("the spec does not declare the scheme %q%s", line(want), noneSaved)
 	}
 	switch {
 	case len(cands) == 0 && len(others) == 0:
-		return credential.Scheme{}, nil, fmt.Errorf("a spec não declara esquema com login pelo navegador; %s%s", hint, noneSaved)
+		return credential.Scheme{}, nil, fmt.Errorf("the spec declares no scheme with browser login; %s%s", hint, noneSaved)
 	case len(cands) == 0 && byFlag:
-		return credential.Scheme{}, nil, fmt.Errorf("os esquemas da spec (%s) não recebem o token do navegador: %s%s", line(strings.Join(others, ", ")), hint, noneSaved)
+		return credential.Scheme{}, nil, fmt.Errorf("the spec schemes (%s) do not receive the browser token: %s%s", line(strings.Join(others, ", ")), hint, noneSaved)
 	case len(cands) == 0:
-		return credential.Scheme{}, nil, fmt.Errorf("os esquemas da spec (%s) não têm login pelo navegador; %s%s", line(strings.Join(others, ", ")), hint, noneSaved)
+		return credential.Scheme{}, nil, fmt.Errorf("the spec schemes (%s) have no browser login; %s%s", line(strings.Join(others, ", ")), hint, noneSaved)
 	}
 	s, err := pickScheme(out, cands, nil, "")
 	if err != nil {
@@ -287,7 +287,7 @@ func webScheme(out io.Writer, doc *openapi3.T, want string, byFlag bool) (creden
 func kind(v *openapi3.SecurityScheme) string {
 	switch {
 	case v == nil:
-		return "sem definição"
+		return "no definition"
 	case v.Type == "oauth2":
 		var flows []string
 		if v.Flows != nil {
@@ -304,7 +304,7 @@ func kind(v *openapi3.SecurityScheme) string {
 	case v.Type == "http":
 		return "http " + v.Scheme
 	case v.Type == "apiKey":
-		return "apiKey em " + v.In
+		return "apiKey in " + v.In
 	}
 	return v.Type
 }
@@ -313,23 +313,23 @@ func kind(v *openapi3.SecurityScheme) string {
 // (SPEC-008-34); nunca valor, prefixo, tamanho nem hash de token.
 func printOAuth(w io.Writer, o *credential.OAuth) {
 	fmt.Fprintf(w, "client_id:\t%s\n", line(o.ClientID))
-	fmt.Fprintf(w, "Endereço de autorização:\t%s\n", line(credential.OriginOf(o.AuthURL)))
-	fmt.Fprintf(w, "Endereço de token:\t%s\n", line(credential.OriginOf(o.TokenURL)))
-	fmt.Fprintf(w, "Escopos concedidos:\t%s\n", line(strings.Join(o.Granted, " ")))
+	fmt.Fprintf(w, "Authorization URL:\t%s\n", line(credential.OriginOf(o.AuthURL)))
+	fmt.Fprintf(w, "Token URL:\t%s\n", line(credential.OriginOf(o.TokenURL)))
+	fmt.Fprintf(w, "Granted scopes:\t%s\n", line(strings.Join(o.Granted, " ")))
 	switch {
 	case o.Expiry.IsZero():
-		fmt.Fprintf(w, "Validade do token:\tdesconhecida (o provedor não informou; usado até a API recusar)\n")
+		fmt.Fprintf(w, "Token expiry:\tunknown (the provider did not say; used until the API refuses it)\n")
 	case !time.Now().Before(o.Expiry):
-		fmt.Fprintf(w, "Validade do token:\t%s (vencido)\n", o.Expiry.Local().Format(time.DateTime))
+		fmt.Fprintf(w, "Token expiry:\t%s (expired)\n", o.Expiry.Local().Format(time.DateTime))
 	default:
-		fmt.Fprintf(w, "Validade do token:\t%s\n", o.Expiry.Local().Format(time.DateTime))
+		fmt.Fprintf(w, "Token expiry:\t%s\n", o.Expiry.Local().Format(time.DateTime))
 	}
 	if o.Refresh != "" {
-		fmt.Fprintf(w, "Token de renovação:\tsim\n")
+		fmt.Fprintf(w, "Refresh token:\tyes\n")
 	} else {
-		fmt.Fprintf(w, "Token de renovação:\tnão (refaça o login quando vencer)\n")
+		fmt.Fprintf(w, "Refresh token:\tno (log in again when it expires)\n")
 	}
 	if o.Refused {
-		fmt.Fprintf(w, "Última renovação:\trecusada pelo provedor (refaça o login com --web)\n")
+		fmt.Fprintf(w, "Last refresh:\trefused by the provider (log in again with --web)\n")
 	}
 }

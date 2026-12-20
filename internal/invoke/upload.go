@@ -71,24 +71,24 @@ func Upload(req *http.Request) (format string, parts []Part, ok bool) {
 // a leitura passou do teto (arquivo que cresceu, entrada padrão).
 type TooBigError struct {
 	Total, Limit int64
-	Note         string // como mudar o teto ("--max-upload") ou "fixo"
+	Note         string // como mudar o teto ("--max-upload") ou "fixed"
 }
 
 func (e *TooBigError) Error() string {
-	got := "os arquivos somam " + Size(e.Total)
+	got := "the files total " + Size(e.Total)
 	if e.Total < 0 {
-		got = "os arquivos passaram do teto durante a leitura"
+		got = "the files exceeded the limit while being read"
 	}
 	limit := Size(e.Limit)
 	if e.Note != "" {
 		limit += " (" + e.Note + ")"
 	}
-	return fmt.Sprintf("%s; o teto por chamada é %s; nada foi enviado", got, limit)
+	return fmt.Sprintf("%s; the per-call limit is %s; nothing was sent", got, limit)
 }
 
 // ErrNoUploadDir é a recusa de arquivo quando nenhum arquivo pode ser lido
 // (servidor MCP sem pasta autorizada; SPEC-006-13).
-var ErrNoUploadDir = errors.New("esta tool não lê arquivos: o servidor MCP foi iniciado sem pasta autorizada. Peça à pessoa para reiniciá-lo com gh openapi mcp <api> --upload-dir <pasta>; nada foi enviado")
+var ErrNoUploadDir = errors.New("this tool does not read files: the MCP server was started without an authorized directory. Ask the person to restart it with gh openapi mcp <api> --upload-dir <directory>; nothing was sent")
 
 // plan é o envio com arquivo decidido por Prepare, montado depois da
 // validação.
@@ -126,31 +126,31 @@ func planMultipart(op spec.Operation, f spec.BodyFormat, in Input) (*plan, spec.
 	rb := op.Op.RequestBody.Value
 	mt := rb.Content[f.Multipart]
 	if in.Header.Get("Content-Type") != "" {
-		return nil, op, nil, errors.New("-H Content-Type não vale em multipart/form-data: o separador é da extensão; nada foi enviado")
+		return nil, op, nil, errors.New("-H Content-Type does not apply to multipart/form-data: the boundary belongs to the extension; nothing was sent")
 	}
 	fileFields := spec.FileFields(op)
 	obj := map[string]json.RawMessage{}
 	if b := bytes.TrimSpace(in.Body); len(b) > 0 {
 		if b[0] != '{' || json.Unmarshal(b, &obj) != nil {
-			return nil, op, nil, errors.New("o corpo é multipart/form-data: os campos de texto vão como objeto JSON; nada foi enviado")
+			return nil, op, nil, errors.New("the body is multipart/form-data: text fields go as a JSON object; nothing was sent")
 		}
 	}
 	for k := range obj {
 		if _, ok := fileFields[k]; ok {
-			return nil, op, nil, fmt.Errorf("campo %s é arquivo: informe o caminho do arquivo; nada foi enviado", spec.Line(k))
+			return nil, op, nil, fmt.Errorf("field %s is a file: provide the file path; nothing was sent", spec.Line(k))
 		}
 	}
 	count := map[string]int{}
 	for _, fl := range in.Files {
 		if fl.Field == "" {
-			return nil, op, nil, errors.New("o corpo é multipart/form-data: indique cada arquivo pelo campo dele; nada foi enviado")
+			return nil, op, nil, errors.New("the body is multipart/form-data: give each file under its own field; nothing was sent")
 		}
 		list, ok := fileFields[fl.Field]
 		if !ok {
-			return nil, op, nil, fmt.Errorf("campo %s não é campo de arquivo desta operação; nada foi enviado", spec.Line(fl.Field))
+			return nil, op, nil, fmt.Errorf("field %s is not a file field of this operation; nothing was sent", spec.Line(fl.Field))
 		}
 		if count[fl.Field]++; !list && count[fl.Field] > 1 {
-			return nil, op, nil, fmt.Errorf("campo %s recebe um arquivo só; nada foi enviado", spec.Line(fl.Field))
+			return nil, op, nil, fmt.Errorf("field %s takes a single file; nothing was sent", spec.Line(fl.Field))
 		}
 	}
 	v := map[string]any{}
@@ -187,22 +187,22 @@ func planFile(op spec.Operation, f spec.BodyFormat, in Input) (*plan, spec.Opera
 	vop := bodyOnly(op, nil)
 	what := strings.Join(f.FileTypes, ", ")
 	if len(bytes.TrimSpace(in.Body)) > 0 {
-		return nil, op, fmt.Errorf("o corpo desta operação é o arquivo inteiro (%s): informe só o caminho do arquivo, sem campos; nada foi enviado", spec.Line(what))
+		return nil, op, fmt.Errorf("the body of this operation is the whole file (%s): provide only the file path, without fields; nothing was sent", spec.Line(what))
 	}
 	for _, fl := range in.Files {
 		if fl.Field != "" {
-			return nil, op, fmt.Errorf("campo %s: o corpo desta operação é o arquivo inteiro (%s), sem campos; nada foi enviado", spec.Line(fl.Field), spec.Line(what))
+			return nil, op, fmt.Errorf("field %s: the body of this operation is the whole file (%s), without fields; nothing was sent", spec.Line(fl.Field), spec.Line(what))
 		}
 	}
 	switch len(in.Files) {
 	case 0:
 		if op.Op.RequestBody.Value.Required {
-			return nil, op, &ValidationError{Problems: []Problem{{In: "body", Reason: "obrigatório: informe o caminho do arquivo (" + spec.Line(what) + ")"}}}
+			return nil, op, &ValidationError{Problems: []Problem{{In: "body", Reason: "required: provide the file path (" + spec.Line(what) + ")"}}}
 		}
 		return nil, vop, nil
 	case 1:
 	default:
-		return nil, op, errors.New("o corpo desta operação é um arquivo só; nada foi enviado")
+		return nil, op, errors.New("the body of this operation is a single file; nothing was sent")
 	}
 	return &plan{files: in.Files, declared: f.FileTypes}, vop, nil
 }
@@ -236,11 +236,11 @@ func (p *plan) build(in Input) ([]byte, string, []Part, error) {
 	for _, fl := range p.files {
 		r, name, size, err := in.Open.Open(fl.Path)
 		if err != nil {
-			where := "arquivo do corpo"
+			where := "body file"
 			if fl.Field != "" {
-				where = "campo " + spec.Line(fl.Field)
+				where = "field " + spec.Line(fl.Field)
 			}
-			return nil, "", nil, fmt.Errorf("%s: %s; nada foi enviado", where, spec.Line(err.Error()))
+			return nil, "", nil, fmt.Errorf("%s: %s; nothing was sent", where, spec.Line(err.Error()))
 		}
 		fs = append(fs, opened{fl, r, name, size})
 		if size > 0 {
@@ -255,7 +255,7 @@ func (p *plan) build(in Input) ([]byte, string, []Part, error) {
 	copyFile := func(w io.Writer, f opened) (int64, error) {
 		n, err := io.Copy(w, io.LimitReader(f.r, remaining+1))
 		if err != nil {
-			return 0, fmt.Errorf("%s: erro de leitura (%s); nada foi enviado", spec.Line(f.Path), spec.Line(err.Error()))
+			return 0, fmt.Errorf("%s: read error (%s); nothing was sent", spec.Line(f.Path), spec.Line(err.Error()))
 		}
 		if n > remaining {
 			return 0, tooBig(-1)
@@ -460,7 +460,7 @@ func bodyType(declared []string, header, filename string) (string, error) {
 				return h, nil
 			}
 		}
-		return "", fmt.Errorf("-H Content-Type %s não cabe no corpo declarado (%s); nada foi enviado", spec.Line(header), what)
+		return "", fmt.Errorf("-H Content-Type %s does not fit the declared body (%s); nothing was sent", spec.Line(header), what)
 	}
 	ext := extType(filename)
 	var concrete []string
@@ -482,7 +482,7 @@ func bodyType(declared []string, header, filename string) (string, error) {
 			return ext, nil
 		}
 	}
-	return "", fmt.Errorf("o corpo é %s; a extensão %q não diz um tipo que caiba; use um arquivo com a extensão do tipo (na CLI, ou informe -H \"Content-Type: <tipo>\"); nada foi enviado", what, filepath.Ext(filename))
+	return "", fmt.Errorf("the body is %s; the extension %q does not indicate a type that fits; use a file with the extension of the type (on the CLI, or provide -H \"Content-Type: <type>\"); nothing was sent", what, filepath.Ext(filename))
 }
 
 // uploadTimeoutError é a causa do cancelamento por tempo de um upload.
@@ -511,7 +511,7 @@ type uploadTimer struct {
 
 func newUploadTimer(cancel context.CancelCauseFunc) *uploadTimer {
 	u := &uploadTimer{cancel: cancel, idle: UploadIdle}
-	idle := &uploadTimeoutError{fmt.Sprintf("o envio do arquivo ficou %s sem progresso; nada foi reenviado; a API pode ter recebido parte dele", Seconds(UploadIdle))}
+	idle := &uploadTimeoutError{fmt.Sprintf("the file upload made no progress for %s; nothing was resent; the API may have received part of it", Seconds(UploadIdle))}
 	u.t = time.AfterFunc(u.idle, func() { cancel(idle) })
 	return u
 }
@@ -533,7 +533,7 @@ func (u *uploadTimer) done() {
 	}
 	u.sent = true
 	u.t.Stop()
-	resp := &uploadTimeoutError{fmt.Sprintf("a API não respondeu em %s depois do envio; nada foi reenviado; a requisição pode ter chegado à API", Seconds(Timeout))}
+	resp := &uploadTimeoutError{fmt.Sprintf("the API did not respond within %s after the upload; nothing was resent; the request may have reached the API", Seconds(Timeout))}
 	u.t = time.AfterFunc(Timeout, func() { u.cancel(resp) })
 }
 
@@ -571,7 +571,7 @@ type RedirectError struct {
 }
 
 func (e *RedirectError) Error() string {
-	return fmt.Sprintf("a API redirecionou o upload (HTTP %d) para %s; o arquivo não foi enviado de novo", e.Status, e.To)
+	return fmt.Sprintf("the API redirected the upload (HTTP %d) to %s; the file was not sent again", e.Status, e.To)
 }
 
 // noRedirect recusa todo redirect de um upload.

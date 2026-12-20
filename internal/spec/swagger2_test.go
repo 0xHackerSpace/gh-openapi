@@ -108,7 +108,7 @@ func TestSwagger2OutraVersao(t *testing.T) {
 		`{"swagger": "2.0", "info": [], "paths": {}}`,
 	} {
 		_, err = Load(writeSpec(t, src))
-		if err == nil || !strings.Contains(err.Error(), "Swagger 2.0 ilegível") || strings.Contains(err.Error(), "não suportada") {
+		if err == nil || !strings.Contains(err.Error(), "Swagger 2.0 spec unreadable") || strings.Contains(err.Error(), "unsupported") {
 			t.Errorf("%q: %v", src, err)
 		}
 	}
@@ -118,12 +118,12 @@ func TestSwagger2OutraVersao(t *testing.T) {
 // sem stack trace, com a mesma mensagem em toda execução.
 func TestSwagger2Ruim(t *testing.T) {
 	cases := map[string]string{
-		"host-esquema.yaml":    `host inválido "https://ruim.example"`,
-		"host-caminho.yaml":    `host inválido "ruim.example/api"`,
-		"host-credencial.yaml": "credencial embutida",
-		"dois-body.yaml":       "POST /pets: dois parâmetros in: body",
-		"body-formdata.yaml":   "POST /pets: body e formData na mesma operação",
-		"fora/api.yaml":        "referência externa recusada",
+		"host-esquema.yaml":    `invalid host "https://ruim.example"`,
+		"host-caminho.yaml":    `invalid host "ruim.example/api"`,
+		"host-credencial.yaml": "embedded credential",
+		"dois-body.yaml":       "POST /pets: two parameters with in: body",
+		"body-formdata.yaml":   "POST /pets: body and formData in the same operation",
+		"fora/api.yaml":        "external reference refused",
 	}
 	for f, want := range cases {
 		var first string
@@ -147,7 +147,7 @@ securityDefinitions:
   o: {type: oauth2, flow: outro}
 paths: {}
 `
-	if _, err := Load(writeSpec(t, doc)); err == nil || !strings.Contains(err.Error(), `fluxo oauth2 "outro"`) {
+	if _, err := Load(writeSpec(t, doc)); err == nil || !strings.Contains(err.Error(), `unknown oauth2 flow "outro"`) {
 		t.Errorf("fluxo: %v", err)
 	}
 }
@@ -493,7 +493,7 @@ paths:
 	}
 	for _, ref := range []string{other.URL + "/x.yaml#/X", "file:///etc/passwd#/X", "/etc/passwd#/X", "../fora.yaml#/X"} {
 		_, err := Load(writeSpec(t, body(ref)))
-		if err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
+		if err == nil || !strings.Contains(err.Error(), "external reference refused") {
 			t.Errorf("%s por arquivo: %v", ref, err)
 		}
 	}
@@ -545,7 +545,7 @@ func TestRefRedirecionado(t *testing.T) {
 	for v, api := range apis {
 		s := redirecionar(t, api, "/b/x.yaml")
 		_, err := Load(s.URL + "/a/api.yaml")
-		if err == nil || !strings.Contains(err.Error(), "/a/x.yaml") || !strings.Contains(err.Error(), "/b/x.yaml") || !strings.Contains(err.Error(), "outra pasta") {
+		if err == nil || !strings.Contains(err.Error(), "/a/x.yaml") || !strings.Contains(err.Error(), "/b/x.yaml") || !strings.Contains(err.Error(), "another directory") {
 			t.Errorf("%s outra pasta: %v", v, err)
 		}
 		s.Close()

@@ -84,7 +84,7 @@ func TestReceptor(t *testing.T) {
 	default:
 	}
 	c, h, body := pedir(t, "GET", cb+"?code=SENTINELA-CODIGO-2&state="+stateOK, "")
-	if c != 200 || !strings.Contains(body, "Pode fechar esta aba") || strings.Contains(body, "SENTINELA") || strings.Contains(body, stateOK) ||
+	if c != 200 || !strings.Contains(body, "You can close this tab") || strings.Contains(body, "SENTINELA") || strings.Contains(body, stateOK) ||
 		h.Get("Cache-Control") != "no-store" || h.Get("Referrer-Policy") != "no-referrer" || h.Get("Content-Security-Policy") != "default-src 'none'" {
 		t.Errorf("sucesso: %d %v %q", c, h, body)
 	}
@@ -133,7 +133,7 @@ func TestReceptorTempoECancelamento(t *testing.T) {
 	r, ch := esperar(t, context.Background(), stateOK)
 	got := <-ch
 	Timeout = old
-	if got.err == nil || !strings.Contains(got.err.Error(), "nada foi gravado") {
+	if got.err == nil || !strings.Contains(got.err.Error(), "nothing was written") {
 		t.Errorf("tempo: %v", got.err)
 	}
 	if _, err := net.DialTimeout("tcp", r.host, time.Second); err == nil {
@@ -142,7 +142,7 @@ func TestReceptorTempoECancelamento(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	r, ch = esperar(t, ctx, stateOK)
 	cancel()
-	if got := <-ch; got.err == nil || !strings.Contains(got.err.Error(), "interrompido") {
+	if got := <-ch; got.err == nil || !strings.Contains(got.err.Error(), "interrupted") {
 		t.Errorf("cancelado: %v", got.err)
 	}
 	if _, err := net.DialTimeout("tcp", r.host, time.Second); err == nil {
@@ -187,7 +187,7 @@ func TestReceptorSegundoRetorno(t *testing.T) {
 		req := httptest.NewRequest("GET", "http://127.0.0.1:1/callback?state="+stateOK+"&code=SENTINELA-CODIGO-9", nil)
 		req.RemoteAddr = "127.0.0.1:5"
 		h.ServeHTTP(rec, req)
-		if i == 1 && (!strings.Contains(rec.Body.String(), "já foi concluído") || strings.Contains(rec.Body.String(), "SENTINELA")) {
+		if i == 1 && (!strings.Contains(rec.Body.String(), "already completed") || strings.Contains(rec.Body.String(), "SENTINELA")) {
 			t.Errorf("segundo: %q", rec.Body.String())
 		}
 	}

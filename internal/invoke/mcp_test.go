@@ -20,13 +20,13 @@ func TestAvisoDePatternPorChamada(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if w := Warnings(req); len(w) != 1 || !strings.Contains(w[0], "não foi conferido") {
+		if w := Warnings(req); len(w) != 1 || !strings.Contains(w[0], "was not checked") {
 			t.Errorf("chamada %d: avisos %v", i+1, w)
 		}
 	}
 	_, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"code": {"abc"}, "q": {"longo demais"}}})
 	var ve *ValidationError
-	if !errors.As(err, &ve) || len(ve.Warnings) != 1 || !strings.Contains(ve.Warnings[0], "não foi conferido") {
+	if !errors.As(err, &ve) || len(ve.Warnings) != 1 || !strings.Contains(ve.Warnings[0], "was not checked") {
 		t.Errorf("recusa sem o aviso: %v", err)
 	}
 	// Sem usar o parâmetro com o pattern, sem aviso.

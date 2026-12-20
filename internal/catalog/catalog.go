@@ -47,7 +47,7 @@ type Param struct {
 }
 
 // CredentialHint é o motivo de um parâmetro de credencial não ter flag.
-const CredentialHint = "credencial: use gh openapi api login, GH_OPENAPI_TOKEN_<API> ou -H"
+const CredentialHint = "credential: use gh openapi api login, GH_OPENAPI_TOKEN_<API> or -H"
 
 // Field é um campo de primeiro nível de corpo JSON objeto ou multipart.
 type Field struct {
@@ -233,11 +233,11 @@ func params(o spec.Operation, creds []string) []Param {
 		case out[i].In == "header" && credential.HasFold(creds, out[i].Name):
 			out[i].Flag, out[i].NoFlag, out[i].Credential = "", CredentialHint, true
 		case f == "":
-			out[i].NoFlag = "nome sem letras nem dígitos"
+			out[i].NoFlag = "name has no letters or digits"
 		case fixedFlags[f]:
-			out[i].Flag, out[i].NoFlag = "", "igual à flag fixa --"+f
+			out[i].Flag, out[i].NoFlag = "", "same as the fixed flag --"+f
 		case count[f] > 1:
-			out[i].Flag, out[i].NoFlag = "", "nome de flag igual ao de outro parâmetro"
+			out[i].Flag, out[i].NoFlag = "", "flag name same as another parameter"
 		}
 	}
 	return out
@@ -329,15 +329,15 @@ func fields(b Body, files map[string]bool, ps []Param) []Field {
 		flag := norm(n)
 		switch {
 		case !f.File && !Scalar(ref):
-			f.NoFlag = "objeto, lista ou composição"
+			f.NoFlag = "object, list or composition"
 		case flag == "":
-			f.NoFlag = "nome sem letras nem dígitos"
+			f.NoFlag = "name has no letters or digits"
 		case paramFlag[flag] != "":
-			f.NoFlag = "mesmo nome do parâmetro " + paramFlag[flag]
+			f.NoFlag = "same name as parameter " + paramFlag[flag]
 		case fixedFlags[flag]:
-			f.NoFlag = "igual à flag fixa --" + flag
+			f.NoFlag = "same as the fixed flag --" + flag
 		case count[flag] > 1:
-			f.NoFlag = "nome de flag igual ao de outro campo"
+			f.NoFlag = "flag name same as another field"
 		default:
 			f.Flag = flag
 		}

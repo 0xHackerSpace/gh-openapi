@@ -94,7 +94,7 @@ func TestPaginasSegue(t *testing.T) {
 		}
 	})
 	p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{Params: map[string][]string{"perPage": {"2"}, "search": {"x"}}}, semTeto)
-	if !p.OK() || p.Count != 4 || p.Stop != "fim (a API não indicou próxima página)" {
+	if !p.OK() || p.Count != 4 || p.Stop != "end (the API did not indicate a next page)" {
 		t.Fatalf("%+v", p)
 	}
 	want := []string{
@@ -109,7 +109,7 @@ func TestPaginasSegue(t *testing.T) {
 	if got := string(p.List()); got != `[{"slug":"a","n":9007199254740993},{"slug":"b"},{"slug":"c"},{"slug":"d"},{"slug":"e"}]` {
 		t.Errorf("lista %s", got)
 	}
-	if s := strings.Join(p.Summary(), "\n"); s != "páginas: 4; itens: 5; parou: fim (a API não indicou próxima página)" || p.Failure() != "" {
+	if s := strings.Join(p.Summary(), "\n"); s != "pages: 4; items: 5; stopped: end (the API did not indicate a next page)" || p.Failure() != "" {
 		t.Errorf("resumo %q %q", s, p.Failure())
 	}
 }
@@ -147,10 +147,10 @@ func TestPaginasFim(t *testing.T) {
 		page string
 		stop string
 	}{
-		"nulo":    {`{"items":[1],"next":null}`, "fim (a API não indicou próxima página)"},
-		"ausente": {`{"items":[1]}`, "fim (a API não indicou próxima página)"},
-		"vazio":   {`{"items":[1],"next":""}`, "fim (a API não indicou próxima página)"},
-		"sem":     {`{"items":[],"next":"/api/recipes?page=9"}`, "fim (página sem itens)"},
+		"nulo":    {`{"items":[1],"next":null}`, "end (the API did not indicate a next page)"},
+		"ausente": {`{"items":[1]}`, "end (the API did not indicate a next page)"},
+		"vazio":   {`{"items":[1],"next":""}`, "end (the API did not indicate a next page)"},
+		"sem":     {`{"items":[],"next":"/api/recipes?page=9"}`, "end (page without items)"},
 	} {
 		srv := novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) { io.WriteString(w, c.page) })
 		p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto)
@@ -163,19 +163,19 @@ func TestPaginasFim(t *testing.T) {
 		io.WriteString(w, `[1,2]`)
 	})
 	p := paginar(t, context.Background(), "listLista", srv.URL, Input{}, semTeto)
-	if !p.OK() || p.Stop != "fim (a API não indicou próxima página)" || string(p.List()) != "[1,2]" {
+	if !p.OK() || p.Stop != "end (the API did not indicate a next page)" || string(p.List()) != "[1,2]" {
 		t.Errorf("Link sem next: %+v", p)
 	}
 	srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) { io.WriteString(w, `{"items":{}}`) })
-	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || p.FailedFirst() || !strings.Contains(p.Failure(), "formato da spec") {
+	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || p.FailedFirst() || !strings.Contains(p.Failure(), "format of the spec") {
 		t.Errorf("items não lista: %+v", p)
 	}
 	srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) { io.WriteString(w, `<html>`) })
-	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || !strings.Contains(p.Failure(), "não é um objeto JSON") {
+	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || !strings.Contains(p.Failure(), "is not a JSON object") {
 		t.Errorf("HTML: %+v", p)
 	}
 	srv = novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) { io.WriteString(w, `{"items":[1],"next":5}`) })
-	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || !strings.Contains(p.Failure(), "next não é texto") {
+	if p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto); p.OK() || !strings.Contains(p.Failure(), "next is not text") {
 		t.Errorf("next número: %+v", p)
 	}
 }
@@ -234,7 +234,7 @@ func TestPaginasRepetida(t *testing.T) {
 		mealie(w, `[2]`, "/api/recipes")
 	})
 	p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto)
-	if p.OK() || p.Count != 2 || len(srv.pedidos()) != 2 || !strings.Contains(p.Failure(), "de novo a página "+srv.URL+"/api/recipes") {
+	if p.OK() || p.Count != 2 || len(srv.pedidos()) != 2 || !strings.Contains(p.Failure(), "indicated page "+srv.URL+"/api/recipes") {
 		t.Errorf("%+v %v %q", p, srv.pedidos(), p.Failure())
 	}
 }
@@ -249,10 +249,10 @@ func TestPaginasForaDaOrigem(t *testing.T) {
 	srv := novoPaginador(t, true, func(w http.ResponseWriter, r *http.Request, n int) { mealie(w, `[1]`, next) })
 	su, _ := url.Parse(srv.URL)
 	for _, c := range []struct{ next, want string }{
-		{outro.URL + "/api/recipes?page=2&k=segredo", "fora da origem"},               // outra porta
-		{"http://" + su.Host + "/api/recipes?page=2&k=segredo", "fora da origem"},     // https para http
-		{"https://user:s3nha@" + su.Host + "/api/recipes?page=2", "usuário ou senha"}, // credencial na URL
-		{"file:///etc/passwd", "esquema \"file\""},
+		{outro.URL + "/api/recipes?page=2&k=segredo", "outside the origin"},               // outra porta
+		{"http://" + su.Host + "/api/recipes?page=2&k=segredo", "outside the origin"},     // https para http
+		{"https://user:s3nha@" + su.Host + "/api/recipes?page=2", "username or password"}, // credencial na URL
+		{"file:///etc/passwd", "scheme \"file\""},
 	} {
 		next = c.next
 		p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, semTeto)
@@ -260,7 +260,7 @@ func TestPaginasForaDaOrigem(t *testing.T) {
 		if p.OK() || p.Count != 1 || !strings.Contains(f, c.want) || strings.Contains(f, "segredo") || strings.Contains(f, "s3nha") || strings.Contains(f, "/api/recipes?page=2") {
 			t.Errorf("%s: %q", c.next, f)
 		}
-		if strings.Contains(c.want, "origem") && !strings.Contains(f, "nada foi pedido lá") {
+		if strings.Contains(c.want, "origem") && !strings.Contains(f, "nothing was requested there") {
 			t.Errorf("%s: %q", c.next, f)
 		}
 	}
@@ -283,7 +283,7 @@ func TestPaginasTetos(t *testing.T) {
 	for _, pages := range []int{1, 3, 100} {
 		srv := novoPaginador(t, false, infinito)
 		p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: pages, Items: 10000})
-		if !p.OK() || len(srv.pedidos()) != pages || p.Count != pages || len(p.Items) != 2*pages || p.Stop != fmt.Sprintf("teto de %d páginas", pages) {
+		if !p.OK() || len(srv.pedidos()) != pages || p.Count != pages || len(p.Items) != 2*pages || p.Stop != fmt.Sprintf("limit of %d pages", pages) {
 			t.Errorf("teto %d: %d requisições, %+v", pages, len(srv.pedidos()), p.Stop)
 		}
 		if want := fmt.Sprintf("%s/api/recipes?page=%d", srv.URL, pages+1); p.Next != want || p.Skip != 0 {
@@ -293,11 +293,11 @@ func TestPaginasTetos(t *testing.T) {
 	// Itens no fim da página: continua na próxima.
 	srv := novoPaginador(t, false, infinito)
 	p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 100, Items: 4})
-	if !p.OK() || len(srv.pedidos()) != 2 || string(p.List()) != "[1,2,3,4]" || p.Next != srv.URL+"/api/recipes?page=3" || p.Skip != 0 || p.Stop != "teto de 4 itens" {
+	if !p.OK() || len(srv.pedidos()) != 2 || string(p.List()) != "[1,2,3,4]" || p.Next != srv.URL+"/api/recipes?page=3" || p.Skip != 0 || p.Stop != "limit of 4 items" {
 		t.Errorf("itens no fim: %+v %v", p, srv.pedidos())
 	}
 	sum := strings.Join(p.Summary(), "\n")
-	if !strings.Contains(sum, "para continuar: "+srv.URL+"/api/recipes?page=3 (query: page=3)") {
+	if !strings.Contains(sum, "to continue: "+srv.URL+"/api/recipes?page=3 (query: page=3)") {
 		t.Errorf("resumo %q", sum)
 	}
 	// Itens no meio da página: continua nela, descartando os que vieram.
@@ -306,7 +306,7 @@ func TestPaginasTetos(t *testing.T) {
 	if !p.OK() || len(srv.pedidos()) != 2 || string(p.List()) != "[1,2,3]" || p.Next != srv.URL+"/api/recipes?page=2" || p.Skip != 1 {
 		t.Errorf("itens no meio: %+v", p)
 	}
-	if sum := strings.Join(p.Summary(), "\n"); !strings.Contains(sum, "descarte o primeiro item dessa página") {
+	if sum := strings.Join(p.Summary(), "\n"); !strings.Contains(sum, "discard the first item of that page") {
 		t.Errorf("resumo %q", sum)
 	}
 }
@@ -319,14 +319,14 @@ func TestPaginasTetoDeBytes(t *testing.T) {
 	})
 	// cada item tem 6 bytes; "[" + 6 + "," + 6 + "]" = 15
 	p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 100, Items: 100, Bytes: 16})
-	if !p.OK() || string(p.List()) != `["aaaa","bbbb"]` || p.Skip != 2 || p.Next != srv.URL+"/api/recipes" || !strings.Contains(p.Stop, "16 bytes da lista") {
+	if !p.OK() || string(p.List()) != `["aaaa","bbbb"]` || p.Skip != 2 || p.Next != srv.URL+"/api/recipes" || !strings.Contains(p.Stop, "16 bytes for the list") {
 		t.Errorf("%+v %s", p, p.List())
 	}
 	if len(p.List()) > 16 {
 		t.Error("lista acima do teto")
 	}
 	p = paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 100, Items: 100, Bytes: 7})
-	if p.OK() || p.FailedFirst() || !strings.Contains(p.Failure(), "o primeiro item tem 6 bytes, acima do teto de 7 bytes") {
+	if p.OK() || p.FailedFirst() || !strings.Contains(p.Failure(), "the first item is 6 bytes, above the list limit of 7 bytes") {
 		t.Errorf("%+v %q", p, p.Failure())
 	}
 }
@@ -361,10 +361,10 @@ func TestPaginasErroNoMeio(t *testing.T) {
 		a := cred(doc, t, "bearer", srv.URL)
 		p := paginar(t, context.Background(), "listRecipes", srv.URL, Input{Auth: a}, semTeto)
 		f := p.Failure()
-		if p.OK() || p.FailedFirst() || p.Count != 1 || strings.Contains(fmt.Sprint(srv.pedidos()), "page=3") || string(p.List()) != "[1]" || !strings.Contains(f, "falhou: página 2 ("+srv.URL+"/api/recipes?page=2)") || strings.Contains(f, valor) {
+		if p.OK() || p.FailedFirst() || p.Count != 1 || strings.Contains(fmt.Sprint(srv.pedidos()), "page=3") || string(p.List()) != "[1]" || !strings.Contains(f, "failed: page 2 ("+srv.URL+"/api/recipes?page=2)") || strings.Contains(f, valor) {
 			t.Errorf("%s: %+v %q %v", name, p, f, srv.pedidos())
 		}
-		if strings.Join(p.Summary(), "") == "" || !strings.Contains(p.Summary()[0], "parou: erro") {
+		if strings.Join(p.Summary(), "") == "" || !strings.Contains(p.Summary()[0], "stopped: error") {
 			t.Errorf("%s: %v", name, p.Summary())
 		}
 	}
@@ -401,7 +401,7 @@ func TestPaginasCanceladaEntrePaginas(t *testing.T) {
 	})
 	t.Cleanup(func() { Transport = nil })
 	p := paginar(t, ctx, "listRecipes", srv.URL, Input{}, semTeto)
-	if p.OK() || p.Count != 1 || len(srv.pedidos()) != 1 || !strings.Contains(p.Failure(), "cancelada") {
+	if p.OK() || p.Count != 1 || len(srv.pedidos()) != 1 || !strings.Contains(p.Failure(), "canceled") {
 		t.Errorf("%+v %v", p, srv.pedidos())
 	}
 }
@@ -480,7 +480,7 @@ func TestPaginasRetrabalho(t *testing.T) {
 		if want != "" {
 			want = srv.URL + want
 		}
-		if !p.OK() || p.Stop != "teto de 1 páginas" || p.Next != want {
+		if !p.OK() || p.Stop != "limit of 1 pages" || p.Next != want {
 			t.Errorf("%s: %+v", next, p)
 		}
 	}

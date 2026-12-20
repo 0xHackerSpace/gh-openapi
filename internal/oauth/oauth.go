@@ -63,11 +63,11 @@ type ProviderError struct {
 func (e *ProviderError) Error() string {
 	switch {
 	case e.Code == "":
-		return "o provedor respondeu " + e.statusText
+		return "the provider responded " + e.statusText
 	case e.Desc == "":
-		return "o provedor recusou: " + e.Code
+		return "the provider refused: " + e.Code
 	}
-	return fmt.Sprintf("o provedor recusou: %s: %s", e.Code, e.Desc)
+	return fmt.Sprintf("the provider refused: %s: %s", e.Code, e.Desc)
 }
 
 // Clean deixa s numa linha: caracteres de controle e de formato (ex.:
@@ -90,17 +90,17 @@ func Clean(s string) string {
 func CheckEndpoint(u *url.URL) error {
 	switch {
 	case u == nil || u.Host == "":
-		return errors.New("endereço sem host")
+		return errors.New("URL without host")
 	case u.User != nil:
-		return errors.New("endereço com credencial embutida (usuário:senha@) é recusado")
+		return errors.New("URL with embedded credential (user:password@) is refused")
 	case u.Fragment != "":
-		return fmt.Errorf("endereço %s com fragmento (#) é recusado", credential.Origin(u))
+		return fmt.Errorf("URL %s with fragment (#) is refused", credential.Origin(u))
 	case u.Scheme == "https":
 		return nil
 	case u.Scheme == "http" && credential.Loopback(u.Hostname()):
 		return nil
 	}
-	return fmt.Errorf("%s não é https (http só em loopback)", credential.Origin(u))
+	return fmt.Errorf("%s is not https (http only on loopback)", credential.Origin(u))
 }
 
 // client é o cliente das requisições ao provedor: sem header de
@@ -117,7 +117,7 @@ func client() *http.Client {
 type redirectError struct{ to string }
 
 func (e *redirectError) Error() string {
-	return "redirecionou para " + e.to + " (redirect não é seguido)"
+	return "redirected to " + e.to + " (redirect is not followed)"
 }
 
 // do envia req e lê a resposta até maxBody. Erro de rede vira texto com só
@@ -129,21 +129,21 @@ func do(req *http.Request, what string) (int, string, []byte, error) {
 		var ue *url.Error
 		switch {
 		case errors.As(err, &re):
-			return 0, "", nil, fmt.Errorf("o %s %s", what, re.Error())
+			return 0, "", nil, fmt.Errorf("the %s %s", what, re.Error())
 		case errors.As(err, &ue) && ue.Timeout():
-			return 0, "", nil, fmt.Errorf("o %s (%s) não respondeu em %s", what, req.URL.Host, reqTimeout)
+			return 0, "", nil, fmt.Errorf("the %s (%s) did not respond within %s", what, req.URL.Host, reqTimeout)
 		case errors.As(err, &ue):
-			return 0, "", nil, fmt.Errorf("falha ao falar com o %s (%s): %s", what, req.URL.Host, Clean(ue.Err.Error()))
+			return 0, "", nil, fmt.Errorf("failed to talk to the %s (%s): %s", what, req.URL.Host, Clean(ue.Err.Error()))
 		}
-		return 0, "", nil, fmt.Errorf("falha ao falar com o %s (%s)", what, req.URL.Host)
+		return 0, "", nil, fmt.Errorf("failed to talk to the %s (%s)", what, req.URL.Host)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		return 0, "", nil, fmt.Errorf("falha ao ler a resposta do %s (%s)", what, req.URL.Host)
+		return 0, "", nil, fmt.Errorf("failed to read the response of the %s (%s)", what, req.URL.Host)
 	}
 	if len(data) > maxBody {
-		return 0, "", nil, fmt.Errorf("a resposta do %s (%s) passa de 1 MiB", what, req.URL.Host)
+		return 0, "", nil, fmt.Errorf("the response of the %s (%s) exceeds 1 MiB", what, req.URL.Host)
 	}
 	return resp.StatusCode, resp.Status, data, nil
 }
@@ -157,28 +157,28 @@ func Discover(ctx context.Context, raw string, issuer bool) (Endpoints, error) {
 	if !issuer {
 		var ok bool
 		if expected, ok = strings.CutSuffix(raw, wellKnown); !ok {
-			return Endpoints{}, fmt.Errorf("o openIdConnectUrl não termina em %s: emissor desconhecido; informe --issuer, ou --auth-url e --token-url", wellKnown)
+			return Endpoints{}, fmt.Errorf("the openIdConnectUrl does not end in %s: unknown issuer; provide --issuer, or --auth-url and --token-url", wellKnown)
 		}
 		docURL = raw
 	}
 	u, err := url.Parse(docURL)
 	if err != nil {
-		return Endpoints{}, errors.New("endereço de descoberta inválido")
+		return Endpoints{}, errors.New("discovery URL invalid")
 	}
 	if err := CheckEndpoint(u); err != nil {
-		return Endpoints{}, fmt.Errorf("endereço de descoberta: %w", err)
+		return Endpoints{}, fmt.Errorf("discovery URL: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return Endpoints{}, errors.New("endereço de descoberta inválido")
+		return Endpoints{}, errors.New("discovery URL invalid")
 	}
 	req.Header.Set("Accept", "application/json")
-	code, status, data, err := do(req, "documento de descoberta")
+	code, status, data, err := do(req, "discovery document")
 	if err != nil {
 		return Endpoints{}, err
 	}
 	if code != http.StatusOK {
-		return Endpoints{}, fmt.Errorf("o documento de descoberta (%s) respondeu %s", u.Host, Clean(status))
+		return Endpoints{}, fmt.Errorf("the discovery document (%s) responded %s", u.Host, Clean(status))
 	}
 	var d struct {
 		Issuer          string   `json:"issuer"`
@@ -187,10 +187,10 @@ func Discover(ctx context.Context, raw string, issuer bool) (Endpoints, error) {
 		ScopesSupported []string `json:"scopes_supported"`
 	}
 	if json.Unmarshal(data, &d) != nil {
-		return Endpoints{}, fmt.Errorf("o documento de descoberta (%s) não é JSON válido", u.Host)
+		return Endpoints{}, fmt.Errorf("the discovery document (%s) is not valid JSON", u.Host)
 	}
 	if d.Issuer != expected {
-		return Endpoints{}, fmt.Errorf("o emissor do documento de descoberta (%s) difere do pedido (%s)", Clean(d.Issuer), Clean(expected))
+		return Endpoints{}, fmt.Errorf("the issuer of the discovery document (%s) differs from the requested one (%s)", Clean(d.Issuer), Clean(expected))
 	}
 	e := Endpoints{Issuer: d.Issuer, ScopesSupported: d.ScopesSupported}
 	for _, p := range []struct {
@@ -200,7 +200,7 @@ func Discover(ctx context.Context, raw string, issuer bool) (Endpoints, error) {
 	}{{&e.Auth, d.Authorization, "authorization_endpoint"}, {&e.Token, d.Token, "token_endpoint"}} {
 		v, err := url.Parse(p.raw)
 		if err != nil || p.raw == "" || !v.IsAbs() {
-			return Endpoints{}, fmt.Errorf("o documento de descoberta não tem %s válido", p.name)
+			return Endpoints{}, fmt.Errorf("the discovery document has no valid %s", p.name)
 		}
 		*p.dst = v
 	}
@@ -266,15 +266,15 @@ func Refresh(ctx context.Context, tokenURL *url.URL, clientID, refresh string, s
 // post envia o formulário ao endereço de token e valida a resposta.
 func post(ctx context.Context, tokenURL *url.URL, form url.Values) (Token, error) {
 	if err := CheckEndpoint(tokenURL); err != nil {
-		return Token{}, fmt.Errorf("endereço de token: %w", err)
+		return Token{}, fmt.Errorf("token URL: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL.String(), strings.NewReader(form.Encode()))
 	if err != nil {
-		return Token{}, errors.New("endereço de token inválido")
+		return Token{}, errors.New("token URL invalid")
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	code, status, data, err := do(req, "endereço de token")
+	code, status, data, err := do(req, "token URL")
 	if err != nil {
 		return Token{}, err
 	}
@@ -297,17 +297,17 @@ func post(ctx context.Context, tokenURL *url.URL, form url.Values) (Token, error
 	}
 	switch {
 	case jerr != nil:
-		return Token{}, errors.New("a resposta do endereço de token não é JSON válido")
+		return Token{}, errors.New("the token URL response is not valid JSON")
 	case r.Access == "":
-		return Token{}, errors.New("a resposta do endereço de token não tem access_token")
+		return Token{}, errors.New("the token URL response has no access_token")
 	case !strings.EqualFold(r.Type, "bearer"):
-		return Token{}, fmt.Errorf("o endereço de token devolveu token_type %q; só Bearer é aceito", Clean(r.Type))
+		return Token{}, fmt.Errorf("the token URL returned token_type %q; only Bearer is accepted", Clean(r.Type))
 	}
 	t := Token{Access: r.Access, Refresh: r.Refresh, Granted: strings.Fields(r.Scope)}
 	if n := strings.Trim(string(r.ExpiresIn), `"`); n != "" && n != "null" {
 		secs, err := strconv.ParseInt(n, 10, 64)
 		if err != nil || secs < 0 {
-			return Token{}, errors.New("a resposta do endereço de token tem expires_in inválido")
+			return Token{}, errors.New("the token URL response has an invalid expires_in")
 		}
 		t.Expiry = time.Now().Add(time.Duration(secs) * time.Second)
 	}

@@ -44,10 +44,10 @@ const (
 )
 
 // ErrNotRegistered marca o erro de nome sem registro.
-var ErrNotRegistered = errors.New("não está registrada")
+var ErrNotRegistered = errors.New("is not registered")
 
 func notRegistered(name string) error {
-	return fmt.Errorf("API `%s` %w; veja `gh openapi api list`", name, ErrNotRegistered)
+	return fmt.Errorf("API `%s` %w; see `gh openapi api list`", name, ErrNotRegistered)
 }
 
 var (
@@ -59,10 +59,10 @@ var (
 // e recusa os nomes dos comandos da extensão.
 func ValidName(name string) error {
 	if !nameRe.MatchString(name) {
-		return fmt.Errorf("nome inválido %q: use letras minúsculas, dígitos e hífen, começando por letra (ex.: mealie)", name)
+		return fmt.Errorf("invalid name %q: use lowercase letters, digits and hyphens, starting with a letter (e.g. mealie)", name)
 	}
 	if reserved[name] {
-		return fmt.Errorf("nome reservado %q: list, show, call, help e api são comandos da extensão", name)
+		return fmt.Errorf("reserved name %q: list, show, call, help and api are extension commands", name)
 	}
 	return nil
 }
@@ -75,7 +75,7 @@ func ValidNewName(name string) error {
 		return err
 	}
 	if name == "mcp" {
-		return fmt.Errorf("nome reservado %q: é comando da extensão (gh openapi mcp)", name)
+		return fmt.Errorf("reserved name %q: it is an extension command (gh openapi mcp)", name)
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func Get(name string) (*Entry, error) {
 	}
 	var e Entry
 	if err := json.Unmarshal(data, &e); err != nil {
-		return nil, fmt.Errorf("registro de %q ilegível: %w", name, err)
+		return nil, fmt.Errorf("registry entry of %q unreadable: %w", name, err)
 	}
 	return &e, nil
 }
@@ -210,7 +210,7 @@ func isURL(s string) bool {
 // para não imprimir a senha.
 func checkURL(what, s string) error {
 	if u, err := url.Parse(s); err == nil && u.User != nil {
-		return fmt.Errorf("%s com credencial embutida (usuário:senha@) é recusada", what)
+		return fmt.Errorf("%s with embedded credential (user:password@) is refused", what)
 	}
 	return nil
 }
@@ -233,7 +233,7 @@ func Insecure(source string) bool {
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
 		if !isURL(server) {
-			return "", "", fmt.Errorf("--server deve ser uma URL http(s) absoluta")
+			return "", "", fmt.Errorf("--server must be an absolute http(s) URL")
 		}
 		if err := checkURL("--server", server); err != nil {
 			return "", "", err
@@ -241,7 +241,7 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		return strings.TrimRight(server, "/"), BaseInformado, nil
 	}
 	if why := spec.NoBase(doc); why != "" {
-		return "", "", fmt.Errorf("%s; informe --server", why)
+		return "", "", fmt.Errorf("%s; provide --server", why)
 	}
 	var relative *url.URL
 	var failed error
@@ -254,11 +254,11 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		if err == nil {
 			if u, err = url.Parse(raw); err != nil {
 				var ue *url.Error
-				why := "URL inválida"
+				why := "invalid URL"
 				if errors.As(err, &ue) && ue.Err != nil {
 					why = ue.Err.Error() // sem a URL, que pode ter senha
 				}
-				err = fmt.Errorf("servers da spec: %s não vira uma URL válida (%s); informe --server", spec.Line(noUser(s.URL)), spec.Line(why))
+				err = fmt.Errorf("spec servers: %s does not become a valid URL (%s); provide --server", spec.Line(noUser(s.URL)), spec.Line(why))
 			}
 		}
 		if err != nil {
@@ -268,7 +268,7 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 			continue
 		}
 		if isURL(raw) {
-			if err := checkURL("servers da spec", raw); err != nil {
+			if err := checkURL("spec servers", raw); err != nil {
 				return "", "", err
 			}
 			return strings.TrimRight(raw, "/"), BaseServers, nil
@@ -281,7 +281,7 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		return "", "", failed
 	}
 	if !isURL(source) {
-		return "", "", fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
+		return "", "", fmt.Errorf("the spec does not declare an absolute server; provide --server")
 	}
 	src, _ := url.Parse(source)
 	if relative == nil {
@@ -314,7 +314,7 @@ func expand(s *openapi3.Server) (string, error) {
 		return m
 	})
 	if missing != "" {
-		return "", fmt.Errorf("servers da spec usa a variável {%s} sem default (%s); informe --server", missing, noUser(s.URL))
+		return "", fmt.Errorf("spec servers uses the variable {%s} without a default (%s); provide --server", missing, noUser(s.URL))
 	}
 	return out, nil
 }
@@ -325,7 +325,7 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 	if err := ValidName(name); err != nil {
 		return nil, nil, 0, err
 	}
-	if err := checkURL("URL de origem", source); err != nil {
+	if err := checkURL("source URL", source); err != nil {
 		return nil, nil, 0, err
 	}
 	if !isURL(source) {
@@ -337,7 +337,7 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 	}
 	doc, data, final, err := spec.Read(source)
 	if err != nil {
-		return nil, nil, 0, fmt.Errorf("não foi possível abrir a spec: %w", err)
+		return nil, nil, 0, fmt.Errorf("could not open the spec: %w", err)
 	}
 	base, from, err := baseFor(doc, final, server)
 	if err != nil {
@@ -370,7 +370,7 @@ func Resolve(arg string) (*openapi3.T, string, *Entry, error) {
 		if err == nil {
 			doc, err := spec.LoadSnapshot([]byte(e.Spec))
 			if err != nil {
-				return nil, "", nil, fmt.Errorf("registro de %q: %w", arg, err)
+				return nil, "", nil, fmt.Errorf("registry entry of %q: %w", arg, err)
 			}
 			return doc, e.Base, e, nil
 		}
@@ -393,7 +393,7 @@ func Resolve(arg string) (*openapi3.T, string, *Entry, error) {
 		return nil, "", nil, err
 	}
 	base, _, berr := baseFor(doc, final, "")
-	if berr != nil || checkURL("URL de origem", arg) != nil {
+	if berr != nil || checkURL("source URL", arg) != nil {
 		base = ""
 	}
 	return doc, base, nil, nil

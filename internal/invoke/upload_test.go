@@ -42,7 +42,7 @@ func (f *falsos) Open(path string) (io.ReadCloser, string, int64, error) {
 	f.opens++
 	d, ok := f.data[path]
 	if !ok {
-		return nil, "", 0, fmt.Errorf("%s não existe", path)
+		return nil, "", 0, fmt.Errorf("%s does not exist", path)
 	}
 	size := int64(len(d))
 	if s, ok := f.size[path]; ok {
@@ -208,23 +208,23 @@ func TestUploadRecusas(t *testing.T) {
 		{"mínimo", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast","count":0}`)}, "count", 0},
 		{"texto obrigatório", upload31, "createWithAI", Input{Files: []File{{"images", "a"}}}, "kind", 0},
 		{"arquivo obrigatório", upload31, "updateRecipeImage", Input{Params: map[string][]string{"slug": {"x"}}, Body: []byte(`{"extension":"png"}`)}, "image", 0},
-		{"inexistente", upload31, "updateRecipeImage", Input{Params: map[string][]string{"slug": {"x"}}, Body: []byte(`{"extension":"png"}`), Files: []File{{"image", "nada"}}}, "campo image: nada não existe", 1},
-		{"campo não arquivo", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"kind", "a"}}}, "kind não é campo de arquivo", 0},
-		{"dois num campo só", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"cover", "a"}, {"cover", "a"}}}, "um arquivo só", 0},
-		{"arquivo por texto", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast","cover":"a"}`)}, "cover é arquivo", 0},
-		{"sem campo", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"", "a"}}}, "indique cada arquivo", 0},
-		{"-H em multipart", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Header: http.Header{"Content-Type": {"image/png"}}}, "separador", 0},
-		{"teto pela soma", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "a"}, {"images", "big"}}, MaxUpload: 50, LimitNote: "--max-upload"}, "os arquivos somam 101 bytes; o teto por chamada é 50 bytes (--max-upload)", 2},
-		{"arquivo que cresce", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "cresce"}}, MaxUpload: 50}, "passaram do teto durante a leitura", 1},
-		{"entrada padrão grande", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "stdin"}}, MaxUpload: 50}, "passaram do teto", 1},
-		{"JSON com arquivo", upload31, "createTextJSON", Input{Body: []byte(`{"name":"a"}`), Files: []File{{"", "a"}}}, "não recebe arquivo", 0},
-		{"corpo inteiro com campo", upload31, "uploadRaw", Input{Files: []File{{"x", "a"}}}, "campo x", 0},
-		{"corpo inteiro com -f", upload31, "uploadRaw", Input{Body: []byte(`{"a":1}`), Files: []File{{"", "a"}}}, "só o caminho", 0},
-		{"corpo inteiro ausente", upload31, "uploadRaw", Input{}, "obrigatório", 0},
+		{"inexistente", upload31, "updateRecipeImage", Input{Params: map[string][]string{"slug": {"x"}}, Body: []byte(`{"extension":"png"}`), Files: []File{{"image", "nada"}}}, "field image: nada does not exist", 1},
+		{"campo não arquivo", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"kind", "a"}}}, "kind is not a file field", 0},
+		{"dois num campo só", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"cover", "a"}, {"cover", "a"}}}, "takes a single file", 0},
+		{"arquivo por texto", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast","cover":"a"}`)}, "cover is a file", 0},
+		{"sem campo", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"", "a"}}}, "give each file", 0},
+		{"-H em multipart", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Header: http.Header{"Content-Type": {"image/png"}}}, "boundary", 0},
+		{"teto pela soma", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "a"}, {"images", "big"}}, MaxUpload: 50, LimitNote: "--max-upload"}, "the files total 101 bytes; the per-call limit is 50 bytes (--max-upload)", 2},
+		{"arquivo que cresce", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "cresce"}}, MaxUpload: 50}, "exceeded the limit while being read", 1},
+		{"entrada padrão grande", upload31, "createWithAI", Input{Body: []byte(`{"kind":"fast"}`), Files: []File{{"images", "stdin"}}, MaxUpload: 50}, "exceeded the limit", 1},
+		{"JSON com arquivo", upload31, "createTextJSON", Input{Body: []byte(`{"name":"a"}`), Files: []File{{"", "a"}}}, "does not take a file", 0},
+		{"corpo inteiro com campo", upload31, "uploadRaw", Input{Files: []File{{"x", "a"}}}, "field x", 0},
+		{"corpo inteiro com -f", upload31, "uploadRaw", Input{Body: []byte(`{"a":1}`), Files: []File{{"", "a"}}}, "only the file path", 0},
+		{"corpo inteiro ausente", upload31, "uploadRaw", Input{}, "required: provide the file path", 0},
 		{"urlencoded", upload31, "getToken", Input{Files: []File{{"username", "a"}}}, "x-www-form-urlencoded", 0},
-		{"image/* sem tipo", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}}, `a extensão ".bin" não diz um tipo`, 1},
-		{"-H que não cabe", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}, Header: http.Header{"Content-Type": {"text/plain"}}}, "não cabe", 1},
-		{"application/* com png", upload31, "uploadAppFile", Input{Files: []File{{"", "x.png"}}}, "não diz um tipo", 1},
+		{"image/* sem tipo", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}}, `the extension ".bin" does not indicate a type`, 1},
+		{"-H que não cabe", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}, Header: http.Header{"Content-Type": {"text/plain"}}}, "does not fit", 1},
+		{"application/* com png", upload31, "uploadAppFile", Input{Files: []File{{"", "x.png"}}}, "does not indicate a type", 1},
 	} {
 		for _, dry := range []bool{true, false} {
 			fo := &falsos{data: map[string]string{"a": "A", "big": big, "cresce": big, "stdin": big, "x.bin": "B", "x.png": "P"},
@@ -388,9 +388,9 @@ func TestUploadTempo(t *testing.T) {
 		srv  *lento
 		want string
 	}{
-		{"sem progresso", semLer, "ficou 200ms sem progresso; nada foi reenviado"},
-		{"resposta", dorme, "não respondeu em 200ms depois do envio"},
-		{"teto total", devagar, "passou do teto de 700ms"},
+		{"sem progresso", semLer, "made no progress for 200ms; nothing was resent"},
+		{"resposta", dorme, "did not respond within 200ms after the upload"},
+		{"teto total", devagar, "exceeded the limit of 700ms"},
 	} {
 		uploadTempo(t, 200*time.Millisecond, 200*time.Millisecond, 700*time.Millisecond)
 		if c.name != "sem progresso" {
@@ -439,7 +439,7 @@ func TestUploadTempo(t *testing.T) {
 	// Sem arquivo: o prazo de hoje, com a mensagem de hoje.
 	tetos(t, 100*time.Millisecond, MaxBody)
 	_, err = enviar(t, upload31, "createTextJSON", Input{Body: []byte(`{"name":"a"}`)}, dorme.URL)
-	if err == nil || !strings.Contains(err.Error(), "não respondeu em 100ms (teto por requisição)") {
+	if err == nil || !strings.Contains(err.Error(), "did not respond within 100ms (per-request limit)") {
 		t.Errorf("sem arquivo: %v", err)
 	}
 	// Multipart só com texto: o prazo de hoje, não o do upload (SPEC-006-24),
@@ -453,7 +453,7 @@ func TestUploadTempo(t *testing.T) {
 		t.Errorf("dry-run só com texto: %v %s %+v", ok, f, parts)
 	}
 	_, _, _, err = Send(req, body)
-	if err == nil || !strings.Contains(err.Error(), "não respondeu em 100ms (teto por requisição)") {
+	if err == nil || !strings.Contains(err.Error(), "did not respond within 100ms (per-request limit)") {
 		t.Errorf("multipart só com texto: %v", err)
 	}
 }

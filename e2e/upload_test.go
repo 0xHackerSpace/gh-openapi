@@ -186,7 +186,7 @@ func TestUploadNoMealie(t *testing.T) {
 	// --dry-run do gerado: partes listadas, nada enviado, sem o conteúdo.
 	out := gen(assetKey, "--slug", slug, "--file", anexo, "--name", "dry", "--icon", "mdi-file", "--extension", "txt", "--dry-run")
 	logged = append(logged, out)
-	if !strings.Contains(out, "campo file: arquivo "+anexo+", enviado como anexo.txt") || !strings.Contains(out, `campo name: texto "dry"`) {
+	if !strings.Contains(out, "field file: file "+anexo+", sent as anexo.txt") || !strings.Contains(out, `field name: text "dry"`) {
 		t.Errorf("--dry-run: %s", redact(out))
 	}
 
@@ -199,7 +199,7 @@ func TestUploadNoMealie(t *testing.T) {
 		if first == "" {
 			first = body
 		}
-		if !isErr || body != first || !strings.Contains(body, "fora da pasta autorizada") {
+		if !isErr || body != first || !strings.Contains(body, "outside the authorized directory") {
 			t.Errorf("%s: %v %s", p, isErr, redact(body))
 		}
 	}

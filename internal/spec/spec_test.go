@@ -168,7 +168,7 @@ func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
 	} {
 		src := newServe(t, map[string]string{"/spec.yaml": refSpec(ref)})
 		_, _, _, err := Read(src.URL + "/spec.yaml")
-		if err == nil || !strings.Contains(err.Error(), "referência externa recusada") || !strings.Contains(err.Error(), strings.TrimSuffix(ref, "#/Pet")) {
+		if err == nil || !strings.Contains(err.Error(), "external reference refused") || !strings.Contains(err.Error(), strings.TrimSuffix(ref, "#/Pet")) {
 			t.Errorf("%s: esperava recusa com a referência, veio %v", name, err)
 		}
 		if src.auth {
@@ -183,7 +183,7 @@ func TestReadRemotaRecusaForaDaOrigem(t *testing.T) {
 	// a política recusa antes de ler o disco, apontando a referência.
 	src := newServe(t, map[string]string{"/spec.yaml": refSpec(sentinela + "#/Pet")})
 	_, _, _, err := Read(src.URL + "/spec.yaml")
-	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+sentinela) {
+	if err == nil || !strings.Contains(err.Error(), "external reference refused: "+sentinela) {
 		t.Errorf("caminho absoluto: esperava recusa com a referência, veio %v", err)
 	}
 	if len(src.paths) != 1 {
@@ -217,7 +217,7 @@ func TestReadRecusaRedirecionamentoParaOutraOrigem(t *testing.T) {
 	outro := newServe(t, map[string]string{"/spec.yaml": refSpec("#/x")})
 	src := httptest.NewServer(http.RedirectHandler(outro.URL+"/spec.yaml", http.StatusFound))
 	defer src.Close()
-	if _, _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirecionamento recusado") {
+	if _, _, _, err := Read(src.URL + "/spec.yaml"); err == nil || !strings.Contains(err.Error(), "redirect refused") {
 		t.Errorf("esperava recusa do redirecionamento: %v", err)
 	}
 	if len(outro.paths) != 0 {
@@ -253,7 +253,7 @@ func TestReadLocal(t *testing.T) {
 		os.WriteFile(alvo, []byte(petSchema), 0o600)
 	}
 	for _, ref := range []string{"../fora.yaml#/Pet", srv.URL + "/pet.yaml#/Pet", "file://" + filepath.Join(dir, "fora.yaml") + "#/Pet"} {
-		if _, _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "referência externa recusada") {
+		if _, _, _, err := Read(write(ref)); err == nil || !strings.Contains(err.Error(), "external reference refused") {
 			t.Errorf("%s: esperava recusa, veio %v", ref, err)
 		}
 	}

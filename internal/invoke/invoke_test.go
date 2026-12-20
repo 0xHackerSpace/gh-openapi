@@ -126,11 +126,11 @@ func TestValidacaoParametros(t *testing.T) {
 		regra    string
 	}{
 		{petstore, "listPets", p("limit", "abc"), "query", "limit", "invalid integer"},
-		{petstore, "getPet", p(), "path", "petId", "obrigatório"},
+		{petstore, "getPet", p(), "path", "petId", "required and missing"},
 		{nomes, "listRecipes", p("perPage", "abc"), "query", "perPage", "invalid integer"},
 		{nomes, "listRecipes", p("perPage", "0"), "query", "perPage", "minimum"},
 		{nomes, "listRecipes", p("orderDirection", "up"), "query", "orderDirection", "asc, desc"},
-		{nomes, "getRecipe", p(), "path", "slug", "obrigatório"},
+		{nomes, "getRecipe", p(), "path", "slug", "required and missing"},
 	}
 	for _, c := range cases {
 		req, _, err := prepare(t, c.file, c.id, c.in)
@@ -154,7 +154,7 @@ paths:
 	}
 	o := spec.Operations(doc)[0]
 	_, _, err = Prepare(doc, o, "http://x", Input{})
-	problema(t, err, "query", "q", "obrigatório")
+	problema(t, err, "query", "q", "required and missing")
 	_, _, err = Prepare(doc, o, "http://x", p("q", "c"))
 	problema(t, err, "query", "q", "a, b")
 	if _, _, err := prepare(t, nomes, "listRecipes", p("orderDirection", "asc", "tags", "a", "tags", "b")); err != nil {
@@ -292,7 +292,7 @@ paths:
 			t.Fatalf("%s: pattern fora do RE2 recusou: %v", v, err)
 		}
 		avisos = Warnings(req)
-		if len(avisos) == 0 || !strings.Contains(strings.Join(avisos, "\n"), "não foi conferido") {
+		if len(avisos) == 0 || !strings.Contains(strings.Join(avisos, "\n"), "was not checked") {
 			t.Errorf("%s: sem aviso: %v", v, avisos)
 		}
 		_, _, err = Prepare(doc, o, "http://x", Input{Params: map[string][]string{"q": {"abcd"}}, Body: []byte(`{"n":"zzz"}`)})
@@ -360,7 +360,7 @@ paths:
 		if req != nil {
 			t.Errorf("%q aceito", v)
 		}
-		problema(t, err, "path", "id", "não é aceito")
+		problema(t, err, "path", "id", "is not accepted")
 	}
 	if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"id": {".a"}}}); err != nil {
 		t.Errorf(".a recusado: %v", err)
@@ -436,7 +436,7 @@ paths:
 		if req != nil {
 			t.Errorf("%v aceito: %s", ab, req.URL)
 		}
-		problema(t, err, "path", "a", "não é aceito")
+		problema(t, err, "path", "a", "is not accepted")
 	}
 	if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"a": {"."}, "b": {"x"}}}); err != nil {
 		t.Errorf(".x recusado: %v", err)
@@ -456,7 +456,7 @@ func TestOpcionalNaoInformado(t *testing.T) {
 	_, _, err = prepare(t, f, "GetCustomers", Input{Params: map[string][]string{"expand": {"a"}}})
 	problema(t, err, "query", "expand", "deepObject")
 	_, _, err = prepare(t, f, "GetCustomersCustomer", Input{})
-	problema(t, err, "path", "customer", "obrigatório")
+	problema(t, err, "path", "customer", "required and missing")
 	var ve *ValidationError
 	if errors.As(err, &ve) && len(ve.Problems) != 1 {
 		t.Errorf("só o obrigatório deveria aparecer: %+v", ve.Problems)
@@ -491,7 +491,7 @@ paths:
 	_, _, err = Prepare(doc, o, "http://x", h("x-req", "abc"))
 	problema(t, err, "header", "X-Req", "invalid integer")
 	_, _, err = Prepare(doc, o, "http://x", h())
-	problema(t, err, "header", "X-Req", "obrigatório")
+	problema(t, err, "header", "X-Req", "required and missing")
 	for _, in := range []Input{h("X-Req", "1"), h("X-N", "2", "X-Mode", "a", "X-Req", "1")} {
 		if _, _, err := Prepare(doc, o, "http://x", in); err != nil {
 			t.Errorf("%v: %v", in.Header, err)

@@ -42,7 +42,7 @@ func registraSw2(t *testing.T, api string) *upAlvo {
 func TestSwagger2CLIRegistroEUso(t *testing.T) {
 	isolate(t)
 	out := mustRun(t, "api", "add", "loja", sw2YAML)
-	contem(t, out, "OpenAPI:        swagger 2.0", "Loja 2.0", "1.2.3", "Operações:      21", "https://loja.example/api/v1 (servers)", "Avisos de validação (1 de 1")
+	contem(t, out, "OpenAPI:      swagger 2.0", "Loja 2.0", "1.2.3", "Operations:   21", "https://loja.example/api/v1 (servers)", "Validation warnings (1 of 1")
 	for _, o := range []string{out, mustRun(t, "api", "list"), mustRun(t, "api", "show", "loja")} {
 		if strings.Contains(o, "3.0.3") {
 			t.Errorf("versão convertida na saída: %q", o)
@@ -66,11 +66,11 @@ func TestSwagger2CLIRegistroEUso(t *testing.T) {
 	if _, err := run(t, "api", "add", "semhost", sw2JSON); err == nil || !strings.Contains(err.Error(), "--server") {
 		t.Errorf("api add sem host por arquivo: %v", err)
 	}
-	contem(t, mustRun(t, "api", "add", "porurl", jsonURL), "swagger 2.0", o.URL+"/api/v1 (origem)")
+	contem(t, mustRun(t, "api", "add", "porurl", jsonURL), "swagger 2.0", o.URL+"/api/v1 (from source)")
 	// sem basePath, sem prefixo
 	semBase := arquivo(t, "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\nhost: h.example\nschemes: [https]\npaths:\n  /a:\n    get:\n      responses:\n        \"200\": {description: ok}\n")
 	contem(t, mustRun(t, "call", semBase, "GET /a", "--dry-run"), "GET https://h.example/a")
-	contem(t, mustRun(t, "help"), "Swagger 2.0, OpenAPI 3.0 ou 3.1")
+	contem(t, mustRun(t, "help"), "Swagger 2.0, OpenAPI 3.0 or 3.1")
 }
 
 // SPEC-007-05: fixture ruim não cria nem altera registro.
@@ -111,10 +111,10 @@ func TestSwagger2NomesEMCP(t *testing.T) {
 	for id, cmd := range want {
 		tool := strings.NewReplacer(" ", "_", "-", "_").Replace(cmd)
 		tools[tool] = true
-		contem(t, mustRun(t, "show", "loja", id), "Comando: gh openapi loja "+cmd, "Tool MCP: "+tool)
+		contem(t, mustRun(t, "show", "loja", id), "Command: gh openapi loja "+cmd, "MCP tool: "+tool)
 	}
 	os.WriteFile(registry.AliasFile("loja"), []byte("bichos = listPets\n"), 0o600)
-	contem(t, mustRun(t, "show", "loja", "listPets"), "Comando: gh openapi loja bichos", "Tool MCP: bichos")
+	contem(t, mustRun(t, "show", "loja", "listPets"), "Command: gh openapi loja bichos", "MCP tool: bichos")
 	os.Remove(registry.AliasFile("loja"))
 
 	cs, _ := servir(t, "loja")
@@ -253,10 +253,10 @@ func TestSwagger2UploadERecusas(t *testing.T) {
 	foto := arq(t, dir, "foto.png", conteudo)
 	n := a.n()
 	out := mustRun(t, "loja", "pets", "foto", "create", "--pet-id", "1", "--arquivo", foto, "--dry-run")
-	contem(t, out, "Corpo: multipart/form-data", "campo arquivo: arquivo "+foto)
+	contem(t, out, "Body: multipart/form-data", "field arquivo: file "+foto)
 	semConteudo(t, "--dry-run", out)
 	big := arq(t, dir, "big.bin", strings.Repeat("x", 2<<20))
-	if _, err := run(t, "loja", "pets", "foto", "create", "--pet-id", "1", "--arquivo", big, "--max-upload", "1"); err == nil || !strings.Contains(err.Error(), "teto por chamada é 1 MiB") {
+	if _, err := run(t, "loja", "pets", "foto", "create", "--pet-id", "1", "--arquivo", big, "--max-upload", "1"); err == nil || !strings.Contains(err.Error(), "per-call limit is 1 MiB") {
 		t.Errorf("teto: %v", err)
 	}
 	if _, err := run(t, "loja", "pets", "foto", "create", "--pet-id", "1", "--nota", "oi"); err == nil || !strings.Contains(err.Error(), "arquivo") {
@@ -272,7 +272,7 @@ func TestSwagger2UploadERecusas(t *testing.T) {
 	a.redir = a.URL + "/outro"
 	a.mu.Unlock()
 	_, err := run(t, "loja", "pets", "foto", "create", "--pet-id", "1", "--arquivo", foto)
-	if err == nil || !strings.Contains(err.Error(), "redirecionou o upload") || a.n() != n+1 {
+	if err == nil || !strings.Contains(err.Error(), "redirected the upload") || a.n() != n+1 {
 		t.Errorf("redirect: %v (%d)", err, a.n()-n)
 	}
 	a.mu.Lock()
@@ -293,12 +293,12 @@ func TestSwagger2UploadERecusas(t *testing.T) {
 	if text, isErr := chamarTool(t, cs, "formulario_create", map[string]any{}); !isErr || !strings.Contains(text, "application/x-www-form-urlencoded") {
 		t.Errorf("tool: %s", text)
 	}
-	contem(t, nomesDasTools(t, cs)["formulario_create"].Description, "Corpo application/x-www-form-urlencoded: formato não suportado")
+	contem(t, nomesDasTools(t, cs)["formulario_create"].Description, "Body application/x-www-form-urlencoded: unsupported format")
 	if a.n() != n {
 		t.Error("urlencoded enviado")
 	}
-	contem(t, mustRun(t, "loja", "formulario", "create", "--help"), "application/x-www-form-urlencoded: formato não suportado")
-	contem(t, mustRun(t, "show", "loja", "enviarFormulario"), "formato não suportado (application/x-www-form-urlencoded)")
+	contem(t, mustRun(t, "loja", "formulario", "create", "--help"), "application/x-www-form-urlencoded: unsupported format")
+	contem(t, mustRun(t, "show", "loja", "enviarFormulario"), "unsupported format (application/x-www-form-urlencoded)")
 }
 
 // SPEC-007-29 a 32: login por securityDefinitions, envio pelo security e
@@ -316,7 +316,7 @@ func TestSwagger2Login(t *testing.T) {
 	for _, s := range []string{"basico", "chave_query"} {
 		entrada(t, sentSw2)
 		out, err := run(t, "api", "login", "loja", "--scheme", s)
-		if err == nil || !strings.Contains(err.Error(), "não é enviado por esta extensão") {
+		if err == nil || !strings.Contains(err.Error(), "is not sent by this extension") {
 			t.Errorf("%s: %v", s, err)
 		}
 		semSentinela(t, s, out)
@@ -324,8 +324,8 @@ func TestSwagger2Login(t *testing.T) {
 	// apiKey em header: valor puro (o prefixo é parte do valor)
 	entrada(t, "token "+sentSw2)
 	out := mustRun(t, "api", "login", "loja", "--scheme", "token")
-	contem(t, out, "esquema token")
-	contem(t, mustRun(t, "api", "status", "loja"), "Esquema:", "token (apikey em Authorization)")
+	contem(t, out, "scheme token")
+	contem(t, mustRun(t, "api", "status", "loja"), "Scheme:", "token (apikey in Authorization)")
 	mustRun(t, "loja", "pets", "get", "--pet-id", "1")
 	if got := srv.header("/pets/1", "Authorization"); got != "token "+sentSw2 {
 		t.Errorf("apiKey: %q", got)
@@ -440,8 +440,8 @@ func TestSwagger2Paginacao(t *testing.T) {
 	isolate(t)
 	s := paginas(t)
 	mustRun(t, "api", "add", "loja", sw2YAML, "--server", s.URL)
-	contem(t, mustRun(t, "show", "loja", "listPets"), "Paginável: sim, pela próxima página em header Link")
-	contem(t, mustRun(t, "show", "loja", "paginaPets"), "Paginável: sim, pela próxima página em campo next")
+	contem(t, mustRun(t, "show", "loja", "listPets"), "Pageable: yes, via the next page in header Link")
+	contem(t, mustRun(t, "show", "loja", "paginaPets"), "Pageable: yes, via the next page in next field")
 	capturaStderr(t)
 	for _, cmd := range [][]string{{"loja", "pets", "list", "--paginate"}, {"loja", "pagina", "list", "--paginate"}} {
 		out := mustRun(t, cmd...)
@@ -525,14 +525,14 @@ func TestSwagger2RefreshPorOrigem(t *testing.T) {
 		f.set(specSw2(c.host, c.schemes), 0)
 		before := regFile(t, "r")
 		out, err := run(t, "api", "refresh", "r")
-		if err == nil || !strings.Contains(err.Error(), "--yes") || !strings.Contains(out, "a origem do endereço base muda") && !strings.Contains(err.Error(), "a origem do endereço base muda") {
+		if err == nil || !strings.Contains(err.Error(), "--yes") || !strings.Contains(out, "the base URL origin changes") && !strings.Contains(err.Error(), "the base URL origin changes") {
 			t.Errorf("%s sem --yes: %q %v", c.what, out, err)
 		}
 		if string(regFile(t, "r")) != string(before) {
 			t.Errorf("%s: refresh recusado gravou", c.what)
 		}
 		out = mustRun(t, "api", "refresh", "r", "--yes")
-		contem(t, out, "Credencial de login de r apagada")
+		contem(t, out, "Login credential for r deleted")
 		if got, _ := keystore.Load("r"); got != nil {
 			t.Errorf("%s: credencial ficou", c.what)
 		}
@@ -542,7 +542,7 @@ func TestSwagger2RefreshPorOrigem(t *testing.T) {
 	f := newFakeAPI(t, apiSpec("1", "https://h.example", 1))
 	mustRun(t, "api", "add", "tres", f.spec())
 	f.set(apiSpec("1", "http://h.example", 1), 0)
-	if _, err := run(t, "api", "refresh", "tres"); err == nil || !strings.Contains(err.Error(), "https://h.example:443 para http://h.example:80") {
+	if _, err := run(t, "api", "refresh", "tres"); err == nil || !strings.Contains(err.Error(), "https://h.example:443 to http://h.example:80") {
 		t.Errorf("3.x esquema: %v", err)
 	}
 	f.set(apiSpec("2", "https://h.example", 1), 0)

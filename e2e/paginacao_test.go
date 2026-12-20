@@ -55,7 +55,7 @@ func TestPaginacaoNoMealie(t *testing.T) {
 	loginPelaEntrada(t, api, token)
 
 	// 01: recipes list é paginável.
-	if out := runCmd(t, api, "recipes", "list", "--help"); !strings.Contains(out, "Paginável: sim, pela próxima página em campo next; itens em items") {
+	if out := runCmd(t, api, "recipes", "list", "--help"); !strings.Contains(out, "Pageable: yes, via the next page in next field; items in items") {
 		t.Errorf("recipes list não é paginável: %.500s", out)
 	}
 	// Formato real do next (D1), redigido.
@@ -116,7 +116,7 @@ func TestPaginacaoNoMealie(t *testing.T) {
 	}
 	t.Logf("resumo do gerado: %s", redact(strings.TrimSpace(gerr)))
 	wantPages := (page.Total + 1) / 2
-	if !strings.Contains(gerr, fmt.Sprintf("páginas: %d; itens: %d", wantPages, page.Total)) {
+	if !strings.Contains(gerr, fmt.Sprintf("pages: %d; items: %d", wantPages, page.Total)) {
 		t.Errorf("resumo: %s", redact(gerr))
 	}
 	call, cerr, err := cli("call", api, "GET /api/recipes", "-p", "perPage=2", "-p", "search="+prefix, "--paginate")
@@ -157,7 +157,7 @@ func TestPaginacaoNoMealie(t *testing.T) {
 		}
 	}
 	lines := strings.Split(text, "\n")
-	if res.IsError || len(lines) < 2 || !strings.HasPrefix(lines[0], fmt.Sprintf("páginas: %d; itens: %d", wantPages, page.Total)) {
+	if res.IsError || len(lines) < 2 || !strings.HasPrefix(lines[0], fmt.Sprintf("pages: %d; items: %d", wantPages, page.Total)) {
 		t.Fatalf("tool: %v %.500s", res.IsError, redact(text))
 	}
 	g, cl, tl := slugs(t, gerado), slugs(t, call), slugs(t, lines[1])
@@ -172,15 +172,15 @@ func TestPaginacaoNoMealie(t *testing.T) {
 
 	// 36: teto de páginas menor que o necessário.
 	out, errOut, err := cli(api, "recipes", "list", "--per-page", "2", "--search", prefix, "--paginate", "--max-pages", "2")
-	if err != nil || len(slugs(t, out)) != 4 || !strings.Contains(errOut, "teto de 2 páginas") ||
-		!strings.Contains(errOut, "para continuar: ") || !strings.Contains(errOut, "page=3") {
+	if err != nil || len(slugs(t, out)) != 4 || !strings.Contains(errOut, "limit of 2 pages") ||
+		!strings.Contains(errOut, "to continue: ") || !strings.Contains(errOut, "page=3") {
 		t.Errorf("teto: %v %s", err, redact(errOut))
 	}
 	t.Logf("resumo do teto: %s", redact(strings.TrimSpace(errOut)))
 
 	// --dry-run --paginate: uma requisição mostrada, nada enviado.
 	out, _, err = cli(api, "recipes", "list", "--per-page", "2", "--paginate", "--dry-run")
-	if err != nil || strings.Count(out, "GET ") != 1 || !strings.Contains(out, "seguiria as páginas") {
+	if err != nil || strings.Count(out, "GET ") != 1 || !strings.Contains(out, "would follow the pages") {
 		t.Errorf("--dry-run: %v %s", err, redact(out))
 	}
 }

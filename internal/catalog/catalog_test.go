@@ -284,16 +284,16 @@ x = GET  /api/units
 `
 	c, probs := Build(doc, []byte(file))
 	want := map[int]string{
-		4:  "formato inválido",
-		5:  `palavra "Receitas"`,
-		6:  `palavra "receitas_y"`,
-		7:  `palavra "-x"`,
-		8:  "não encontrada",
-		9:  "apelido repetido",
-		10: "já tem o apelido",
-		11: `igual ao nome gerado "foods list"`,
-		12: "na forma MCP",
-		14: "não encontrada",
+		4:  "invalid format",
+		5:  `invalid word "Receitas"`,
+		6:  `invalid word "receitas_y"`,
+		7:  `invalid word "-x"`,
+		8:  "not found",
+		9:  "duplicate alias",
+		10: "already has the alias",
+		11: `same as the generated name "foods list"`,
+		12: "in MCP form",
+		14: "not found",
 	}
 	if len(probs) != len(want) {
 		t.Errorf("%d problemas, esperava %d: %v", len(probs), len(want), probs)
@@ -342,7 +342,7 @@ func entry(t *testing.T, c *Catalog, k string) *Entry {
 			return e
 		}
 	}
-	t.Fatalf("%s não existe", k)
+	t.Fatalf("%s does not exist", k)
 	return nil
 }
 
@@ -400,7 +400,7 @@ func TestEntradas(t *testing.T) {
 		}
 	}
 	for name, motivo := range map[string]string{
-		"slug": "parâmetro slug", "server": "--server", "settings": "objeto", "tags": "lista", "extra": "composição",
+		"slug": "parameter slug", "server": "--server", "settings": "object", "tags": "list", "extra": "composition",
 	} {
 		if f := up[name]; f.Flag != "" || !strings.Contains(f.NoFlag, motivo) {
 			t.Errorf("campo %s: %+v", name, f)

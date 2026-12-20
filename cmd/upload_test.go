@@ -169,20 +169,20 @@ func TestUploadGerado(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"ai", "create", "--kind", "fast", "--cover", foto, "--cover", foto}, "--cover recebe um arquivo só"},
+		{[]string{"ai", "create", "--kind", "fast", "--cover", foto, "--cover", foto}, "--cover takes a single file"},
 		{[]string{"ai", "create", "--kind", "zzz", "--images", foto}, "kind"},                  // 17
 		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png"}, "image"}, // 18: obrigatório
-		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", filepath.Join(dir, "nada")}, "não existe"},
-		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", dir}, "(pasta)"},
-		{[]string{"ai", "create", "--kind", "fast", "--images", "-", "--images", "-"}, "uma vez por chamada"}, // 09
-		{[]string{"ai", "create", "--kind", "fast", "--images", foto, "--openapi-max-upload", "0"}, "de 1 a 1024"},
-		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", foto, "--max-upload", "1025"}, "de 1 a 1024"},
-		{[]string{"splash", "create", "--input", doc}, "não diz um tipo"},                             // 35
-		{[]string{"splash", "create", "--input", foto, "-H", "Content-Type: text/plain"}, "não cabe"}, // 35
-		{[]string{"raw", "create", "--input", foto, "-f", "a=1"}, "use só --input"},                   // 07
-		{[]string{"ai", "create", "--kind", "fast", "-f", "kind=@x"}, "não é campo de arquivo"},       // 08
-		{[]string{"ai", "create", "--kind", "fast", "-f", "cover=x"}, "use -f cover=@CAMINHO"},        // 08
-		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", foto, "-H", "Content-Type: image/png"}, "separador"},
+		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", filepath.Join(dir, "nada")}, "does not exist"},
+		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", dir}, "(directory)"},
+		{[]string{"ai", "create", "--kind", "fast", "--images", "-", "--images", "-"}, "once per call"}, // 09
+		{[]string{"ai", "create", "--kind", "fast", "--images", foto, "--openapi-max-upload", "0"}, "from 1 to 1024"},
+		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", foto, "--max-upload", "1025"}, "from 1 to 1024"},
+		{[]string{"splash", "create", "--input", doc}, "does not indicate a type that fits"},              // 35
+		{[]string{"splash", "create", "--input", foto, "-H", "Content-Type: text/plain"}, "does not fit"}, // 35
+		{[]string{"raw", "create", "--input", foto, "-f", "a=1"}, "use only --input"},                     // 07
+		{[]string{"ai", "create", "--kind", "fast", "-f", "kind=@x"}, "not a file field"},                 // 08
+		{[]string{"ai", "create", "--kind", "fast", "-f", "cover=x"}, "use -f cover=@PATH"},               // 08
+		{[]string{"recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", foto, "-H", "Content-Type: image/png"}, "boundary"},
 	} {
 		for _, dry := range []bool{false, true} {
 			args := append([]string{"up"}, c.args...)
@@ -210,18 +210,18 @@ func TestUploadGerado(t *testing.T) {
 			if dry {
 				args = append(args, "--dry-run")
 			}
-			if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "o teto por chamada é 1 MiB (--") || a.n() != n {
+			if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "the per-call limit is 1 MiB (--") || a.n() != n {
 				t.Errorf("%v: %v", args, err)
 			}
 		}
 	}
 	help := mustRun(t, "up", "ai", "create", "--help")
-	contem(t, help, "--images CAMINHO", "repetível", "--openapi-max-upload N", "padrão 100", "30 s sem progresso", "10 min", "nunca segue redirect", "-f campo=@CAMINHO")
+	contem(t, help, "--images PATH", "repeatable", "--openapi-max-upload N", "default 100", "after 30 s without progress", "10 min", "never follows a redirect", "-f field=@PATH")
 	if mustRun(t, "up", "ai", "create", "--help") != help {
 		t.Error("ajuda muda entre montagens")
 	}
-	contem(t, mustRun(t, "up", "recipes", "image", "update", "--help"), "--max-upload N", "--image CAMINHO")
-	contem(t, mustRun(t, "up", "splash", "create", "--help"), "arquivo inteiro, use --input CAMINHO", "-H \"Content-Type: <tipo>\"")
+	contem(t, mustRun(t, "up", "recipes", "image", "update", "--help"), "--max-upload N", "--image PATH")
+	contem(t, mustRun(t, "up", "splash", "create", "--help"), "whole file, use --input PATH", "-H \"Content-Type: <type>\"")
 
 	// Entrada padrão e corpo inteiro.
 	entrada(t, conteudo+"-stdin")
@@ -245,10 +245,10 @@ func TestUploadGerado(t *testing.T) {
 	// --dry-run: partes sem conteúdo, nada enviado (30).
 	n = a.n()
 	out = mustRun(t, "up", "recipes", "image", "update", "--slug", "x", "--extension", "png", "--image", foto, "--dry-run")
-	contem(t, out, "Corpo: multipart/form-data", `campo extension: texto "png"`,
-		"campo image: arquivo "+foto+", enviado como foto.png, "+fmt.Sprint(len(conteudo)+5)+" bytes, image/png")
+	contem(t, out, "Body: multipart/form-data", `field extension: text "png"`,
+		"field image: file "+foto+", sent as foto.png, "+fmt.Sprint(len(conteudo)+5)+" bytes, image/png")
 	out2 := mustRun(t, "up", "raw", "create", "--input", foto, "--dry-run")
-	contem(t, out2, "Corpo: application/octet-stream", "arquivo "+foto+", enviado como foto.png")
+	contem(t, out2, "Body: application/octet-stream", "file "+foto+", sent as foto.png")
 	semConteudo(t, "--dry-run", out, out2)
 	if a.n() != n {
 		t.Error("--dry-run enviou")
@@ -291,7 +291,7 @@ func TestUploadCallEShow(t *testing.T) {
 		{"call", "up", "createWithAI", "-f", "kind=fast", "--max-upload", "5"},
 		{"up", "ai", "create", "--kind", "fast", "--openapi-max-upload", "5"},
 	} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "só vale com arquivo") || b.n() != n {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "only works with a file") || b.n() != n {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
@@ -310,12 +310,12 @@ func TestUploadCallEShow(t *testing.T) {
 	}
 	for _, s := range []string{"up", upFixture} {
 		out := mustRun(t, "show", s, "createWithAI")
-		contem(t, out, "envio: multipart/form-data; arquivos: cover (caminho), documents (vários caminhos), images (vários caminhos), thumb (caminho)")
+		contem(t, out, "send: multipart/form-data; files: cover (path), documents (several paths), images (several paths), thumb (path)")
 	}
-	contem(t, mustRun(t, "show", upFixture, "uploadSplash"), "envio: arquivo inteiro (image/*), por --input CAMINHO")
-	contem(t, mustRun(t, "show", up30Fixture, "createDeviceType"), "envio: JSON (application/json); com arquivo indicado, multipart/form-data; arquivos: front_image (caminho), rear_image (caminho)")
-	contem(t, mustRun(t, "show", upFixture, "getToken"), "envio: formato não suportado (application/x-www-form-urlencoded)")
-	contem(t, mustRun(t), "--max-upload N", "-f campo=@CAMINHO", "--upload-dir")
+	contem(t, mustRun(t, "show", upFixture, "uploadSplash"), "send: whole file (image/*), via --input PATH")
+	contem(t, mustRun(t, "show", up30Fixture, "createDeviceType"), "send: JSON (application/json); with a file given, multipart/form-data; files: front_image (path), rear_image (path)")
+	contem(t, mustRun(t, "show", upFixture, "getToken"), "send: unsupported format (application/x-www-form-urlencoded)")
+	contem(t, mustRun(t), "--max-upload N", "-f field=@PATH", "--upload-dir")
 }
 
 // toolArgs são os argumentos da tool com o corpo dado.
@@ -338,11 +338,11 @@ func TestUploadTool(t *testing.T) {
 
 	// Sem pasta: upload recusado sem requisição; JSON segue atendido.
 	cs, errw := servirUp(t, "up", nil)
-	if !strings.Contains(errw.String(), "upload pela tool desligado: sem --upload-dir") {
+	if !strings.Contains(errw.String(), "upload through the tool is off: no --upload-dir") {
 		t.Errorf("aviso: %q", errw.String())
 	}
 	ts := nomesDasTools(t, cs)
-	if d := ts["recipes_image_update"].Description; !strings.Contains(d, "image recebe o caminho de um arquivo") || !strings.Contains(d, "desligado") {
+	if d := ts["recipes_image_update"].Description; !strings.Contains(d, "image takes the path of one file") || !strings.Contains(d, "disabled") {
 		t.Errorf("descrição sem pasta: %q", d)
 	}
 	text, isErr := chamarTool(t, cs, "recipes_image_update", toolCorpo("x", map[string]any{"image": "foto.png", "extension": "png"}))
@@ -368,10 +368,10 @@ func TestUploadTool(t *testing.T) {
 	}
 	defer d.Close()
 	cs, errw = servirUp(t, "up", d)
-	contem(t, errw.String(), "upload pela tool: arquivos só de "+dir, "teto de 20 MiB por chamada")
+	contem(t, errw.String(), "upload through the tool: files only from "+dir, "cap of 20 MiB per call")
 	ts = nomesDasTools(t, cs)
 	desc := ts["ai_create"].Description
-	contem(t, desc, "images recebe uma lista de caminhos", "cover recebe o caminho de um arquivo", dir, "20 MiB", "nunca segue redirect")
+	contem(t, desc, "images takes a list of paths", "cover takes the path of one file", dir, "20 MiB", "never follows redirects")
 	body := props(t, ts["ai_create"])["body"].(map[string]any)["properties"].(map[string]any)
 	if fmt.Sprint(body["images"].(map[string]any)["type"]) != "array" || fmt.Sprint(body["cover"].(map[string]any)["type"]) != "[string null]" ||
 		fmt.Sprint(body["documents"].(map[string]any)["type"]) != "[array null]" || body["kind"].(map[string]any)["enum"] == nil {
@@ -387,7 +387,7 @@ func TestUploadTool(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(sessaoInstr(t, cs), "dentro de "+dir) {
+	if !strings.Contains(sessaoInstr(t, cs), "inside "+dir) {
 		t.Error("Instructions sem a pasta")
 	}
 
@@ -404,7 +404,7 @@ func TestUploadTool(t *testing.T) {
 		if first == "" {
 			first = text
 		}
-		if !isErr || text != first || !strings.Contains(text, "fora da pasta autorizada") || a.n() != n || strings.Contains(text, "FORA") {
+		if !isErr || text != first || !strings.Contains(text, "outside the authorized directory") || a.n() != n || strings.Contains(text, "FORA") {
 			t.Errorf("%s: %q", p, text)
 		}
 	}
@@ -412,10 +412,10 @@ func TestUploadTool(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{map[string]any{"slug": "x", "upload_dir": "/", "body": map[string]any{"image": "foto.png", "extension": "png"}}, "parâmetro desconhecido: upload_dir"},
-		{toolCorpo("x", map[string]any{"image": 5, "extension": "png"}), "body/image: informe o caminho do arquivo"},
-		{toolCorpo("x", map[string]any{"image": map[string]any{"a": 1}, "extension": "png"}), "body/image: informe o caminho"},
-		{toolCorpo("x", map[string]any{"image": []string{"foto.png"}, "extension": "png"}), "body/image: informe o caminho"},
+		{map[string]any{"slug": "x", "upload_dir": "/", "body": map[string]any{"image": "foto.png", "extension": "png"}}, "unknown parameter: upload_dir"},
+		{toolCorpo("x", map[string]any{"image": 5, "extension": "png"}), "body/image: provide the file path"},
+		{toolCorpo("x", map[string]any{"image": map[string]any{"a": 1}, "extension": "png"}), "body/image: provide the file path"},
+		{toolCorpo("x", map[string]any{"image": []string{"foto.png"}, "extension": "png"}), "body/image: provide the file path"},
 	} {
 		text, isErr := chamarTool(t, cs, "recipes_image_update", c.args)
 		if !isErr || !strings.Contains(text, c.want) || a.n() != n {
@@ -426,13 +426,13 @@ func TestUploadTool(t *testing.T) {
 	invoke.ToolMaxUpload = 5
 	text, isErr = chamarTool(t, cs, "recipes_image_update", toolCorpo("x", map[string]any{"image": "foto.png", "extension": "png"}))
 	invoke.ToolMaxUpload = old
-	if !isErr || !strings.Contains(text, "o teto por chamada é 5 bytes (fixo)") || a.n() != n {
+	if !isErr || !strings.Contains(text, "the per-call limit is 5 bytes (fixed)") || a.n() != n {
 		t.Errorf("teto: %q", text)
 	}
 	if text, isErr := chamarTool(t, cs, "raw_create", map[string]any{"body": "foto.png"}); isErr || a.last().Body != conteudo {
 		t.Errorf("corpo inteiro: %q", text)
 	}
-	if text, isErr := chamarTool(t, cs, "raw_create", map[string]any{"body": 1}); !isErr || !strings.Contains(text, "body: informe o caminho") {
+	if text, isErr := chamarTool(t, cs, "raw_create", map[string]any{"body": 1}); !isErr || !strings.Contains(text, "body: provide the file path") {
 		t.Errorf("corpo inteiro número: %q", text)
 	}
 
@@ -464,7 +464,7 @@ func TestMCPUploadDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	for _, d := range []string{"/", home, "/proc", ""} {
-		if _, err := run(t, "mcp", "up", "--upload-dir", d); err == nil || !strings.Contains(err.Error(), "recusada") {
+		if _, err := run(t, "mcp", "up", "--upload-dir", d); err == nil || !strings.Contains(err.Error(), "refused") {
 			t.Errorf("%s: %v", d, err)
 		}
 	}
@@ -616,7 +616,7 @@ func TestUploadEquivalencia(t *testing.T) {
 	// --server de outra origem: sem credencial, com o aviso (27).
 	outro := novoUpAlvo(t)
 	mustRun(t, "up", "raw", "create", "--input", p("a.bin"), "--server", outro.URL)
-	if outro.last().Header.Get("Authorization") != "" || !strings.Contains(errOut.String(), "não foi enviada") {
+	if outro.last().Header.Get("Authorization") != "" || !strings.Contains(errOut.String(), "was not sent") {
 		t.Errorf("--server: %v %q", outro.last().Header, errOut.String())
 	}
 
@@ -628,7 +628,7 @@ func TestUploadEquivalencia(t *testing.T) {
 	_, e1 := run(t, "up", "raw", "create", "--input", p("foto.png"))
 	_, e2 := run(t, "call", "up", "uploadRaw", "--input", p("foto.png"))
 	text, isErr := chamarTool(t, cs, "raw_create", map[string]any{"body": "foto.png"})
-	if e1 == nil || e2 == nil || !isErr || a.n() != n+3 || !strings.Contains(e1.Error(), "redirecionou o upload (HTTP 307)") || !strings.Contains(text, "redirecionou") {
+	if e1 == nil || e2 == nil || !isErr || a.n() != n+3 || !strings.Contains(e1.Error(), "redirected the upload (HTTP 307)") || !strings.Contains(text, "redirected") {
 		t.Errorf("redirect: %v | %v | %q (%d)", e1, e2, text, a.n()-n)
 	}
 	for _, r := range a.reqs[n:] {

@@ -71,17 +71,17 @@ func (p *Pages) List() []byte {
 // Summary são as linhas do resumo, iguais na CLI e na tool: páginas, itens,
 // motivo de parada e, quando há, como continuar.
 func (p *Pages) Summary() []string {
-	lines := []string{fmt.Sprintf("páginas: %d; itens: %d; parou: %s", p.Count, len(p.Items), p.Stop)}
+	lines := []string{fmt.Sprintf("pages: %d; items: %d; stopped: %s", p.Count, len(p.Items), p.Stop)}
 	if p.Next != "" {
-		l := "para continuar: " + p.Next
+		l := "to continue: " + p.Next
 		if q := query(p.Next); q != "" {
 			l += " (query: " + q + ")"
 		}
 		switch {
 		case p.Skip == 1:
-			l += "; descarte o primeiro item dessa página"
+			l += "; discard the first item of that page"
 		case p.Skip > 1:
-			l += fmt.Sprintf("; descarte os primeiros %d itens dessa página", p.Skip)
+			l += fmt.Sprintf("; discard the first %d items of that page", p.Skip)
 		}
 		lines = append(lines, l)
 	}
@@ -110,11 +110,11 @@ func (p *Pages) Failure() string {
 	default:
 		return ""
 	}
-	where := fmt.Sprintf("página %d", p.Count+1)
+	where := fmt.Sprintf("page %d", p.Count+1)
 	if p.failURL != "" {
 		where += " (" + p.failURL + ")"
 	}
-	return p.mask(spec.Line("falhou: " + where + ": " + why))
+	return p.mask(spec.Line("failed: " + where + ": " + why))
 }
 
 // mask troca por *** o valor da credencial que a API tenha ecoado
@@ -191,28 +191,28 @@ func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Pag
 	req := WithContext(first, ctx)
 	for {
 		if ctx.Err() != nil {
-			p.Err, p.sendErr, p.Stop = ErrCanceled, true, "erro"
+			p.Err, p.sendErr, p.Stop = ErrCanceled, true, "error"
 			p.failURL = req.URL.Redacted()
 			return p
 		}
 		r, data, err := send(req, body)
 		if err != nil {
-			p.Err, p.sendErr, p.Stop, p.failURL = err, true, "erro", req.URL.Redacted()
+			p.Err, p.sendErr, p.Stop, p.failURL = err, true, "error", req.URL.Redacted()
 			return p
 		}
 		if r.StatusCode >= 400 {
-			p.Failed, p.Stop, p.failURL = &Response{r.Status, r.StatusCode, data}, "erro", req.URL.Redacted()
+			p.Failed, p.Stop, p.failURL = &Response{r.Status, r.StatusCode, data}, "error", req.URL.Redacted()
 			return p
 		}
 		items, next, err := page(data, r.Header, pg)
 		if err != nil {
-			p.Err, p.Stop, p.failURL = fmt.Errorf("a página %d não tem o formato da spec: %v", p.Count+1, err), "erro", req.URL.Redacted()
+			p.Err, p.Stop, p.failURL = fmt.Errorf("page %d does not have the format of the spec: %v", p.Count+1, err), "error", req.URL.Redacted()
 			return p
 		}
 		for i, it := range items {
 			var c bytes.Buffer
 			if json.Compact(&c, it) != nil {
-				p.Err, p.Stop, p.failURL = fmt.Errorf("a página %d não tem o formato da spec: item %d não é JSON", p.Count+1, i), "erro", req.URL.Redacted()
+				p.Err, p.Stop, p.failURL = fmt.Errorf("page %d does not have the format of the spec: item %d is not JSON", p.Count+1, i), "error", req.URL.Redacted()
 				return p
 			}
 			add := c.Len()
@@ -222,16 +222,16 @@ func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Pag
 			full := len(p.Items) >= lim.Items
 			over := lim.Bytes > 0 && size+add > lim.Bytes
 			if over && len(p.Items) == 0 {
-				p.Err, p.Stop, p.failURL = fmt.Errorf("o primeiro item tem %d bytes, acima do teto de %s da lista", c.Len(), Size(int64(lim.Bytes))), "erro", req.URL.Redacted()
+				p.Err, p.Stop, p.failURL = fmt.Errorf("the first item is %d bytes, above the list limit of %s", c.Len(), Size(int64(lim.Bytes))), "error", req.URL.Redacted()
 				return p
 			}
 			if full || over {
 				if i > 0 { // a página entrou na lista
 					p.Count++
 				}
-				p.Stop = fmt.Sprintf("teto de %d itens", lim.Items)
+				p.Stop = fmt.Sprintf("limit of %d items", lim.Items)
 				if over {
-					p.Stop = "teto de " + Size(int64(lim.Bytes)) + " da lista"
+					p.Stop = "limit of " + Size(int64(lim.Bytes)) + " for the list"
 				}
 				p.Next, p.Skip = req.URL.Redacted(), i
 				return p
@@ -241,11 +241,11 @@ func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Pag
 		}
 		p.Count++
 		if len(items) == 0 {
-			p.Stop = "fim (página sem itens)"
+			p.Stop = "end (page without items)"
 			return p
 		}
 		if next == "" {
-			p.Stop = "fim (a API não indicou próxima página)"
+			p.Stop = "end (the API did not indicate a next page)"
 			return p
 		}
 		// Teto antes de conferir o link: parar por teto não depende dele. A
@@ -253,9 +253,9 @@ func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Pag
 		capped := ""
 		switch {
 		case p.Count >= lim.Pages:
-			capped = fmt.Sprintf("teto de %d páginas", lim.Pages)
+			capped = fmt.Sprintf("limit of %d pages", lim.Pages)
 		case len(p.Items) >= lim.Items:
-			capped = fmt.Sprintf("teto de %d itens", lim.Items)
+			capped = fmt.Sprintf("limit of %d items", lim.Items)
 		}
 		u, err := follow(req.URL, firstPath, next)
 		if capped != "" {
@@ -266,15 +266,15 @@ func Paginate(ctx context.Context, first *http.Request, body []byte, pg spec.Pag
 			return p
 		}
 		if err != nil {
-			p.Err, p.Stop = err, "erro"
+			p.Err, p.Stop = err, "error"
 			return p
 		}
 		if o := credential.Origin(u); o != origin {
-			p.Err, p.Stop = fmt.Errorf("a API indicou a próxima página em %s, fora da origem %s; nada foi pedido lá", o, origin), "erro"
+			p.Err, p.Stop = fmt.Errorf("the API indicated the next page at %s, outside the origin %s; nothing was requested there", o, origin), "error"
 			return p
 		}
 		if seen[u.String()] {
-			p.Err, p.Stop = fmt.Errorf("a API indicou de novo a página %s, já buscada; nada foi pedido de novo", u.Redacted()), "erro"
+			p.Err, p.Stop = fmt.Errorf("the API indicated page %s again, already fetched; nothing was requested again", u.Redacted()), "error"
 			return p
 		}
 		seen[u.String()] = true
@@ -293,24 +293,24 @@ func page(data []byte, h http.Header, pg spec.Paging) ([]json.RawMessage, string
 	next := ""
 	if pg.Items == "" {
 		if err := json.Unmarshal(data, &items); err != nil {
-			return nil, "", errors.New("a resposta não é uma lista JSON")
+			return nil, "", errors.New("the response is not a JSON list")
 		}
 	} else {
 		var obj map[string]json.RawMessage
 		if err := json.Unmarshal(data, &obj); err != nil {
-			return nil, "", errors.New("a resposta não é um objeto JSON")
+			return nil, "", errors.New("the response is not a JSON object")
 		}
 		raw, ok := obj[pg.Items]
 		if !ok {
-			return nil, "", fmt.Errorf("sem a propriedade %s", spec.Line(pg.Items))
+			return nil, "", fmt.Errorf("missing property %s", spec.Line(pg.Items))
 		}
 		if json.Unmarshal(raw, &items) != nil {
-			return nil, "", fmt.Errorf("%s não é lista", spec.Line(pg.Items))
+			return nil, "", fmt.Errorf("%s is not a list", spec.Line(pg.Items))
 		}
 		if pg.Next == spec.NextBody {
 			if v, ok := obj["next"]; ok && !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
 				if json.Unmarshal(v, &next) != nil {
-					return nil, "", errors.New("next não é texto")
+					return nil, "", errors.New("next is not text")
 				}
 			}
 		}
@@ -332,15 +332,15 @@ func page(data []byte, h http.Header, pg spec.Paging) ([]json.RawMessage, string
 func follow(base *url.URL, firstPath, raw string) (*url.URL, error) {
 	ref, err := url.Parse(raw)
 	if err != nil {
-		return nil, errors.New("a API indicou uma próxima página que não é URL; nada foi pedido")
+		return nil, errors.New("the API indicated a next page that is not a URL; nothing was requested")
 	}
 	u := base.ResolveReference(ref)
 	u.Fragment, u.RawFragment = "", ""
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, fmt.Errorf("a API indicou a próxima página com esquema %q (só http e https); nada foi pedido lá", spec.Line(u.Scheme))
+		return nil, fmt.Errorf("the API indicated the next page with scheme %q (only http and https); nothing was requested there", spec.Line(u.Scheme))
 	}
 	if u.User != nil {
-		return nil, errors.New("a API indicou a próxima página com usuário ou senha na URL; nada foi pedido lá")
+		return nil, errors.New("the API indicated the next page with a username or password in the URL; nothing was requested there")
 	}
 	if strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") {
 		lp := u.EscapedPath()

@@ -69,7 +69,7 @@ func TestEnsure(t *testing.T) {
 	}
 }
 
-// T07: recusa grava Refused; sem token de renovação e provedor fora do ar
+// T07: recusa grava Refused; no refresh token e provedor fora do ar
 // dão erro com a instrução de login, sem gravar Refused (SPEC-008-27).
 func TestEnsureFalhas(t *testing.T) {
 	p := provedor(t)
@@ -99,7 +99,7 @@ func TestEnsureFalhas(t *testing.T) {
 	o.Refresh = ""
 	semRenovacao.OAuth = &o
 	keystore.Save(semRenovacao)
-	if _, err := Ensure(context.Background(), &semRenovacao); err == nil || !strings.Contains(err.Error(), "sem token de renovação") {
+	if _, err := Ensure(context.Background(), &semRenovacao); err == nil || !strings.Contains(err.Error(), "no refresh token") {
 		t.Errorf("sem renovação: %v", err)
 	}
 }

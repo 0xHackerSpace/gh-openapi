@@ -26,15 +26,15 @@ var lockWait = 30 * time.Second
 func Lock(ctx context.Context, api string) (unlock func(), err error) {
 	dir := filepath.Join(config.ConfigDir(), "openapi", "locks")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("trava do login de %s: %w", api, err)
+		return nil, fmt.Errorf("login lock for %s: %w", api, err)
 	}
 	f, err := os.OpenFile(filepath.Join(dir, api+".lock"), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
-		return nil, fmt.Errorf("trava do login de %s: %w", api, err)
+		return nil, fmt.Errorf("login lock for %s: %w", api, err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, lockWait)
 	defer cancel()
-	busy := fmt.Errorf("outro processo está gravando ou renovando o login de %s (trava ocupada); tente de novo", api)
+	busy := fmt.Errorf("another process is writing or renewing the login of %s (lock busy); try again", api)
 	sem, _ := local.LoadOrStore(api, make(chan struct{}, 1))
 	select {
 	case sem.(chan struct{}) <- struct{}{}:
@@ -50,7 +50,7 @@ func Lock(ctx context.Context, api string) (unlock func(), err error) {
 		}
 		if err != nil {
 			release()
-			return nil, fmt.Errorf("trava do login de %s: %w", api, err)
+			return nil, fmt.Errorf("login lock for %s: %w", api, err)
 		}
 		select {
 		case <-ctx.Done():

@@ -34,7 +34,7 @@ func TestPageable(t *testing.T) {
 			t.Errorf("%s: %+v %v", c.id, got, ok)
 		}
 		line := PagingLine(o)
-		if (line != "Paginável: não") != c.ok {
+		if (line != "Pageable: no") != c.ok {
 			t.Errorf("%s: %q", c.id, line)
 		}
 	}

@@ -56,7 +56,7 @@ func Base(doc *openapi3.T, regBase, server string) (string, error) {
 		base = doc.Servers[0].URL
 	}
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		return "", fmt.Errorf("a spec não declara um servidor absoluto; informe --server")
+		return "", fmt.Errorf("the spec does not declare an absolute server; provide --server")
 	}
 	return base, nil
 }
@@ -78,7 +78,7 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string {
 	var b strings.Builder
-	b.WriteString("a requisição não confere com a spec")
+	b.WriteString("the request does not match the spec")
 	for _, p := range e.Problems {
 		name := p.Name
 		if name == "" {
@@ -96,7 +96,7 @@ type UnsupportedBodyError struct {
 }
 
 func (e *UnsupportedBodyError) Error() string {
-	return fmt.Sprintf("o corpo desta operação é %s; só JSON é suportado: nada foi enviado", strings.Join(e.MediaTypes, ", "))
+	return fmt.Sprintf("the body of this operation is %s; only JSON is supported: nothing was sent", strings.Join(e.MediaTypes, ", "))
 }
 
 // OptionalNonJSON diz se a operação é GET ou DELETE com corpo não JSON
@@ -142,7 +142,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		}
 	}
 	if up == nil && len(in.Files) > 0 {
-		return nil, nil, errors.New("esta operação não recebe arquivo; nada foi enviado")
+		return nil, nil, errors.New("this operation does not take a file; nothing was sent")
 	}
 
 	path := op.Path
@@ -210,7 +210,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 	for k := range in.Params {
 		if !used[k] {
-			return nil, nil, fmt.Errorf("parâmetro %q não existe nesta operação (veja 'gh openapi show')", k)
+			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", k)
 		}
 	}
 	for k, vs := range in.Header {
@@ -504,7 +504,7 @@ func problems(err error) []Problem {
 	case re.Parameter.In == "header" && !errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
 		p.Reason = headerReason(re)
 	case errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
-		p.Reason = "obrigatório e ausente"
+		p.Reason = "required and missing"
 	case re.Err == nil:
 		p.Reason = clean(re.Reason)
 	default:
@@ -515,7 +515,7 @@ func problems(err error) []Problem {
 		p.Reason = strings.Join(reasons, "; ")
 	}
 	if enum := spec.Enum(re.Parameter.Schema); len(enum) > 0 {
-		p.Reason += fmt.Sprintf(" (valores permitidos: %s)", joinAny(enum))
+		p.Reason += fmt.Sprintf(" (allowed values: %s)", joinAny(enum))
 	}
 	return []Problem{p}
 }
@@ -542,14 +542,14 @@ func headerReason(re *openapi3filter.RequestError) string {
 				rule += fmt.Sprintf(" %d", v.MinLength)
 			}
 		}
-		return fmt.Sprintf("não cumpre %s (tipo %s)", rule, typ)
+		return fmt.Sprintf("does not satisfy %s (type %s)", rule, typ)
 	case errors.As(re.Err, &pe):
 		if strings.HasPrefix(pe.Reason, "an invalid ") { // texto fixo da biblioteca, sem o valor
-			return fmt.Sprintf("não é %s (%s)", typ, pe.Reason)
+			return fmt.Sprintf("is not %s (%s)", typ, pe.Reason)
 		}
-		return "não é " + typ
+		return "is not " + typ
 	}
-	return fmt.Sprintf("não confere com o schema (%s)", typ)
+	return fmt.Sprintf("does not match the schema (%s)", typ)
 }
 
 func joinAny(vs []any) string {
@@ -647,7 +647,7 @@ type TooLargeError struct {
 }
 
 func (e *TooLargeError) Error() string {
-	return fmt.Sprintf("a resposta passou de %s (teto por resposta); a extensão parou de ler. A requisição foi enviada (HTTP %s)", Size(e.Limit), e.Status)
+	return fmt.Sprintf("the response exceeded %s (per-response limit); the extension stopped reading. The request was sent (HTTP %s)", Size(e.Limit), e.Status)
 }
 
 // Size escreve um tamanho em bytes como KiB ou MiB quando exato.
@@ -702,7 +702,7 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 		// resposta e teto total cancelam com a causa.
 		cctx, cancelCause := context.WithCancelCause(parent)
 		defer cancelCause(nil)
-		total := &uploadTimeoutError{fmt.Sprintf("o upload passou do teto de %s; nada foi reenviado; a requisição pode ter chegado à API", Minutes(UploadTotal))}
+		total := &uploadTimeoutError{fmt.Sprintf("the upload exceeded the limit of %s; nothing was resent; the request may have reached the API", Minutes(UploadTotal))}
 		tctx, cancel := context.WithTimeoutCause(cctx, UploadTotal, total)
 		defer cancel()
 		ctx, timer = tctx, newUploadTimer(cancelCause)
@@ -772,7 +772,7 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 }
 
 // ErrCanceled é o erro de uma chamada cancelada por quem chama.
-var ErrCanceled = errors.New("chamada cancelada; nada foi reenviado")
+var ErrCanceled = errors.New("call canceled; nothing was resent")
 
 // ctxError diz se o erro veio do prazo de send (não do de quem chama) ou do
 // cancelamento de quem chama; nil quando não foi nenhum dos dois.
@@ -784,9 +784,9 @@ func ctxError(parent, ctx context.Context, method string) error {
 	case errors.As(context.Cause(ctx), &ue):
 		return ue
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		msg := fmt.Sprintf("a API não respondeu em %s (teto por requisição); nada foi reenviado", Seconds(Timeout))
+		msg := fmt.Sprintf("the API did not respond within %s (per-request limit); nothing was resent", Seconds(Timeout))
 		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
-			msg += "; a requisição pode ter chegado à API"
+			msg += "; the request may have reached the API"
 		}
 		return errors.New(msg)
 	}
@@ -851,7 +851,7 @@ func patternWarnings(schemas []*openapi3.SchemaRef) []string {
 		seen[v] = true
 		if v.Pattern != "" {
 			if _, err := regexpCompile(v.Pattern); err != nil {
-				msg := fmt.Sprintf("pattern %q não foi conferido: o regexp do Go não o aceita (%v)", v.Pattern, err)
+				msg := fmt.Sprintf("pattern %q was not checked: Go regexp does not accept it (%v)", v.Pattern, err)
 				if !said[msg] {
 					said[msg] = true
 					out = append(out, msg)
@@ -894,7 +894,7 @@ func dotSegments(template, built string) error {
 			name := tsegs[i][strings.Index(tsegs[i], "{")+1:]
 			name, _, _ = strings.Cut(name, "}")
 			return &ValidationError{Problems: []Problem{{In: "path", Name: name,
-				Reason: fmt.Sprintf("o segmento de caminho %q não é aceito", b)}}}
+				Reason: fmt.Sprintf("the path segment %q is not accepted", b)}}}
 		}
 	}
 	return nil

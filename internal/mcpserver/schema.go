@@ -34,7 +34,7 @@ const pagingProp = "paginate"
 // pagingDesc descreve a entrada de paginação e os tetos fixos da tool.
 func pagingDesc() string {
 	l := invoke.ToolLimits
-	return fmt.Sprintf("true: segue as páginas indicadas pela API (até %d páginas, %s itens e %s de lista) e devolve só a lista dos itens, com um resumo (páginas, itens, motivo de parada e como continuar). Ausente ou false: uma requisição só.",
+	return fmt.Sprintf("true: follows the pages indicated by the API (up to %d pages, %s items and %s of list) and returns only the list of items, with a summary (pages, items, stop reason and how to continue). Absent or false: a single request.",
 		l.Pages, thousands(l.Items), invoke.Size(int64(l.Bytes)))
 }
 
@@ -103,7 +103,7 @@ func buildInput(e *catalog.Entry) input {
 	for i, name := range propNames(ps) {
 		p := ps[i]
 		s := c.convert(p.Schema)
-		desc := fmt.Sprintf("Parâmetro %s %q.", p.In, p.Name)
+		desc := fmt.Sprintf("%s parameter %q.", strings.ToUpper(p.In[:1])+p.In[1:], p.Name)
 		if d := strings.TrimSpace(spec.Text(p.Description)); d != "" {
 			desc += " " + d
 		}
@@ -131,16 +131,16 @@ func buildInput(e *catalog.Entry) input {
 	case e.Body.Kind == catalog.BodyFile:
 		// O nome body já é reservado contra parâmetros: nunca colide e é o
 		// mesmo em toda execução (SPEC-006-10).
-		props[bodyProp] = map[string]any{"type": "string", "description": "Caminho do arquivo enviado como corpo inteiro (" +
-			spec.Line(strings.Join(e.Body.Format.FileTypes, ", ")) + "), dentro da pasta autorizada do servidor."}
+		props[bodyProp] = map[string]any{"type": "string", "description": "Path of the file sent as the whole body (" +
+			spec.Line(strings.Join(e.Body.Format.FileTypes, ", ")) + "), inside the server's authorized directory."}
 		in.wholeFile = true
 	case (e.Body.Kind == catalog.BodyMultipart || e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "") && hasFile(e.Fields):
 		props[bodyProp] = multipartBody(c, e, &in)
 	case e.Body.Kind == catalog.BodyJSON || e.Body.Kind == catalog.BodyMultipart:
 		s := c.convert(e.Body.Schema)
-		desc := "Corpo JSON (" + spec.Line(e.Body.MediaType) + ")."
+		desc := "JSON body (" + spec.Line(e.Body.MediaType) + ")."
 		if e.Body.Kind == catalog.BodyMultipart {
-			desc = "Corpo multipart/form-data, só com campos de texto."
+			desc = "multipart/form-data body, text fields only."
 		}
 		if d, ok := s["description"].(string); ok && d != "" {
 			desc += " " + d
@@ -176,7 +176,7 @@ func hasFile(fs []catalog.Field) bool {
 }
 
 // pathDesc descreve a entrada de caminho de um campo de arquivo.
-const pathDesc = "Caminho do arquivo, dentro da pasta autorizada do servidor (relativo: à primeira pasta)."
+const pathDesc = "File path, inside the server's authorized directory (relative: to the first directory)."
 
 // multipartBody monta body campo a campo: campo de arquivo é o caminho
 // (lista: lista de caminhos), campo de texto o schema dele (SPEC-006-10).
@@ -190,7 +190,7 @@ func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
 			in.files[f.Name] = f.List
 			var s map[string]any
 			if f.List {
-				s = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Lista de caminhos de arquivo, dentro da pasta autorizada do servidor (relativo: à primeira pasta)."}
+				s = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "List of file paths, inside the server's authorized directory (relative: to the first directory)."}
 			} else {
 				s = map[string]any{"type": "string", "description": pathDesc}
 			}
@@ -205,9 +205,9 @@ func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
 			req = append(req, f.Name)
 		}
 	}
-	desc := "Corpo multipart/form-data: os campos de arquivo recebem o caminho do arquivo."
+	desc := "multipart/form-data body: file fields take the file path."
 	if e.Body.Kind == catalog.BodyJSON {
-		desc = "Corpo JSON (" + spec.Line(e.Body.MediaType) + "); com caminho num campo de arquivo, vai multipart/form-data com todos os campos."
+		desc = "JSON body (" + spec.Line(e.Body.MediaType) + "); with a path in a file field, it goes as multipart/form-data with all fields."
 	}
 	s := map[string]any{"type": "object", "properties": props, "description": desc}
 	if len(req) > 0 {

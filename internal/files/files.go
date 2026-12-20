@@ -34,7 +34,7 @@ type anyOpener struct {
 }
 
 // ErrStdinTwice recusa o segundo "-" da mesma chamada (SPEC-006-09).
-var ErrStdinTwice = errors.New("- (entrada padrão) só pode ser usado uma vez por chamada")
+var ErrStdinTwice = errors.New("- (standard input) can be used only once per call")
 
 func (a *anyOpener) Open(path string) (io.ReadCloser, string, int64, error) {
 	if path == "-" {
@@ -45,7 +45,7 @@ func (a *anyOpener) Open(path string) (io.ReadCloser, string, int64, error) {
 		return io.NopCloser(a.stdin), "stdin", -1, nil
 	}
 	if path == "" {
-		return nil, "", 0, errors.New("caminho vazio")
+		return nil, "", 0, errors.New("empty path")
 	}
 	// Stat é só filtro (socket não abre, FIFO não chega a ser aberto); a
 	// decisão é o fstat do descritor aberto.
@@ -75,34 +75,34 @@ func regular(f *os.File, path string) (io.ReadCloser, string, int64, error) {
 }
 
 func notRegular(path string, m fs.FileMode) error {
-	kind := "tipo especial"
+	kind := "special type"
 	switch {
 	case m.IsDir():
-		kind = "pasta"
+		kind = "directory"
 	case m&fs.ModeNamedPipe != 0:
 		kind = "pipe"
 	case m&fs.ModeSocket != 0:
 		kind = "socket"
 	case m&fs.ModeDevice != 0:
-		kind = "dispositivo"
+		kind = "device"
 	case m&fs.ModeSymlink != 0:
-		kind = "link simbólico"
+		kind = "symbolic link"
 	}
-	return fmt.Errorf("%s não é arquivo comum (%s)", path, kind)
+	return fmt.Errorf("%s is not a regular file (%s)", path, kind)
 }
 
 func reason(path string, err error) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("%s não existe", path)
+		return fmt.Errorf("%s does not exist", path)
 	case errors.Is(err, fs.ErrPermission):
-		return fmt.Errorf("%s: sem permissão de leitura", path)
+		return fmt.Errorf("%s: no read permission", path)
 	}
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		err = pe.Err
 	}
-	return fmt.Errorf("%s não pôde ser aberto (%v)", path, err)
+	return fmt.Errorf("%s could not be opened (%v)", path, err)
 }
 
 // OutsideError é a recusa de caminho fora das pastas autorizadas. O texto é
@@ -110,7 +110,7 @@ func reason(path string, err error) error {
 type OutsideError struct{ Dirs []string }
 
 func (e *OutsideError) Error() string {
-	return fmt.Sprintf("o caminho está fora da pasta autorizada (%s); nada foi lido", strings.Join(e.Dirs, ", "))
+	return fmt.Sprintf("the path is outside the authorized directory (%s); nothing was read", strings.Join(e.Dirs, ", "))
 }
 
 // Dirs é o Opener do servidor MCP: só arquivos dentro das pastas
@@ -130,7 +130,7 @@ func NewDirs(dirs []string) (*Dirs, error) {
 	for _, dir := range dirs {
 		if strings.TrimSpace(dir) == "" {
 			d.Close()
-			return nil, fmt.Errorf(`--upload-dir "" recusada: caminho vazio`)
+			return nil, fmt.Errorf(`--upload-dir "" refused: empty path`)
 		}
 		abs, err := filepath.Abs(dir)
 		if err != nil {
@@ -144,11 +144,11 @@ func NewDirs(dirs []string) (*Dirs, error) {
 		}
 		if why := refused(real); why != "" {
 			d.Close()
-			return nil, fmt.Errorf("--upload-dir %s recusada: %s", dir, why)
+			return nil, fmt.Errorf("--upload-dir %s refused: %s", dir, why)
 		}
 		if fi, err := os.Stat(real); err != nil || !fi.IsDir() {
 			d.Close()
-			return nil, fmt.Errorf("--upload-dir %s: não é pasta", dir)
+			return nil, fmt.Errorf("--upload-dir %s: not a directory", dir)
 		}
 		root, err := os.OpenRoot(real)
 		if err != nil {
@@ -181,16 +181,16 @@ func within(parent, child string) bool {
 // refused diz por que a pasta (já resolvida) não pode ser autorizada.
 func refused(real string) string {
 	if filepath.Dir(real) == real {
-		return "é a raiz do sistema"
+		return "is the filesystem root"
 	}
 	home, err := os.UserHomeDir()
 	if err == nil && home != "" && (within(real, resolved(home)) || sameOrAbove(real, home)) {
-		return "é a pasta pessoal ou fica acima dela"
+		return "is the home directory or sits above it"
 	}
 	if runtime.GOOS != "windows" {
 		for _, sp := range []string{"/proc", "/sys", "/dev"} {
 			if within(sp, real) {
-				return "fica em " + sp + " (sistema de arquivos especial)"
+				return "is under " + sp + " (special filesystem)"
 			}
 		}
 	}
@@ -200,7 +200,7 @@ func refused(real string) string {
 	}
 	for _, c := range gh {
 		if within(real, resolved(c)) || sameOrAbove(real, c) {
-			return "contém a configuração do gh (" + c + ")"
+			return "contains the gh configuration (" + c + ")"
 		}
 	}
 	return ""

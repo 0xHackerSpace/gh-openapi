@@ -99,12 +99,12 @@ func TestAny(t *testing.T) {
 	write(t, semLer, "x")
 	os.Chmod(semLer, 0)
 	for path, want := range map[string]string{
-		filepath.Join(dir, "a"):      "(pasta)",
+		filepath.Join(dir, "a"):      "(directory)",
 		fifo:                         "(pipe)",
 		sock:                         "(socket)",
-		"/dev/null":                  "(dispositivo)",
-		filepath.Join(dir, "nenhum"): "não existe",
-		"":                           "caminho vazio",
+		"/dev/null":                  "(device)",
+		filepath.Join(dir, "nenhum"): "does not exist",
+		"":                           "empty path",
 	} {
 		_, _, _, err := open(t, Any(nil), path)
 		wantErr(t, err, want)
@@ -114,7 +114,7 @@ func TestAny(t *testing.T) {
 	}
 	if os.Geteuid() != 0 {
 		_, _, _, err := open(t, Any(nil), semLer)
-		wantErr(t, err, "sem permissão de leitura")
+		wantErr(t, err, "no read permission")
 	}
 }
 
@@ -195,7 +195,7 @@ func TestDirs(t *testing.T) {
 				t.Errorf("%q: texto diferente ou com o caminho: %v", path, err)
 			}
 		}
-		if !strings.Contains(first, "fora da pasta autorizada ("+a+", "+blink+"); nada foi lido") {
+		if !strings.Contains(first, "outside the authorized directory ("+a+", "+blink+"); nothing was read") {
 			t.Errorf("texto: %s", first)
 		}
 	}
@@ -207,7 +207,7 @@ func TestDirs(t *testing.T) {
 	os.Chmod(out, 0o700)
 	os.Chmod(secret, 0o600)
 
-	for path, want := range map[string]string{"fifo": "(pipe)", "sub": "(pasta)", "nenhum": "não existe"} {
+	for path, want := range map[string]string{"fifo": "(pipe)", "sub": "(directory)", "nenhum": "does not exist"} {
 		_, _, _, err := open(t, d, path)
 		wantErr(t, err, want)
 	}
@@ -246,18 +246,18 @@ func TestNewDirsRecusa(t *testing.T) {
 	t.Setenv("GH_CONFIG_DIR", cfg)
 	arq := write(t, filepath.Join(base, "arq"), "x")
 	for dir, want := range map[string]string{
-		"/":                           "raiz",
-		home:                          "pasta pessoal",
-		base:                          "pasta pessoal",
+		"/":                           "root",
+		home:                          "home directory",
+		base:                          "home directory",
 		"/proc/self":                  "/proc",
 		"/dev":                        "/dev",
 		"/sys":                        "/sys",
-		filepath.Join(base, "cfgpai"): "configuração do gh",
-		cfg:                           "configuração do gh",
-		arq:                           "não é pasta",
-		filepath.Join(base, "nada"):   "não existe",
-		"":                            "caminho vazio",
-		"  ":                          "caminho vazio",
+		filepath.Join(base, "cfgpai"): "gh configuration",
+		cfg:                           "gh configuration",
+		arq:                           "not a directory",
+		filepath.Join(base, "nada"):   "does not exist",
+		"":                            "empty path",
+		"  ":                          "empty path",
 	} {
 		if _, err := NewDirs([]string{dir}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, esperava %q", dir, err, want)

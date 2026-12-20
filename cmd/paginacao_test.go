@@ -148,17 +148,17 @@ func TestPaginacaoAjudaEShow(t *testing.T) {
 	a := novasReceitas(t, false)
 	registraPag(t, a)
 	contem(t, mustRun(t, "pag", "api", "recipes", "list", "--help"),
-		"Paginável: sim, pela próxima página em campo next; itens em items",
-		"--paginate", "--max-pages N", "padrão 100", "--max-items N", "padrão 10000", "30 s", "10 MiB")
-	contem(t, mustRun(t, "pag", "lista", "list", "--help"), "Paginável: sim, pela próxima página em header Link; itens em a própria lista")
+		"Pageable: yes, via the next page in next field; items in items",
+		"--paginate", "--max-pages N", "default 100", "--max-items N", "default 10000", "30 s", "10 MiB")
+	contem(t, mustRun(t, "pag", "lista", "list", "--help"), "Pageable: yes, via the next page in header Link; items in the list itself")
 	out := mustRun(t, "pag", "simples", "list", "--help")
-	contem(t, out, "Paginável: não")
+	contem(t, out, "Pageable: no")
 	if strings.Contains(out, "--paginate") || strings.Contains(out, "--max-pages") {
 		t.Errorf("flags de paginação em operação não paginável:\n%s", out)
 	}
-	contem(t, mustRun(t, "show", "pag", "listRecipes"), "Paginável: sim")
-	contem(t, mustRun(t, "show", pagFixture, "listSimples"), "Paginável: não")
-	contem(t, mustRun(t, "show", pagFixture, "createRecipe"), "Paginável: não")
+	contem(t, mustRun(t, "show", "pag", "listRecipes"), "Pageable: yes")
+	contem(t, mustRun(t, "show", pagFixture, "listSimples"), "Pageable: no")
+	contem(t, mustRun(t, "show", pagFixture, "createRecipe"), "Pageable: no")
 	contem(t, mustRun(t, "help"), "--paginate", "--max-pages N", "--max-items N")
 	if len(a.vistos()) != 0 {
 		t.Error("ajuda fez requisição")
@@ -179,21 +179,21 @@ func TestPaginacaoGerado(t *testing.T) {
 	}
 	// Com a flag: a lista no stdout, o resumo no stderr.
 	out = mustRun(t, "pag", "api", "recipes", "list", "--paginate")
-	if compacta(t, out) != cinco || errw.String() != "páginas: 3; itens: 5; parou: fim (a API não indicou próxima página)\n" {
+	if compacta(t, out) != cinco || errw.String() != "pages: 3; items: 5; stopped: end (the API did not indicate a next page)\n" {
 		t.Errorf("--paginate: %q %q", out, errw)
 	}
 	// Teto de páginas: código 0, como continuar.
 	errw.Reset()
 	out = mustRun(t, "pag", "api", "recipes", "list", "--paginate", "--max-pages", "2", "--search", "r")
-	contem(t, errw.String(), "páginas: 2; itens: 4; parou: teto de 2 páginas",
-		"para continuar: "+a.URL+"/api/recipes?page=3&perPage=2&search=r (query: page=3, perPage=2, search=r)")
+	contem(t, errw.String(), "pages: 2; items: 4; stopped: limit of 2 pages",
+		"to continue: "+a.URL+"/api/recipes?page=3&perPage=2&search=r (query: page=3, perPage=2, search=r)")
 	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"},{"slug":"r3"},{"slug":"r4"}]` {
 		t.Errorf("teto: %q", out)
 	}
 	// Teto de itens no meio da página.
 	errw.Reset()
 	out = mustRun(t, "pag", "api", "recipes", "list", "--paginate", "--max-items", "3")
-	contem(t, errw.String(), "teto de 3 itens", "/api/recipes?page=2&perPage=2", "descarte o primeiro item dessa página")
+	contem(t, errw.String(), "limit of 3 items", "/api/recipes?page=2&perPage=2", "discard the first item of that page")
 	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"},{"slug":"r3"}]` {
 		t.Errorf("teto de itens: %q", out)
 	}
@@ -203,20 +203,20 @@ func TestPaginacaoGerado(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"api", "recipes", "list", "--max-pages", "2"}, "--max-pages só vale com --paginate"},
-		{[]string{"api", "recipes", "list", "--paginate", "--max-pages", "0"}, "ao menos 1"},
-		{[]string{"api", "recipes", "list", "--paginate", "--max-items", "-1"}, "ao menos 1"},
-		{[]string{"simples", "list", "--paginate"}, "a operação GET /simples não é paginável"},
-		{[]string{"api", "recipes", "create", "--paginate", "--slug", "x"}, "não é paginável"},
+		{[]string{"api", "recipes", "list", "--max-pages", "2"}, "--max-pages only works with --paginate"},
+		{[]string{"api", "recipes", "list", "--paginate", "--max-pages", "0"}, "at least 1"},
+		{[]string{"api", "recipes", "list", "--paginate", "--max-items", "-1"}, "at least 1"},
+		{[]string{"simples", "list", "--paginate"}, "operation GET /simples is not pageable"},
+		{[]string{"api", "recipes", "create", "--paginate", "--slug", "x"}, "is not pageable"},
 	} {
 		out, err := run(t, append([]string{"pag"}, c.args...)...)
-		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "nada foi enviado") || out != "" {
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "nothing was sent") || out != "" {
 			t.Errorf("%v: %q %v", c.args, out, err)
 		}
 	}
 	// --dry-run: só a primeira requisição e a linha de que seguiria.
 	out = mustRun(t, "pag", "api", "recipes", "list", "--paginate", "--per-page", "2", "--dry-run")
-	if !strings.HasPrefix(out, "GET "+a.URL+"/api/recipes?perPage=2\n") || !strings.Contains(out, "com --paginate: seguiria as páginas indicadas pela API (até 100 páginas e 10000 itens)") ||
+	if !strings.HasPrefix(out, "GET "+a.URL+"/api/recipes?perPage=2\n") || !strings.Contains(out, "with --paginate: would follow the pages indicated by the API (up to 100 pages and 10000 items)") ||
 		strings.Count(out, "GET ") != 1 {
 		t.Errorf("--dry-run: %q", out)
 	}
@@ -235,10 +235,10 @@ func TestPaginacaoColisao(t *testing.T) {
 	a := novasReceitas(t, false)
 	registraPag(t, a)
 	help := mustRun(t, "pag", "colisao", "list", "--help")
-	contem(t, help, "--paginate[=false]  query paginate", "--max-pages         query max-pages", "--max-items  campo maxItems",
+	contem(t, help, "--paginate[=false]  query paginate", "--max-pages         query max-pages", "--max-items  field maxItems",
 		"--openapi-paginate", "--openapi-max-pages N", "--openapi-max-items N")
 	out := mustRun(t, "pag", "colisao", "list", "--paginate", "--max-pages", "7", "--openapi-paginate", "--openapi-max-pages", "3", "--dry-run")
-	contem(t, out, "GET "+a.URL+"/colisao?max-pages=7&paginate=true", "com --openapi-paginate: seguiria as páginas indicadas pela API (até 3 páginas")
+	contem(t, out, "GET "+a.URL+"/colisao?max-pages=7&paginate=true", "with --openapi-paginate: would follow the pages indicated by the API (up to 3 pages")
 	doc, err := spec.Load(pagFixture)
 	if err != nil {
 		t.Fatal(err)
@@ -273,8 +273,8 @@ func TestPaginacaoErros(t *testing.T) {
 	})
 	out, err := run(t, "pag", "api", "recipes", "list", "--paginate")
 	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"}]` || err == nil ||
-		!strings.Contains(err.Error(), "falhou: página 2 ("+a.URL+"/api/recipes?page=2&perPage=2): HTTP 500 Internal Server Error: quebrou") ||
-		!strings.Contains(errw.String(), "páginas: 1; itens: 2; parou: erro") {
+		!strings.Contains(err.Error(), "failed: page 2 ("+a.URL+"/api/recipes?page=2&perPage=2): HTTP 500 Internal Server Error: quebrou") ||
+		!strings.Contains(errw.String(), "pages: 1; items: 2; stopped: error") {
 		t.Errorf("erro no meio: %q %v %q", out, err, errw)
 	}
 	for _, uri := range a.uris() {
@@ -305,7 +305,7 @@ func TestPaginacaoErros(t *testing.T) {
 	old := invoke.MaxBody
 	invoke.MaxBody = 50
 	for _, args := range [][]string{{"pag", "api", "recipes", "list"}, {"pag", "api", "recipes", "list", "--paginate"}, {"call", "pag", "listRecipes"}} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "passou de 50 bytes (teto por resposta)") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "exceeded 50 bytes (per-response limit)") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
@@ -316,7 +316,7 @@ func TestPaginacaoErros(t *testing.T) {
 	t.Cleanup(func() { invoke.Timeout = oldT })
 	a.set(func(w http.ResponseWriter, r *http.Request, page int) bool { <-r.Context().Done(); return true })
 	start := time.Now()
-	if _, err := run(t, "pag", "api", "recipes", "list", "--paginate"); err == nil || !strings.Contains(err.Error(), "não respondeu em 200ms") || time.Since(start) > time.Second {
+	if _, err := run(t, "pag", "api", "recipes", "list", "--paginate"); err == nil || !strings.Contains(err.Error(), "did not respond within 200ms") || time.Since(start) > time.Second {
 		t.Errorf("prazo: %v", err)
 	}
 	a.set(nil)
@@ -328,13 +328,13 @@ func TestPaginacaoCall(t *testing.T) {
 	registraPag(t, a)
 	errw := capturaStderr(t)
 	out := mustRun(t, "call", "pag", "listRecipes", "--paginate")
-	if compacta(t, out) != cinco || !strings.Contains(errw.String(), "páginas: 3; itens: 5") {
+	if compacta(t, out) != cinco || !strings.Contains(errw.String(), "pages: 3; items: 5") {
 		t.Errorf("call --paginate: %q %q", out, errw)
 	}
 	// Pelo arquivo, sem registro, com --server.
 	errw.Reset()
 	out = mustRun(t, "call", pagFixture, "listRecipes", "--server", a.URL, "--paginate", "--max-pages", "1")
-	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"}]` || !strings.Contains(errw.String(), "teto de 1 páginas") {
+	if compacta(t, out) != `[{"slug":"r1"},{"slug":"r2"}]` || !strings.Contains(errw.String(), "limit of 1 pages") {
 		t.Errorf("call pelo arquivo: %q %q", out, errw)
 	}
 	n := len(a.vistos())
@@ -343,7 +343,7 @@ func TestPaginacaoCall(t *testing.T) {
 		{"call", "pag", "listSimples", "--paginate"},
 		{"call", "pag", "listRecipes", "--max-items", "3"},
 	} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "nada foi enviado") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "nothing was sent") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
@@ -421,8 +421,8 @@ func TestPaginacaoCredencial(t *testing.T) {
 	errw.Reset()
 	out, err := run(t, "pag", "api", "recipes", "list", "--paginate")
 	text, isErr := chamarTool(t, cs, "api_recipes_list", map[string]any{"paginate": true})
-	if err == nil || !strings.Contains(err.Error(), "fora da origem") || !strings.Contains(err.Error(), "nada foi pedido lá") || strings.Contains(err.Error(), "tok=x") ||
-		!isErr || !strings.Contains(text, "fora da origem") || compacta(t, out) != "[1]" {
+	if err == nil || !strings.Contains(err.Error(), "outside the origin") || !strings.Contains(err.Error(), "nothing was requested there") || strings.Contains(err.Error(), "tok=x") ||
+		!isErr || !strings.Contains(text, "outside the origin") || compacta(t, out) != "[1]" {
 		t.Errorf("outro host: %q %v %q", out, err, text)
 	}
 	if len(outro.vistos()) != 0 {
@@ -436,7 +436,7 @@ func TestPaginacaoCredencial(t *testing.T) {
 		}
 		return false
 	})
-	if _, err := run(t, "pag", "api", "recipes", "list", "--paginate"); err == nil || !strings.Contains(err.Error(), "não seguido") {
+	if _, err := run(t, "pag", "api", "recipes", "list", "--paginate"); err == nil || !strings.Contains(err.Error(), "not followed") {
 		t.Errorf("redirect: %v", err)
 	}
 	if len(outro.vistos()) != 0 {
@@ -494,7 +494,7 @@ func TestPaginacaoHTTPSParaHTTP(t *testing.T) {
 		return true
 	})
 	_, err := run(t, "pag", "api", "recipes", "list", "--paginate")
-	if err == nil || !strings.Contains(err.Error(), "em http://"+host+", fora da origem https://"+host) {
+	if err == nil || !strings.Contains(err.Error(), "at http://"+host+", outside the origin https://"+host) {
 		t.Errorf("%v", err)
 	}
 	if len(a.vistos()) != 1 || len(semTLS.vistos()) != 0 {

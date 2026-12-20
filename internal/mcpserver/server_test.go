@@ -177,7 +177,7 @@ func TestSDKBaixoNivel(t *testing.T) {
 	cs, _ := conectar(t, mcpFixture, a.URL, nil, nil)
 	// additionalProperties: false no schema, mas quem recusa é o handler.
 	text, isErr := chamar(t, cs, "items_list", map[string]any{"desconhecido": 1})
-	if !isErr || !strings.Contains(text, "parâmetro desconhecido: desconhecido") {
+	if !isErr || !strings.Contains(text, "unknown parameter: desconhecido") {
 		t.Errorf("o SDK validou ou o handler não recusou: %q", text)
 	}
 	ts := tools(t, cs)
@@ -225,10 +225,10 @@ func TestTools(t *testing.T) {
 		}
 	}
 	// SPEC-006-04: o multipart deixou de ser recusado.
-	if d := ts["upload_create"].Description; strings.Contains(d, "recusada") {
+	if d := ts["upload_create"].Description; strings.Contains(d, "refused") {
 		t.Errorf("upload: %q", d)
 	}
-	if d := ts["search_get"].Description; !strings.Contains(d, "text/plain (opcional)") {
+	if d := ts["search_get"].Description; !strings.Contains(d, "text/plain (optional)") {
 		t.Errorf("search: %q", d)
 	}
 }

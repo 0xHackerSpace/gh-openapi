@@ -29,7 +29,7 @@ type Receiver struct {
 func Listen() (*Receiver, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return nil, fmt.Errorf("não foi possível abrir o receptor em 127.0.0.1: %v", err)
+		return nil, fmt.Errorf("could not open the listener on 127.0.0.1: %v", err)
 	}
 	return &Receiver{ln: ln, host: ln.Addr().String()}, nil
 }
@@ -67,9 +67,9 @@ func (r *Receiver) Wait(ctx context.Context, state string) (string, error) {
 	case res := <-ch:
 		return res.code, res.err
 	case <-timer.C:
-		return "", fmt.Errorf("nenhum retorno do navegador em %s; nada foi gravado", Timeout)
+		return "", fmt.Errorf("no response from the browser within %s; nothing was written", Timeout)
 	case <-ctx.Done():
-		return "", errors.New("login interrompido; nada foi gravado")
+		return "", errors.New("login interrupted; nothing was written")
 	}
 }
 
@@ -116,10 +116,10 @@ func (r *Receiver) handler(state string, send func(result)) http.Handler {
 
 // Páginas fixas: nunca refletem parâmetro nenhum (SPEC-008-17).
 const (
-	pageOK      = "Login concluído. Pode fechar esta aba e voltar ao terminal."
-	pageRefused = "O provedor recusou o login; veja a mensagem no terminal. Pode fechar esta aba."
-	pageInvalid = "Retorno inválido para este login (state ausente ou diferente). Pode fechar esta aba."
-	pageDone    = "Este login já foi concluído. Pode fechar esta aba."
+	pageOK      = "Login complete. You can close this tab and return to the terminal."
+	pageRefused = "The provider refused the login; see the message in the terminal. You can close this tab."
+	pageInvalid = "Invalid response for this login (state missing or different). You can close this tab."
+	pageDone    = "This login was already completed. You can close this tab."
 )
 
 func page(w http.ResponseWriter, status int, msg string) {

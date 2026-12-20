@@ -65,7 +65,7 @@ func prog(api string, words []string) string {
 // notFound é o erro de comando ou recurso inexistente (SPEC-002-05).
 func notFound(api string, c *catalog.Catalog, words []string, problems []catalog.Problem) error {
 	if len(words) == 0 {
-		return fmt.Errorf("a API %s não tem operações", api)
+		return fmt.Errorf("API %s has no operations", api)
 	}
 	valid := 0
 	for i := 1; i < len(words); i++ {
@@ -76,7 +76,7 @@ func notFound(api string, c *catalog.Catalog, words []string, problems []catalog
 	}
 	p := prog(api, words[:valid])
 	var b strings.Builder
-	fmt.Fprintf(&b, "%q não é comando nem recurso de %s; veja %s --help", words[valid], p, p)
+	fmt.Fprintf(&b, "%q is neither a command nor a resource of %s; see %s --help", words[valid], p, p)
 	writeProblems(&b, api, problems)
 	return errors.New(b.String())
 }
@@ -85,7 +85,7 @@ func writeProblems(w io.Writer, api string, problems []catalog.Problem) {
 	if len(problems) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "\nApelidos recusados em %s (valem os nomes gerados):", registry.AliasFile(api))
+	fmt.Fprintf(w, "\nAliases refused in %s (the generated names apply):", registry.AliasFile(api))
 	for _, p := range problems {
 		fmt.Fprintf(w, "\n  %s", p)
 	}
@@ -94,23 +94,23 @@ func writeProblems(w io.Writer, api string, problems []catalog.Problem) {
 func groupHelp(out io.Writer, api string, c *catalog.Catalog, prefix []string, problems []catalog.Problem) {
 	p := prog(api, prefix)
 	if len(prefix) == 0 {
-		fmt.Fprintf(out, "Comandos da API %s: %s <recurso...> <verbo> [flags]\n\n", api, p)
+		fmt.Fprintf(out, "Commands of API %s: %s <resource...> <verb> [flags]\n\n", api, p)
 	} else {
-		fmt.Fprintf(out, "Comandos de %s:\n\n", p)
+		fmt.Fprintf(out, "Commands of %s:\n\n", p)
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, ch := range c.Children(prefix) {
 		switch {
 		case ch.Command != nil && ch.Group:
-			fmt.Fprintf(w, "  %s\t%s %s\t%s (também grupo de comandos)\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
+			fmt.Fprintf(w, "  %s\t%s %s\t%s (also a command group)\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
 		case ch.Command != nil:
 			fmt.Fprintf(w, "  %s\t%s %s\t%s\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
 		default:
-			fmt.Fprintf(w, "  %s\t(grupo)\t\n", ch.Word)
+			fmt.Fprintf(w, "  %s\t(group)\t\n", ch.Word)
 		}
 	}
 	w.Flush()
-	fmt.Fprintf(out, "\nUse %s <palavra> --help para ver cada um.\n", p)
+	fmt.Fprintf(out, "\nUse %s <word> --help to see each one.\n", p)
 	writeProblems(out, api, problems)
 	if len(problems) > 0 {
 		fmt.Fprintln(out)
@@ -228,7 +228,7 @@ func typeSet(s *openapi3.SchemaRef) map[string]bool {
 
 func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c *catalog.Catalog, e *catalog.Entry, args []string, problems []catalog.Problem) error {
 	g := newFlags(e)
-	hint := fmt.Sprintf("veja %s --help", prog(api, e.Words))
+	hint := fmt.Sprintf("see %s --help", prog(api, e.Words))
 	if err := g.fs.Parse(args); err != nil {
 		return fmt.Errorf("%v; %s", err, hint)
 	}
@@ -237,7 +237,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return nil
 	}
 	if g.fs.NArg() > 0 {
-		return fmt.Errorf("argumento inesperado %q; %s", g.fs.Arg(0), hint)
+		return fmt.Errorf("unexpected argument %q; %s", g.fs.Arg(0), hint)
 	}
 	pg, err := pagingFlags(g.fs, g.paging, e.Op)
 	if err != nil {
@@ -259,16 +259,16 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	for _, it := range *g.params {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return fmt.Errorf("argumento inválido %q, use -p nome=valor", it)
+			return fmt.Errorf("invalid argument %q, use -p name=value", it)
 		}
 		for _, p := range e.Params {
 			if p.Credential && strings.EqualFold(p.Name, k) {
-				return fmt.Errorf("-p %s recusado: %s", line(k), authHint(api, p.Name))
+				return fmt.Errorf("-p %s refused: %s", line(k), authHint(api, p.Name))
 			}
 		}
 		for flag, p := range g.paramFlag {
 			if p.Name == k && g.fs.Changed(flag) {
-				return fmt.Errorf("parâmetro %s informado por --%s e por -p; use um só", k, flag)
+				return fmt.Errorf("parameter %s given by --%s and by -p; use only one", k, flag)
 			}
 		}
 		params[k] = append(params[k], v)
@@ -306,11 +306,11 @@ func maxUploadFlag(fs *pflag.FlagSet, name string, up []invoke.File) (int64, err
 		return 0, nil
 	}
 	if fs.Changed(name) && len(up) == 0 {
-		return 0, fmt.Errorf("--%s só vale com arquivo; nada foi enviado", name)
+		return 0, fmt.Errorf("--%s only works with a file; nothing was sent", name)
 	}
 	n, _ := fs.GetInt(name)
 	if n < 1 || int64(n) > invoke.MaxUploadLimit>>20 {
-		return 0, fmt.Errorf("--%s precisa ser de 1 a %d (MiB); nada foi enviado", name, invoke.MaxUploadLimit>>20)
+		return 0, fmt.Errorf("--%s must be from 1 to %d (MiB); nothing was sent", name, invoke.MaxUploadLimit>>20)
 	}
 	return int64(n) << 20, nil
 }
@@ -326,22 +326,22 @@ func fileFields(items []string, ff map[string]bool) (rest []string, out []invoke
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return nil, nil, fmt.Errorf("argumento inválido %q, use -f chave=valor", it)
+			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", it)
 		}
 		_, isFile := ff[k]
 		switch {
 		case strings.HasPrefix(v, "@@"):
 			if isFile {
-				return nil, nil, fmt.Errorf("-f %s: campo de arquivo; use -f %s=@CAMINHO", line(k), line(k))
+				return nil, nil, fmt.Errorf("-f %s: file field; use -f %s=@PATH", line(k), line(k))
 			}
 			rest = append(rest, k+"="+v[1:])
 		case strings.HasPrefix(v, "@"):
 			if !isFile {
-				return nil, nil, fmt.Errorf("-f %s: não é campo de arquivo; para enviar um texto que começa com @, use -f %s=@%s", line(k), line(k), line(v))
+				return nil, nil, fmt.Errorf("-f %s: not a file field; to send a text that starts with @, use -f %s=@%s", line(k), line(k), line(v))
 			}
 			out = append(out, invoke.File{Field: k, Path: v[1:]})
 		case isFile:
-			return nil, nil, fmt.Errorf("-f %s: campo de arquivo; use -f %s=@CAMINHO", line(k), line(k))
+			return nil, nil, fmt.Errorf("-f %s: file field; use -f %s=@PATH", line(k), line(k))
 		default:
 			rest = append(rest, it)
 		}
@@ -356,7 +356,7 @@ func stdinOnce(input string, fs []invoke.File) error {
 	}
 	for _, f := range fs {
 		if f.Path == "-" {
-			return fmt.Errorf("%v; nada foi enviado", files.ErrStdinTwice)
+			return fmt.Errorf("%v; nothing was sent", files.ErrStdinTwice)
 		}
 	}
 	return nil
@@ -382,7 +382,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 		vs, _ := g.fs.GetStringArray(flag)
 		f := g.fieldFlag[flag]
 		if len(vs) > 1 && !f.List {
-			return nil, nil, fmt.Errorf("--%s recebe um arquivo só; nada foi enviado", flag)
+			return nil, nil, fmt.Errorf("--%s takes a single file; nothing was sent", flag)
 		}
 		for _, v := range vs {
 			up = append(up, invoke.File{Field: f.Name, Path: v})
@@ -390,7 +390,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	}
 	if e.Body.Kind == catalog.BodyFile && *g.input != "" {
 		if len(changed)+len(up) > 0 || len(*g.fields) > 0 {
-			return nil, nil, fmt.Errorf("o corpo desta operação é o arquivo inteiro: use só --input CAMINHO")
+			return nil, nil, fmt.Errorf("the body of this operation is the whole file: use only --input PATH")
 		}
 		return nil, []invoke.File{{Path: *g.input}}, nil
 	}
@@ -404,7 +404,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	}
 	if *g.input != "" {
 		if len(changed) > 0 || len(items) > 0 {
-			return nil, nil, fmt.Errorf("use --input ou os campos (flags de campo e -f), não os dois")
+			return nil, nil, fmt.Errorf("use --input or the fields (field flags and -f), not both")
 		}
 		body, err := buildBody(nil, *g.input)
 		return body, up, err
@@ -422,10 +422,10 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return nil, nil, fmt.Errorf("argumento inválido %q, use -f chave=valor", it)
+			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", it)
 		}
 		if _, dup := obj[k]; dup {
-			return nil, nil, fmt.Errorf("campo %s informado duas vezes", k)
+			return nil, nil, fmt.Errorf("field %s given twice", k)
 		}
 		raw := json.RawMessage(v)
 		if !json.Valid(raw) {
@@ -478,7 +478,7 @@ func fieldValue(s *openapi3.SchemaRef, v string) (json.RawMessage, error) {
 	if t["boolean"] && (v == "true" || v == "false") {
 		return json.RawMessage(v), nil
 	}
-	return nil, fmt.Errorf("%q não é %s", v, spec.TypeName(s))
+	return nil, fmt.Errorf("%q is not %s", v, spec.TypeName(s))
 }
 
 // genLabel nomeia no erro de validação a flag do comando gerado.
@@ -490,13 +490,13 @@ func genLabel(e *catalog.Entry) func(invoke.Problem) string {
 					return "--" + q.Flag
 				}
 				if q.Name == p.Name && q.Credential {
-					return "credencial " + p.Name
+					return "credential " + p.Name
 				}
 			}
 			return "-p " + p.Name
 		}
 		if p.Name == "" {
-			return "corpo"
+			return "body"
 		}
 		top, _, _ := strings.Cut(p.Name, "/")
 		for _, f := range e.Fields {
@@ -504,7 +504,7 @@ func genLabel(e *catalog.Entry) func(invoke.Problem) string {
 				return "--" + f.Flag
 			}
 		}
-		return fmt.Sprintf("campo %s (-f %s=...)", p.Name, top)
+		return fmt.Sprintf("field %s (-f %s=...)", p.Name, top)
 	}
 }
 
@@ -514,7 +514,7 @@ func parseHeaders(items []string) (http.Header, error) {
 		k, v, ok := strings.Cut(it, ":")
 		if !ok {
 			// Sem repetir o item: pode ser uma credencial sem o nome (SPEC-003-33).
-			return nil, fmt.Errorf("-H nº %d sem ':'; use -H \"Nome: valor\"", i+1)
+			return nil, fmt.Errorf("-H no. %d has no ':'; use -H \"Name: value\"", i+1)
 		}
 		h.Set(strings.TrimSpace(k), strings.TrimSpace(v))
 	}
@@ -527,7 +527,7 @@ func describe(typ string, required bool, desc string, enum []any) string {
 		parts = append(parts, typ)
 	}
 	if required {
-		parts = append(parts, "obrigatório")
+		parts = append(parts, "required")
 	}
 	s := line(strings.Join(parts, ", "))
 	if desc != "" {
@@ -538,26 +538,26 @@ func describe(typ string, required bool, desc string, enum []any) string {
 		for i, v := range enum {
 			vals[i] = line(fmt.Sprint(v))
 		}
-		s += " (valores: " + strings.Join(vals, ", ") + ")"
+		s += " (values: " + strings.Join(vals, ", ") + ")"
 	}
 	return s
 }
 
-const fixedFlagsHelp = `Flags fixas:
-  -p, --param nome=valor   parâmetro sem flag própria (repetível)
-  -f, --field chave=valor  campo do corpo (repetível; valor JSON ou texto)
-      --input arquivo      corpo de um arquivo ('-' = stdin); não se mistura com campos
-  -H, --header K:V         header extra (repetível)
-      --server URL         sobrescreve o endereço base só nesta chamada
-      --dry-run            valida e mostra a requisição sem enviar
-      --yes                envia DELETE sem perguntar
-  -h, --help               esta ajuda
+const fixedFlagsHelp = `Fixed flags:
+  -p, --param name=value   parameter without its own flag (repeatable)
+  -f, --field key=value    body field (repeatable; JSON value or text)
+      --input file         body from a file ('-' = stdin); does not mix with fields
+  -H, --header K:V         extra header (repeatable)
+      --server URL         overrides the base URL for this call only
+      --dry-run            validates and shows the request without sending it
+      --yes                sends DELETE without asking
+  -h, --help               this help
 
-Flag booleana: --x envia true; --x=false envia false.
+Boolean flag: --x sends true; --x=false sends false.
 
-Os valores são validados contra a spec antes do envio; não há como pular.
-Cada requisição tem tempo máximo de 30 s, e cada resposta, teto de 10 MiB
-lidos; nada é reenviado.
+Values are validated against the spec before sending; it cannot be bypassed.
+Each request has a maximum time of 30 s, and each response, a cap of 10 MiB
+read; nothing is resent.
 `
 
 func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
@@ -566,78 +566,78 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 		fmt.Fprintln(out, line(s))
 	}
 	if e.Alias {
-		fmt.Fprintf(out, "Apelido (de %s); o nome gerado %q não vale.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
+		fmt.Fprintf(out, "Alias (from %s); the generated name %q does not apply.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
 	}
 	fmt.Fprintln(out, toolLine(e))
 	fmt.Fprintln(out, spec.PagingLine(e.Op))
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
-		fmt.Fprintln(w, "\nParâmetros:")
+		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
 			d := describe(spec.TypeName(p.Schema), p.Required, p.Description, p.Enum)
 			switch {
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
 			case p.Credential:
-				fmt.Fprintf(w, "  (sem flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(authHint(api, p.Name)))
+				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(authHint(api, p.Name)))
 			default:
-				fmt.Fprintf(w, "  -p %s=VALOR\t%s %s: %s; sem flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
+				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
 		}
 	}
 	switch e.Body.Kind {
 	case catalog.BodyUnsupported:
 		if invoke.OptionalNonJSON(e.Op) {
-			fmt.Fprintf(w, "\nCorpo %s (opcional): formato não suportado; sem corpo informado a operação vai sem corpo, com corpo (-f, --input) é recusada.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+			fmt.Fprintf(w, "\nBody %s (optional): unsupported format; without a body the operation goes without one, with a body (-f, --input) it is refused.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		} else {
-			fmt.Fprintf(w, "\nCorpo %s: formato não suportado; o comando recusa o envio.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
+			fmt.Fprintf(w, "\nBody %s: unsupported format; the command refuses to send.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		}
 	case catalog.BodyFile:
 		req := ""
 		if e.Body.Required {
-			req = ", obrigatório"
+			req = ", required"
 		}
-		fmt.Fprintf(w, "\nCorpo (%s%s): arquivo inteiro, use --input CAMINHO ('-' = entrada padrão).\n", line(strings.Join(e.Body.Format.FileTypes, ", ")), req)
+		fmt.Fprintf(w, "\nBody (%s%s): whole file, use --input PATH ('-' = standard input).\n", line(strings.Join(e.Body.Format.FileTypes, ", ")), req)
 		if strings.Contains(strings.Join(e.Body.Format.FileTypes, ","), "*") {
-			fmt.Fprintln(w, "  O tipo vem da extensão do arquivo e precisa caber no declarado; ou informe -H \"Content-Type: <tipo>\".")
+			fmt.Fprintln(w, "  The type comes from the file extension and must fit the declared one; or give -H \"Content-Type: <type>\".")
 		}
 	case catalog.BodyJSON, catalog.BodyMultipart:
 		req := ""
 		if e.Body.Required {
-			req = ", obrigatório"
+			req = ", required"
 		}
-		fmt.Fprintf(w, "\nCorpo (%s%s):\n", line(e.Body.MediaType), req)
+		fmt.Fprintf(w, "\nBody (%s%s):\n", line(e.Body.MediaType), req)
 		if e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "" {
-			fmt.Fprintln(w, "  Com arquivo indicado, o envio é multipart/form-data com todos os campos; sem arquivo, JSON.")
+			fmt.Fprintln(w, "  With a file given, the request is multipart/form-data with all fields; without a file, JSON.")
 		}
 		if len(e.Fields) == 0 {
-			fmt.Fprintf(w, "  %s: use --input (ou -f quando for objeto)\n", spec.TypeName(e.Body.Schema))
+			fmt.Fprintf(w, "  %s: use --input (or -f when it is an object)\n", spec.TypeName(e.Body.Schema))
 		}
 		for _, f := range e.Fields {
 			switch {
 			case f.Flag != "" && f.File:
-				d := "arquivo (caminho; '-' = entrada padrão)"
+				d := "file (path; '-' = standard input)"
 				if f.List {
-					d += ", repetível"
+					d += ", repeatable"
 				}
 				if f.Required {
-					d += ", obrigatório"
+					d += ", required"
 				}
 				if f.Description != "" {
 					d += ". " + line(strings.TrimSpace(f.Description))
 				}
-				fmt.Fprintf(w, "  --%s CAMINHO\tcampo %s: %s\n", f.Flag, line(f.Name), d)
+				fmt.Fprintf(w, "  --%s PATH\tfield %s: %s\n", f.Flag, line(f.Name), d)
 			case f.Flag != "":
-				fmt.Fprintf(w, "  --%s\tcampo %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
+				fmt.Fprintf(w, "  --%s\tfield %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum))
 			}
 		}
 		for _, f := range e.Fields {
 			if f.Flag == "" {
-				v := "VALOR"
+				v := "VALUE"
 				if f.File {
-					v = "@CAMINHO"
+					v = "@PATH"
 				}
-				fmt.Fprintf(w, "  -f %s=%s\tcampo %s: %s; sem flag: %s\n", line(f.Name), v, line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
+				fmt.Fprintf(w, "  -f %s=%s\tfield %s: %s; no flag: %s\n", line(f.Name), v, line(f.Name), describe(spec.TypeName(f.Schema), f.Required, f.Description, f.Enum), line(f.NoFlag))
 			}
 		}
 	}
@@ -645,32 +645,32 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	if e.Body.Upload() {
 		fmt.Fprintf(out, "\nUpload:\n")
 		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		fmt.Fprintf(w, "  --%s N\tteto do total de arquivos da chamada, em MiB (padrão %d, de 1 a %d)\n", freeFlag(e, "max-upload"), invoke.CLIMaxUpload>>20, invoke.MaxUploadLimit>>20)
+		fmt.Fprintf(w, "  --%s N\tcap on the total of files in the call, in MiB (default %d, from 1 to %d)\n", freeFlag(e, "max-upload"), invoke.CLIMaxUpload>>20, invoke.MaxUploadLimit>>20)
 		if e.Body.Format.Multipart != "" {
-			fmt.Fprintf(w, "  -f campo=@CAMINHO\tarquivo num campo de arquivo; -f campo=@@texto envia o texto \"@texto\"\n")
+			fmt.Fprintf(w, "  -f field=@PATH\tfile in a file field; -f field=@@text sends the text \"@text\"\n")
 		}
 		w.Flush()
-		fmt.Fprintf(out, "Com arquivo, o envio falha se ficar %s sem progresso; depois do envio, a resposta tem %s; a chamada inteira, %s. Upload nunca segue redirect; nada é reenviado. '-' (entrada padrão) vale uma vez por chamada.\n",
+		fmt.Fprintf(out, "With a file, the upload fails after %s without progress; after the upload, the response has %s; the whole call, %s. Upload never follows a redirect; nothing is resent. '-' (standard input) counts once per call.\n",
 			invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
 	}
 	if subs := c.Children(e.Words); len(subs) > 0 {
-		fmt.Fprintln(out, "\nSubcomandos:")
+		fmt.Fprintln(out, "\nSubcommands:")
 		for _, s := range subs {
-			fmt.Fprintf(out, "  %s (veja %s --help)\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)))
+			fmt.Fprintf(out, "  %s (see %s --help)\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)))
 		}
 	}
 	if s, ok := requiredScheme(doc, e.Op.Op); ok {
-		fmt.Fprintf(out, "\nAutenticação: %s.\n", authHint(api, s.Header))
+		fmt.Fprintf(out, "\nAuthentication: %s.\n", authHint(api, s.Header))
 	}
 	if _, ok := spec.Pageable(e.Op); ok {
 		n := pagingNames(e)
-		fmt.Fprintf(out, "\nBusca de todas as páginas:\n")
+		fmt.Fprintf(out, "\nFetching all pages:\n")
 		w = tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		fmt.Fprintf(w, "  --%s\tsegue as páginas indicadas pela API; a saída é uma lista JSON só com os itens, e o resumo (páginas, itens, motivo de parada, como continuar) vai para o stderr\n", n[0])
-		fmt.Fprintf(w, "  --%s N\tteto de páginas (padrão %d; só com --%s)\n", n[1], invoke.CLILimits.Pages, n[0])
-		fmt.Fprintf(w, "  --%s N\tteto de itens (padrão %d; só com --%s)\n", n[2], invoke.CLILimits.Items, n[0])
+		fmt.Fprintf(w, "  --%s\tfollows the pages indicated by the API; the output is a JSON list with only the items, and the summary (pages, items, stop reason, how to continue) goes to stderr\n", n[0])
+		fmt.Fprintf(w, "  --%s N\tpage cap (default %d; only with --%s)\n", n[1], invoke.CLILimits.Pages, n[0])
+		fmt.Fprintf(w, "  --%s N\titem cap (default %d; only with --%s)\n", n[2], invoke.CLILimits.Items, n[0])
 		w.Flush()
-		fmt.Fprintln(out, "Teto não é erro: o resumo diz como continuar. Link de próxima página fora da origem da API para a busca com erro, sem pedir nada lá.")
+		fmt.Fprintln(out, "A cap is not an error: the summary says how to continue. A next-page link outside the API's origin stops the fetch with an error, without asking anything there.")
 	}
 	fmt.Fprintf(out, "\n%s", fixedFlagsHelp)
 	writeProblems(out, api, problems)
@@ -689,9 +689,9 @@ var (
 // encurtado (SPEC-004-28).
 func toolLine(e *catalog.Entry) string {
 	if full := catalog.ToolName(e.Words); full != e.Tool {
-		return fmt.Sprintf("Tool MCP: %s (encurtado de %s)", e.Tool, full)
+		return fmt.Sprintf("MCP tool: %s (shortened from %s)", e.Tool, full)
 	}
-	return "Tool MCP: " + e.Tool
+	return "MCP tool: " + e.Tool
 }
 
 // flagForm mostra a flag booleana com a forma que desliga (--x=false).
@@ -710,6 +710,6 @@ var stderr io.Writer = os.Stderr
 // há o que deduplicar entre chamadas.
 func warnAll(msgs []string) {
 	for _, m := range msgs {
-		fmt.Fprintln(stderr, "aviso: "+line(m))
+		fmt.Fprintln(stderr, "warning: "+line(m))
 	}
 }

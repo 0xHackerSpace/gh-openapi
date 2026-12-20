@@ -106,7 +106,7 @@ func TestApiAddMostraEGrava(t *testing.T) {
 	isolate(t)
 	f := newFakeAPI(t, apiSpec("2.0", "", 3))
 	out := mustRun(t, "api", "add", "receitas", f.spec())
-	for _, want := range []string{"receitas", f.spec(), "3.1.0", "Receitas", "2.0", "3", f.URL + " (origem)", "http:// (sem TLS)"} {
+	for _, want := range []string{"receitas", f.spec(), "3.1.0", "Receitas", "2.0", "3", f.URL + " (from source)", "http:// (no TLS)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("faltou %q em %q", want, out)
 		}
@@ -135,7 +135,7 @@ func TestApiAddFalhasNaoGravam(t *testing.T) {
 	}
 	for name, src := range fails {
 		out, err := run(t, "api", "add", "a", src, "--server", "http://x")
-		if err == nil || !strings.Contains(err.Error(), "não foi possível abrir a spec") {
+		if err == nil || !strings.Contains(err.Error(), "could not open the spec") {
 			t.Errorf("%s: %v", name, err)
 		}
 		noToken(t, out+fmt.Sprint(err))
@@ -197,21 +197,21 @@ func TestApiListShowRemove(t *testing.T) {
 		}
 	}
 	out = mustRun(t, "api", "show", "b")
-	for _, want := range []string{"Nome:", "Origem:", "OpenAPI:", "3.1.0", "Título:", "Versão da API:", "0.1.0", "Operações:", "2", "https://b.example/api (informado)", "Atualizado em:"} {
+	for _, want := range []string{"Name:", "Source:", "OpenAPI:", "3.1.0", "Title:", "API version:", "0.1.0", "Operations:", "2", "https://b.example/api (given)", "Updated at:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("api show sem %q: %q", want, out)
 		}
 	}
-	if strings.Contains(out, "sem TLS") {
+	if strings.Contains(out, "no TLS") {
 		t.Error("aviso de http:// para origem em arquivo")
 	}
-	if out := mustRun(t, "api", "show", "a"); !strings.Contains(out, "sem TLS") {
+	if out := mustRun(t, "api", "show", "a"); !strings.Contains(out, "no TLS") {
 		t.Errorf("api show sem aviso de http://: %q", out)
 	}
 
 	mustRun(t, "api", "remove", "a")
 	for _, args := range [][]string{{"list", "a"}, {"show", "a", "op0"}, {"call", "a", "op0", "--dry-run"}, {"api", "show", "a"}} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "não está registrada") || !strings.Contains(err.Error(), "gh openapi api list") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "is not registered") || !strings.Contains(err.Error(), "gh openapi api list") {
 			t.Errorf("%v depois de remover: %v", args, err)
 		}
 	}
@@ -227,7 +227,7 @@ func TestApiShowHTTPSSemAviso(t *testing.T) {
 	if err := registry.Save(&registry.Entry{Name: "s", Source: "https://h/openapi.json", Base: "https://h"}); err != nil {
 		t.Fatal(err)
 	}
-	if out := mustRun(t, "api", "show", "s"); strings.Contains(out, "sem TLS") {
+	if out := mustRun(t, "api", "show", "s"); strings.Contains(out, "no TLS") {
 		t.Errorf("aviso para https: %q", out)
 	}
 }
@@ -235,7 +235,7 @@ func TestApiShowHTTPSSemAviso(t *testing.T) {
 func TestApiAddAvisosDeValidacao(t *testing.T) {
 	isolate(t)
 	out := mustRun(t, "api", "add", "r31", openapi31, "--server", "http://x")
-	if !strings.Contains(out, "Avisos de validação") || !strings.Contains(out, "registrada mesmo assim") {
+	if !strings.Contains(out, "Validation warnings") || !strings.Contains(out, "registered anyway") {
 		t.Errorf("sem avisos: %q", out)
 	}
 	if _, err := registry.Get("r31"); err != nil {
@@ -248,7 +248,7 @@ func TestApiUsoEAjuda(t *testing.T) {
 		t.Errorf("ajuda sem api: %q", out)
 	}
 	for _, args := range [][]string{{"api"}, {"api", "xyz"}} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "uso: gh openapi api") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "usage: gh openapi api") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
@@ -271,7 +271,7 @@ func TestUsoPeloNome(t *testing.T) {
 		if p[0][0] == "show" {
 			// Única diferença permitida (SPEC-001-13, SPEC-002-04): as linhas
 			// do comando gerado e da tool MCP (SPEC-004-28), só por nome.
-			cmd := "Comando: gh openapi r31 recipes list\nTool MCP: recipes_list\n"
+			cmd := "Command: gh openapi r31 recipes list\nMCP tool: recipes_list\n"
 			if !strings.Contains(a, cmd) {
 				t.Errorf("show por nome sem %q: %s", cmd, a)
 			}
@@ -286,7 +286,7 @@ func TestUsoPeloNome(t *testing.T) {
 	if out := mustRun(t, "call", f.spec(), "op0", "--dry-run"); !strings.HasPrefix(out, "GET http://srv.example/recipes0") {
 		t.Errorf("URL sem registro: %q", out)
 	}
-	if _, err := run(t, "list", "naoexiste"); err == nil || !strings.Contains(err.Error(), "não está registrada") || !strings.Contains(err.Error(), "gh openapi api list") {
+	if _, err := run(t, "list", "naoexiste"); err == nil || !strings.Contains(err.Error(), "is not registered") || !strings.Contains(err.Error(), "gh openapi api list") {
 		t.Errorf("nome não registrado: %v", err)
 	}
 }
@@ -309,7 +309,7 @@ func TestUsoPeloNomeBaseDoRegistro(t *testing.T) {
 	if out := mustRun(t, "call", "rec", "op0", "--server", "http://outro", "--dry-run"); !strings.HasPrefix(out, "GET http://outro/recipes0") {
 		t.Errorf("--server: %q", out)
 	}
-	if out := mustRun(t, "api", "show", "rec"); !strings.Contains(out, f.URL+" (origem)") {
+	if out := mustRun(t, "api", "show", "rec"); !strings.Contains(out, f.URL+" (from source)") {
 		t.Errorf("base mudou: %q", out)
 	}
 	if string(regFile(t, "rec")) != string(before) {
@@ -347,7 +347,7 @@ func TestApiRefresh(t *testing.T) {
 	body, _ := os.ReadFile(openapi31)
 	f.set(string(body), 0)
 	out := mustRun(t, "api", "refresh", "rec")
-	for _, want := range []string{"Operações:", "1 -> 2", "1.0 -> 0.1.0", "(sem mudança)", "Avisos de validação"} {
+	for _, want := range []string{"Operations:", "1 -> 2", "1.0 -> 0.1.0", "(unchanged)", "Validation warnings"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("refresh sem %q: %q", want, out)
 		}
@@ -402,7 +402,7 @@ paths:
               schema: {$ref: '`+ref+`'}
 `)
 	_, err := run(t, "list", f.spec())
-	if err == nil || !strings.Contains(err.Error(), "referência externa recusada: "+outro.URL) {
+	if err == nil || !strings.Contains(err.Error(), "external reference refused: "+outro.URL) {
 		t.Errorf("esperava recusa no uso direto: %v", err)
 	}
 }

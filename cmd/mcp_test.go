@@ -202,9 +202,9 @@ func TestMCPServe(t *testing.T) {
 			t.Errorf("%s: %v %q", arg, err, out)
 			continue
 		}
-		want := "use o nome de uma API registrada"
+		want := "use the name of a registered API"
 		if arg == "nada" {
-			want = "não está registrada"
+			want = "is not registered"
 		}
 		contem(t, err.Error(), want)
 	}
@@ -267,7 +267,7 @@ func TestMCPSaidaSoProtocolo(t *testing.T) {
 		t.Fatal(err)
 	}
 	nomesDasTools(t, cs)
-	if text, _ := chamarTool(t, cs, "items_list", map[string]any{"code": "abc"}); !strings.Contains(text, "aviso: pattern") {
+	if text, _ := chamarTool(t, cs, "items_list", map[string]any{"code": "abc"}); !strings.Contains(text, "warning: pattern") {
 		t.Errorf("aviso de pattern fora do resultado: %q", text)
 	}
 	chamarTool(t, cs, "items_get", map[string]any{})
@@ -291,20 +291,20 @@ func TestMCPSaidaSoProtocolo(t *testing.T) {
 	if lines < 3 {
 		t.Errorf("só %d linhas", lines)
 	}
-	contem(t, errw.String(), "aviso:", "Apelidos recusados", "linha ruim")
-	if strings.Contains(written, "Apelidos recusados") {
+	contem(t, errw.String(), "warning:", "Aliases refused", "linha ruim")
+	if strings.Contains(written, "Aliases refused") {
 		t.Error("aviso na saída do protocolo")
 	}
 }
 
-// T09: mcp é nome reservado para registro novo; um registro antigo segue
+// T09: mcp é reserved name para registro novo; um registro antigo segue
 // em list, show, call e api, com aviso, e gh openapi mcp mcp o serve
 // (SPEC-004-04, D2).
 func TestMCPNomeReservado(t *testing.T) {
 	isolate(t)
 	errb := capturaStderr(t)
 	o := novaOrigem(t, mcpFixture)
-	if _, err := run(t, "api", "add", "mcp", o.URL+"/s.yaml"); err == nil || !strings.Contains(err.Error(), "nome reservado") {
+	if _, err := run(t, "api", "add", "mcp", o.URL+"/s.yaml"); err == nil || !strings.Contains(err.Error(), "reserved name") {
 		t.Fatalf("api add mcp: %v", err)
 	}
 	if regFile(t, "mcp") != nil {
@@ -328,21 +328,21 @@ func TestMCPNomeReservado(t *testing.T) {
 	contem(t, mustRun(t, "show", "mcp", "getPublic"), "GET /public")
 	contem(t, mustRun(t, "call", "mcp", "getPublic", "--dry-run"), "GET "+d.URL+"/public")
 	errb.Reset()
-	contem(t, mustRun(t, "api", "show", "mcp"), "Nome:")
-	contem(t, errb.String(), `"mcp" perdeu os comandos gerados`)
+	contem(t, mustRun(t, "api", "show", "mcp"), "Name:")
+	contem(t, errb.String(), `"mcp" lost its generated commands`)
 	errb.Reset()
 	contem(t, mustRun(t, "api", "list"), "mcp")
-	contem(t, errb.String(), `"mcp" perdeu os comandos gerados`)
+	contem(t, errb.String(), `"mcp" lost its generated commands`)
 	errb.Reset()
 	if _, err := run(t, "mcp", "items", "list"); err == nil {
 		t.Error("gh openapi mcp items list não deu erro")
 	}
-	contem(t, errb.String(), "registre-a com outro nome")
+	contem(t, errb.String(), "register it under another name")
 	cs, _ := servir(t, "mcp")
 	if len(nomesDasTools(t, cs)) != 20 {
 		t.Error("gh openapi mcp mcp não serviu o registro antigo")
 	}
-	contem(t, mustRun(t, "api", "remove", "mcp"), "removida")
+	contem(t, mustRun(t, "api", "remove", "mcp"), "removed")
 }
 
 // T11: para os mesmos valores, a tool envia a mesma requisição que o
@@ -454,7 +454,7 @@ func TestMCPCredencial(t *testing.T) {
 	os.WriteFile(filepath.Join(registry.Dir(), "loja.json"), b, 0o600)
 	cs2, _ := servir(t, "loja")
 	text, _ = chamarTool(t, cs2, "items_list", nil)
-	if auth() != "" || !strings.Contains(text, "aviso: a credencial de loja não foi enviada") {
+	if auth() != "" || !strings.Contains(text, "warning: the credential of loja was not sent") {
 		t.Errorf("outra origem: %q %q", auth(), text)
 	}
 }
@@ -509,7 +509,7 @@ func TestMCPSigilo(t *testing.T) {
 	}
 	all = append(all, errb.String())
 	semSentinela(t, "mcp", all...)
-	if !strings.Contains(strings.Join(all, "\n"), "não seguido") {
+	if !strings.Contains(strings.Join(all, "\n"), "not followed") {
 		t.Error("o caso de redirect não foi exercitado")
 	}
 }
@@ -522,16 +522,16 @@ func TestCLIItensDaIssue10(t *testing.T) {
 	errb := capturaStderr(t)
 	d, _ := registraMCP(t, "loja")
 	full := "a_very_long_resource_name_for_testing_another_quite_long_segment_and_one_more_segment_here_get"
-	contem(t, mustRun(t, "show", "loja", "longHere"), "Tool MCP: a_very_long_resource_name_for_testing_another_quite_lon_", "(encurtado de "+full+")")
+	contem(t, mustRun(t, "show", "loja", "longHere"), "MCP tool: a_very_long_resource_name_for_testing_another_quite_lon_", "(shortened from "+full+")")
 	contem(t, mustRun(t, "loja", "a-very-long-resource-name-for-testing", "another-quite-long-segment", "and-one-more-segment-here", "get", "--help"),
-		"Tool MCP: a_very_long_resource_name_for_testing_another_quite_lon_", "(encurtado de "+full+")")
-	contem(t, mustRun(t, "loja", "items", "list", "--help"), "Tool MCP: items_list\n")
+		"MCP tool: a_very_long_resource_name_for_testing_another_quite_lon_", "(shortened from "+full+")")
+	contem(t, mustRun(t, "loja", "items", "list", "--help"), "MCP tool: items_list\n")
 
 	// Aviso de pattern nos dois comandos, um depois do outro.
 	errb.Reset()
 	mustRun(t, "loja", "items", "list", "--code", "abc")
 	mustRun(t, "call", "loja", "listItems", "-p", "code=abc")
-	if n := strings.Count(errb.String(), "aviso: pattern"); n != 2 {
+	if n := strings.Count(errb.String(), "warning: pattern"); n != 2 {
 		t.Errorf("%d avisos em %q", n, errb.String())
 	}
 
@@ -588,7 +588,7 @@ func TestMCPAjuda(t *testing.T) {
 	isolate(t)
 	contem(t, mustRun(t, "help"), "gh openapi mcp <api>", "claude mcp add mealie -- gh openapi mcp mealie")
 	for _, flag := range []string{"--help", "-h"} {
-		contem(t, mustRun(t, "mcp", flag), "uso: gh openapi mcp <api>", "entrada e", "recipes_list",
-			"só leitura", "destrutivos", "GH_OPENAPI_TOKEN_<NOME>", "claude mcp add mealie -- gh openapi mcp mealie")
+		contem(t, mustRun(t, "mcp", flag), "usage: gh openapi mcp <api>", "standard input", "recipes_list",
+			"read-only", "destructive", "GH_OPENAPI_TOKEN_<NAME>", "claude mcp add mealie -- gh openapi mcp mealie")
 	}
 }

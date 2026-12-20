@@ -31,7 +31,7 @@ type Scheme struct {
 // Label é o nome do esquema para mensagens.
 func (s Scheme) Label() string {
 	if s.Name == "" {
-		return "bearer (padrão)"
+		return "bearer (default)"
 	}
 	return s.Name
 }
@@ -101,7 +101,7 @@ func Schemes(doc *openapi3.T) (sendable []Scheme, refused []string) {
 	for _, n := range append(order, rest...) {
 		ref := all[n]
 		if ref == nil || ref.Value == nil {
-			refused = append(refused, n+" (sem definição)")
+			refused = append(refused, n+" (no definition)")
 			continue
 		}
 		v := ref.Value
@@ -123,9 +123,9 @@ func describe(v *openapi3.SecurityScheme) string {
 	case "http":
 		return "http " + v.Scheme
 	case "apiKey":
-		return "apiKey em " + v.In
+		return "apiKey in " + v.In
 	case "":
-		return "tipo ausente"
+		return "type missing"
 	}
 	return v.Type
 }

@@ -66,12 +66,12 @@ func semTokenFora(key string, hosts []string) func(*http.Request, []*http.Reques
 	}
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
-			return errors.New("parou após 10 redirects")
+			return errors.New("stopped after 10 redirects")
 		}
 		h := strings.ToLower(req.URL.Hostname())
 		recebe := h == key || strings.HasSuffix(h, "."+key) || strings.EqualFold(h, apiHost)
 		if recebe && (req.URL.Scheme != "https" || !slices.Contains(hosts, h)) {
-			return fmt.Errorf("redirect para %s não seguido: levaria o token do gh", req.URL.Redacted())
+			return fmt.Errorf("redirect to %s not followed: it would carry the gh token", req.URL.Redacted())
 		}
 		return nil
 	}

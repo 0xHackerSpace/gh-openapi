@@ -71,7 +71,7 @@ func TestList(t *testing.T) {
 
 func TestShow(t *testing.T) {
 	out, err := run(t, "show", petstore, "getPet")
-	if err != nil || !strings.Contains(out, "petId") || !strings.Contains(out, "obrigatório") {
+	if err != nil || !strings.Contains(out, "petId") || !strings.Contains(out, "required") {
 		t.Fatalf("show inesperado: %q %v", out, err)
 	}
 	if _, err := run(t, "show", petstore, "GET /pets/{petId}"); err != nil {
@@ -251,7 +251,7 @@ func TestCallRedirectNaoLevaToken(t *testing.T) {
 
 	// http para o mesmo host: o go-gh recolocaria o token, então não segue.
 	destino, gotHTTP = semTLS.URL+"/x", ""
-	if _, err := run(t, "call", petstore, "listPets", "--server", origem.URL); err == nil || !strings.Contains(err.Error(), "não seguido") {
+	if _, err := run(t, "call", petstore, "listPets", "--server", origem.URL); err == nil || !strings.Contains(err.Error(), "not followed") {
 		t.Errorf("redirect para http deveria ser recusado: %v", err)
 	}
 	if gotHTTP != "" {

@@ -10,7 +10,7 @@ import (
 
 // Onde está a próxima página (Paging.Next).
 const (
-	NextBody = "body" // campo next do objeto da resposta
+	NextBody = "body" // next field do objeto da resposta
 	NextLink = "link" // header Link com rel="next"
 )
 
@@ -21,7 +21,7 @@ type Paging struct {
 }
 
 // Pageable diz se a operação é paginável: GET cuja resposta de sucesso JSON
-// declara um campo next no objeto ou o header Link, com os itens
+// declara um next field no objeto ou o header Link, com os itens
 // identificáveis (a própria lista, ou a única propriedade lista do objeto).
 func Pageable(op Operation) (Paging, bool) {
 	if op.Method != http.MethodGet || op.Op == nil || op.Op.Responses == nil {
@@ -143,15 +143,15 @@ func acceptsString(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) bool {
 func PagingLine(op Operation) string {
 	p, ok := Pageable(op)
 	if !ok {
-		return "Paginável: não"
+		return "Pageable: no"
 	}
-	next := "campo next"
+	next := "next field"
 	if p.Next == NextLink {
 		next = "header Link"
 	}
-	items := "a própria lista"
+	items := "the list itself"
 	if p.Items != "" {
 		items = Line(p.Items)
 	}
-	return "Paginável: sim, pela próxima página em " + next + "; itens em " + items
+	return "Pageable: yes, via the next page in " + next + "; items in " + items
 }

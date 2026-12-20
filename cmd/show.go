@@ -12,7 +12,7 @@ import (
 
 func show(args []string, out io.Writer) error {
 	if len(args) != 2 {
-		return fmt.Errorf(`uso: gh openapi show <spec> <operationId | "METHOD /path">`)
+		return fmt.Errorf(`usage: gh openapi show <spec> <operationId | "METHOD /path">`)
 	}
 	doc, _, entry, err := registry.Resolve(args[0])
 	if err != nil {
@@ -36,18 +36,18 @@ func show(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "\n%s\n", text(o.Op.Description))
 	}
 	if len(o.Params) > 0 {
-		fmt.Fprintln(out, "\nParâmetros:")
+		fmt.Fprintln(out, "\nParameters:")
 		for _, p := range o.Params {
 			req := ""
 			if p.Value.Required {
-				req = " (obrigatório)"
+				req = " (required)"
 			}
 			typ := spec.TypeName(p.Value.Schema)
 			fmt.Fprintf(out, "  %-20s %-7s %-8s%s %s\n", line(p.Value.Name), line(p.Value.In), line(typ), req, line(p.Value.Description))
 		}
 	}
 	if rb := o.Op.RequestBody; rb != nil && rb.Value != nil {
-		fmt.Fprintln(out, "\nCorpo:")
+		fmt.Fprintln(out, "\nBody:")
 		var types []string
 		for t := range rb.Value.Content {
 			types = append(types, t)
@@ -67,7 +67,7 @@ func show(args []string, out io.Writer) error {
 			}
 		}
 		if len(rb.Value.Content) > 0 {
-			fmt.Fprintf(out, "  envio: %s\n", bodyFormatLine(o))
+			fmt.Fprintf(out, "  send: %s\n", bodyFormatLine(o))
 		}
 	}
 	return nil
@@ -79,27 +79,27 @@ func bodyFormatLine(o spec.Operation) string {
 	f := spec.Format(o.Op.RequestBody.Value.Content)
 	var ff []string
 	for n, list := range spec.FileFields(o) {
-		d := line(n) + " (caminho)"
+		d := line(n) + " (path)"
 		if list {
-			d = line(n) + " (vários caminhos)"
+			d = line(n) + " (several paths)"
 		}
 		ff = append(ff, d)
 	}
 	sort.Strings(ff)
 	switch {
 	case f.Multipart != "" && f.JSON != "":
-		return fmt.Sprintf("JSON (%s); com arquivo indicado, multipart/form-data; arquivos: %s", line(f.JSON), strings.Join(ff, ", "))
+		return fmt.Sprintf("JSON (%s); with a file given, multipart/form-data; files: %s", line(f.JSON), strings.Join(ff, ", "))
 	case f.Multipart != "":
 		if len(ff) == 0 {
-			return "multipart/form-data, só campos de texto"
+			return "multipart/form-data, text fields only"
 		}
-		return "multipart/form-data; arquivos: " + strings.Join(ff, ", ")
+		return "multipart/form-data; files: " + strings.Join(ff, ", ")
 	case f.JSON != "":
 		return "JSON (" + line(f.JSON) + ")"
 	case f.File != "":
-		return "arquivo inteiro (" + line(strings.Join(f.FileTypes, ", ")) + "), por --input CAMINHO"
+		return "whole file (" + line(strings.Join(f.FileTypes, ", ")) + "), via --input PATH"
 	}
-	return "formato não suportado (" + line(strings.Join(f.All, ", ")) + ")"
+	return "unsupported format (" + line(strings.Join(f.All, ", ")) + ")"
 }
 
 // showCommand mostra o comando gerado da operação numa API registrada
@@ -111,9 +111,9 @@ func showCommand(out io.Writer, api string, o spec.Operation) error {
 	}
 	for _, e := range c.Entries {
 		if e.Op.Method == o.Method && e.Op.Path == o.Path {
-			fmt.Fprintf(out, "Comando: %s", prog(api, e.Words))
+			fmt.Fprintf(out, "Command: %s", prog(api, e.Words))
 			if e.Alias {
-				fmt.Fprintf(out, " (apelido de %s)", strings.Join(e.Generated, " "))
+				fmt.Fprintf(out, " (alias of %s)", strings.Join(e.Generated, " "))
 			}
 			fmt.Fprintln(out)
 			fmt.Fprintln(out, toolLine(e))

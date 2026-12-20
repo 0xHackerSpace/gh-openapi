@@ -95,7 +95,7 @@ func read(ref string) (*openapi3.T, []byte, string, error) {
 	// política de origem.
 	readRef := func(loc *url.URL) ([]byte, *url.URL, error) {
 		if !allowed(loc) {
-			return nil, nil, fmt.Errorf("referência externa recusada: %s (fora da origem %s)", loc.Redacted(), origin)
+			return nil, nil, fmt.Errorf("external reference refused: %s (outside the origin %s)", loc.Redacted(), origin)
 		}
 		if loc.Scheme == "http" || loc.Scheme == "https" {
 			b, final, err := fetch(loc)
@@ -106,7 +106,7 @@ func read(ref string) (*openapi3.T, []byte, string, error) {
 			// redirecionado para outra pasta, eles resolveriam errado
 			// (SPEC-007-42).
 			if path.Dir(final.Path) != path.Dir(loc.Path) {
-				return nil, nil, fmt.Errorf("referência externa %s redirecionada para outra pasta (%s): os relativos dela resolveriam errado", loc.Redacted(), final.Redacted())
+				return nil, nil, fmt.Errorf("external reference %s redirected to another directory (%s): its relative references would resolve wrongly", loc.Redacted(), final.Redacted())
 			}
 			return b, final, nil
 		}
@@ -238,7 +238,7 @@ func fetch(u *url.URL) ([]byte, *url.URL, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode > 399 {
-		return nil, nil, fmt.Errorf("erro ao ler %s: HTTP %s", u.Redacted(), resp.Status)
+		return nil, nil, fmt.Errorf("error reading %s: HTTP %s", u.Redacted(), resp.Status)
 	}
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -260,10 +260,10 @@ var httpClient = &http.Client{
 	Timeout: 30 * time.Second,
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if !sameOrigin(req.URL, via[0].URL) {
-			return fmt.Errorf("redirecionamento recusado: %s (fora da origem %s://%s)", req.URL, via[0].URL.Scheme, via[0].URL.Host)
+			return fmt.Errorf("redirect refused: %s (outside the origin %s://%s)", req.URL, via[0].URL.Scheme, via[0].URL.Host)
 		}
 		if len(via) >= 10 {
-			return errors.New("redirecionamentos demais")
+			return errors.New("too many redirects")
 		}
 		return nil
 	},
@@ -294,7 +294,7 @@ var versionRe = regexp.MustCompile(`^3\.[01](\.\d+)?$`)
 func is31(doc *openapi3.T) bool { return strings.HasPrefix(doc.OpenAPI, "3.1") }
 
 // accepted são as versões aceitas, para as mensagens.
-const accepted = "aceitas: Swagger 2.0, OpenAPI 3.0 e 3.1"
+const accepted = "accepted: Swagger 2.0, OpenAPI 3.0 and 3.1"
 
 // checkVersion confere a versão de um documento lido como 3.x: só 3.0 e
 // 3.1 (o 2.0 vem convertido de load). A biblioteca carrega um swagger que
@@ -304,12 +304,12 @@ func checkVersion(doc *openapi3.T) error {
 		return nil
 	}
 	if v, ok := doc.Extensions["swagger"]; ok {
-		return fmt.Errorf("versão não suportada: swagger %s (%s)", Line(fmt.Sprint(v)), accepted)
+		return fmt.Errorf("unsupported version: swagger %s (%s)", Line(fmt.Sprint(v)), accepted)
 	}
 	if doc.OpenAPI == "" {
-		return errors.New("versão não encontrada: o documento não tem o campo openapi nem swagger (" + accepted + ")")
+		return errors.New("version not found: the document has neither an openapi nor a swagger field (" + accepted + ")")
 	}
-	return fmt.Errorf("versão não suportada: openapi %s (%s)", Line(doc.OpenAPI), accepted)
+	return fmt.Errorf("unsupported version: openapi %s (%s)", Line(doc.OpenAPI), accepted)
 }
 
 // TypeName devolve o tipo do schema de forma legível: os tipos juntados por
@@ -476,7 +476,7 @@ func Find(doc *openapi3.T, key string) (Operation, error) {
 			return o, nil
 		}
 	}
-	return Operation{}, fmt.Errorf("operação %q não encontrada (use 'gh openapi list')", key)
+	return Operation{}, fmt.Errorf("operation %q not found (use 'gh openapi list')", key)
 }
 
 // HasTag diz se a operação tem a tag.

@@ -32,9 +32,9 @@ func TestChamadaValidacao(t *testing.T) {
 		args map[string]any
 		want []string
 	}{
-		{"items_get", map[string]any{}, []string{"slug", "obrigatório"}},
+		{"items_get", map[string]any{}, []string{"slug", "required and missing"}},
 		{"items_list", map[string]any{"n": "abc"}, []string{"- n:"}},
-		{"items_list", map[string]any{"kind": "c"}, []string{"- kind:", "valores permitidos: a, b"}},
+		{"items_list", map[string]any{"kind": "c"}, []string{"- kind:", "allowed values: a, b"}},
 		{"items_list", map[string]any{"q": "longo demais"}, []string{"- q:"}},
 		{"items_create", map[string]any{"body": map[string]any{"name": "nome longo demais"}}, []string{"body/name"}},
 		{"items_create", map[string]any{}, []string{"body"}},
@@ -42,7 +42,7 @@ func TestChamadaValidacao(t *testing.T) {
 		{"items_list", map[string]any{"X-Code": sentinela}, []string{"- X-Code:", "pattern"}},
 	} {
 		text, isErr := chamar(t, cs, c.tool, c.args)
-		if !isErr || !strings.Contains(text, "nada foi enviado") {
+		if !isErr || !strings.Contains(text, "nothing was sent") {
 			t.Errorf("%s %v: %q", c.tool, c.args, text)
 		}
 		for _, w := range c.want {
@@ -96,10 +96,10 @@ func TestChamadaResultado(t *testing.T) {
 		want string
 	}{
 		{"upload_create", nil, "body: value is required"}, // SPEC-006-04: multipart aceito; corpo obrigatório
-		{"items_list", map[string]any{"Authorization": "x"}, "parâmetro desconhecido: Authorization"},
-		{"items_list", map[string]any{"server": "http://outro"}, "parâmetro desconhecido: server"},
-		{"items_list", map[string]any{"body": "x"}, "parâmetro desconhecido: body"},
-		{"items_list", map[string]any{"q": map[string]any{"a": 1}}, "objeto"},
+		{"items_list", map[string]any{"Authorization": "x"}, "unknown parameter: Authorization"},
+		{"items_list", map[string]any{"server": "http://outro"}, "unknown parameter: server"},
+		{"items_list", map[string]any{"body": "x"}, "unknown parameter: body"},
+		{"items_list", map[string]any{"q": map[string]any{"a": 1}}, "object is not accepted"},
 	} {
 		text, isErr := chamar(t, cs, c.tool, c.args)
 		if !isErr || !strings.Contains(text, c.want) {
@@ -156,7 +156,7 @@ func TestChamadaRedeERedirect(t *testing.T) {
 	a.redir = outra.URL + "/items"
 	cs, _ = conectar(t, mcpFixture, a.URL, bearer(a.URL), nil)
 	text, isErr := chamar(t, cs, "items_list", nil)
-	if !isErr || !strings.Contains(text, "não seguido") || strings.Contains(text, sentinela) {
+	if !isErr || !strings.Contains(text, "not followed") || strings.Contains(text, sentinela) {
 		t.Errorf("redirect: %q", text)
 	}
 	if len(outra.pedidos()) != 0 {
@@ -202,7 +202,7 @@ func TestChamadasSimultaneas(t *testing.T) {
 		if r.isErr || !strings.Contains(r.text, want) || strings.Count(r.text, `"uri"`) != 1 {
 			t.Errorf("%d: %q", i, r.text)
 		}
-		if got := strings.Count(r.text, "aviso: pattern"); (got == 1) != aviso || got > 1 {
+		if got := strings.Count(r.text, "warning: pattern"); (got == 1) != aviso || got > 1 {
 			t.Errorf("%d: avisos %d em %q", i, got, r.text)
 		}
 	}
@@ -224,7 +224,7 @@ func TestPanicoSemSegredo(t *testing.T) {
 	}
 	cs, _ := conectar(t, mcpFixture, a.URL, auth, nil)
 	text, isErr := chamar(t, cs, "items_list", nil)
-	if !isErr || strings.Contains(text, sentinela) || !strings.Contains(text, "erro interno") {
+	if !isErr || strings.Contains(text, sentinela) || !strings.Contains(text, "internal error") {
 		t.Errorf("pânico: %q", text)
 	}
 	mu.Lock()

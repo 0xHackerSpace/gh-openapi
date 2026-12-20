@@ -85,10 +85,10 @@ func TestDiscover(t *testing.T) {
 			t.Errorf("issuer %s: %v", iss, err)
 		}
 	}
-	if _, err := Discover(context.Background(), p.URL+"/sem-sufixo", false); err == nil || !strings.Contains(err.Error(), "emissor desconhecido") {
+	if _, err := Discover(context.Background(), p.URL+"/sem-sufixo", false); err == nil || !strings.Contains(err.Error(), "unknown issuer") {
 		t.Errorf("openIdConnectUrl sem sufixo: %v", err)
 	}
-	if _, err := Discover(context.Background(), "http://exemplo.com", true); err == nil || !strings.Contains(err.Error(), "não é https") {
+	if _, err := Discover(context.Background(), "http://exemplo.com", true); err == nil || !strings.Contains(err.Error(), "is not https") {
 		t.Errorf("descoberta http fora de loopback: %v", err)
 	}
 }
@@ -231,7 +231,7 @@ func TestErroDoProvedor(t *testing.T) {
 		}
 	}
 	p.Set(func(p *oauthtest.Provider) { p.TokenMode = oauthtest.TokenNoJSON })
-	if _, _, err := login(t, p); err == nil || !strings.Contains(err.Error(), "respondeu 500") || strings.Contains(err.Error(), oauthtest.SentBody) {
+	if _, _, err := login(t, p); err == nil || !strings.Contains(err.Error(), "responded 500") || strings.Contains(err.Error(), oauthtest.SentBody) {
 		t.Errorf("sem JSON: %v", err)
 	}
 	// Erro de rede: só o host, nunca a query.

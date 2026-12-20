@@ -17,7 +17,7 @@ type Problem struct {
 }
 
 func (p Problem) String() string {
-	return fmt.Sprintf("linha %d: %q: %s", p.Line, p.Text, p.Reason)
+	return fmt.Sprintf("line %d: %q: %s", p.Line, p.Text, p.Reason)
 }
 
 // wordRe: começa por letra ou dígito, para a palavra não virar flag.
@@ -50,34 +50,34 @@ func (c *Catalog) applyAliases(doc *openapi3.T, data []byte) []Problem {
 		words := strings.Fields(left)
 		target = strings.TrimSpace(target)
 		if !ok || len(words) == 0 || target == "" {
-			bad("formato inválido: use <apelido> = <operationId | METHOD /path>")
+			bad("invalid format: use <alias> = <operationId | METHOD /path>")
 			continue
 		}
 		if w := firstBad(words); w != "" {
-			bad("palavra %q inválida: use letras minúsculas, dígitos e hífen, começando por letra ou dígito", w)
+			bad("invalid word %q: use lowercase letters, digits and hyphens, starting with a letter or digit", w)
 			continue
 		}
 		o, err := spec.Find(doc, target)
 		if err != nil {
-			bad("operação %q não encontrada na spec", target)
+			bad("operation %q not found in the spec", target)
 			continue
 		}
 		e := byKey[key(o)]
 		tool := ToolName(words)
 		if prev, ok := accepted[tool]; ok {
 			if strings.Join(prev, " ") == strings.Join(words, " ") {
-				bad("apelido repetido")
+				bad("duplicate alias")
 			} else {
-				bad("igual ao apelido %q na forma MCP (%s)", strings.Join(prev, " "), tool)
+				bad("same as alias %q in MCP form (%s)", strings.Join(prev, " "), tool)
 			}
 			continue
 		}
 		if e.Alias {
-			bad("a operação %s %s já tem o apelido %q", o.Method, o.Path, e.Name())
+			bad("operation %s %s already has the alias %q", o.Method, o.Path, e.Name())
 			continue
 		}
 		if g := generated[tool]; g != nil && g != e {
-			bad("igual ao nome gerado %q de %s %s", strings.Join(g.Generated, " "), g.Op.Method, g.Op.Path)
+			bad("same as the generated name %q of %s %s", strings.Join(g.Generated, " "), g.Op.Method, g.Op.Path)
 			continue
 		}
 		accepted[tool] = words

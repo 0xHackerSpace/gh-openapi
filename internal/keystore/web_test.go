@@ -148,7 +148,7 @@ func TestWebAcimaDoTeto(t *testing.T) {
 	r := rastrear(t)
 	c := webCred("graph", grande("SENTINELA-ACESSO-", partSize*maxParts), "r")
 	err := Save(c)
-	if !errors.Is(err, ErrTooBig) || !strings.Contains(err.Error(), "bytes; limite 32000") || !strings.Contains(err.Error(), "nada foi gravado") || strings.Contains(err.Error(), "SENTINELA") {
+	if !errors.Is(err, ErrTooBig) || !strings.Contains(err.Error(), "bytes; limit 32000") || !strings.Contains(err.Error(), "nothing was written") || strings.Contains(err.Error(), "SENTINELA") {
 		t.Errorf("teto: %v", err)
 	}
 	if l := r.lista(); len(l) != 0 {
@@ -226,16 +226,16 @@ func TestWebMisturaIlegivel(t *testing.T) {
 	}
 	h := readHead("graph")
 	keyring.Set(service, partUser("graph", h.Gen, 1), strings.Repeat("y", partSize))
-	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível; refaça o login") {
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "unreadable; log in again") {
 		t.Errorf("parte trocada: %v", err)
 	}
 	keyring.Delete(service, partUser("graph", h.Gen, 1))
-	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível") {
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "unreadable") {
 		t.Errorf("parte faltando: %v", err)
 	}
 	// Principal apontando para outra gen: nunca junta partes de duas.
 	keyring.Set(service, "graph", `{"v":2,"gen":"outra","n":1,"sum":"00"}`)
-	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "ilegível") {
+	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "unreadable") {
 		t.Errorf("outra gen: %v", err)
 	}
 }

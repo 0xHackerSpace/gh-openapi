@@ -86,7 +86,7 @@ func TestSwagger2NoGitea(t *testing.T) {
 
 	// 01, 02, 07: pela URL, versão publicada, base da origem + basePath.
 	out := check(runCmd(t, "api", "add", api, base+"/swagger.v1.json"))
-	if !strings.Contains(out, "swagger 2.0") || !strings.Contains(out, base+"/api/v1 (origem)") || strings.Contains(out, "3.0.3") {
+	if !strings.Contains(out, "swagger 2.0") || !strings.Contains(out, base+"/api/v1 (from source)") || strings.Contains(out, "3.0.3") {
 		t.Fatalf("api add: %s", redact(out))
 	}
 	// Login pela entrada padrão: o header Authorization do Gitea leva o

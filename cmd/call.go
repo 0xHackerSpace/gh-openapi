@@ -23,20 +23,20 @@ import (
 
 func call(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("call", pflag.ContinueOnError)
-	params := fs.StringArrayP("param", "p", nil, "parâmetro nome=valor")
-	fields := fs.StringArrayP("field", "f", nil, "campo do corpo chave=valor")
-	inputFile := fs.String("input", "", "arquivo com o corpo ('-' = stdin)")
+	params := fs.StringArrayP("param", "p", nil, "parameter name=value")
+	fields := fs.StringArrayP("field", "f", nil, "body field key=value")
+	inputFile := fs.String("input", "", "file with the body ('-' = stdin)")
 	headers := fs.StringArrayP("header", "H", nil, "header K:V")
-	server := fs.String("server", "", "sobrescreve o servidor da spec")
-	dry := fs.Bool("dry-run", false, "mostra a requisição sem enviar")
-	yes := fs.Bool("yes", false, "envia DELETE sem perguntar")
-	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "teto do total de arquivos, em MiB")
+	server := fs.String("server", "", "overrides the spec's server")
+	dry := fs.Bool("dry-run", false, "shows the request without sending it")
+	yes := fs.Bool("yes", false, "sends DELETE without asking")
+	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "cap on the total of files, in MiB")
 	addPagingFlags(fs, callPaging)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf(`uso: gh openapi call <spec> <operationId | "METHOD /path"> [flags]`)
+		return fmt.Errorf(`usage: gh openapi call <spec> <operationId | "METHOD /path"> [flags]`)
 	}
 	doc, regBase, reg, err := registry.Resolve(fs.Arg(0))
 	if err != nil {
@@ -69,7 +69,7 @@ func call(args []string, out io.Writer) error {
 	var body []byte
 	if wholeFile(op) && *inputFile != "" {
 		if len(*fields) > 0 {
-			return fmt.Errorf("o corpo desta operação é o arquivo inteiro: use só --input CAMINHO")
+			return fmt.Errorf("the body of this operation is the whole file: use only --input PATH")
 		}
 		up = []invoke.File{{Path: *inputFile}}
 	} else {
@@ -134,9 +134,9 @@ func callLabel(p invoke.Problem) string {
 	case p.In != "body":
 		return "-p " + p.Name
 	case p.Name == "":
-		return "corpo"
+		return "body"
 	default:
-		return fmt.Sprintf("campo %s (-f %s=...)", p.Name, p.Name)
+		return fmt.Sprintf("field %s (-f %s=...)", p.Name, p.Name)
 	}
 }
 
@@ -166,7 +166,7 @@ func pagingFlags(fs *pflag.FlagSet, names [3]string, op spec.Operation) (*pageOp
 	on, _ := fs.GetBool(names[0])
 	for _, n := range names[1:] {
 		if fs.Changed(n) && !on {
-			return nil, fmt.Errorf("--%s só vale com --%s; nada foi enviado", n, names[0])
+			return nil, fmt.Errorf("--%s only works with --%s; nothing was sent", n, names[0])
 		}
 	}
 	if !on {
@@ -174,12 +174,12 @@ func pagingFlags(fs *pflag.FlagSet, names [3]string, op spec.Operation) (*pageOp
 	}
 	pg, ok := spec.Pageable(op)
 	if !ok {
-		return nil, fmt.Errorf("a operação %s %s não é paginável (a spec não declara next nem Link); nada foi enviado", op.Method, line(op.Path))
+		return nil, fmt.Errorf("operation %s %s is not pageable (the spec declares neither next nor Link); nothing was sent", op.Method, line(op.Path))
 	}
 	pages, _ := fs.GetInt(names[1])
 	items, _ := fs.GetInt(names[2])
 	if pages < 1 || items < 1 {
-		return nil, fmt.Errorf("--%s e --%s precisam ser ao menos 1; nada foi enviado", names[1], names[2])
+		return nil, fmt.Errorf("--%s and --%s must be at least 1; nothing was sent", names[1], names[2])
 	}
 	return &pageOpts{paging: pg, lim: invoke.Limits{Pages: pages, Items: items}, flag: names[0]}, nil
 }
@@ -194,7 +194,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	if errors.As(err, &ve) {
 		warnAll(ve.Warnings)
 		var b strings.Builder
-		b.WriteString("valores inválidos para a spec; nada foi enviado:")
+		b.WriteString("values invalid for the spec; nothing was sent:")
 		for _, p := range ve.Problems {
 			name := label(p)
 			if p.In == "header" && in.Header.Get(p.Name) != "" {
@@ -232,37 +232,37 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		}
 		// O corpo de upload nunca é impresso: só as partes (SPEC-006-29, 30).
 		if format, parts, ok := invoke.Upload(req); ok {
-			fmt.Fprintf(out, "\nCorpo: %s\n", line(format))
+			fmt.Fprintf(out, "\nBody: %s\n", line(format))
 			for _, p := range parts {
-				what := "campo " + line(p.Field) + ": "
+				what := "field " + line(p.Field) + ": "
 				switch {
 				case p.File && p.Field == "":
 					what = ""
 					fallthrough
 				case p.File:
-					fmt.Fprintf(out, "  %sarquivo %s, enviado como %s, %d bytes, %s\n", what, line(p.Path), line(p.Filename), p.Size, line(p.ContentType))
+					fmt.Fprintf(out, "  %sfile %s, sent as %s, %d bytes, %s\n", what, line(p.Path), line(p.Filename), p.Size, line(p.ContentType))
 				case p.ContentType != "":
 					fmt.Fprintf(out, "  %sJSON %s\n", what, line(p.Text))
 				default:
-					fmt.Fprintf(out, "  %stexto %q\n", what, p.Text)
+					fmt.Fprintf(out, "  %stext %q\n", what, p.Text)
 				}
 			}
 		} else if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}
 		if pg != nil {
-			fmt.Fprintf(out, "\ncom --%s: seguiria as páginas indicadas pela API (até %d páginas e %d itens)\n", pg.flag, pg.lim.Pages, pg.lim.Items)
+			fmt.Fprintf(out, "\nwith --%s: would follow the pages indicated by the API (up to %d pages and %d items)\n", pg.flag, pg.lim.Pages, pg.lim.Items)
 		}
 		return nil
 	}
 	if req.Method == http.MethodDelete && !yes {
 		target := "DELETE " + req.URL.Redacted()
-		ok, err := confirm(out, "Enviar "+target+"?")
+		ok, err := confirm(out, "Send "+target+"?")
 		if err != nil {
-			return fmt.Errorf("%s não foi enviado: confirme com --yes (sem terminal para perguntar)", target)
+			return fmt.Errorf("%s was not sent: confirm with --yes (no terminal to ask)", target)
 		}
 		if !ok {
-			return fmt.Errorf("%s cancelado; nada foi enviado", target)
+			return fmt.Errorf("%s cancelled; nothing was sent", target)
 		}
 	}
 
@@ -348,7 +348,7 @@ func readLine(r io.Reader) string {
 	return b.String()
 }
 
-var errNoTerminal = errors.New("sem terminal")
+var errNoTerminal = errors.New("no terminal")
 
 // confirm pergunta msg com [s/N] e diz se a resposta foi sim. Sem terminal
 // interativo não pergunta e devolve errNoTerminal.
@@ -356,9 +356,9 @@ func confirm(out io.Writer, msg string) (bool, error) {
 	if !isTerminal() {
 		return false, errNoTerminal
 	}
-	fmt.Fprintf(out, "%s [s/N] ", msg)
+	fmt.Fprintf(out, "%s [y/N] ", msg)
 	a := strings.ToLower(strings.TrimSpace(readLine(input())))
-	return a == "s" || a == "sim", nil
+	return a == "y" || a == "yes", nil
 }
 
 func parsePairs(items []string, sep string) (map[string]string, error) {
@@ -366,7 +366,7 @@ func parsePairs(items []string, sep string) (map[string]string, error) {
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, sep)
 		if !ok || k == "" {
-			return nil, fmt.Errorf("argumento inválido %q, use chave%svalor", it, sep)
+			return nil, fmt.Errorf("invalid argument %q, use key%svalue", it, sep)
 		}
 		m[k] = v
 	}
@@ -378,7 +378,7 @@ func parsePairs(items []string, sep string) (map[string]string, error) {
 // caso contrário vira string.
 func buildBody(fields []string, file string) ([]byte, error) {
 	if file != "" && len(fields) > 0 {
-		return nil, fmt.Errorf("use --input ou -f, não os dois")
+		return nil, fmt.Errorf("use --input or -f, not both")
 	}
 	if file == "-" {
 		return io.ReadAll(input())

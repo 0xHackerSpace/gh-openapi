@@ -22,23 +22,23 @@ func TestSchemaDosParametros(t *testing.T) {
 	}
 	for _, k := range want {
 		if p[k] == nil {
-			t.Errorf("sem a propriedade %s: %v", k, keys(p))
+			t.Errorf("missing property %s: %v", k, keys(p))
 		}
 	}
 	if list["additionalProperties"] != false || list["type"] != "object" {
 		t.Errorf("raiz: %v", list)
 	}
 	q := p["q"].(map[string]any)
-	if q["type"] != "string" || q["maxLength"] != float64(5) || !strings.Contains(q["description"].(string), `query "q"`) || !strings.Contains(q["description"].(string), "busca") {
+	if q["type"] != "string" || q["maxLength"] != float64(5) || !strings.Contains(q["description"].(string), `Query parameter "q"`) || !strings.Contains(q["description"].(string), "busca") {
 		t.Errorf("q: %v", q)
 	}
 	if fmt.Sprint(p["kind"].(map[string]any)["enum"]) != "[a b]" || fmt.Sprint(p["X-Mode"].(map[string]any)["enum"]) != "[fast slow]" {
 		t.Errorf("enum: %v %v", p["kind"], p["X-Mode"])
 	}
-	if d := p["query_body"].(map[string]any)["description"].(string); !strings.Contains(d, `query "body"`) {
+	if d := p["query_body"].(map[string]any)["description"].(string); !strings.Contains(d, `Query parameter "body"`) {
 		t.Errorf("parâmetro body: %q", d)
 	}
-	if d := p["query_filter_name"].(map[string]any)["description"].(string); !strings.Contains(d, `query "filter[name]"`) {
+	if d := p["query_filter_name"].(map[string]any)["description"].(string); !strings.Contains(d, `Query parameter "filter[name]"`) {
 		t.Errorf("filter[name]: %q", d)
 	}
 	if fmt.Sprint(p["tagIds"].(map[string]any)["type"]) != "[array null]" {

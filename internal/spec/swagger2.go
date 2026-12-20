@@ -113,7 +113,7 @@ func swagger2Of(raw []byte) (*openapi2.T, error) {
 	if err := unmarshal2(raw, &d); err != nil {
 		if swagger20.Match(raw) {
 			// o erro de leitura do 2.0, não o da 3.x nem o de versão
-			return nil, fmt.Errorf("spec Swagger 2.0 ilegível: %w", err)
+			return nil, fmt.Errorf("Swagger 2.0 spec unreadable: %w", err)
 		}
 		return nil, nil
 	}
@@ -121,7 +121,7 @@ func swagger2Of(raw []byte) (*openapi2.T, error) {
 		return nil, nil
 	}
 	if d.Swagger != "2.0" {
-		return nil, fmt.Errorf("versão não suportada: swagger %s (%s)", Line(d.Swagger), accepted)
+		return nil, fmt.Errorf("unsupported version: swagger %s (%s)", Line(d.Swagger), accepted)
 	}
 	return &d, nil
 }
@@ -134,7 +134,7 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 	// stack trace.
 	defer func() {
 		if r := recover(); r != nil {
-			doc3, snapshot, err = nil, nil, fmt.Errorf("spec Swagger 2.0 inutilizável: %v", r)
+			doc3, snapshot, err = nil, nil, fmt.Errorf("Swagger 2.0 spec unusable: %v", r)
 		}
 	}()
 	if err := checkHeader2(doc2); err != nil {
@@ -159,7 +159,7 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 	loader.IsExternalRefsAllowed = false
 	doc3, err = openapi2conv.ToV3WithLoader(doc2, loader, loc)
 	if err != nil {
-		return nil, nil, fmt.Errorf("spec Swagger 2.0 inutilizável: %s", Line(strings.SplitN(err.Error(), "\n", 2)[0]))
+		return nil, nil, fmt.Errorf("Swagger 2.0 spec unusable: %s", Line(strings.SplitN(err.Error(), "\n", 2)[0]))
 	}
 	fix2(doc2, doc3, loc)
 	return doc3, snapshot, nil
@@ -192,7 +192,7 @@ func checkHeader2(doc *openapi2.T) error {
 		switch s.Flow {
 		case "implicit", "password", "application", "accessCode":
 		default:
-			return fmt.Errorf("securityDefinitions %s: fluxo oauth2 %q desconhecido", Line(name), Line(s.Flow))
+			return fmt.Errorf("securityDefinitions %s: unknown oauth2 flow %q", Line(name), Line(s.Flow))
 		}
 	}
 	return nil
@@ -205,7 +205,7 @@ func checkHost(h string) error {
 		return nil
 	}
 	if strings.Contains(h, "@") {
-		return errors.New("host inválido: credencial embutida (usuário:senha@) é recusada")
+		return errors.New("invalid host: embedded credential (user:password@) is refused")
 	}
 	bad := strings.ContainsAny(h, "/?#\\ ") || strings.IndexFunc(h, unicode.IsControl) >= 0
 	if !bad {
@@ -217,7 +217,7 @@ func checkHost(h string) error {
 		}
 	}
 	if bad {
-		return fmt.Errorf("host inválido %q: só nome e porta, sem esquema nem caminho", h)
+		return fmt.Errorf("invalid host %q: name and port only, without scheme or path", h)
 	}
 	return nil
 }
@@ -278,7 +278,7 @@ func checkOperations2(doc *openapi2.T) error {
 			continue
 		}
 		if item.Ref != "" {
-			return fmt.Errorf("%s: $ref de path item recusado: %s", Line(p), Line(item.Ref))
+			return fmt.Errorf("%s: path item $ref refused: %s", Line(p), Line(item.Ref))
 		}
 		for _, m := range methods2 {
 			op := item.GetOperation(m)
@@ -296,9 +296,9 @@ func checkOperations2(doc *openapi2.T) error {
 			}
 			switch {
 			case body > 1:
-				return fmt.Errorf("%s %s: dois parâmetros in: body", m, Line(p))
+				return fmt.Errorf("%s %s: two parameters with in: body", m, Line(p))
 			case body > 0 && form > 0:
-				return fmt.Errorf("%s %s: body e formData na mesma operação", m, Line(p))
+				return fmt.Errorf("%s %s: body and formData in the same operation", m, Line(p))
 			}
 		}
 	}
@@ -411,7 +411,7 @@ func servers2(doc *openapi2.T, loc *url.URL, mark *swagger2Mark) openapi3.Server
 		}
 	}
 	if len(doc.Schemes) > 0 && !http && !https {
-		mark.noBase = "a spec só declara schemes ws/wss"
+		mark.noBase = "the spec declares only ws/wss schemes"
 		return nil
 	}
 	if doc.Host == "" {
@@ -640,7 +640,7 @@ func (b *bundler) walk() error {
 			continue
 		}
 		if item.Ref != "" {
-			return fmt.Errorf("%s: $ref de path item recusado: %s", Line(p), Line(item.Ref))
+			return fmt.Errorf("%s: path item $ref refused: %s", Line(p), Line(item.Ref))
 		}
 		for _, q := range item.Parameters {
 			if err := b.param(q, loc); err != nil {
@@ -772,11 +772,11 @@ func (b *bundler) ref(r *string, kind string, base *url.URL) error {
 		return nil
 	}
 	if b.read == nil || base == nil {
-		return fmt.Errorf("referência externa %s: não é lida ao abrir pelo nome", Line(*r))
+		return fmt.Errorf("external reference %s: not read when opening by name", Line(*r))
 	}
 	u, err := url.Parse(*r)
 	if err != nil {
-		return fmt.Errorf("referência externa inválida %s: %v", Line(*r), err)
+		return fmt.Errorf("invalid external reference %s: %v", Line(*r), err)
 	}
 	target := base.ResolveReference(u)
 	if sameDocument(target, b.root) {
@@ -818,7 +818,7 @@ func (b *bundler) load(kind string, target *url.URL) (string, error) {
 	}
 	v, err := pointer(f.value, target.Fragment)
 	if err != nil {
-		return "", fmt.Errorf("referência externa %s: %v", Line(target.Redacted()), err)
+		return "", fmt.Errorf("external reference %s: %v", Line(target.Redacted()), err)
 	}
 	name := ""
 	if segs := strings.Split(strings.Trim(target.Fragment, "/"), "/"); target.Fragment != "" && segs[len(segs)-1] != "" {
@@ -848,7 +848,7 @@ func (b *bundler) load(kind string, target *url.URL) (string, error) {
 		return "", err
 	}
 	bad := func(err error) error {
-		return fmt.Errorf("referência externa %s: não é um %s Swagger 2.0 (%v)", Line(target.Redacted()), kinds[kind], err)
+		return fmt.Errorf("external reference %s: not a Swagger 2.0 %s (%v)", Line(target.Redacted()), kinds[kind], err)
 	}
 	switch kind {
 	case "definitions":
@@ -883,7 +883,7 @@ func (b *bundler) load(kind string, target *url.URL) (string, error) {
 	return name, b.response(r, f.final)
 }
 
-var kinds = map[string]string{"definitions": "schema", "parameters": "parâmetro", "responses": "resposta"}
+var kinds = map[string]string{"definitions": "schema", "parameters": "parameter", "responses": "response"}
 
 // file lê um arquivo referenciado uma vez. YAML ou JSON são lidos pela
 // openapi2 (chaves desconhecidas ficam em Extensions) e voltam a JSON
@@ -898,7 +898,7 @@ func (b *bundler) file(u *url.URL) (*bundled, error) {
 	}
 	var t openapi2.T
 	if err := openapi2.UnmarshalFromData(data, &t); err != nil {
-		return nil, fmt.Errorf("referência externa %s: %s", Line(u.Redacted()), Line(strings.SplitN(err.Error(), "\n", 2)[0]))
+		return nil, fmt.Errorf("external reference %s: %s", Line(u.Redacted()), Line(strings.SplitN(err.Error(), "\n", 2)[0]))
 	}
 	j, err := json.Marshal(t)
 	if err != nil {
@@ -921,7 +921,7 @@ func pointer(v any, frag string) (any, error) {
 		return v, nil
 	}
 	if !strings.HasPrefix(frag, "/") {
-		return nil, fmt.Errorf("fragmento %q não é um ponteiro JSON", Line(frag))
+		return nil, fmt.Errorf("fragment %q is not a JSON pointer", Line(frag))
 	}
 	for _, seg := range strings.Split(frag[1:], "/") {
 		seg = unescapePointer(seg)
@@ -929,17 +929,17 @@ func pointer(v any, frag string) (any, error) {
 		case map[string]any:
 			next, ok := x[seg]
 			if !ok {
-				return nil, fmt.Errorf("%q não existe no arquivo", Line(frag))
+				return nil, fmt.Errorf("%q does not exist in the file", Line(frag))
 			}
 			v = next
 		case []any:
 			i, err := strconv.Atoi(seg)
 			if err != nil || i < 0 || i >= len(x) {
-				return nil, fmt.Errorf("%q não existe no arquivo", Line(frag))
+				return nil, fmt.Errorf("%q does not exist in the file", Line(frag))
 			}
 			v = x[i]
 		default:
-			return nil, fmt.Errorf("%q não existe no arquivo", Line(frag))
+			return nil, fmt.Errorf("%q does not exist in the file", Line(frag))
 		}
 	}
 	return v, nil

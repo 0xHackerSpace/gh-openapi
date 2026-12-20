@@ -13,16 +13,16 @@ import (
 	"github.com/spf13/pflag"
 )
 
-const apiUsage = `uso: gh openapi api <add|list|show|remove|refresh|login|logout|status>
-  api add <nome> <origem> [--server URL] [--force] [--yes]
+const apiUsage = `usage: gh openapi api <add|list|show|remove|refresh|login|logout|status>
+  api add <name> <source> [--server URL] [--force] [--yes]
   api list
-  api show <nome>
-  api remove <nome>
-  api refresh <nome> [--yes]
-  api login <nome> [--scheme NOME]
-  api login <nome> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope ESCOPO]... [--scheme NOME]
-  api logout <nome>
-  api status [<nome>]`
+  api show <name>
+  api remove <name>
+  api refresh <name> [--yes]
+  api login <name> [--scheme NAME]
+  api login <name> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope SCOPE]... [--scheme NAME]
+  api logout <name>
+  api status [<name>]`
 
 func apiCmd(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -50,20 +50,20 @@ func apiCmd(args []string, out io.Writer) error {
 	case "status":
 		return apiStatus(rest, out)
 	default:
-		return fmt.Errorf("subcomando desconhecido %q\n%s", args[0], apiUsage)
+		return fmt.Errorf("unknown subcommand %q\n%s", args[0], apiUsage)
 	}
 }
 
 func apiAdd(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api add", pflag.ContinueOnError)
-	server := fs.String("server", "", "endereço base das chamadas (padrão: servers da spec ou a origem)")
-	force := fs.Bool("force", false, "substitui um registro existente")
-	yes := fs.Bool("yes", false, "confirma apagar a credencial de login quando a origem muda")
+	server := fs.String("server", "", "base URL for calls (default: spec servers or the source)")
+	force := fs.Bool("force", false, "replaces an existing registration")
+	yes := fs.Bool("yes", false, "confirms deleting the login credential when the origin changes")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return errors.New("uso: gh openapi api add <nome> <origem> [--server URL] [--force] [--yes]")
+		return errors.New("usage: gh openapi api add <name> <source> [--server URL] [--force] [--yes]")
 	}
 	name := fs.Arg(0)
 	if err := registry.ValidNewName(name); err != nil {
@@ -77,7 +77,7 @@ func apiAdd(args []string, out io.Writer) error {
 		return err
 	}
 	if exists && !*force {
-		return fmt.Errorf("API `%s` já está registrada; use --force para substituir", name)
+		return fmt.Errorf("API `%s` is already registered; use --force to replace it", name)
 	}
 	e, warnings, total, err := registry.Prepare(name, fs.Arg(1), *server)
 	if err != nil {
@@ -87,26 +87,26 @@ func apiAdd(args []string, out io.Writer) error {
 	if exists {
 		var msg string
 		if msg, stale = staleCredential(name, e.Base); stale && !*yes {
-			ok, err := confirm(out, "Atenção: "+msg+". Gravar?")
+			ok, err := confirm(out, "Warning: "+msg+". Save?")
 			if err != nil {
-				return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
+				return fmt.Errorf("%s: confirm with --yes (nothing was written)", msg)
 			}
 			if !ok {
-				return errors.New("registro cancelado; nada foi gravado")
+				return errors.New("registration canceled; nothing was written")
 			}
 		}
 	}
 	if err := registry.Save(e); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "API `%s` registrada.\n\n", e.Name)
+	fmt.Fprintf(out, "API `%s` registered.\n\n", e.Name)
 	printEntry(out, e)
 	switch {
 	case !exists:
 		// Registro novo nunca recupera credencial que sobrou (SPEC-003-31).
-		dropCredential(out, name, " (sobra de um registro anterior)")
+		dropCredential(out, name, " (left over from a previous registration)")
 	case stale:
-		dropCredential(out, name, "; faça login de novo")
+		dropCredential(out, name, "; log in again")
 	}
 	printWarnings(out, warnings, total)
 	return warnAliases(out, e.Name)
@@ -114,19 +114,19 @@ func apiAdd(args []string, out io.Writer) error {
 
 func apiList(args []string, out io.Writer) error {
 	if len(args) != 0 {
-		return errors.New("uso: gh openapi api list")
+		return errors.New("usage: gh openapi api list")
 	}
 	entries, err := registry.List()
 	if err != nil {
 		return err
 	}
 	if len(entries) == 0 {
-		fmt.Fprintln(out, "Nenhuma API registrada (use gh openapi api add).")
+		fmt.Fprintln(out, "No APIs registered (use gh openapi api add).")
 		return nil
 	}
 	warnMCPRegistry()
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "NOME\tTÍTULO\tORIGEM\tENDEREÇO BASE")
+	fmt.Fprintln(w, "NAME\tTITLE\tSOURCE\tBASE URL")
 	for _, e := range entries {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Name, line(e.Title), line(e.Source), line(e.Base))
 	}
@@ -135,7 +135,7 @@ func apiList(args []string, out io.Writer) error {
 
 func apiShow(args []string, out io.Writer) error {
 	if len(args) != 1 {
-		return errors.New("uso: gh openapi api show <nome>")
+		return errors.New("usage: gh openapi api show <name>")
 	}
 	e, err := registry.Get(args[0])
 	if err != nil {
@@ -150,7 +150,7 @@ func apiShow(args []string, out io.Writer) error {
 
 func apiRemove(args []string, out io.Writer) error {
 	if len(args) != 1 {
-		return errors.New("uso: gh openapi api remove <nome>")
+		return errors.New("usage: gh openapi api remove <name>")
 	}
 	aliases, err := registry.Aliases(args[0])
 	if err != nil {
@@ -159,9 +159,9 @@ func apiRemove(args []string, out io.Writer) error {
 	if err := registry.Remove(args[0]); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "API `%s` removida.\n", args[0])
+	fmt.Fprintf(out, "API `%s` removed.\n", args[0])
 	if aliases != nil {
-		fmt.Fprintf(out, "Arquivo de apelidos %s apagado.\n", registry.AliasFile(args[0]))
+		fmt.Fprintf(out, "Alias file %s deleted.\n", registry.AliasFile(args[0]))
 	}
 	dropCredential(out, args[0], "")
 	return nil
@@ -169,12 +169,12 @@ func apiRemove(args []string, out io.Writer) error {
 
 func apiRefresh(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("api refresh", pflag.ContinueOnError)
-	yes := fs.Bool("yes", false, "confirma a mudança de origem (esquema, host ou porta) do endereço base e apagar a credencial de login")
+	yes := fs.Bool("yes", false, "confirms the change of origin (scheme, host or port) of the base URL and deleting the login credential")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("uso: gh openapi api refresh <nome> [--yes]")
+		return errors.New("usage: gh openapi api refresh <name> [--yes]")
 	}
 	old, err := registry.Get(fs.Arg(0))
 	if err != nil {
@@ -186,27 +186,27 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	e, warnings, total, err := registry.Prepare(old.Name, old.Source, server)
 	if err != nil {
-		return fmt.Errorf("%w (o registro não foi alterado)", err)
+		return fmt.Errorf("%w (the registration was not changed)", err)
 	}
 
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	diff := func(label, a, b string) {
 		if a == b {
-			fmt.Fprintf(w, "%s:\t%s\t(sem mudança)\n", label, a)
+			fmt.Fprintf(w, "%s:\t%s\t(unchanged)\n", label, a)
 		} else {
 			fmt.Fprintf(w, "%s:\t%s -> %s\n", label, a, b)
 		}
 	}
-	diff("Endereço base", line(old.Base), line(e.Base))
-	diff("Operações", fmt.Sprint(old.Operations), fmt.Sprint(e.Operations))
-	diff("Versão da API", line(old.APIVersion), line(e.APIVersion))
+	diff("Base URL", line(old.Base), line(e.Base))
+	diff("Operations", fmt.Sprint(old.Operations), fmt.Sprint(e.Operations))
+	diff("API version", line(old.APIVersion), line(e.APIVersion))
 	w.Flush()
 
 	var msgs []string
 	// Esquema, host ou porta: a origem inteira (SPEC-007-11, D1), em toda
 	// versão e com ou sem credencial.
 	if oldOrigin, newOrigin := credential.OriginOf(old.Base), credential.OriginOf(e.Base); oldOrigin != newOrigin {
-		msgs = append(msgs, fmt.Sprintf("a origem do endereço base muda de %s para %s", line(oldOrigin), line(newOrigin)))
+		msgs = append(msgs, fmt.Sprintf("the base URL origin changes from %s to %s", line(oldOrigin), line(newOrigin)))
 	}
 	credMsg, stale := staleCredential(old.Name, e.Base)
 	if stale {
@@ -214,20 +214,20 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	if len(msgs) > 0 && !*yes {
 		msg := strings.Join(msgs, "; ")
-		ok, err := confirm(out, "\nAtenção: "+msg+". Gravar?")
+		ok, err := confirm(out, "\nWarning: "+msg+". Save?")
 		if err != nil {
-			return fmt.Errorf("%s: confirme com --yes (nada foi gravado)", msg)
+			return fmt.Errorf("%s: confirm with --yes (nothing was written)", msg)
 		}
 		if !ok {
-			return errors.New("atualização cancelada; nada foi gravado")
+			return errors.New("update canceled; nothing was written")
 		}
 	}
 	if err := registry.Save(e); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "\nAPI `%s` atualizada.\n", e.Name)
+	fmt.Fprintf(out, "\nAPI `%s` updated.\n", e.Name)
 	if stale {
-		dropCredential(out, e.Name, "; faça login de novo")
+		dropCredential(out, e.Name, "; log in again")
 	}
 	printWarnings(out, warnings, total)
 	return warnAliases(out, e.Name)
@@ -235,17 +235,17 @@ func apiRefresh(args []string, out io.Writer) error {
 
 func printEntry(out io.Writer, e *registry.Entry) {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	fmt.Fprintf(w, "Nome:\t%s\n", e.Name)
-	fmt.Fprintf(w, "Origem:\t%s\n", line(e.Source))
+	fmt.Fprintf(w, "Name:\t%s\n", e.Name)
+	fmt.Fprintf(w, "Source:\t%s\n", line(e.Source))
 	fmt.Fprintf(w, "OpenAPI:\t%s\n", line(e.OpenAPI))
-	fmt.Fprintf(w, "Título:\t%s\n", line(e.Title))
-	fmt.Fprintf(w, "Versão da API:\t%s\n", line(e.APIVersion))
-	fmt.Fprintf(w, "Operações:\t%d\n", e.Operations)
-	fmt.Fprintf(w, "Endereço base:\t%s (%s)\n", line(e.Base), e.BaseFrom)
-	fmt.Fprintf(w, "Atualizado em:\t%s\n", e.UpdatedAt.Local().Format(time.DateTime))
+	fmt.Fprintf(w, "Title:\t%s\n", line(e.Title))
+	fmt.Fprintf(w, "API version:\t%s\n", line(e.APIVersion))
+	fmt.Fprintf(w, "Operations:\t%d\n", e.Operations)
+	fmt.Fprintf(w, "Base URL:\t%s (%s)\n", line(e.Base), baseFromLabel(e.BaseFrom))
+	fmt.Fprintf(w, "Updated at:\t%s\n", e.UpdatedAt.Local().Format(time.DateTime))
 	w.Flush()
 	if registry.Insecure(e.Source) {
-		fmt.Fprintln(out, "\nAviso: a origem usa http:// (sem TLS); a spec pode ter sido alterada no caminho.")
+		fmt.Fprintln(out, "\nWarning: the source uses http:// (no TLS); the spec may have been tampered with in transit.")
 	}
 }
 
@@ -253,7 +253,7 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 	if total == 0 {
 		return
 	}
-	fmt.Fprintf(out, "\nAvisos de validação (%d de %d; a spec foi registrada mesmo assim):\n", len(warnings), total)
+	fmt.Fprintf(out, "\nValidation warnings (%d of %d; the spec was registered anyway):\n", len(warnings), total)
 	for _, w := range warnings {
 		fmt.Fprintf(out, "  - %s\n", line(w))
 	}
@@ -264,7 +264,7 @@ func printWarnings(out io.Writer, warnings []string, total int) {
 func printAliases(out io.Writer, name string) error {
 	file := registry.AliasFile(name)
 	if data, err := registry.Aliases(name); err != nil || data == nil {
-		fmt.Fprintf(out, "Apelidos:       nenhum (crie %s)\n", file)
+		fmt.Fprintf(out, "Aliases:        none (create %s)\n", file)
 		return err
 	}
 	_, _, c, problems, err := apiCatalog(name)
@@ -277,7 +277,7 @@ func printAliases(out io.Writer, name string) error {
 			n++
 		}
 	}
-	fmt.Fprintf(out, "Apelidos:       %s (%d válidos)\n", file, n)
+	fmt.Fprintf(out, "Aliases:        %s (%d valid)\n", file, n)
 	writeProblems(out, name, problems)
 	if len(problems) > 0 {
 		fmt.Fprintln(out)
@@ -296,9 +296,20 @@ func warnAliases(out io.Writer, name string) error {
 		return err
 	}
 	if len(problems) > 0 {
-		fmt.Fprint(out, "\nAviso:")
+		fmt.Fprint(out, "\nWarning:")
 		writeProblems(out, name, problems)
 		fmt.Fprintln(out)
 	}
 	return nil
+}
+
+// baseFromLabel traduz para exibição os valores gravados em base_from (que seguem em português no registro).
+func baseFromLabel(v string) string {
+	switch v {
+	case registry.BaseInformado:
+		return "given"
+	case registry.BaseOrigem:
+		return "from source"
+	}
+	return v
 }

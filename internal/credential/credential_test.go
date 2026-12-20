@@ -31,7 +31,7 @@ func TestSchemes(t *testing.T) {
 	if !reflect.DeepEqual(sendable, want) {
 		t.Errorf("enviáveis:\n%+v\nquer\n%+v", sendable, want)
 	}
-	wantRef := []string{"basico (http basic)", "mtls (mutualTLS)", "naQuery (apiKey em query)", "noCookie (apiKey em cookie)"}
+	wantRef := []string{"basico (http basic)", "mtls (mutualTLS)", "naQuery (apiKey in query)", "noCookie (apiKey in cookie)"}
 	if !reflect.DeepEqual(refused, wantRef) {
 		t.Errorf("recusados: %v", refused)
 	}
@@ -50,7 +50,7 @@ func TestSchemes(t *testing.T) {
 		"x": {Value: &openapi3.SecurityScheme{Type: "outro"}},
 		"y": {Value: &openapi3.SecurityScheme{Type: "apiKey", In: "header"}}, // sem nome de header
 	}}}
-	if s, r := Schemes(odd); len(s) != 0 || !reflect.DeepEqual(r, []string{"x (outro)", "y (apiKey em header)"}) {
+	if s, r := Schemes(odd); len(s) != 0 || !reflect.DeepEqual(r, []string{"x (outro)", "y (apiKey in header)"}) {
 		t.Errorf("desconhecido: %+v %v", s, r)
 	}
 }

@@ -10,139 +10,147 @@ import (
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 )
 
-const usageText = `gh openapi — consulta APIs descritas por uma especificação OpenAPI
+const usageText = `gh openapi — query APIs described by an OpenAPI specification
 
-Uso:
-  gh openapi <api> <recurso...> <verbo> [flags]
-  gh openapi list <spec> [--tag T] [--filter TEXTO]
+Usage:
+  gh openapi <api> <resource...> <verb> [flags]
+  gh openapi list <spec> [--tag T] [--filter TEXT]
   gh openapi show <spec> <operationId | "METHOD /path">
   gh openapi call <spec> <operationId | "METHOD /path"> [flags]
   gh openapi api <add|list|show|remove|refresh|login|logout|status> ...
-  gh openapi mcp <api> [--upload-dir PASTA]...
+  gh openapi mcp <api> [--upload-dir DIR]...
   gh openapi help
 
-<spec> é o nome de uma API registrada, um arquivo local ou uma URL http(s)
-(JSON ou YAML; Swagger 2.0, OpenAPI 3.0 ou 3.1). Um nome registrado vence um
-arquivo de mesmo nome; use ./nome para o arquivo. Referências externas
-($ref) só são seguidas dentro da origem da spec.
+<spec> is the name of a registered API, a local file or an http(s) URL
+(JSON or YAML; Swagger 2.0, OpenAPI 3.0 or 3.1). A registered name wins over
+a file with the same name; use ./name for the file. External references
+($ref) are only followed within the spec's source.
 
-Swagger 2.0: a base vem de host, basePath e schemes (https se listado,
-senão http; sem schemes, o esquema de onde a spec foi lida; sem host, a
-origem dela); ws e wss não contam. Lista em query, header, path e formData
-vai pelo collectionFormat (csv quando ausente). formData com arquivo é
-upload multipart; formData sem arquivo seria urlencoded e é recusado.
+Swagger 2.0: the base comes from host, basePath and schemes (https if
+listed, otherwise http; without schemes, the scheme the spec was read from;
+without host, its source); ws and wss do not count. A list in query, header,
+path and formData goes by collectionFormat (csv when absent). formData with a
+file is a multipart upload; formData without a file would be urlencoded and
+is refused.
 
-api (registro por nome, guardado na configuração do gh):
-  api add <nome> <origem> [--server URL] [--force] [--yes]
-                           registra a spec e fixa o endereço base das chamadas
-  api list                 lista as APIs registradas
-  api show <nome>          mostra os detalhes de uma API
-  api remove <nome>        remove o registro
-  api refresh <nome> [--yes]
-                           relê a origem e mostra o que mudou antes de gravar;
-                           mudança de origem do endereço base (esquema, host
-                           ou porta) pede confirmação e apaga a credencial
-  api login <nome> [--scheme NOME]
-                           guarda a credencial no chaveiro do sistema; o token
-                           vem do terminal (sem eco) ou da entrada padrão
-  api login <nome> --web --client-id ID [--issuer URL | --auth-url URL
-            --token-url URL] [--scope ESCOPO]... [--scheme NOME]
-                           login pelo navegador (OAuth2 authorization code com
-                           PKCE, retorno em http://127.0.0.1:<porta>/callback);
-                           só cliente público (App Registration sem segredo).
-                           Endereços: as flags, senão o fluxo
-                           authorizationCode ou o openIdConnectUrl do
-                           esquema; da spec e fora da origem da API, pedem
-                           confirmação no terminal.
-                           Escopos: --scope, senão os do fluxo; offline_access
-                           entra se a descoberta o listar. O token é renovado
-                           sozinho antes do envio (CLI e MCP, nunca no
-                           --dry-run); se a renovação falhar, refaça o login.
-                           Exige o chaveiro do sistema
-  api logout <nome>        apaga a credencial do chaveiro (o login pelo
-                           navegador não é revogado no provedor)
-  api status [<nome>]      de onde vem a credencial, esquema e origem (nunca o valor)
+api (registry by name, kept in the gh configuration):
+  api add <name> <source> [--server URL] [--force] [--yes]
+                           registers the spec and pins the base URL of calls
+  api list                 lists the registered APIs
+  api show <name>          shows the details of an API
+  api remove <name>        removes the registration
+  api refresh <name> [--yes]
+                           rereads the source and shows what changed before
+                           writing; a change in the origin of the base URL
+                           (scheme, host or port) asks for confirmation and
+                           deletes the credential
+  api login <name> [--scheme NAME]
+                           stores the credential in the system keychain; the
+                           token comes from the terminal (no echo) or from
+                           standard input
+  api login <name> --web --client-id ID [--issuer URL | --auth-url URL
+            --token-url URL] [--scope SCOPE]... [--scheme NAME]
+                           browser login (OAuth2 authorization code with
+                           PKCE, redirect to http://127.0.0.1:<port>/callback);
+                           public client only (App Registration without a
+                           secret).
+                           URLs: the flags, otherwise the authorizationCode
+                           flow or the openIdConnectUrl of the scheme; ones
+                           from the spec and outside the API's origin ask for
+                           confirmation on the terminal.
+                           Scopes: --scope, otherwise those of the flow;
+                           offline_access is added if the discovery lists it.
+                           The token is renewed automatically before sending
+                           (CLI and MCP, never in --dry-run); if the renewal
+                           fails, log in again.
+                           Requires the system keychain
+  api logout <name>        deletes the credential from the keychain (the
+                           browser login is not revoked at the provider)
+  api status [<name>]      where the credential comes from, scheme and origin
+                           (never the value)
 
-Comandos gerados (só para API registrada): cada operação vira um comando
-com as palavras do caminho mais um verbo (list, get, create, update, patch,
-delete; bulk-<verbo> na coleção), ex.: gh openapi mealie recipes list.
-  gh openapi <api> [<recurso...>] --help   lista os comandos de cada nível
-  gh openapi <api> <comando> --help        operação, flags e campos do corpo
-Cada parâmetro e campo escalar do corpo vira flag (perPage -> --per-page);
-os sem flag (igual a flag fixa, objeto, lista) vão por -p nome=valor e
--f chave=valor. As flags fixas são as de call, mais --yes e --help.
-Apelidos: <config do gh>/openapi/apis/<api>.aliases, uma linha por
-apelido, "<palavras> = <operationId | METHOD /path>"; o apelido substitui o
-nome gerado. api show mostra o arquivo e as entradas recusadas.
+Generated commands (registered APIs only): each operation becomes a command
+with the words of the path plus a verb (list, get, create, update, patch,
+delete; bulk-<verb> on the collection), e.g.: gh openapi mealie recipes list.
+  gh openapi <api> [<resource...>] --help   lists the commands of each level
+  gh openapi <api> <command> --help         operation, flags and body fields
+Each parameter and scalar body field becomes a flag (perPage -> --per-page);
+those without a flag (same as a fixed flag, object, list) go by -p name=value
+and -f key=value. The fixed flags are those of call, plus --yes and --help.
+Aliases: <gh config>/openapi/apis/<api>.aliases, one line per alias,
+"<words> = <operationId | METHOD /path>"; the alias replaces the generated
+name. api show shows the file and the refused entries.
 
-Valores de parâmetros e corpo são validados contra a spec antes do envio,
-também em --dry-run, nos comandos gerados e em call; não há como pular.
-DELETE pede confirmação no terminal; --yes envia sem perguntar e, sem
-terminal, é obrigatório.
+Parameter and body values are validated against the spec before sending,
+also in --dry-run, in generated commands and in call; it cannot be
+bypassed. DELETE asks for confirmation on the terminal; --yes sends without
+asking and, without a terminal, is required.
 
-Servidor MCP: gh openapi mcp <api> serve a API registrada como tools MCP
-pela entrada e saída padrão (uma API por processo). Cada operação é uma
-tool com o nome do comando com "_" (recipes list -> recipes_list; acima de
-64 caracteres, encurtado). GET, HEAD e OPTIONS são só leitura; DELETE, PUT
-e PATCH, destrutivos. A tool valida como o comando, envia DELETE sem
-perguntar e usa a credencial do login ou da variável; nunca a recebe como
-entrada. Upload pela tool só lê arquivos das pastas dadas por
---upload-dir (sem ela, recusado). "mcp" não pode ser nome de API.
-Exemplo de cliente:
+MCP server: gh openapi mcp <api> serves the registered API as MCP tools over
+standard input and output (one API per process). Each operation is a tool
+named after the command with "_" (recipes list -> recipes_list; above 64
+characters, shortened). GET, HEAD and OPTIONS are read-only; DELETE, PUT and
+PATCH, destructive. The tool validates like the command, sends DELETE without
+asking and uses the credential from the login or the variable; it never
+receives it as input. Upload through the tool only reads files from the
+folders given by --upload-dir (without it, refused). "mcp" cannot be an API
+name.
+Client example:
   claude mcp add mealie -- gh openapi mcp mealie
-Detalhes: gh openapi mcp --help.
+Details: gh openapi mcp --help.
 
 call:
-  -p, --param nome=valor   parâmetro de path, query ou header (repetível)
-  -f, --field chave=valor  campo do corpo JSON (repetível; valor JSON ou texto)
-      --input arquivo      corpo da requisição de um arquivo ('-' = stdin)
-  -H, --header K:V         header extra (repetível)
-      --server URL         sobrescreve o servidor (da spec ou do registro) só nesta chamada
-      --dry-run            mostra a requisição sem enviar
-      --yes                envia DELETE sem perguntar
-      --paginate           segue as páginas indicadas pela API (operação GET
-                           paginável: a spec declara next ou o header Link);
-                           a saída é uma lista só com os itens, o resumo vai
-                           para o stderr
-      --max-pages N        teto de páginas (padrão 100; só com --paginate)
-      --max-items N        teto de itens (padrão 10000; só com --paginate)
-      --max-upload N       teto do total de arquivos da chamada, em MiB
-                           (padrão 100, de 1 a 1024)
+  -p, --param name=value   path, query or header parameter (repeatable)
+  -f, --field key=value    JSON body field (repeatable; JSON value or text)
+      --input file         request body from a file ('-' = stdin)
+  -H, --header K:V         extra header (repeatable)
+      --server URL         overrides the server (from the spec or the registry) for this call only
+      --dry-run            shows the request without sending it
+      --yes                sends DELETE without asking
+      --paginate           follows the pages indicated by the API (pageable
+                           GET operation: the spec declares next or the Link
+                           header); the output is a list with only the items,
+                           the summary goes to stderr
+      --max-pages N        page cap (default 100; only with --paginate)
+      --max-items N        item cap (default 10000; only with --paginate)
+      --max-upload N       cap on the total of files in the call, in MiB
+                           (default 100, from 1 to 1024)
 
-Upload de arquivos (corpo multipart/form-data ou arquivo inteiro): no
-multipart, -f campo=@CAMINHO indica um arquivo ('-' = entrada padrão, uma
-vez por chamada) e -f campo=@@texto envia o texto "@texto"; os outros
-campos vão por -f como texto. Corpo que é o arquivo inteiro vai por --input
-CAMINHO; com tipo curinga (image/*), o tipo vem da extensão ou de
--H "Content-Type: ...". Nos comandos gerados, cada campo de arquivo é uma
-flag que recebe o caminho (repetível na lista). Com arquivo, o envio falha
-se ficar 30 s sem progresso; a resposta tem 30 s depois do envio; a chamada
-inteira, 10 min. Upload nunca segue redirect, nem na mesma origem, e nada é
-reenviado. --dry-run mostra as partes (caminho, nome, tamanho e tipo), nunca
-o conteúdo. application/x-www-form-urlencoded segue recusado.
+File upload (multipart/form-data body or whole file): in multipart,
+-f field=@PATH indicates a file ('-' = standard input, once per call) and
+-f field=@@text sends the text "@text"; the other fields go by -f as text. A
+body that is the whole file goes by --input PATH; with a wildcard type
+(image/*), the type comes from the extension or from -H "Content-Type: ...".
+In generated commands, each file field is a flag that takes the path
+(repeatable on a list). With a file, the upload fails after 30 s without
+progress; the response has 30 s after the upload; the whole call, 10 min.
+Upload never follows a redirect, not even to the same origin, and nothing is
+resent. --dry-run shows the parts (path, name, size and type), never the
+content. application/x-www-form-urlencoded remains refused.
 
-Cada requisição tem tempo máximo de 30 s, e cada resposta, teto de 10 MiB
-lidos; nada é reenviado. Com --paginate, cada página vai à origem da API
-com as mesmas regras de credencial; link de próxima página fora dela para a
-busca com erro, sem pedir nada lá. Os comandos gerados de operação
-paginável têm as mesmas flags (openapi-<nome> se um parâmetro já tem o
-nome), e a tool MCP, a entrada paginate.
+Each request has a maximum time of 30 s, and each response, a cap of 10 MiB
+read; nothing is resent. With --paginate, each page goes to the API's origin
+with the same credential rules; a next-page link outside it stops the fetch
+with an error, without asking anything there. The generated commands of a
+pageable operation have the same flags (openapi-<name> if a parameter
+already has the name), and the MCP tool, the paginate input.
 
-Credencial de uma API registrada: api login, ou a variável
-GH_OPENAPI_TOKEN_<NOME> (maiúsculas, "-" vira "_"), que vale sobre o chaveiro.
-Ela vai só para a origem (esquema, host e porta) do endereço base do login,
-nas operações cujo security a exige; por http, só a loopback ou com
-confirmação no login (a variável, nunca). Redirect para outra origem não é
-seguido. Por chamada vale uma credencial: -H no mesmo header, senão a da API,
-senão o token do gh. O header de credencial da spec não vira flag; no
---dry-run aparece mascarado com a fonte (login, env, -H, gh).
+Credential of a registered API: api login, or the variable
+GH_OPENAPI_TOKEN_<NAME> (uppercase, "-" becomes "_"), which wins over the
+keychain. It goes only to the origin (scheme, host and port) of the login's
+base URL, on the operations whose security requires it; over http, only
+loopback or with confirmation at login (the variable, never). A redirect to
+another origin is not followed. One credential counts per call: -H on the
+same header, otherwise the API's, otherwise the gh token.
+The spec's credential header does not become a flag; in --dry-run it
+appears masked with the source (login, env, -H, gh).
 
-O token do gh (só sem credencial da API) vai só por https. O de github.com
-vai só para github.com, api.github.com, uploads.github.com e
-codeload.github.com; outro host que o gh conhece (configurado no gh ou em
-GH_HOST) recebe o próprio token só no host exato, sem subdomínio. http e
-qualquer outro host nunca recebem o token; um redirect que o levaria para
-eles não é seguido. Para outra API, use -H "Authorization: ...".
+The gh token (only without an API credential) goes only over https. The one
+for github.com goes only to github.com, api.github.com, uploads.github.com
+and codeload.github.com; another host that gh knows (configured in gh or in
+GH_HOST) receives its own token only at the exact host, without subdomains.
+http and any other host never receive the token; a redirect that would take
+it to them is not followed. For another API, use -H "Authorization: ...".
 `
 
 // Run executa a extensão com os argumentos (sem o nome do binário).
@@ -178,6 +186,6 @@ func Run(args []string, out io.Writer) error {
 				return err
 			}
 		}
-		return fmt.Errorf("comando desconhecido %q (use 'gh openapi help')", args[0])
+		return fmt.Errorf("unknown command %q (use 'gh openapi help')", args[0])
 	}
 }

@@ -174,7 +174,7 @@ func TestLoginSemWeb(t *testing.T) {
 	w := novoWeb(t, "web", oauthFix)
 	for _, s := range []string{"entra", "oidc"} {
 		entrada(t, sentLogin)
-		if out := mustRun(t, "api", "login", w.api, "--scheme", s); !strings.Contains(out, "presa a") {
+		if out := mustRun(t, "api", "login", w.api, "--scheme", s); !strings.Contains(out, "pinned to") {
 			t.Errorf("%s: %q", s, out)
 		}
 		if c, _ := keystore.Load(w.api); c == nil || c.OAuth != nil || c.Value != sentLogin {
@@ -183,7 +183,7 @@ func TestLoginSemWeb(t *testing.T) {
 	}
 	for _, f := range [][]string{{"--client-id", "x"}, {"--issuer", "https://x"}, {"--auth-url", "https://x"}, {"--token-url", "https://x"}, {"--scope", "a"}} {
 		_, err := run(t, append([]string{"api", "login", w.api}, f...)...)
-		if err == nil || !strings.Contains(err.Error(), "só vale com --web") {
+		if err == nil || !strings.Contains(err.Error(), "only applies with --web") {
 			t.Errorf("%v: %v", f, err)
 		}
 	}
@@ -201,25 +201,25 @@ func TestLoginWebRecusas(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--scheme", "chave"}, "o esquema chave (apiKey em header) não tem login pelo navegador; informe --issuer, ou --auth-url e --token-url"},
-		{[]string{"--scheme", "senha"}, "o esquema senha (oauth2 password) não tem login pelo navegador"},
-		{[]string{"--scheme", "chave", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "o esquema chave (apiKey em header) não recebe o token do navegador"},
-		{[]string{"--auth-url", w.p.AuthURL()}, "--auth-url e --token-url vão juntos"},
-		{[]string{"--token-url", w.p.TokenURL()}, "--auth-url e --token-url vão juntos"},
-		{[]string{"--issuer", w.p.URL, "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "não os dois"},
-		{[]string{"--scheme", "entra", "--auth-url", "http://exemplo.com/a", "--token-url", w.p.TokenURL()}, "endereço de autorização: http://exemplo.com:80 não é https"},
-		{[]string{"--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", "http://exemplo.com/t"}, "endereço de token: http://exemplo.com:80 não é https"},
-		{[]string{"--scheme", "entra", "--issuer", "http://exemplo.com"}, "endereço de descoberta: http://exemplo.com:80 não é https"},
-		{[]string{"--scheme", "nada"}, `não declara o esquema "nada"`},
+		{[]string{"--scheme", "chave"}, "the scheme chave (apiKey in header) has no browser login; provide --issuer, or --auth-url and --token-url"},
+		{[]string{"--scheme", "senha"}, "the scheme senha (oauth2 password) has no browser login"},
+		{[]string{"--scheme", "chave", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "the scheme chave (apiKey in header) does not receive the browser token"},
+		{[]string{"--auth-url", w.p.AuthURL()}, "--auth-url and --token-url go together"},
+		{[]string{"--token-url", w.p.TokenURL()}, "--auth-url and --token-url go together"},
+		{[]string{"--issuer", w.p.URL, "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()}, "not both"},
+		{[]string{"--scheme", "entra", "--auth-url", "http://exemplo.com/a", "--token-url", w.p.TokenURL()}, "authorization URL: http://exemplo.com:80 is not https"},
+		{[]string{"--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", "http://exemplo.com/t"}, "token URL: http://exemplo.com:80 is not https"},
+		{[]string{"--scheme", "entra", "--issuer", "http://exemplo.com"}, "discovery URL: http://exemplo.com:80 is not https"},
+		{[]string{"--scheme", "nada"}, `does not declare the scheme "nada"`},
 	}
 	for _, c := range casos {
 		_, err := w.login(t, c.args...)
-		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "nada foi gravado") {
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "nothing was written") {
 			t.Errorf("%v: %v", c.args, err)
 		}
 		w.nadaGravado(t)
 	}
-	if _, err := run(t, "api", "login", w.api, "--web"); err == nil || !strings.Contains(err.Error(), "falta o client_id: informe --client-id") {
+	if _, err := run(t, "api", "login", w.api, "--web"); err == nil || !strings.Contains(err.Error(), "missing client_id: provide --client-id") {
 		t.Errorf("sem client_id: %v", err)
 	}
 	if _, err := w.login(t, "--client-secret", "x"); err == nil || !strings.Contains(err.Error(), "unknown flag: --client-secret") {
@@ -237,16 +237,16 @@ func TestLoginWebRecusas(t *testing.T) {
 	isolate(t)
 	chaveiro(t)
 	mustRun(t, "api", "add", "pet", "../testdata/petstore.yaml", "--server", w.a.URL)
-	if _, err := run(t, "api", "login", "pet", "--web", "--client-id", "c"); err == nil || !strings.Contains(err.Error(), "não declara esquema com login pelo navegador; informe --issuer, ou --auth-url e --token-url") {
+	if _, err := run(t, "api", "login", "pet", "--web", "--client-id", "c"); err == nil || !strings.Contains(err.Error(), "declares no scheme with browser login; provide --issuer, or --auth-url and --token-url") {
 		t.Errorf("sem esquema: %v", err)
 	}
 	so := filepath.Join(t.TempDir(), "chave.yaml")
 	os.WriteFile(so, []byte("openapi: 3.0.3\ninfo: {title: t, version: '1'}\ncomponents:\n  securitySchemes:\n    chave: {type: apiKey, in: header, name: X-Key}\npaths: {}\n"), 0o600)
 	mustRun(t, "api", "add", "um", so, "--server", w.a.URL)
-	if _, err := run(t, "api", "login", "um", "--web", "--client-id", "c"); err == nil || !strings.Contains(err.Error(), "os esquemas da spec (chave (apiKey em header)) não têm login pelo navegador; informe --issuer") {
+	if _, err := run(t, "api", "login", "um", "--web", "--client-id", "c"); err == nil || !strings.Contains(err.Error(), "the spec schemes (chave (apiKey in header)) have no browser login; provide --issuer") {
 		t.Errorf("só apiKey: %v", err)
 	}
-	if _, err := run(t, "api", "login", "um", "--web", "--client-id", "c", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()); err == nil || !strings.Contains(err.Error(), "não recebem o token do navegador") {
+	if _, err := run(t, "api", "login", "um", "--web", "--client-id", "c", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL()); err == nil || !strings.Contains(err.Error(), "do not receive the browser token") {
 		t.Errorf("sem oauth2: %v", err)
 	}
 }
@@ -263,29 +263,29 @@ func TestLoginWebPelaSpec(t *testing.T) {
 		ordem = out.String()
 		return w.p.Open(u)
 	}
-	terminalLogin(t, "s\n", "")
+	terminalLogin(t, "y\n", "")
 	err := Run([]string{"api", "login", w.api, "--web", "--client-id", clienteWeb, "--scheme", "entra"}, &out)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
 	o := out.String()
-	for _, s := range []string{"API:                     " + credOrigin(w.a.URL), "Endereço de autorização: " + credOrigin(w.p.URL),
-		"Endereço de token:       " + credOrigin(w.p.URL), "client_id:               " + clienteWeb, "Escopos:                 escopo-a escopo-b",
-		"vêm da spec e não estão em", "pelo navegador gravado no chaveiro", "o token vence em"} {
+	for _, s := range []string{"API:                     " + credOrigin(w.a.URL), "Authorization URL:       " + credOrigin(w.p.URL),
+		"Token URL:               " + credOrigin(w.p.URL), "client_id:               " + clienteWeb, "Scopes:                  escopo-a escopo-b",
+		"come from the spec and are not on", "saved in the keychain", "the token expires at"} {
 		if !strings.Contains(o, s) {
 			t.Errorf("saída sem %q:\n%s", s, o)
 		}
 	}
-	if !strings.Contains(ordem, "client_id:") || !strings.Contains(ordem, "Continuar?") {
+	if !strings.Contains(ordem, "client_id:") || !strings.Contains(ordem, "Continue?") {
 		t.Error("o resumo e a confirmação não vieram antes do navegador")
 	}
-	if !strings.Contains(errw.String(), "Abra no navegador, se ele não abrir: "+w.p.AuthURL()+"?") {
+	if !strings.Contains(errw.String(), "Open in the browser if it does not open: "+w.p.AuthURL()+"?") {
 		t.Errorf("stderr sem a URL: %q", errw.String())
 	}
 	if pr := w.p.Problems(); len(pr) > 0 {
 		t.Errorf("o provedor achou: %v", pr)
 	}
-	if !strings.Contains(w.p.LastPage(), "Login concluído") {
+	if !strings.Contains(w.p.LastPage(), "Login complete") {
 		t.Errorf("página: %q", w.p.LastPage())
 	}
 	c, err := keystore.Load(w.api)
@@ -313,12 +313,12 @@ func credOrigin(u string) string { return credential.OriginOf(u) }
 func TestLoginWebConfirmacao(t *testing.T) {
 	w := novoWeb(t, "web", oauthFix)
 	_, err := w.login(t, "--scheme", "entra")
-	if err == nil || !strings.Contains(err.Error(), "informe os endereços por flag (--issuer, ou --auth-url e --token-url)") {
+	if err == nil || !strings.Contains(err.Error(), "provide the URLs by flag (--issuer, or --auth-url and --token-url)") {
 		t.Errorf("sem terminal: %v", err)
 	}
 	w.nadaGravado(t)
 	terminalLogin(t, "n\n", "")
-	if _, err := w.login(t, "--scheme", "entra"); err == nil || !strings.Contains(err.Error(), "cancelado") {
+	if _, err := w.login(t, "--scheme", "entra"); err == nil || !strings.Contains(err.Error(), "canceled") {
 		t.Errorf("n: %v", err)
 	}
 	w.nadaGravado(t)
@@ -326,12 +326,12 @@ func TestLoginWebConfirmacao(t *testing.T) {
 	// Por flag: sem pergunta (o terminal simulado não tem resposta).
 	terminalLogin(t, "", "")
 	out, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "x")
-	if err != nil || strings.Contains(out, "Continuar?") || !strings.Contains(out, "vêm de:        flag") {
+	if err != nil || strings.Contains(out, "Continue?") || !strings.Contains(out, "come from:          flag") {
 		t.Errorf("por flag: %v\n%s", err, out)
 	}
 	// Relativos na origem da API: resolvidos contra a base, sem pergunta.
 	out, err = w.login(t, "--scheme", "relativo")
-	if err != nil || strings.Contains(out, "Continuar?") {
+	if err != nil || strings.Contains(out, "Continue?") {
 		t.Fatalf("relativo: %v\n%s", err, out)
 	}
 	if c, _ := keystore.Load(w.api); c.OAuth.TokenURL != w.a.URL+"/oauth/token" || c.OAuth.AuthURL != w.a.URL+"/oauth/authorize" {
@@ -358,17 +358,17 @@ func TestLoginWebEnderecos(t *testing.T) {
 		t.Errorf("issuer diferente: %v", err)
 	}
 	// Sem --scope no openIdConnect: a spec não tem escopos.
-	if _, err := w.login(t, "--scheme", "oidc"); err == nil || !strings.Contains(err.Error(), "nenhum escopo") {
+	if _, err := w.login(t, "--scheme", "oidc"); err == nil || !strings.Contains(err.Error(), "no scope") {
 		t.Errorf("oidc sem escopo: %v", err)
 	}
-	terminalLogin(t, "s\n", "")
+	terminalLogin(t, "y\n", "")
 	if out, err := w.login(t, "--scheme", "oidc", "--scope", "openid"); err != nil || !strings.Contains(out, "openIdConnectUrl") {
 		t.Errorf("oidc: %v\n%s", err, out)
 	}
 
 	sw := novoWeb(t, "sw2", oauthSw2Fix)
-	terminalLogin(t, "s\n", "")
-	if out, err := sw.login(t); err != nil || !strings.Contains(out, "gravado no chaveiro (esquema entra)") {
+	terminalLogin(t, "y\n", "")
+	if out, err := sw.login(t); err != nil || !strings.Contains(out, "saved in the keychain (scheme entra)") {
 		t.Errorf("Swagger 2.0 accessCode: %v\n%s", err, out)
 	}
 }
@@ -384,14 +384,14 @@ func TestLoginWebNavegador(t *testing.T) {
 		return errors.New("sem navegador")
 	}
 	w.p.Set(func(p *oauthtest.Provider) { p.WrongFirst = true })
-	terminalLogin(t, "s\n", "")
+	terminalLogin(t, "y\n", "")
 	out, err := w.login(t, "--scheme", "entra")
-	if err != nil || !strings.Contains(errw.String(), "Aviso: o navegador não abriu (sem navegador)") {
+	if err != nil || !strings.Contains(errw.String(), "Warning: the browser did not open (sem navegador)") {
 		t.Fatalf("%v\n%s\n%s", err, out, errw.String())
 	}
 	<-done // o login termina antes de Browse registrar a página final
 	pages := strings.Join(w.p.Pages, "\n")
-	if !strings.Contains(pages, "Retorno inválido") || !strings.Contains(pages, "Login concluído") {
+	if !strings.Contains(pages, "Invalid response") || !strings.Contains(pages, "Login complete") {
 		t.Errorf("páginas: %q", pages)
 	}
 
@@ -407,9 +407,9 @@ func TestLoginWebNavegador(t *testing.T) {
 	// Recusa do provedor: nada gravado (a credencial colada continua).
 	oauth.OpenBrowser = w.p.Open
 	w.p.Set(func(p *oauthtest.Provider) { p.Deny = true; p.WrongFirst = false })
-	terminalLogin(t, "s\n", "")
+	terminalLogin(t, "y\n", "")
 	_, err = w.login(t, "--scheme", "entra")
-	if err == nil || !strings.Contains(err.Error(), "access_denied: a pessoa recusou") || strings.ContainsAny(err.Error(), "\n\u202e") || !strings.Contains(err.Error(), "nada foi gravado") {
+	if err == nil || !strings.Contains(err.Error(), "access_denied: a pessoa recusou") || strings.ContainsAny(err.Error(), "\n\u202e") || !strings.Contains(err.Error(), "nothing was written") {
 		t.Errorf("access_denied: %v", err)
 	}
 	if c, _ := keystore.Load(w.api); c == nil || c.Value != sentLogin {
@@ -466,7 +466,7 @@ func TestRenovacaoNaChamada(t *testing.T) {
 	if w.a.ultimo().Header.Get("Authorization") != "Bearer da-variavel" || w.p.Count("/token") != n {
 		t.Error("variável não valeu sozinha")
 	}
-	if st := mustRun(t, "api", "status", w.api); !strings.Contains(st, "variável GH_OPENAPI_TOKEN_WEB (o chaveiro também tem uma, ignorada)") {
+	if st := mustRun(t, "api", "status", w.api); !strings.Contains(st, "GH_OPENAPI_TOKEN_WEB variable (the keychain also has one, ignored)") {
 		t.Errorf("status com variável: %s", st)
 	}
 	t.Setenv("GH_OPENAPI_TOKEN_WEB", "")
@@ -482,7 +482,7 @@ func TestRenovacaoNaChamada(t *testing.T) {
 	if w.p.Count("/token") != n {
 		t.Error("sem validade renovou")
 	}
-	if st := mustRun(t, "api", "status", w.api); !strings.Contains(st, "desconhecida") {
+	if st := mustRun(t, "api", "status", w.api); !strings.Contains(st, "unknown") {
 		t.Errorf("status: %s", st)
 	}
 
@@ -512,7 +512,7 @@ func TestRenovacaoNaChamada(t *testing.T) {
 func TestRenovacaoFalha(t *testing.T) {
 	w := novoWeb(t, "web", oauthFix)
 	w.p.Set(func(p *oauthtest.Provider) { p.ExpiresIn = 30 })
-	terminalLogin(t, "s\n", "")
+	terminalLogin(t, "y\n", "")
 	if _, err := w.login(t, "--scheme", "entra"); err != nil {
 		t.Fatal(err)
 	}
@@ -531,11 +531,11 @@ func TestRenovacaoFalha(t *testing.T) {
 	chamadas := len(w.a.vistos())
 	w.p.Set(func(p *oauthtest.Provider) { p.TokenMode = oauthtest.TokenRefuse })
 	_, err := run(t, "call", w.api, "listItens")
-	if err == nil || !strings.Contains(err.Error(), "gh openapi api login --web web") || !strings.Contains(err.Error(), "nada foi enviado") || len(w.a.vistos()) != chamadas {
+	if err == nil || !strings.Contains(err.Error(), "gh openapi api login --web web") || !strings.Contains(err.Error(), "nothing was sent") || len(w.a.vistos()) != chamadas {
 		t.Errorf("recusa: %v", err)
 	}
 	st := mustRun(t, "api", "status", w.api)
-	if !strings.Contains(st, "recusada pelo provedor") {
+	if !strings.Contains(st, "refused by the provider") {
 		t.Errorf("status depois da recusa: %s", st)
 	}
 	w.semSegredo(t, st, errText(err))
@@ -613,8 +613,8 @@ func TestStatusLogoutWeb(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := mustRun(t, "api", "status", w.api)
-	for _, s := range []string{"chaveiro (login pelo navegador)", "client_id:", clienteWeb, "Endereço de autorização:", "Endereço de token:",
-		"Escopos concedidos:", "Validade do token:", "Token de renovação:", "sim"} {
+	for _, s := range []string{"keychain (browser login)", "client_id:", clienteWeb, "Authorization URL:", "Token URL:",
+		"Granted scopes:", "Token expiry:", "Refresh token:", "yes"} {
 		if !strings.Contains(st, s) {
 			t.Errorf("status sem %q:\n%s", s, st)
 		}
@@ -623,13 +623,13 @@ func TestStatusLogoutWeb(t *testing.T) {
 		t.Error("recusada sem recusa")
 	}
 	out := mustRun(t, "api", "logout", w.api)
-	if !strings.Contains(out, "seguem válidos no provedor até vencer") {
+	if !strings.Contains(out, "remain valid at the provider until they expire") {
 		t.Errorf("logout: %q", out)
 	}
 	if c, err := keystore.Load(w.api); c != nil || err != nil {
 		t.Error("logout deixou credencial")
 	}
-	if out := mustRun(t, "api", "logout", w.api); !strings.Contains(out, "Não havia credencial") {
+	if out := mustRun(t, "api", "logout", w.api); !strings.Contains(out, "There was no credential") {
 		t.Errorf("logout sem credencial: %q", out)
 	}
 	if _, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "a"); err != nil {
@@ -646,7 +646,7 @@ func TestStatusLogoutWeb(t *testing.T) {
 		t.Errorf("ajuda: %q", help)
 	}
 	w.semSegredo(t, st, out, help)
-	if strings.Contains(strings.ToLower(help+usageText), "secret") {
-		t.Error("ajuda cita secret")
+	if h := strings.ToLower(help + usageText); strings.Contains(h, "client-secret") || strings.Contains(h, "client_secret") {
+		t.Error("ajuda oferece client secret")
 	}
 }

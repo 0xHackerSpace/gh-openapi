@@ -43,12 +43,12 @@ func open(u string) error {
 	}
 	path, err := exec.LookPath(args[0])
 	if err != nil {
-		return fmt.Errorf("lançador %s não encontrado", args[0])
+		return fmt.Errorf("launcher %s not found", args[0])
 	}
 	cmd := exec.Command(path, append(args[1:], u)...)
 	cmd.Stdout, cmd.Stderr = nil, nil
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("lançador %s não abriu: %v", args[0], err)
+		return fmt.Errorf("launcher %s did not open: %v", args[0], err)
 	}
 	go cmd.Wait()
 	return nil

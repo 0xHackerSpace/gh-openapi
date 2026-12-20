@@ -50,7 +50,7 @@ func TestValidName(t *testing.T) {
 	}
 	for _, n := range []string{"Mealie", "1a", "-a", "a_b", "a.b", "./a", "", "../x"} {
 		err := ValidName(n)
-		if err == nil || !strings.Contains(err.Error(), "letras minúsculas, dígitos e hífen") {
+		if err == nil || !strings.Contains(err.Error(), "lowercase letters, digits and hyphens") {
 			t.Errorf("%q: esperava recusa com o formato, veio %v", n, err)
 		}
 	}
@@ -169,7 +169,7 @@ func TestBaseFor(t *testing.T) {
 		t.Errorf("arquivo sem base absoluta: %v", err)
 	}
 	for _, u := range []string{"https://{host}/v1", "/{base}"} {
-		if _, _, err := baseFor(srv(u), "https://o/openapi.json", ""); err == nil || !strings.Contains(err.Error(), "sem default") || !strings.Contains(err.Error(), "--server") {
+		if _, _, err := baseFor(srv(u), "https://o/openapi.json", ""); err == nil || !strings.Contains(err.Error(), "without a default") || !strings.Contains(err.Error(), "--server") {
 			t.Errorf("%s sem default: %v", u, err)
 		}
 	}
@@ -232,7 +232,7 @@ func TestPrepare(t *testing.T) {
 		"404":             srv.URL + "/nada.json",
 		"yaml inválido":   invalid,
 	} {
-		if _, _, _, err := Prepare("x", src, "http://x"); err == nil || !strings.Contains(err.Error(), "não foi possível abrir a spec") {
+		if _, _, _, err := Prepare("x", src, "http://x"); err == nil || !strings.Contains(err.Error(), "could not open the spec") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

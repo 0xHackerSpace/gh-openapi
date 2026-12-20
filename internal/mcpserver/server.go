@@ -72,19 +72,19 @@ func New(o Options) *mcp.Server {
 // instructions diz uma vez, para o agente, os tetos de toda tool
 // (SPEC-005-02, 29) e a regra do upload (SPEC-006-03).
 func instructions(o Options) string {
-	return fmt.Sprintf("Cada tool é uma operação da API. Toda requisição tem tempo máximo de %s e toda resposta, teto de %s lidos; nada é reenviado. "+
-		"O corpo da resposta (ou, com %s=true, a lista de itens) tem teto de %s no resultado da tool; as linhas de status, resumo e avisos ficam fora dele. "+
-		"Sem paginar, corpo acima do teto é erro: use filtros ou página menor. Só as tools com a linha \"Paginável\" na descrição buscam todas as páginas; as outras não têm a entrada %s. ",
+	return fmt.Sprintf("Each tool is an API operation. Every request has a maximum time of %s and every response a limit of %s read; nothing is resent. "+
+		"The response body (or, with %s=true, the list of items) is capped at %s in the tool result; status, summary and warning lines are not counted. "+
+		"Without paging, a body above the limit is an error: use filters or a smaller page. Only tools with the line \"Pageable\" in the description fetch all pages; the others do not have the %s input. ",
 		invoke.Seconds(invoke.Timeout), invoke.Size(invoke.MaxBody), pagingProp, invoke.Size(int64(invoke.ToolLimits.Bytes)), pagingProp) + uploadRule(o)
 }
 
 // uploadRule é a regra do upload pela tool, para Instructions e descrição.
 func uploadRule(o Options) string {
 	if o.Files == nil {
-		return "Upload de arquivo desligado neste servidor (iniciado sem --upload-dir): as tools de upload recusam arquivo."
+		return "File upload is disabled on this server (started without --upload-dir): upload tools refuse files."
 	}
-	return fmt.Sprintf("Upload: os campos de arquivo recebem o caminho de um arquivo dentro de %s (caminho relativo: à primeira pasta); fora delas, a chamada é recusada. "+
-		"Teto de %s por chamada, fixo; o envio falha se ficar %s sem progresso, a resposta tem %s e a chamada inteira, %s; upload nunca segue redirect.",
+	return fmt.Sprintf("Upload: file fields take the path of a file inside %s (relative path: to the first directory); outside them, the call is refused. "+
+		"Limit of %s per call, fixed; the upload fails if it makes no progress for %s, the response has %s and the whole call %s; upload never follows redirects.",
 		spec.Line(strings.Join(o.Dirs, ", ")), invoke.Size(invoke.ToolMaxUpload), invoke.Seconds(invoke.UploadIdle), invoke.Seconds(invoke.Timeout), invoke.Minutes(invoke.UploadTotal))
 }
 
@@ -100,23 +100,23 @@ func description(o Options, e *catalog.Entry, in input) string {
 		parts = append(parts, d)
 	}
 	if in.paging != "" {
-		parts = append(parts, "Paginável: com "+in.paging+"=true, "+pagingDesc())
+		parts = append(parts, "Pageable: with "+in.paging+"=true, "+pagingDesc())
 	}
 	if in.wholeFile || len(in.files) > 0 {
-		line := "Corpo " + spec.Line(e.Body.MediaType) + ": body é o caminho do arquivo inteiro."
+		line := "Body " + spec.Line(e.Body.MediaType) + ": body is the path of the whole file."
 		if !in.wholeFile {
 			var names []string
 			for n, list := range in.files {
-				d := spec.Line(n) + " recebe o caminho de um arquivo"
+				d := spec.Line(n) + " takes the path of one file"
 				if list {
-					d = spec.Line(n) + " recebe uma lista de caminhos"
+					d = spec.Line(n) + " takes a list of paths"
 				}
 				names = append(names, d)
 			}
 			sort.Strings(names)
-			line = "Corpo multipart/form-data: " + strings.Join(names, "; ") + "."
+			line = "multipart/form-data body: " + strings.Join(names, "; ") + "."
 			if e.Body.Kind == catalog.BodyJSON {
-				line += " Sem caminho, o corpo vai JSON."
+				line += " Without a path, the body goes as JSON."
 			}
 		}
 		parts = append(parts, line+" "+uploadRule(o))
@@ -124,9 +124,9 @@ func description(o Options, e *catalog.Entry, in input) string {
 	if e.Body.Kind == catalog.BodyUnsupported {
 		mts := spec.Line(strings.Join(e.Body.MediaTypes, ", "))
 		if invoke.OptionalNonJSON(e.Op) {
-			parts = append(parts, "Corpo "+mts+" (opcional): formato não suportado; a tool envia sem corpo.")
+			parts = append(parts, "Body "+mts+" (optional): unsupported format; the tool sends without a body.")
 		} else {
-			parts = append(parts, "Corpo "+mts+": formato não suportado; a chamada é recusada sem enviar.")
+			parts = append(parts, "Body "+mts+": unsupported format; the call is refused without sending.")
 		}
 	}
 	return strings.Join(parts, "\n\n")
@@ -155,7 +155,7 @@ func errorResult(lines ...string) *mcp.CallToolResult {
 // withWarnings acrescenta os avisos da chamada no fim do texto.
 func withWarnings(text string, warnings []string) string {
 	for _, w := range warnings {
-		text += "\naviso: " + spec.Line(w)
+		text += "\nwarning: " + spec.Line(w)
 	}
 	return text
 }
@@ -168,7 +168,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 		defer func() {
 			if r := recover(); r != nil {
 				// O valor do pânico não é mostrado: pode trazer a credencial.
-				res, err = errorResult("erro interno ao chamar a tool; nada foi enviado ou o envio não terminou"), nil
+				res, err = errorResult("internal error calling the tool; nothing was sent or the send did not finish"), nil
 			}
 		}()
 		values, body, upFiles, paginate, msg := arguments(req.Params.Arguments, in)
@@ -177,10 +177,10 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 			return errorResult(invoke.ErrNoUploadDir.Error()), nil
 		}
 		if msg != "" {
-			return errorResult(msg + "; nada foi enviado"), nil
+			return errorResult(msg + "; nothing was sent"), nil
 		}
 		// O teto e as pastas são do servidor, nunca da entrada da tool.
-		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixo"}
+		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed"}
 		if o.Auth != nil {
 			if call.Auth, err = o.Auth(); err != nil {
 				return errorResult(err.Error()), nil
@@ -190,7 +190,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 		var ve *invoke.ValidationError
 		switch {
 		case errors.As(err, &ve):
-			lines := []string{"valores inválidos para a spec; nada foi enviado:"}
+			lines := []string{"values invalid for the spec; nothing was sent:"}
 			for _, p := range ve.Problems {
 				lines = append(lines, fmt.Sprintf("  - %s: %s", label(e, in, p), spec.Line(p.Reason)))
 			}
@@ -231,7 +231,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 // vai no erro para o agente não repetir um POST que deu certo.
 func single(status string, code int, data []byte, warnings []string) *mcp.CallToolResult {
 	if limit := invoke.ToolLimits.Bytes; len(data) > limit {
-		return errorResult(withWarnings(fmt.Sprintf("HTTP %s\na requisição foi enviada; o corpo tem %d bytes e não cabe no teto de %s do resultado da tool. Use filtros ou página menor.",
+		return errorResult(withWarnings(fmt.Sprintf("HTTP %s\nthe request was sent; the body is %d bytes and does not fit the tool result limit of %s. Use filters or a smaller page.",
 			status, len(data), invoke.Size(int64(limit))), warnings))
 	}
 	text := withWarnings("HTTP "+status+"\n"+string(data), warnings)
@@ -250,7 +250,7 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return nil, nil, nil, false, "os argumentos não são um objeto JSON"
+		return nil, nil, nil, false, "the arguments are not a JSON object"
 	}
 	keys := make([]string, 0, len(args))
 	for k := range args {
@@ -277,20 +277,20 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 				paginate = true
 			case "false", "null":
 			default:
-				return nil, nil, up, false, k + ": use true ou false"
+				return nil, nil, up, false, k + ": use true or false"
 			}
 			continue
 		}
 		p, ok := in.params[k]
 		if !ok && in.paging == "" && k == pagingProp {
-			return nil, nil, up, false, "a operação não é paginável (a spec não declara next nem Link)"
+			return nil, nil, up, false, "the operation is not pageable (the spec declares neither next nor Link)"
 		}
 		if !ok {
-			return nil, nil, up, false, fmt.Sprintf("parâmetro desconhecido: %s", spec.Line(k))
+			return nil, nil, up, false, fmt.Sprintf("unknown parameter: %s", spec.Line(k))
 		}
 		vs, ok := scalars(v)
 		if !ok {
-			return nil, nil, up, false, fmt.Sprintf("%s: objeto não é aceito em parâmetro", k)
+			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", k)
 		}
 		if len(vs) > 0 {
 			values[p.Name] = vs
@@ -314,7 +314,7 @@ func bodyFiles(v json.RawMessage, in input) ([]byte, []invoke.File, string) {
 		s, ok := path(v)
 		if !ok {
 			// O File vazio diz ao handler que a chamada pede arquivo.
-			return nil, []invoke.File{{}}, bodyProp + ": informe o caminho do arquivo (texto)"
+			return nil, []invoke.File{{}}, bodyProp + ": provide the file path (text)"
 		}
 		return nil, []invoke.File{{Path: s}}, ""
 	}
@@ -339,7 +339,7 @@ func bodyFiles(v json.RawMessage, in input) ([]byte, []invoke.File, string) {
 	for _, k := range keys {
 		r := bytes.TrimSpace(obj[k])
 		delete(obj, k)
-		bad := bodyProp + "/" + spec.Line(k) + ": informe o caminho do arquivo (texto)"
+		bad := bodyProp + "/" + spec.Line(k) + ": provide the file path (text)"
 		switch {
 		case bytes.Equal(r, []byte("null")):
 		case len(r) > 0 && r[0] == '[':
@@ -432,7 +432,7 @@ func label(e *catalog.Entry, in input, p invoke.Problem) string {
 	}
 	for _, q := range e.Params {
 		if q.Credential && q.Name == p.Name {
-			return "credencial " + spec.Line(p.Name)
+			return "credential " + spec.Line(p.Name)
 		}
 	}
 	return spec.Line(p.Name)

@@ -33,11 +33,11 @@ var (
 	del = keyring.Delete
 )
 
-// ErrUnavailable marca chaveiro do sistema indisponível.
-var ErrUnavailable = errors.New("chaveiro do sistema indisponível")
+// ErrUnavailable marca system keychain unavailable.
+var ErrUnavailable = errors.New("system keychain unavailable")
 
 // ErrTooBig marca credencial maior que um item do chaveiro aceita.
-var ErrTooBig = errors.New("credencial grande demais para o chaveiro do sistema")
+var ErrTooBig = errors.New("credential too large for the system keychain")
 
 // unavailable tem texto fixo: o erro da biblioteca só fica como causa, para
 // nunca aparecer numa mensagem.
@@ -105,7 +105,7 @@ func partUser(api, gen string, i int) string { return fmt.Sprintf("%s#%s#%d", ap
 func pendingUser(api string) string          { return api + "#pending" }
 
 func illegible(api string) error {
-	return fmt.Errorf("item do chaveiro ilegível; refaça o login (gh openapi api login %s)", api)
+	return fmt.Errorf("keychain item unreadable; log in again (gh openapi api login %s)", api)
 }
 
 // Save grava (ou substitui) a credencial da API, sob a trava da API.
@@ -141,7 +141,7 @@ func save(c credential.Credential) error {
 		return err
 	}
 	if len(data) > partSize*maxParts {
-		return fmt.Errorf("%w: credencial do login pelo navegador grande demais para o chaveiro (%d bytes; limite %d); nada foi gravado", ErrTooBig, len(data), partSize*maxParts)
+		return fmt.Errorf("%w: browser login credential too large for the keychain (%d bytes; limit %d); nothing was written", ErrTooBig, len(data), partSize*maxParts)
 	}
 	var g [8]byte
 	if _, err := rand.Read(g[:]); err != nil {

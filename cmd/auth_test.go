@@ -135,7 +135,7 @@ func TestLoginPelaEntradaEUso(t *testing.T) {
 	srv := novoGravado(t)
 	out := login(t, "a", authUm, srv.URL, "  "+sentLogin+"\n")
 	origin := credential.OriginOf(srv.URL)
-	if !strings.Contains(out, "esquema token") || !strings.Contains(out, "presa a "+origin) {
+	if !strings.Contains(out, "scheme token") || !strings.Contains(out, "pinned to "+origin) {
 		t.Errorf("saída do login: %q", out)
 	}
 	semSentinela(t, "login", out)
@@ -171,13 +171,13 @@ func TestLoginRecusas(t *testing.T) {
 		want  string
 		wantN string // texto que não pode aparecer
 	}{
-		{[]string{"api", "login", "a", sentLogin}, sentLogin, "uso: gh openapi api login", ""},
+		{[]string{"api", "login", "a", sentLogin}, sentLogin, "usage: gh openapi api login", ""},
 		{[]string{"api", "login", "a", "--token", sentLogin}, sentLogin, "unknown flag: --token", ""},
 		{[]string{"api", "login", "a", "--with-token"}, sentLogin, "unknown flag: --with-token", ""},
-		{[]string{"api", "login", "a"}, "  \n", "token vazio", ""},
-		{[]string{"api", "login", "a"}, "abc\x1b[2J" + sentLogin, "caractere de controle", ""},
-		{[]string{"api", "login", "a"}, sentLogin + "\nlinha2", "caractere de controle", ""},
-		{[]string{"api", "login", "naoexiste"}, sentLogin, "não está registrada", ""},
+		{[]string{"api", "login", "a"}, "  \n", "empty token", ""},
+		{[]string{"api", "login", "a"}, "abc\x1b[2J" + sentLogin, "control character", ""},
+		{[]string{"api", "login", "a"}, sentLogin + "\nlinha2", "control character", ""},
+		{[]string{"api", "login", "naoexiste"}, sentLogin, "is not registered", ""},
 	} {
 		entrada(t, c.in)
 		out, err := run(t, c.args...)
@@ -249,7 +249,7 @@ func TestLoginSemChaveiro(t *testing.T) {
 	if got := outro.header("/itens", "Authorization"); got != "" {
 		t.Errorf("--server de outra origem recebeu: %q", got)
 	}
-	if !strings.Contains(errOut.String(), "não foi enviada") {
+	if !strings.Contains(errOut.String(), "was not sent") {
 		t.Errorf("sem aviso: %q", errOut.String())
 	}
 	semSentinela(t, "aviso", errOut.String())
@@ -281,7 +281,7 @@ func TestLoginVariosEsquemas(t *testing.T) {
 		t.Errorf("sem terminal: %v", err)
 	}
 	// Esquema recusado e inexistente.
-	for scheme, want := range map[string]string{"basico": "basico (http basic)", "naQuery": "apiKey em query", "nada": "não declara"} {
+	for scheme, want := range map[string]string{"basico": "basico (http basic)", "naQuery": "apiKey in query", "nada": "does not declare"} {
 		entrada(t, sentLogin)
 		if _, err := run(t, "api", "login", "a", "--scheme", scheme); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("--scheme %s: %v", scheme, err)
@@ -303,7 +303,7 @@ func TestLoginVariosEsquemas(t *testing.T) {
 	// Terminal: escolhe pelo número (ordem estável: bearerAuth, chaveApi, oauth, oidc).
 	terminalLogin(t, "3\n", sentLogin)
 	out := mustRun(t, "api", "login", "a")
-	if !strings.Contains(out, "3. oauth") || !strings.Contains(out, "esquema oauth") {
+	if !strings.Contains(out, "3. oauth") || !strings.Contains(out, "scheme oauth") {
 		t.Errorf("pergunta: %q", out)
 	}
 	if c, _ := keystore.Load("a"); c.Scheme.Name != "oauth" {
@@ -339,20 +339,20 @@ func TestLoginHTTPForaDeLoopback(t *testing.T) {
 	mustRun(t, "api", "add", "a", authUm, "--server", "http://api.exemplo.test")
 	// Sem terminal: recusa.
 	entrada(t, sentLogin)
-	if _, err := run(t, "api", "login", "a"); err == nil || !strings.Contains(err.Error(), "sem criptografia") {
+	if _, err := run(t, "api", "login", "a"); err == nil || !strings.Contains(err.Error(), "unencrypted") {
 		t.Errorf("sem terminal: %v", err)
 	}
 	// "n": recusa.
 	terminalLogin(t, "n\n", sentLogin)
-	if _, err := run(t, "api", "login", "a"); err == nil || !strings.Contains(err.Error(), "cancelado") {
+	if _, err := run(t, "api", "login", "a"); err == nil || !strings.Contains(err.Error(), "canceled") {
 		t.Errorf("n: %v", err)
 	}
 	if c, _ := keystore.Load("a"); c != nil {
 		t.Fatal("recusa gravou")
 	}
 	// "s": grava com allow_http.
-	terminalLogin(t, "s\n", sentLogin)
-	if out := mustRun(t, "api", "login", "a"); !strings.Contains(out, "sem criptografia") {
+	terminalLogin(t, "y\n", sentLogin)
+	if out := mustRun(t, "api", "login", "a"); !strings.Contains(out, "unencrypted") {
 		t.Errorf("confirmação sem o aviso: %q", out)
 	}
 	if c, _ := keystore.Load("a"); c == nil || !c.AllowHTTP {
@@ -366,7 +366,7 @@ func TestLoginAvisaVariavel(t *testing.T) {
 	srv := novoGravado(t)
 	t.Setenv("GH_OPENAPI_TOKEN_A", sentEnv)
 	out := login(t, "a", authUm, srv.URL, sentLogin)
-	if !strings.Contains(out, "GH_OPENAPI_TOKEN_A está definida e vale sobre o chaveiro") {
+	if !strings.Contains(out, "the GH_OPENAPI_TOKEN_A variable is set and takes precedence over the keychain") {
 		t.Errorf("sem aviso da variável: %q", out)
 	}
 	semSentinela(t, "login", out)
@@ -383,7 +383,7 @@ func TestLogoutEStatus(t *testing.T) {
 	origin := credential.OriginOf(srv.URL)
 
 	out := mustRun(t, "api", "status", "a")
-	for _, want := range []string{"Credencial:", "chaveiro", "Esquema:", "token (bearer em Authorization)", "Origem presa:", origin, "Origem atual:"} {
+	for _, want := range []string{"Credential:", "keychain", "Scheme:", "token (bearer in Authorization)", "Pinned origin:", origin, "Current origin:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("status sem %q: %q", want, out)
 		}
@@ -391,19 +391,19 @@ func TestLogoutEStatus(t *testing.T) {
 	// Sem nome: as duas, em ordem.
 	out = mustRun(t, "api", "status")
 	ia, ib := regexp.MustCompile(`API:\s+a\n`).FindStringIndex(out), regexp.MustCompile(`API:\s+b\n`).FindStringIndex(out)
-	if ia == nil || ib == nil || ib[0] < ia[0] || !strings.Contains(out, "nenhuma") {
+	if ia == nil || ib == nil || ib[0] < ia[0] || !strings.Contains(out, "none") {
 		t.Errorf("status de todas: %q", out)
 	}
 	// Variável e chaveiro: vale a variável, item ignorado.
 	t.Setenv("GH_OPENAPI_TOKEN_A", sentEnv)
 	out = mustRun(t, "api", "status", "a")
-	if !strings.Contains(out, "variável GH_OPENAPI_TOKEN_A (o chaveiro também tem uma, ignorada)") {
+	if !strings.Contains(out, "GH_OPENAPI_TOKEN_A variable (the keychain also has one, ignored)") {
 		t.Errorf("status com os dois: %q", out)
 	}
 	semSentinela(t, "status", out)
 	// Logout com a variável: apaga e avisa.
 	out = mustRun(t, "api", "logout", "a")
-	if !strings.Contains(out, "apagada") || !strings.Contains(out, "continua valendo") {
+	if !strings.Contains(out, "deleted") || !strings.Contains(out, "still applies") {
 		t.Errorf("logout: %q", out)
 	}
 	t.Setenv("GH_OPENAPI_TOKEN_A", "")
@@ -413,22 +413,22 @@ func TestLogoutEStatus(t *testing.T) {
 		t.Errorf("depois do logout: %q", got)
 	}
 	// Logout sem item: sem erro.
-	if out := mustRun(t, "api", "logout", "a"); !strings.Contains(out, "Não havia credencial") {
+	if out := mustRun(t, "api", "logout", "a"); !strings.Contains(out, "There was no credential") {
 		t.Errorf("logout sem item: %q", out)
 	}
 	// Origem que difere: item plantado com outra origem.
 	keystore.Save(credential.Credential{API: "a", Value: sentLogin, Scheme: credential.Scheme{Name: "token"}, Origin: "https://antiga.example:443"})
-	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "(difere: refaça o login)") {
+	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "(differs: log in again)") {
 		t.Errorf("origem que difere: %q", out)
 	}
 	// http confirmado.
 	keystore.Save(credential.Credential{API: "a", Value: sentLogin, Scheme: credential.Scheme{Name: "token"}, Origin: origin, AllowHTTP: true})
-	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "confirmado no login") {
+	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "confirmed at login") {
 		t.Errorf("http confirmado: %q", out)
 	}
 	// Chaveiro indisponível.
 	semChaveiro(t)
-	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "Chaveiro:") || !strings.Contains(out, "indisponível") {
+	if out := mustRun(t, "api", "status", "a"); !strings.Contains(out, "Keychain:") || !strings.Contains(out, "unavailable") {
 		t.Errorf("indisponível: %q", out)
 	}
 }
@@ -447,7 +447,7 @@ func TestRemoveEAddApagamCredencial(t *testing.T) {
 	chaveiro(t)
 	srv := novoGravado(t)
 	login(t, "a", authUm, srv.URL, sentLogin)
-	if out := mustRun(t, "api", "remove", "a"); !strings.Contains(out, "apagada do chaveiro") {
+	if out := mustRun(t, "api", "remove", "a"); !strings.Contains(out, "deleted from the keychain") {
 		t.Errorf("remove: %q", out)
 	}
 	if c, _ := keystore.Load("a"); c != nil {
@@ -456,7 +456,7 @@ func TestRemoveEAddApagamCredencial(t *testing.T) {
 	// Item que sobrou (ex.: remoção com o chaveiro fora) some no add.
 	keystore.Save(credential.Credential{API: "a", Value: sentLogin, Origin: credential.OriginOf(srv.URL)})
 	out := mustRun(t, "api", "add", "a", authUm, "--server", srv.URL)
-	if c, _ := keystore.Load("a"); c != nil || !strings.Contains(out, "sobra") {
+	if c, _ := keystore.Load("a"); c != nil || !strings.Contains(out, "left over") {
 		t.Errorf("add de nome novo não apagou a sobra: %q", out)
 	}
 	srv.reset()
@@ -466,7 +466,7 @@ func TestRemoveEAddApagamCredencial(t *testing.T) {
 	}
 	// remove com chaveiro fora: avisa e remove.
 	semChaveiro(t)
-	if out := mustRun(t, "api", "remove", "a"); !strings.Contains(out, "Aviso") {
+	if out := mustRun(t, "api", "remove", "a"); !strings.Contains(out, "Warning") {
 		t.Errorf("remove sem chaveiro: %q", out)
 	}
 	if _, err := registry.Get("a"); err == nil {
@@ -492,12 +492,12 @@ func TestMudancaDeOrigemApagaCredencial(t *testing.T) {
 			}
 			before := regFile(t, "rec")
 			out, err := run(t, cmdArgs...)
-			if err == nil || !strings.Contains(err.Error(), "credencial de login de rec será apagada") || !strings.Contains(err.Error(), "--yes") {
+			if err == nil || !strings.Contains(err.Error(), "login credential for rec will be deleted") || !strings.Contains(err.Error(), "--yes") {
 				t.Errorf("sem terminal: %q %v", out, err)
 			}
 			terminalLogin(t, "n\n", "")
 			out, err = run(t, cmdArgs...)
-			if err == nil || !strings.Contains(out, "será apagada") {
+			if err == nil || !strings.Contains(out, "will be deleted") {
 				t.Errorf("n: %q %v", out, err)
 			}
 			if string(regFile(t, "rec")) != string(before) {
@@ -508,7 +508,7 @@ func TestMudancaDeOrigemApagaCredencial(t *testing.T) {
 			}
 			semSentinela(t, "confirmação", out, err.Error())
 			out = mustRun(t, append(cmdArgs, "--yes")...)
-			if !strings.Contains(out, "apagada do chaveiro") {
+			if !strings.Contains(out, "deleted from the keychain") {
 				t.Errorf("--yes: %q", out)
 			}
 			if c, _ := keystore.Load("rec"); c != nil {
@@ -575,7 +575,7 @@ func TestRedirectRecusadoPelaCLI(t *testing.T) {
 	defer origem.Close()
 	login(t, "a", authUm, origem.URL, sentLogin)
 	_, err := run(t, "a", "itens", "get")
-	if err == nil || !strings.Contains(err.Error(), "não seguido") {
+	if err == nil || !strings.Contains(err.Error(), "not followed") {
 		t.Errorf("redirect: %v", err)
 	}
 	if outro.hits != 0 {
@@ -689,12 +689,12 @@ func TestParametroDeCredencialNaCLI(t *testing.T) {
 		t.Error("requisição enviada")
 	}
 	out := mustRun(t, "a", "itens", "get", "--help")
-	for _, want := range []string{"Autenticação: use gh openapi api login a, a variável GH_OPENAPI_TOKEN_A", "header Authorization", "header X-API-Key", "--x-trace"} {
+	for _, want := range []string{"Authentication: use gh openapi api login a, the GH_OPENAPI_TOKEN_A variable", "header Authorization", "header X-API-Key", "--x-trace"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("ajuda sem %q:\n%s", want, out)
 		}
 	}
-	if out := mustRun(t, "a", "publico", "get", "--help"); strings.Contains(out, "Autenticação:") {
+	if out := mustRun(t, "a", "publico", "get", "--help"); strings.Contains(out, "Authentication:") {
 		t.Errorf("security [] com linha de autenticação:\n%s", out)
 	}
 }
@@ -702,7 +702,7 @@ func TestParametroDeCredencialNaCLI(t *testing.T) {
 func TestApiHelp(t *testing.T) {
 	for _, arg := range []string{"--help", "-h", "help"} {
 		out, err := run(t, "api", arg)
-		if err != nil || !strings.Contains(out, "api login <nome>") {
+		if err != nil || !strings.Contains(out, "api login <name>") {
 			t.Errorf("api %s: %q %v", arg, out, err)
 		}
 	}
@@ -732,7 +732,7 @@ func TestAddForceRegistroIlegivel(t *testing.T) {
 		t.Errorf("credencial de outra origem sem confirmação: %v", err)
 	}
 	out := mustRun(t, "api", "add", "a", authUm, "--server", srv.URL, "--force", "--yes")
-	if c, _ := keystore.Load("a"); c != nil || !strings.Contains(out, "apagada") {
+	if c, _ := keystore.Load("a"); c != nil || !strings.Contains(out, "deleted") {
 		t.Errorf("credencial antiga ficou: %q", out)
 	}
 	mustRun(t, "a", "itens", "get")
@@ -748,14 +748,14 @@ func TestStatusVariavelHTTP(t *testing.T) {
 	mustRun(t, "api", "add", "a", authUm, "--server", "http://api.exemplo.test")
 	t.Setenv("GH_OPENAPI_TOKEN_A", sentEnv)
 	out := mustRun(t, "api", "status", "a")
-	if !strings.Contains(out, "não é enviada: http fora de loopback") || !strings.Contains(out, "a variável nunca") {
+	if !strings.Contains(out, "not sent: http outside loopback") || !strings.Contains(out, "the variable is never") {
 		t.Errorf("status: %q", out)
 	}
 	semSentinela(t, "status", out)
 	// Loopback: sem a linha.
 	mustRun(t, "api", "add", "b", authUm, "--server", "http://127.0.0.1:9")
 	t.Setenv("GH_OPENAPI_TOKEN_B", sentEnv)
-	if out := mustRun(t, "api", "status", "b"); strings.Contains(out, "não é enviada") {
+	if out := mustRun(t, "api", "status", "b"); strings.Contains(out, "not sent") {
 		t.Errorf("loopback: %q", out)
 	}
 }

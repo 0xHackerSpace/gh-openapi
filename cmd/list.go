@@ -13,13 +13,13 @@ import (
 
 func list(args []string, out io.Writer) error {
 	fs := pflag.NewFlagSet("list", pflag.ContinueOnError)
-	tag := fs.String("tag", "", "filtra por tag")
-	filter := fs.String("filter", "", "filtra por texto no id, caminho ou resumo")
+	tag := fs.String("tag", "", "filter by tag")
+	filter := fs.String("filter", "", "filter by text in the id, path or summary")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("uso: gh openapi list <spec> [--tag T] [--filter TEXTO]")
+		return fmt.Errorf("usage: gh openapi list <spec> [--tag T] [--filter TEXT]")
 	}
 	doc, _, _, err := registry.Resolve(fs.Arg(0))
 	if err != nil {

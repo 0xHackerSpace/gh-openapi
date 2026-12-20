@@ -21,42 +21,43 @@ import (
 	"github.com/spf13/pflag"
 )
 
-const mcpHelp = `uso: gh openapi mcp <api> [--upload-dir PASTA]...
+const mcpHelp = `usage: gh openapi mcp <api> [--upload-dir DIR]...
 
-Serve as operações de uma API registrada como tools MCP, pela entrada e
-saída padrão, até o cliente fechar a conexão. Uma API por processo; para
-várias APIs, uma entrada por API no cliente. Só API registrada (não arquivo
-nem URL).
+Serves the operations of a registered API as MCP tools, over standard input
+and output, until the client closes the connection. One API per process; for
+several APIs, one entry per API in the client. Registered APIs only (not a
+file or a URL).
 
-Cada operação é uma tool com o nome do comando gerado (ou do apelido) com
-"_" no lugar de espaço e hífen (gh openapi mealie recipes list ->
-recipes_list); nome acima de 64 caracteres é encurtado de forma estável
-(veja "Tool MCP:" em gh openapi show ou no --help do comando). GET, HEAD e
-OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos; POST não. A
-tool valida os valores como o comando gerado e envia DELETE sem perguntar:
-a proteção é a anotação no cliente.
+Each operation is a tool named after the generated command (or the alias)
+with "_" in place of space and hyphen (gh openapi mealie recipes list ->
+recipes_list); a name above 64 characters is shortened in a stable way
+(see "MCP tool:" in gh openapi show or in the command's --help). GET, HEAD
+and OPTIONS are read-only; DELETE, PUT and PATCH are destructive; POST is
+not. The tool validates the values like the generated command and sends
+DELETE without asking: the protection is the annotation in the client.
 
-A credencial vem do api login ou da variável GH_OPENAPI_TOKEN_<NOME>, com as
-mesmas regras dos comandos; nunca é entrada de tool. Login e logout valem
-na chamada seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
+The credential comes from api login or from the variable
+GH_OPENAPI_TOKEN_<NAME>, with the same rules as the commands; it is never a
+tool input. Login and logout take effect on the next call, without a
+restart. The spec and aliases are read at startup.
 
-Upload de arquivos (multipart/form-data ou corpo inteiro): a tool recebe
-o caminho do arquivo, e só lê arquivos dentro das pastas autorizadas por
---upload-dir (repetível); caminho relativo vale para a primeira. Sem
---upload-dir, as tools de upload existem mas recusam arquivo. Caminho fora
-da pasta (absoluto, "..", link simbólico que sai dela, ou link absoluto,
-mesmo para dentro) é recusado sem ler nada; pasta, pipe, socket e
-dispositivo também. --upload-dir recusa ao iniciar a raiz, a pasta pessoal
-e tudo acima dela, /proc, /sys, /dev e pasta que contém a configuração do
-gh. Hard link e ponto de montagem dentro da pasta não são detectados:
-autorize uma pasta só com o que pode ser enviado. O total de arquivos de
-uma chamada tem teto de 20 MiB, fixo. Com arquivo, o envio falha se ficar
-30 s sem progresso; a resposta tem 30 s depois do envio; a chamada inteira,
-10 min; upload nunca segue redirect.
+File upload (multipart/form-data or whole body): the tool receives the file
+path, and only reads files inside the folders authorized by --upload-dir
+(repeatable); a relative path is relative to the first one. Without
+--upload-dir, the upload tools exist but refuse files. A path outside the
+folder (absolute, "..", a symbolic link that leaves it, or an absolute link,
+even one pointing inside) is refused without reading anything; so are a
+folder, pipe, socket and device. --upload-dir refuses at startup the root,
+the home folder and everything above it, /proc, /sys, /dev and a folder that
+contains the gh configuration. Hard links and mount points inside the folder
+are not detected: authorize a folder holding only what may be sent. The
+total of files in a call is capped at 20 MiB, fixed. With a file, the upload
+fails after 30 s without progress; the response has 30 s after the upload;
+the whole call, 10 min; upload never follows a redirect.
 
-Exemplo (Claude Code):
+Example (Claude Code):
   claude mcp add mealie -- gh openapi mcp mealie
-  claude mcp add mealie -- gh openapi mcp mealie --upload-dir ~/fotos-receitas
+  claude mcp add mealie -- gh openapi mcp mealie --upload-dir ~/recipe-photos
 `
 
 // mcpCmd é gh openapi mcp <api>: serve pela entrada e saída padrão. out
@@ -70,11 +71,11 @@ func mcpCmd(args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	dirs := fs.StringArray("upload-dir", nil, "")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("%v (veja gh openapi mcp --help)", err)
+		return fmt.Errorf("%v (see gh openapi mcp --help)", err)
 	}
 	if fs.NArg() != 1 {
 		warnMCPRegistry()
-		return errors.New("uso: gh openapi mcp <api> [--upload-dir PASTA]... (veja gh openapi mcp --help)")
+		return errors.New("usage: gh openapi mcp <api> [--upload-dir DIR]... (see gh openapi mcp --help)")
 	}
 	var d *files.Dirs
 	if len(*dirs) > 0 {
@@ -95,7 +96,7 @@ func mcpCmd(args []string, out io.Writer) error {
 // podem ler arquivos de upload; nil: nenhuma (SPEC-006-13).
 func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, dirs *files.Dirs) error {
 	if registry.ValidName(api) != nil {
-		return fmt.Errorf("%q não é nome de API: use o nome de uma API registrada (gh openapi api list)", line(api))
+		return fmt.Errorf("%q is not an API name: use the name of a registered API (gh openapi api list)", line(api))
 	}
 	if _, err := registry.Get(api); err != nil {
 		if errors.Is(err, registry.ErrNotRegistered) {
@@ -109,7 +110,7 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 	}
 	if len(problems) > 0 {
 		var b strings.Builder
-		b.WriteString("aviso:")
+		b.WriteString("warning:")
 		writeProblems(&b, api, problems)
 		fmt.Fprintln(errw, b.String())
 	}
@@ -128,10 +129,10 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Catalog: c, Auth: auth}
 	if dirs != nil {
 		opts.Files, opts.Dirs = dirs, dirs.Paths()
-		fmt.Fprintf(errw, "upload pela tool: arquivos só de %s (caminho relativo = %s); teto de %s por chamada\n",
+		fmt.Fprintf(errw, "upload through the tool: files only from %s (relative path = %s); cap of %s per call\n",
 			line(strings.Join(dirs.Paths(), ", ")), line(dirs.Paths()[0]), invoke.Size(invoke.ToolMaxUpload))
 	} else {
-		fmt.Fprintln(errw, "upload pela tool desligado: sem --upload-dir")
+		fmt.Fprintln(errw, "upload through the tool is off: no --upload-dir")
 	}
 	srv := mcpserver.New(opts)
 	err = srv.Run(ctx, t)
@@ -150,7 +151,7 @@ func version() string {
 }
 
 // mcpRenameHint é o aviso de um registro antigo chamado mcp (SPEC-004-04).
-const mcpRenameHint = `aviso: a API registrada como "mcp" perdeu os comandos gerados; registre-a com outro nome (gh openapi api add <novo> <origem>) e remova "mcp"`
+const mcpRenameHint = `warning: the API registered as "mcp" lost its generated commands; register it under another name (gh openapi api add <new> <source>) and remove "mcp"`
 
 // warnMCPRegistry avisa no stderr quando existe registro chamado mcp.
 func warnMCPRegistry() {

@@ -210,7 +210,7 @@ func TestComandosGeradosNoMealie(t *testing.T) {
 	if out := runCmd(t, "mealie", "recipes", "list", "--dry-run"); !strings.HasPrefix(out, "GET "+base+"/api/recipes") {
 		t.Errorf("recipes list --dry-run: %q", out)
 	}
-	if out := runCmd(t, "mealie", "recipes", "update", "--help"); !strings.Contains(out, "-f slug=VALOR") {
+	if out := runCmd(t, "mealie", "recipes", "update", "--help"); !strings.Contains(out, "-f slug=VALUE") {
 		t.Errorf("ajuda de recipes update sem slug por -f:\n%s", out)
 	}
 
@@ -300,7 +300,7 @@ func TestLoginNoMealie(t *testing.T) {
 	out := runCmd(t, "api", "login", api)
 	os.Stdin = old
 	f.Close()
-	if strings.Contains(out, token) || !strings.Contains(out, "presa a") {
+	if strings.Contains(out, token) || !strings.Contains(out, "pinned to") {
 		t.Errorf("saída do login: %q", redact(out))
 	}
 

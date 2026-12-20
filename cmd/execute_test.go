@@ -65,30 +65,30 @@ func TestCallDeleteConfirma(t *testing.T) {
 	del := []string{"call", nomes, "deleteRecipe", "-p", "slug=bolo", "--server", a.URL}
 
 	out, err := run(t, del...)
-	if err == nil || !strings.Contains(err.Error(), "--yes") || a.n() != 0 || strings.Contains(out, "[s/N]") {
+	if err == nil || !strings.Contains(err.Error(), "--yes") || a.n() != 0 || strings.Contains(out, "[y/N]") {
 		t.Fatalf("sem terminal: %q %v (%d)", out, err, a.n())
 	}
-	for _, resposta := range []string{"n\n", "\n", "talvez\n", ""} {
+	for _, resposta := range []string{"n\n", "\n", "maybe\n", "s\n", "sim\n", ""} {
 		terminal(t, resposta)
 		out, err := run(t, del...)
-		if err == nil || a.n() != 0 || !strings.Contains(out, "DELETE "+a.URL+"/api/recipes/bolo") || !strings.Contains(out, "[s/N]") {
+		if err == nil || a.n() != 0 || !strings.Contains(out, "DELETE "+a.URL+"/api/recipes/bolo") || !strings.Contains(out, "[y/N]") {
 			t.Errorf("resposta %q: %q %v (%d)", resposta, out, err, a.n())
 		}
 	}
-	terminal(t, "s\n")
+	terminal(t, "y\n")
 	if out, err := run(t, del...); err != nil || a.last() != "DELETE /api/recipes/bolo " {
 		t.Errorf("resposta s: %q %v %q", out, err, a.last())
 	}
-	terminal(t, "sim\n")
+	terminal(t, "yes\n")
 	if _, err := run(t, del...); err != nil || a.n() != 2 {
 		t.Errorf("resposta sim: %v", err)
 	}
 	isTerminal = func() bool { return false }
-	if out, err := run(t, append(del, "--yes")...); err != nil || a.n() != 3 || strings.Contains(out, "[s/N]") {
+	if out, err := run(t, append(del, "--yes")...); err != nil || a.n() != 3 || strings.Contains(out, "[y/N]") {
 		t.Errorf("--yes: %q %v", out, err)
 	}
-	terminal(t, "s\n")
-	if out, err := run(t, append(del, "--dry-run")...); err != nil || a.n() != 3 || strings.Contains(out, "[s/N]") || !strings.HasPrefix(out, "DELETE ") {
+	terminal(t, "y\n")
+	if out, err := run(t, append(del, "--dry-run")...); err != nil || a.n() != 3 || strings.Contains(out, "[y/N]") || !strings.HasPrefix(out, "DELETE ") {
 		t.Errorf("--dry-run perguntou ou enviou: %q %v", out, err)
 	}
 }
@@ -103,7 +103,7 @@ func TestCallOutrosMetodosNaoPerguntam(t *testing.T) {
 	} {
 		n := a.n()
 		out, err := run(t, append([]string{"call", nomes}, append(args, "--server", a.URL)...)...)
-		if err != nil || a.n() != n+1 || strings.Contains(out, "[s/N]") {
+		if err != nil || a.n() != n+1 || strings.Contains(out, "[y/N]") {
 			t.Errorf("%v: %q %v", args, out, err)
 		}
 	}
@@ -118,11 +118,11 @@ func TestCallValida(t *testing.T) {
 		{[]string{"listRecipes", "-p", "perPage=abc"}, "-p perPage"},
 		{[]string{"listRecipes", "-p", "orderDirection=up"}, "asc, desc"},
 		{[]string{"getRecipe"}, "-p slug"},
-		{[]string{"createRecipe", "-f", "name=1"}, "campo name (-f name=...)"},
-		{[]string{"createRecipe", "-f", "servings=0", "-f", "name=a"}, "campo servings"},
-		{[]string{"createRecipe"}, "corpo"},
+		{[]string{"createRecipe", "-f", "name=1"}, "field name (-f name=...)"},
+		{[]string{"createRecipe", "-f", "servings=0", "-f", "name=a"}, "field servings"},
+		{[]string{"createRecipe"}, "body"},
 		// SPEC-006: multipart deixou de ser recusado; o corpo obrigatório ausente, não.
-		{[]string{"uploadRecipeImage", "-p", "slug=x"}, "corpo"},
+		{[]string{"uploadRecipeImage", "-p", "slug=x"}, "body"},
 	} {
 		for _, dry := range []bool{false, true} {
 			args := append([]string{"call", nomes}, append(c.args, "--server", a.URL)...)

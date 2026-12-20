@@ -112,7 +112,7 @@ func esquema(t *testing.T, doc *openapi3.T, name string) credential.Scheme {
 			return x
 		}
 	}
-	t.Fatalf("esquema %s não existe", name)
+	t.Fatalf("esquema %s does not exist", name)
 	return credential.Scheme{}
 }
 
@@ -198,7 +198,7 @@ func TestCredencialSoNaOrigemPresa(t *testing.T) {
 		if got, ok := g.got("/itens", "Authorization"); !ok || got != "" {
 			t.Errorf("%s: credencial enviada (%v)", c.name, ok)
 		}
-		if len(*w) != 1 || !strings.Contains((*w)[0], "difere") || strings.Contains((*w)[0], valor) {
+		if len(*w) != 1 || !strings.Contains((*w)[0], "differs") || strings.Contains((*w)[0], valor) {
 			t.Errorf("%s: aviso %v", c.name, *w)
 		}
 	}
@@ -226,7 +226,7 @@ func TestCredencialHTTPForaDeLoopback(t *testing.T) {
 	if got, ok := g.got("/itens", "Authorization"); !ok || got != "" {
 		t.Errorf("http sem confirmação recebeu (%v)", ok)
 	}
-	if len(*w) != 1 || !strings.Contains((*w)[0], "http fora de loopback") {
+	if len(*w) != 1 || !strings.Contains((*w)[0], "http outside loopback") {
 		t.Errorf("aviso: %v", *w)
 	}
 	a.AllowHTTP = true
@@ -265,7 +265,7 @@ func TestCredencialRedirect(t *testing.T) {
 			origemSrv.redir, origemSrv.code = dest, code
 			srv.seen = map[string]http.Header{}
 			err := chamar(t, auth, "listItens", origemSrv.URL, Input{Auth: a})
-			if err == nil || !strings.Contains(err.Error(), "não seguido") || strings.Contains(err.Error(), "s3nha") || strings.Contains(err.Error(), valor) {
+			if err == nil || !strings.Contains(err.Error(), "not followed") || strings.Contains(err.Error(), "s3nha") || strings.Contains(err.Error(), valor) {
 				t.Errorf("%d %s: %v", code, dest, err)
 			}
 			if _, ok := srv.got("/x", "Authorization"); ok {

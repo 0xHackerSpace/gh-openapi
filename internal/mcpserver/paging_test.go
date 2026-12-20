@@ -93,26 +93,26 @@ func TestToolPaginavelSchema(t *testing.T) {
 	pr := props(t, ts["api_recipes_list"])
 	pag, _ := pr["paginate"].(map[string]any)
 	desc, _ := pag["description"].(string)
-	if pag["type"] != "boolean" || !strings.Contains(desc, "20 páginas, 1.000 itens e 256 KiB") {
+	if pag["type"] != "boolean" || !strings.Contains(desc, "20 pages, 1.000 items and 256 KiB") {
 		t.Errorf("entrada paginate: %v", pag)
 	}
-	if !strings.Contains(ts["api_recipes_list"].Description, "Paginável: com paginate=true") {
+	if !strings.Contains(ts["api_recipes_list"].Description, "Pageable: with paginate=true") {
 		t.Errorf("descrição: %q", ts["api_recipes_list"].Description)
 	}
 	for _, name := range []string{"simples_list", "api_recipes_create"} {
-		if _, ok := props(t, ts[name])["paginate"]; ok || strings.Contains(ts[name].Description, "Paginável") {
+		if _, ok := props(t, ts[name])["paginate"]; ok || strings.Contains(ts[name].Description, "Pageable") {
 			t.Errorf("%s: entrada ou linha de paginação", name)
 		}
 	}
 	col := props(t, ts["colisao_list"])
-	if p, _ := col["paginate"].(map[string]any); !strings.Contains(fmt.Sprint(p["description"]), "Parâmetro query") {
+	if p, _ := col["paginate"].(map[string]any); !strings.Contains(fmt.Sprint(p["description"]), "Query parameter") {
 		t.Errorf("o parâmetro paginate perdeu o nome: %v", col["paginate"])
 	}
 	if p, _ := col["openapi_paginate"].(map[string]any); p["type"] != "boolean" || !strings.Contains(ts["colisao_list"].Description, "openapi_paginate=true") {
 		t.Errorf("entrada alternativa: %v", col)
 	}
 	ins := cs.InitializeResult().Instructions
-	for _, w := range []string{"256 KiB", "30 s", "10 MiB", "Paginável"} {
+	for _, w := range []string{"256 KiB", "30 s", "10 MiB", "Pageable"} {
 		if !strings.Contains(ins, w) {
 			t.Errorf("Instructions sem %q: %q", w, ins)
 		}
@@ -133,7 +133,7 @@ func TestToolPaginacao(t *testing.T) {
 	cs, _ := conectar(t, pagFixture, p.URL, nil, nil)
 	text, isErr := chamar(t, cs, "api_recipes_list", map[string]any{"paginate": true})
 	lines := strings.Split(text, "\n")
-	if isErr || lines[0] != "páginas: 3; itens: 5; parou: fim (a API não indicou próxima página)" ||
+	if isErr || lines[0] != "pages: 3; items: 5; stopped: end (the API did not indicate a next page)" ||
 		lines[1] != `[{"slug":"r1"},{"slug":"r2"},{"slug":"r3"},{"slug":"r4"},{"slug":"r5"}]` {
 		t.Fatalf("%v %q", isErr, text)
 	}
@@ -152,11 +152,11 @@ func TestToolPaginacao(t *testing.T) {
 		"api_recipes_list": {"paginate": "sim"},
 	} {
 		text, isErr := chamar(t, cs, tool, args)
-		if !isErr || !strings.Contains(text, "nada foi enviado") {
+		if !isErr || !strings.Contains(text, "nothing was sent") {
 			t.Errorf("%s %v: %q", tool, args, text)
 		}
 	}
-	if text, _ := chamar(t, cs, "simples_list", map[string]any{"paginate": true}); !strings.Contains(text, "não é paginável") {
+	if text, _ := chamar(t, cs, "simples_list", map[string]any{"paginate": true}); !strings.Contains(text, "not pageable") {
 		t.Errorf("%q", text)
 	}
 	if len(p.pedidos()) != n {
@@ -171,7 +171,7 @@ func TestToolPaginacao(t *testing.T) {
 		return false
 	})
 	text, isErr = chamar(t, cs, "api_recipes_list", map[string]any{"paginate": true})
-	if !isErr || !strings.Contains(text, `[{"slug":"r1"},{"slug":"r2"}]`) || !strings.Contains(text, "falhou: página 2 ("+p.URL+"/api/recipes?page=2&perPage=2): HTTP 500") {
+	if !isErr || !strings.Contains(text, `[{"slug":"r1"},{"slug":"r2"}]`) || !strings.Contains(text, "failed: page 2 ("+p.URL+"/api/recipes?page=2&perPage=2): HTTP 500") {
 		t.Errorf("erro no meio: %q", text)
 	}
 	// Falha na primeira página: igual a sem paginar.
@@ -204,7 +204,7 @@ func TestToolTetos(t *testing.T) {
 	lines := strings.Split(text, "\n")
 	var list []string
 	if isErr || len(lines) < 3 || json.Unmarshal([]byte(lines[2]), &list) != nil || len(list) != 2 ||
-		!strings.Contains(lines[0], "teto de 256 KiB da lista") || !strings.Contains(lines[1], "para continuar: "+p.URL+"/api/recipes; descarte os primeiros 2 itens") {
+		!strings.Contains(lines[0], "limit of 256 KiB for the list") || !strings.Contains(lines[1], "to continue: "+p.URL+"/api/recipes; discard the first 2 items") {
 		t.Errorf("corte: %v %d %.300q", isErr, len(list), text)
 	}
 	if len(lines[2]) > 256<<10 {
@@ -212,7 +212,7 @@ func TestToolTetos(t *testing.T) {
 	}
 	// Sem paginar, corpo acima de 256 KiB: erro com status e tamanho.
 	text, isErr = chamar(t, cs, "api_recipes_list", nil)
-	if !isErr || !strings.HasPrefix(text, "HTTP 200 OK\na requisição foi enviada; o corpo tem ") || !strings.Contains(text, "256 KiB") || len(text) > 1000 {
+	if !isErr || !strings.HasPrefix(text, "HTTP 200 OK\nthe request was sent; the body is ") || !strings.Contains(text, "256 KiB") || len(text) > 1000 {
 		t.Errorf("sem paginar: %.300q", text)
 	}
 	// Acima do teto por resposta.
@@ -220,7 +220,7 @@ func TestToolTetos(t *testing.T) {
 	invoke.MaxBody = 1000
 	text, isErr = chamar(t, cs, "api_recipes_list", map[string]any{"paginate": true})
 	invoke.MaxBody = old
-	if !isErr || !strings.Contains(text, "teto por resposta") {
+	if !isErr || !strings.Contains(text, "per-response limit") {
 		t.Errorf("MaxBody: %.300q", text)
 	}
 	p.set(nil)
@@ -232,7 +232,7 @@ func TestToolTetos(t *testing.T) {
 	invoke.Timeout = 200 * time.Millisecond
 	t.Cleanup(func() { invoke.Timeout = oldT })
 	p.set(func(w http.ResponseWriter, r *http.Request, page int) bool { <-r.Context().Done(); return true })
-	if text, isErr := chamar(t, cs, "api_recipes_list", nil); !isErr || !strings.Contains(text, "não respondeu em 200ms") {
+	if text, isErr := chamar(t, cs, "api_recipes_list", nil); !isErr || !strings.Contains(text, "did not respond within 200ms") {
 		t.Errorf("prazo: %q", text)
 	}
 }
@@ -351,7 +351,7 @@ func TestToolCancelamentoConcorrente(t *testing.T) {
 	espera(t, fechou, "chamada cancelada")
 	wg.Wait()
 	<-lenta
-	if isErr || !strings.HasPrefix(text, "páginas: 3; itens: 5") {
+	if isErr || !strings.HasPrefix(text, "pages: 3; items: 5") {
 		t.Errorf("a outra chamada: %v %q", isErr, text)
 	}
 	p.set(nil)

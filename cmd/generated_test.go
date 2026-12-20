@@ -49,23 +49,23 @@ func arquivo(t *testing.T, conteudo string) string {
 func TestGeradoAjuda(t *testing.T) {
 	a, _ := registra(t)
 	for _, args := range [][]string{{"nm"}, {"nm", "--help"}} {
-		contem(t, mustRun(t, args...), "Comandos da API nm", "recipes", "(grupo)", "gh openapi nm <palavra> --help")
+		contem(t, mustRun(t, args...), "Commands of API nm", "recipes", "(group)", "gh openapi nm <word> --help")
 	}
-	contem(t, mustRun(t, "nm", "recipes"), "Comandos de gh openapi nm recipes", "list", "GET /api/recipes", "bulk-update",
-		"create", "também grupo", "exports")
+	contem(t, mustRun(t, "nm", "recipes"), "Commands of gh openapi nm recipes", "list", "GET /api/recipes", "bulk-update",
+		"create", "also a command group", "exports")
 	out := mustRun(t, "nm", "recipes", "list", "--help")
 	contem(t, out, "gh openapi nm recipes list [flags]", "GET /api/recipes", "Lista receitas",
 		"--per-page", "query perPage: integer. itens por página",
-		"--order-direction", "(valores: asc, desc)", "--tags", "--accept-language", "header accept-language",
-		"-p input=VALOR", "sem flag: igual à flag fixa --input", "Flags fixas", "não há como pular")
+		"--order-direction", "(values: asc, desc)", "--tags", "--accept-language", "header accept-language",
+		"-p input=VALUE", "no flag: same as the fixed flag --input", "Fixed flags", "it cannot be bypassed")
 	out = mustRun(t, "nm", "recipes", "update", "--help")
-	contem(t, out, "PUT /api/recipes/{slug}", "--slug", "path slug: string, obrigatório. identificador da receita",
-		"--name", "campo name: string, obrigatório. nome da receita", "--description", "string|null",
-		"--status", "(valores: draft, published)",
-		"-f slug=VALOR", "sem flag: mesmo nome do parâmetro slug", "-f server=VALOR", "flag fixa --server",
-		"-f settings=VALOR", "objeto, lista ou composição")
-	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "POST /api/recipes", "Subcomandos:", "url")
-	contem(t, mustRun(t, "nm", "recipes", "image", "create", "--help"), "Corpo (multipart/form-data, obrigatório)", "--image CAMINHO", "--max-upload N")
+	contem(t, out, "PUT /api/recipes/{slug}", "--slug", "path slug: string, required. identificador da receita",
+		"--name", "field name: string, required. nome da receita", "--description", "string|null",
+		"--status", "(values: draft, published)",
+		"-f slug=VALUE", "no flag: same name as parameter slug", "-f server=VALUE", "fixed flag --server",
+		"-f settings=VALUE", "object, list or composition")
+	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "POST /api/recipes", "Subcommands:", "url")
+	contem(t, mustRun(t, "nm", "recipes", "image", "create", "--help"), "Body (multipart/form-data, required)", "--image PATH", "--max-upload N")
 	contem(t, mustRun(t, "nm", "recipes", "bulk-update", "--help"), "array: use --input")
 	for _, h := range []string{"skip", "no-valid", "sem-valid"} {
 		if strings.Contains(out, h) {
@@ -83,10 +83,10 @@ func TestGeradoInexistente(t *testing.T) {
 		args       []string
 		word, help string
 	}{
-		{[]string{"nm", "nada"}, `"nada"`, "veja gh openapi nm --help"},
-		{[]string{"nm", "recipes", "nada"}, `"nada"`, "veja gh openapi nm recipes --help"},
-		{[]string{"nm", "recipes", "list", "mais", "--dry-run"}, `"mais"`, "veja gh openapi nm recipes list --help"},
-		{[]string{"nm", "recipes", "create", "url", "x"}, `"x"`, "veja gh openapi nm recipes create url --help"},
+		{[]string{"nm", "nada"}, `"nada"`, "see gh openapi nm --help"},
+		{[]string{"nm", "recipes", "nada"}, `"nada"`, "see gh openapi nm recipes --help"},
+		{[]string{"nm", "recipes", "list", "mais", "--dry-run"}, `"mais"`, "see gh openapi nm recipes list --help"},
+		{[]string{"nm", "recipes", "create", "url", "x"}, `"x"`, "see gh openapi nm recipes create url --help"},
 	} {
 		_, err := run(t, c.args...)
 		if err == nil || !strings.Contains(err.Error(), c.word) || !strings.Contains(err.Error(), c.help) {
@@ -94,7 +94,7 @@ func TestGeradoInexistente(t *testing.T) {
 		}
 	}
 	for _, spec := range []string{"./nm.yaml", nomes, "https://h/x.yaml"} {
-		if _, err := run(t, spec, "recipes", "list"); err == nil || !strings.Contains(err.Error(), "comando desconhecido") {
+		if _, err := run(t, spec, "recipes", "list"); err == nil || !strings.Contains(err.Error(), "unknown command") {
 			t.Errorf("%s: %v", spec, err)
 		}
 	}
@@ -183,11 +183,11 @@ func TestGeradoApelidos(t *testing.T) {
 		t.Errorf("pelo apelido: %q", out)
 	}
 	_, err := run(t, "nm", "recipes", "list", "--dry-run")
-	if err == nil || !strings.Contains(err.Error(), `"list"`) || !strings.Contains(err.Error(), "linha 2") {
+	if err == nil || !strings.Contains(err.Error(), `"list"`) || !strings.Contains(err.Error(), "line 2") {
 		t.Errorf("nome gerado substituído: %v", err)
 	}
-	contem(t, mustRun(t, "nm", "receitas", "listar", "--help"), "GET /api/recipes", "Apelido", `"recipes list" não vale`, "linha 2")
-	contem(t, mustRun(t, "nm"), "receitas", "linha 2", "naoExiste")
+	contem(t, mustRun(t, "nm", "receitas", "listar", "--help"), "GET /api/recipes", "Alias", `"recipes list" does not apply`, "line 2")
+	contem(t, mustRun(t, "nm"), "receitas", "line 2", "naoExiste")
 	var names []string
 	files, _ := os.ReadDir(registry.Dir())
 	for _, f := range files {
@@ -217,19 +217,19 @@ func TestGeradoFlags(t *testing.T) {
 		want string
 	}{
 		{[]string{"recipes", "get"}, "--slug"},
-		{[]string{"recipes", "list", "--nao-existe"}, "veja gh openapi nm recipes list --help"},
+		{[]string{"recipes", "list", "--nao-existe"}, "see gh openapi nm recipes list --help"},
 		{[]string{"recipes", "list", "--per-page", "abc"}, "--per-page"},
 		{[]string{"recipes", "list", "--order-direction", "up"}, "asc, desc"},
-		{[]string{"recipes", "get", "--slug", "x", "-p", "slug=y"}, "use um só"},
+		{[]string{"recipes", "get", "--slug", "x", "-p", "slug=y"}, "use only one"},
 		{[]string{"recipes", "create", "--servings", "abc", "--name", "a"}, "--servings"},
-		{[]string{"recipes", "create", "--name", "a", "-f", "name=b"}, "duas vezes"},
-		{[]string{"recipes", "create", "--name", "a", "--input", arquivo(t, `{}`)}, "não os dois"},
+		{[]string{"recipes", "create", "--name", "a", "-f", "name=b"}, "twice"},
+		{[]string{"recipes", "create", "--name", "a", "--input", arquivo(t, `{}`)}, "not both"},
 		{[]string{"recipes", "create", "--servings", "0", "--name", "a"}, "--servings"},
 		{[]string{"recipes", "create", "--status", "x", "--name", "a"}, "--status"},
 		{[]string{"recipes", "create", "-f", "name=1"}, "--name"},
-		{[]string{"recipes", "create", "-f", "settings=[]", "--name", "a"}, "campo settings (-f settings=...)"},
+		{[]string{"recipes", "create", "-f", "settings=[]", "--name", "a"}, "field settings (-f settings=...)"},
 		{[]string{"recipes", "create", "--input", arquivo(t, `{"servings":1}`)}, "--name"},
-		{[]string{"recipes", "update", "--slug", "x", "-f", "slug=1", "--name", "a"}, "campo slug (-f slug=...)"},
+		{[]string{"recipes", "update", "--slug", "x", "-f", "slug=1", "--name", "a"}, "field slug (-f slug=...)"},
 	} {
 		for _, dry := range []bool{false, true} {
 			args := append([]string{"nm"}, c.args...)
@@ -307,10 +307,10 @@ func TestGeradoDeleteConfirma(t *testing.T) {
 	}
 	terminal(t, "n\n")
 	out, err := run(t, del...)
-	if err == nil || a.n() != 0 || !strings.Contains(out, "DELETE "+a.URL+"/api/recipes/bolo") || !strings.Contains(out, "[s/N]") {
+	if err == nil || a.n() != 0 || !strings.Contains(out, "DELETE "+a.URL+"/api/recipes/bolo") || !strings.Contains(out, "[y/N]") {
 		t.Errorf("resposta n: %q %v", out, err)
 	}
-	terminal(t, "s\n")
+	terminal(t, "y\n")
 	if _, err := run(t, append(del, "--dry-run")...); err != nil || a.n() != 0 {
 		t.Errorf("--dry-run: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestGeradoDeleteConfirma(t *testing.T) {
 		t.Errorf("bulk-delete com s: %v %q", err, a.last())
 	}
 	isTerminal = func() bool { return false }
-	if out, err := run(t, append(del, "--yes")...); err != nil || a.last() != "DELETE /api/recipes/bolo " || strings.Contains(out, "[s/N]") {
+	if out, err := run(t, append(del, "--yes")...); err != nil || a.last() != "DELETE /api/recipes/bolo " || strings.Contains(out, "[y/N]") {
 		t.Errorf("--yes: %q %v", out, err)
 	}
 	for _, args := range [][]string{
@@ -356,24 +356,24 @@ func TestGeradoToken(t *testing.T) {
 func TestApiApelidos(t *testing.T) {
 	_, f := registra(t)
 	file := registry.AliasFile("nm")
-	contem(t, mustRun(t, "api", "show", "nm"), "Apelidos:", "nenhum (crie "+file+")")
+	contem(t, mustRun(t, "api", "show", "nm"), "Aliases:", "none (create "+file+")")
 	os.WriteFile(file, []byte("receitas listar = GET /api/recipes\nruim = naoExiste\n"), 0o600)
-	contem(t, mustRun(t, "api", "show", "nm"), file+" (1 válidos)", "linha 2", "naoExiste")
+	contem(t, mustRun(t, "api", "show", "nm"), file+" (1 valid)", "line 2", "naoExiste")
 
 	// refresh com a operação sumida: mantém o arquivo e avisa a linha.
 	f.set(apiSpec("2", "", 1), 0)
-	contem(t, mustRun(t, "api", "refresh", "nm"), "atualizada", "Aviso:", "linha 1", "GET /api/recipes")
+	contem(t, mustRun(t, "api", "refresh", "nm"), "updated", "Warning:", "line 1", "GET /api/recipes")
 	if _, err := os.Stat(file); err != nil {
 		t.Errorf("refresh apagou o arquivo: %v", err)
 	}
-	contem(t, mustRun(t, "api", "add", "nm", f.spec(), "--force"), "registrada", "linha 1")
+	contem(t, mustRun(t, "api", "add", "nm", f.spec(), "--force"), "registered", "line 1")
 
-	contem(t, mustRun(t, "api", "remove", "nm"), "removida", "Arquivo de apelidos "+file+" apagado")
+	contem(t, mustRun(t, "api", "remove", "nm"), "removed", "Alias file "+file+" deleted")
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("remove deixou o arquivo: %v", err)
 	}
 	mustRun(t, "api", "add", "nm", f.spec())
-	contem(t, mustRun(t, "api", "show", "nm"), "nenhum")
+	contem(t, mustRun(t, "api", "show", "nm"), "none")
 	if out := mustRun(t, "api", "remove", "nm"); strings.Contains(out, "apelidos") {
 		t.Errorf("remove sem arquivo citou apelidos: %q", out)
 	}
@@ -389,7 +389,7 @@ func TestGeradoInteiroEBooleano(t *testing.T) {
 	}
 	contem(t, mustRun(t, "nm", "recipes", "create", "--name", "a", "--servings", "12", "--public", "--dry-run"), `"public":true`)
 	contem(t, mustRun(t, "nm", "recipes", "create", "--name", "a", "--public=false", "--dry-run"), `"public":false`)
-	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "--public[=false]", "--x=false envia false")
+	contem(t, mustRun(t, "nm", "recipes", "create", "--help"), "--public[=false]", "--x=false sends false")
 	if a.n() != 0 {
 		t.Error("enviou")
 	}
@@ -397,12 +397,12 @@ func TestGeradoInteiroEBooleano(t *testing.T) {
 
 func TestGeradoShow(t *testing.T) {
 	registra(t)
-	contem(t, mustRun(t, "show", "nm", "createRecipe"), "Comando: gh openapi nm recipes create\n")
-	if out := mustRun(t, "show", nomes, "createRecipe"); strings.Contains(out, "Comando:") {
+	contem(t, mustRun(t, "show", "nm", "createRecipe"), "Command: gh openapi nm recipes create\n")
+	if out := mustRun(t, "show", nomes, "createRecipe"); strings.Contains(out, "Command:") {
 		t.Errorf("show por caminho com Comando: %q", out)
 	}
 	os.WriteFile(registry.AliasFile("nm"), []byte("receitas listar = GET /api/recipes\n"), 0o600)
-	contem(t, mustRun(t, "show", "nm", "listRecipes"), "Comando: gh openapi nm receitas listar (apelido de recipes list)\n")
+	contem(t, mustRun(t, "show", "nm", "listRecipes"), "Command: gh openapi nm receitas listar (alias of recipes list)\n")
 }
 
 // Texto da spec não leva caracteres de controle ao terminal.
@@ -435,7 +435,7 @@ func TestAvisoDePatternNoStderr(t *testing.T) {
 	if out := mustRun(t, "pat", "a", "get", "--q", "cmdteste", "--dry-run"); !strings.HasPrefix(out, "GET http://x/a?q=cmdteste") {
 		t.Errorf("pattern fora do RE2 recusou: %q", out)
 	}
-	contem(t, buf.String(), "aviso: pattern", "não foi conferido")
+	contem(t, buf.String(), "warning: pattern", "was not checked")
 }
 
 // Pelo call e pelo comando gerado: GET opcional sem corpo vai; POST só
@@ -469,7 +469,7 @@ paths:
 		t.Errorf("multipart opcional: %d %q", a.n(), a.last())
 	}
 	for _, args := range [][]string{{"call", "nj", "busca", "-f", "x=1"}} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "não é suportado") && !strings.Contains(err.Error(), "só JSON") {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "is not supported") && !strings.Contains(err.Error(), "only JSON is supported") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
@@ -522,10 +522,10 @@ func TestOpcionalNaoInformadoCLI(t *testing.T) {
 	if _, err := run(t, "stripe", "customers", "list", "--limit", "x", "--dry-run"); err == nil || !strings.Contains(err.Error(), "--limit") {
 		t.Errorf("informado inválido aceito: %v", err)
 	}
-	// Ajuda do corpo não JSON opcional (GET) não diz que recusa o envio.
+	// Ajuda do corpo não JSON opcional (GET) não diz que refuses to send.
 	out := mustRun(t, "stripe", "customers", "list", "--help")
-	contem(t, out, "sem corpo informado a operação vai sem corpo", "com corpo (-f, --input) é recusada")
-	if strings.Contains(out, "recusa o envio") {
+	contem(t, out, "without a body the operation goes without one", "with a body (-f, --input) it is refused")
+	if strings.Contains(out, "refuses to send") {
 		t.Errorf("ajuda de GET opcional diz que recusa: %s", out)
 	}
 }
@@ -533,13 +533,13 @@ func TestOpcionalNaoInformadoCLI(t *testing.T) {
 func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
 	registra(t)
 	// SPEC-006-04: o multipart (recipes image create) deixou de ser recusado.
-	if out := mustRun(t, "nm", "recipes", "image", "create", "--help"); strings.Contains(out, "recusa o envio") {
+	if out := mustRun(t, "nm", "recipes", "image", "create", "--help"); strings.Contains(out, "refuses to send") {
 		t.Errorf("multipart recusado na ajuda: %s", out)
 	}
 	for _, args := range [][]string{{"nm", "auth", "token", "create", "--help"}} {
 		out := mustRun(t, args...)
-		contem(t, out, "o comando recusa o envio")
-		if strings.Contains(out, "vai sem corpo") {
+		contem(t, out, "the command refuses to send")
+		if strings.Contains(out, "goes without one") {
 			t.Errorf("%v: %s", args, out)
 		}
 	}
@@ -575,7 +575,7 @@ func TestHeaderPorHCLI(t *testing.T) {
 		contem(t, out, "X-Req: 1", "X-N: 2", "X-Mode: a")
 	}
 	// Query embutida no caminho não acha operação: não há como contornar.
-	if _, err := run(t, "call", "hd", "GET /q?x=1", "--dry-run"); err == nil || !strings.Contains(err.Error(), "não encontrada") {
+	if _, err := run(t, "call", "hd", "GET /q?x=1", "--dry-run"); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Errorf("query no caminho: %v", err)
 	}
 }

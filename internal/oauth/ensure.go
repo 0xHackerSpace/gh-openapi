@@ -25,9 +25,9 @@ func Ensure(ctx context.Context, c *credential.Credential) (*credential.Credenti
 	}
 	api := c.API
 	fail := func(why string) error {
-		return fmt.Errorf("a renovação do login de %s falhou (%s): refaça o login com gh openapi api login --web %s; nada foi enviado", api, why, api)
+		return fmt.Errorf("renewing the login of %s failed (%s): log in again with gh openapi api login --web %s; nothing was sent", api, why, api)
 	}
-	errGone := errors.New("login apagado")
+	errGone := errors.New("login deleted")
 	cur, err := keystore.Update(ctx, api, func(cur *credential.Credential) (*credential.Credential, error) {
 		switch {
 		case cur == nil || cur.OAuth == nil:
@@ -35,12 +35,12 @@ func Ensure(ctx context.Context, c *credential.Credential) (*credential.Credenti
 		case !cur.OAuth.Expiring(now()):
 			return nil, nil // outro processo renovou
 		case cur.OAuth.Refresh == "":
-			return nil, fail("sem token de renovação")
+			return nil, fail("no refresh token")
 		}
 		o := cur.OAuth
 		tu, err := url.Parse(o.TokenURL)
 		if err != nil {
-			return nil, fail("endereço de token gravado inválido")
+			return nil, fail("stored token URL invalid")
 		}
 		t, err := Refresh(ctx, tu, o.ClientID, o.Refresh, o.Scopes)
 		var pe *ProviderError
@@ -65,7 +65,7 @@ func Ensure(ctx context.Context, c *credential.Credential) (*credential.Credenti
 	})
 	switch {
 	case errors.Is(err, errGone):
-		return nil, fail("o login não está mais no chaveiro")
+		return nil, fail("the login is no longer in the keychain")
 	case err != nil:
 		return nil, err
 	}

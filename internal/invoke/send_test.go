@@ -95,10 +95,10 @@ func TestSendPrazo(t *testing.T) {
 		}
 		start := time.Now()
 		_, _, _, err = Send(req, body)
-		if err == nil || !strings.Contains(err.Error(), "não respondeu em 200ms") || !strings.Contains(err.Error(), "nada foi reenviado") {
+		if err == nil || !strings.Contains(err.Error(), "did not respond within 200ms") || !strings.Contains(err.Error(), "nothing was resent") {
 			t.Errorf("%s: %v", id, err)
 		}
-		if pode := strings.Contains(err.Error(), "pode ter chegado"); pode != (id == "createRecipe") {
+		if pode := strings.Contains(err.Error(), "may have reached"); pode != (id == "createRecipe") {
 			t.Errorf("%s: %v", id, err)
 		}
 		if d := time.Since(start); d > time.Second {
@@ -168,7 +168,7 @@ func TestWithContextRedirect(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, _, err = Send(WithContext(req, context.Background()), body)
-	if err == nil || !strings.Contains(err.Error(), "não seguido") {
+	if err == nil || !strings.Contains(err.Error(), "not followed") {
 		t.Errorf("%v", err)
 	}
 	if _, ok := outro.got("/x", "Authorization"); ok {

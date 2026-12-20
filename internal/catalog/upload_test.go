@@ -55,7 +55,7 @@ func TestCatalogoUpload(t *testing.T) {
 			t.Errorf("%s: %+v", name, f)
 		}
 	}
-	if fs["input"].NoFlag != "igual à flag fixa --input" || !fs["kind"].Required {
+	if fs["input"].NoFlag != "same as the fixed flag --input" || !fs["kind"].Required {
 		t.Errorf("input/kind: %+v %+v", fs["input"], fs["kind"])
 	}
 
