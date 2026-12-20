@@ -117,6 +117,10 @@ func read(ref string) (*openapi3.T, []byte, string, error) {
 	if err != nil {
 		return nil, nil, "", err
 	}
+	// O registro só aceita o que reabre pelo mesmo caminho de LoadSnapshot.
+	if _, err := LoadSnapshot(data); err != nil {
+		return nil, nil, "", fmt.Errorf("spec unusable: its snapshot does not reopen: %w", err)
+	}
 	final := root.String()
 	if root.Scheme == "" {
 		final = filepath.FromSlash(root.Path)
@@ -139,25 +143,29 @@ func load(raw []byte, loc *url.URL, read readFunc) (*openapi3.T, []byte, error) 
 	if doc2 != nil {
 		return fromSwagger2(doc2, raw, loc, read)
 	}
-	external := false
-	loader := openapi3.NewLoader()
 	if read == nil {
-		loader.IsExternalRefsAllowed = false
-	} else {
-		loader.ReadFromURIFunc = func(_ *openapi3.Loader, l *url.URL) ([]byte, error) {
-			b, _, err := read(l)
-			if err == nil {
-				external = true
+		// O instantâneo também abre com endereço: quando um $ref interno não
+		// resolve no documento tipado (ex.: $defs ao lado de $ref), o Loader
+		// relê o próprio documento pelo endereço; sem ele, falharia (issue
+		// #35). Só o próprio instantâneo é servido.
+		loc = &url.URL{Path: "/snapshot"}
+		read = func(l *url.URL) ([]byte, *url.URL, error) {
+			if l.String() != loc.String() {
+				return nil, nil, fmt.Errorf("external reference refused: %s (snapshot)", l.Redacted())
 			}
-			return b, err
+			return raw, l, nil
 		}
 	}
-	var doc *openapi3.T
-	if loc == nil {
-		doc, err = loader.LoadFromData(raw)
-	} else {
-		doc, err = loader.LoadFromDataWithPath(raw, loc)
+	external := false
+	loader := openapi3.NewLoader()
+	loader.ReadFromURIFunc = func(_ *openapi3.Loader, l *url.URL) ([]byte, error) {
+		b, _, err := read(l)
+		if err == nil && l.String() != loc.String() {
+			external = true
+		}
+		return b, err
 	}
+	doc, err := loader.LoadFromDataWithPath(raw, loc)
 	if err != nil {
 		return nil, nil, err
 	}
