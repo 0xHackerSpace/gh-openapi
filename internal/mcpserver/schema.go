@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -247,8 +248,8 @@ func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
 			c.defs[key] = c.value(target)
 		}
 		out := map[string]any{"$ref": "#/$defs/" + key}
-		if d := r.Value.Description; d != "" && d != target.Description {
-			out["description"] = spec.Text(d)
+		if r.Value != target {
+			c.siblings(out, r.Value, target)
 		}
 		return out
 	}
@@ -263,6 +264,41 @@ func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
 	return c.value(r.Value)
 }
 
+// siblings põe ao lado do $ref o que os irmãos dele mudaram no alvo (#40).
+// O kin-openapi aplica as anotações (description, default, readOnly...) na
+// cópia e junta as restrições (maximum, pattern...) num allOf ao fim do do
+// alvo: as anotações saem pela diferença, as restrições soltas.
+func (c *converter) siblings(out map[string]any, v, target *openapi3.Schema) {
+	got, base := c.value(v), c.value(target)
+	for k, x := range got {
+		if k != "allOf" && !reflect.DeepEqual(x, base[k]) {
+			out[k] = x
+		}
+	}
+	if n := len(target.AllOf); len(v.AllOf) > n {
+		var rest []any
+		for _, conj := range c.list(v.AllOf[n:]) {
+			m := conj.(map[string]any)
+			clash := false
+			for k := range m {
+				if _, ok := out[k]; ok {
+					clash = true
+				}
+			}
+			if clash {
+				rest = append(rest, m)
+				continue
+			}
+			for k, x := range m {
+				out[k] = x
+			}
+		}
+		if len(rest) > 0 {
+			out["allOf"] = rest
+		}
+	}
+}
+
 func (c *converter) list(rs openapi3.SchemaRefs) []any {
 	out := make([]any, len(rs))
 	for i, r := range rs {
@@ -272,6 +308,10 @@ func (c *converter) list(rs openapi3.SchemaRefs) []any {
 }
 
 func (c *converter) value(v *openapi3.Schema) map[string]any {
+	// Schema booleano (3.1): false não aceita nada, e {} aceitaria tudo (#39).
+	if v.Always != nil && !*v.Always {
+		return map[string]any{"not": map[string]any{}}
+	}
 	m := map[string]any{}
 	types := v.Type.Slice()
 	if v.Nullable && len(types) > 0 && !v.Type.Includes("null") {
