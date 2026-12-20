@@ -485,3 +485,36 @@ func TestReadLimiteDeTamanho(t *testing.T) {
 		t.Fatalf("esperava erro de tamanho: %v", err)
 	}
 }
+
+// components.pathItems (3.1) não gera aviso; outro campo desconhecido em
+// components segue acusado, e a spec não muda (#43).
+func TestWarningsPathItems31(t *testing.T) {
+	src := `openapi: 3.1.0
+info: {title: x, version: "1"}
+paths:
+  /a:
+    $ref: '#/components/pathItems/A'
+components:
+  pathItems:
+    A:
+      get:
+        responses: {"200": {description: ok}}
+`
+	doc, err := Load(writeSpec(t, src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws, _ := Warnings(context.Background(), doc); len(ws) != 0 {
+		t.Errorf("aviso falso: %q", ws)
+	}
+	if doc.Components.Extensions["pathItems"] == nil {
+		t.Error("Warnings mudou a spec")
+	}
+	doc, err = Load(writeSpec(t, src+"  bogus: {}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws, _ := Warnings(context.Background(), doc); len(ws) != 1 || !strings.Contains(ws[0], "[bogus]") {
+		t.Errorf("esperava só o aviso de bogus: %q", ws)
+	}
+}
