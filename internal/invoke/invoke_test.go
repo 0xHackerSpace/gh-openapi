@@ -512,7 +512,7 @@ paths:
 `)
 	o := spec.Operations(doc)[0]
 	_, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"sess": {"v"}}})
-	if err == nil || !strings.Contains(err.Error(), `"sess" is a cookie`) {
+	if err == nil || !strings.Contains(err.Error(), `"sess" is a cookie`) || !strings.Contains(err.Error(), `-H "Cookie: sess=..."`) {
 		t.Fatalf("esperava recusa: %v", err)
 	}
 	if _, _, err := Prepare(doc, o, "http://x", Input{}); err != nil {
@@ -522,8 +522,10 @@ paths:
 
 // Lista em query da 3.x sem explode vai num valor só, pelo style
 // declarado, e a validação confere os itens (issue #10).
+// spaceDelimited e pipeDelimited sem explode declarado valem explode false.
 func TestQueryListaPorStyle(t *testing.T) {
-	doc := loadDoc(t, `openapi: 3.0.3
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
 info: {title: x, version: '1'}
 paths:
   /x:
@@ -531,25 +533,27 @@ paths:
       parameters:
         - {name: csv, in: query, explode: false, schema: {type: array, maxItems: 2, items: {type: integer}}}
         - {name: sp, in: query, style: spaceDelimited, explode: false, schema: {type: array, items: {type: integer}}}
-        - {name: pp, in: query, style: pipeDelimited, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: pp, in: query, style: pipeDelimited, schema: {type: array, items: {type: integer}}}
         - {name: ex, in: query, schema: {type: array, items: {type: integer}}}
+        - {name: spx, in: query, style: spaceDelimited, explode: true, schema: {type: array, items: {type: integer}}}
       responses: {'200': {description: ok}}
 `)
-	o := spec.Operations(doc)[0]
-	two := []string{"1", "2"}
-	req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"csv": two, "sp": two, "pp": two, "ex": two}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := req.URL.RawQuery; got != "csv=1%2C2&ex=1&ex=2&pp=1%7C2&sp=1+2" {
-		t.Errorf("query: %s", got)
-	}
-	for name, vs := range map[string][]string{"csv": {"1", "x"}, "sp": {"y"}, "pp": {"1", "z"}} {
-		if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{name: vs}}); err == nil {
-			t.Errorf("%s=%v: esperava recusa do item", name, vs)
+		o := spec.Operations(doc)[0]
+		two := []string{"1", "2"}
+		req, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"csv": two, "sp": two, "pp": two, "ex": two, "spx": two}})
+		if err != nil {
+			t.Fatal(v, err)
 		}
-	}
-	if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"csv": {"1", "2", "3"}}}); err == nil {
-		t.Error("csv com 3 itens: esperava recusa (maxItems 2)")
+		if got := req.URL.RawQuery; got != "csv=1%2C2&ex=1&ex=2&pp=1%7C2&sp=1+2&spx=1&spx=2" {
+			t.Errorf("%s query: %s", v, got)
+		}
+		for name, vs := range map[string][]string{"csv": {"1", "x"}, "sp": {"y"}, "pp": {"1", "z"}} {
+			if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{name: vs}}); err == nil {
+				t.Errorf("%s %s=%v: esperava recusa do item", v, name, vs)
+			}
+		}
+		if _, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"csv": {"1", "2", "3"}}}); err == nil {
+			t.Errorf("%s csv com 3 itens: esperava recusa (maxItems 2)", v)
+		}
 	}
 }
