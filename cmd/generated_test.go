@@ -579,3 +579,16 @@ func TestHeaderPorHCLI(t *testing.T) {
 		t.Errorf("query no caminho: %v", err)
 	}
 }
+
+func TestGrupoSemVerboComFlag(t *testing.T) {
+	registra(t)
+	for _, args := range [][]string{{"nm", "recipes", "--per-page", "1"}, {"nm", "--dry-run"}, {"nm", "recipes", "--help", "-x"}} {
+		out, err := run(t, args...)
+		if err == nil || !strings.Contains(err.Error(), "is a group, not a command") || strings.Contains(out, "Commands under") {
+			t.Errorf("%v: err=%v out=%q", args, err, out)
+		}
+	}
+	for _, args := range [][]string{{"nm", "recipes"}, {"nm", "recipes", "-h"}, {"nm", "recipes", "--help"}} {
+		contem(t, mustRun(t, args...), "Commands under gh openapi nm recipes")
+	}
+}

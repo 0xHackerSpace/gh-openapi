@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -278,5 +280,27 @@ func TestCallDryRunNaoMostraToken(t *testing.T) {
 	// SPEC-003-34: o Authorization do gh aparece, mascarado e com a fonte.
 	if err != nil || strings.Contains(out, "falso") || !strings.Contains(out, "Authorization: *** (gh)") {
 		t.Fatalf("dry-run expôs credencial ou não mostrou a fonte: %v", err)
+	}
+}
+
+// show: parâmetro com content mostra o tipo do schema dele; anyOf repetido
+// não repete o tipo (issue #6).
+func TestShowTipos(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "s.yaml")
+	os.WriteFile(p, []byte(`openapi: 3.0.3
+info: {title: t, version: '1'}
+paths:
+  /x:
+    get:
+      operationId: op
+      parameters:
+        - {name: c, in: query, content: {application/json: {schema: {type: object}}}}
+        - {name: d, in: query, schema: {anyOf: [{type: string}, {type: string, nullable: true}]}}
+      responses: {'200': {description: ok}}
+`), 0o600)
+	out, err := run(t, "show", p, "op")
+	if err != nil || !regexp.MustCompile(`(?m)^  c +query +object$`).MatchString(out) ||
+		!regexp.MustCompile(`(?m)^  d +query +string\|null$`).MatchString(out) {
+		t.Fatalf("show: %q %v", out, err)
 	}
 }

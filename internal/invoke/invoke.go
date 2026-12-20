@@ -168,6 +168,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			vs = strings.Split(strings.Join(vs, sep), sep)
 		}
 		switch where {
+		case "cookie":
+			// Sem envio por parâmetro (limitação): recusar em vez de descartar calado.
+			return nil, nil, fmt.Errorf("parameter %q is a cookie and is not sent as a parameter; use -H \"Cookie: %s=...\"; nothing was sent", name, name)
 		case "path":
 			v := vs[len(vs)-1]
 			escaped := url.PathEscape(v)
@@ -188,6 +191,10 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			if sep != "" {
 				query.Add(name, strings.Join(vs, sep))
 				vfix.query.Set(name, strings.Join(vs, ","))
+				break
+			}
+			if qs := querySep(p.Value); qs != "" {
+				query.Add(name, strings.Join(vs, qs)) // o validador lê pelo style declarado
 				break
 			}
 			for _, v := range vs {
@@ -407,6 +414,20 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool) *router
 		}
 	}
 	return &routers.Route{Spec: doc, Path: op.Path, PathItem: item, Method: op.Method, Operation: o}
+}
+
+// querySep é o separador de uma lista em query da 3.x que vai num valor só:
+// form sem explode (vírgula), spaceDelimited e pipeDelimited sem explode (o
+// padrão deles). "" = um valor por item (form com explode, o padrão).
+func querySep(p *openapi3.Parameter) string {
+	if p.Schema == nil || p.Schema.Value == nil || !p.Schema.Value.Type.Includes("array") {
+		return ""
+	}
+	sm, err := p.SerializationMethod()
+	if err != nil || sm.Explode {
+		return ""
+	}
+	return map[string]string{openapi3.SerializationForm: ",", openapi3.SerializationSpaceDelimited: " ", openapi3.SerializationPipeDelimited: "|"}[sm.Style]
 }
 
 // optionalAbsent diz se o problema é de um parâmetro opcional que não foi

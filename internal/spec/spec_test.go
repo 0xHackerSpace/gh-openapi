@@ -471,3 +471,17 @@ components:
 		})
 	}
 }
+
+func TestReadLimiteDeTamanho(t *testing.T) {
+	old := MaxSpec
+	MaxSpec = 1 << 20
+	t.Cleanup(func() { MaxSpec = old })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("openapi: 3.0.3\n" + strings.Repeat("#", int(MaxSpec))))
+	}))
+	defer srv.Close()
+	_, _, _, err := Read(srv.URL + "/spec.yaml")
+	if err == nil || !strings.Contains(err.Error(), "larger than the limit of 1 MiB") {
+		t.Fatalf("esperava erro de tamanho: %v", err)
+	}
+}

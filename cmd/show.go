@@ -38,7 +38,13 @@ func show(args []string, out io.Writer) error {
 	if len(o.Params) > 0 {
 		fmt.Fprintln(out, "\nParameters:")
 		for _, p := range o.Params {
-			d := describe(p.Value.Schema, p.Value.Required, p.Value.Description, spec.Enum(p.Value.Schema))
+			s := p.Value.Schema
+			for _, mt := range p.Value.Content { // content no lugar de schema: uma entrada só
+				if s == nil && mt != nil {
+					s = mt.Schema
+				}
+			}
+			d := describe(s, p.Value.Required, p.Value.Description, spec.Enum(s))
 			fmt.Fprintf(out, "  %-20s %-7s %s\n", line(p.Value.Name), line(p.Value.In), d)
 		}
 	}
