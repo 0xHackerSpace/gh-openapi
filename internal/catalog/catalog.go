@@ -328,6 +328,9 @@ func fields(b Body, files map[string]bool, ps []Param) []Field {
 		}
 		flag := norm(n)
 		switch {
+		case ref.Value != nil && ref.Value.ReadOnly:
+			// O servidor preenche; segue por -f para quem precisar (SPEC-010).
+			f.NoFlag = "read-only"
 		case !f.File && !Scalar(ref):
 			f.NoFlag = "object, list or composition"
 		case flag == "":

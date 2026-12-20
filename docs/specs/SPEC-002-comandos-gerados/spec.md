@@ -153,7 +153,8 @@ recusados, até a fatia 6.
 - **SPEC-002-03** — A ajuda da API lista os recursos; a de um recurso lista
   os comandos dele; a de um comando mostra `METHOD /path`, o resumo da
   operação e cada flag com nome original, tipo, obrigatoriedade, `enum` e
-  descrição da spec.
+  descrição da spec (desde a SPEC-010: restrições em forma curta e só a
+  primeira linha da descrição, cortada em 80 caracteres).
 - **SPEC-002-04** — `show` de uma operação de API registrada mostra o nome do
   comando gerado (ou o apelido) dessa operação.
 - **SPEC-002-05** — Um comando ou recurso inexistente gera erro que nomeia o
@@ -260,8 +261,8 @@ recusados, até a fatia 6.
 - **SPEC-002-47** — Os campos escalares de primeiro nível do corpo JSON são
   flags do comando; um campo que aceita um escalar ou `null` (ex.:
   `string|null`) conta como escalar. Campos objeto, lista ou outra
-  composição, e corpos que não são objeto, são informáveis por `-f` ou
-  `--input`.
+  composição, campos `readOnly` (SPEC-010) e corpos que não são objeto, são
+  informáveis por `-f` ou `--input`.
 
 ### Validação antes do envio
 

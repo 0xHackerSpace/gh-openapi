@@ -74,7 +74,9 @@ func ValidNewName(name string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
-	if name == "mcp" || name == "init" {
+	// component:schemas já cai em nameRe (":"); fica aqui para a lista dos
+	// comandos reservados ficar inteira (SPEC-010).
+	if name == "mcp" || name == "init" || name == "component:schemas" {
 		return fmt.Errorf("reserved name %q: it is an extension command (gh openapi %s)", name, name)
 	}
 	return nil

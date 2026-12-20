@@ -33,3 +33,4 @@ Números não são reutilizados.
 | [SPEC-007](./SPEC-007-swagger-2/spec.md) | Swagger 2.0 | implementada | automatizada |
 | [SPEC-008](./SPEC-008-login-navegador/spec.md) | Login pelo navegador (OAuth2 e Entra ID) | implementada | automatizada |
 | [SPEC-009](./SPEC-009-init/spec.md) | Comando init, template mínimo de OpenAPI 3.1 | implementada | automatizada |
+| [SPEC-010](./SPEC-010-component-schemas/spec.md) | Schemas: description e restrições na ajuda e comando component:schemas | implementada | automatizada |

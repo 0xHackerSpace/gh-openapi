@@ -38,12 +38,8 @@ func show(args []string, out io.Writer) error {
 	if len(o.Params) > 0 {
 		fmt.Fprintln(out, "\nParameters:")
 		for _, p := range o.Params {
-			req := ""
-			if p.Value.Required {
-				req = " (required)"
-			}
-			typ := spec.TypeName(p.Value.Schema)
-			fmt.Fprintf(out, "  %-20s %-7s %-8s%s %s\n", line(p.Value.Name), line(p.Value.In), line(typ), req, line(p.Value.Description))
+			d := describe(p.Value.Schema, p.Value.Required, p.Value.Description, spec.Enum(p.Value.Schema))
+			fmt.Fprintf(out, "  %-20s %-7s %s\n", line(p.Value.Name), line(p.Value.In), d)
 		}
 	}
 	if rb := o.Op.RequestBody; rb != nil && rb.Value != nil {
@@ -55,15 +51,10 @@ func show(args []string, out io.Writer) error {
 		sort.Strings(types)
 		for _, t := range types {
 			fmt.Fprintf(out, "  %s\n", line(t))
-			if s := rb.Value.Content[t].Schema; s != nil && s.Value != nil {
-				var props []string
-				for n := range s.Value.Properties {
-					props = append(props, n)
-				}
-				sort.Strings(props)
-				for _, n := range props {
-					fmt.Fprintf(out, "    - %s\n", line(n))
-				}
+			names, props, req := objectFields(rb.Value.Content[t].Schema)
+			for _, n := range names {
+				p := props[n]
+				fmt.Fprintf(out, "    - %s: %s\n", line(n), describe(p, req[n], "", spec.Enum(p)))
 			}
 		}
 		if len(rb.Value.Content) > 0 {
