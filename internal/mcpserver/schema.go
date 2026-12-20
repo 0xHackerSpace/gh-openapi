@@ -299,6 +299,24 @@ func (c *converter) siblings(out map[string]any, v, target *openapi3.Schema) {
 	}
 }
 
+// boolSchema põe k (additionalProperties, unevaluated*) como schema ou booleano.
+func (c *converter) boolSchema(m map[string]any, k string, b openapi3.BoolSchema) {
+	if b.Schema != nil {
+		m[k] = c.convert(b.Schema)
+	} else if b.Has != nil {
+		m[k] = *b.Has
+	}
+}
+
+// schemas converte um mapa de subschemas (patternProperties, dependentSchemas).
+func (c *converter) schemas(ss openapi3.Schemas) map[string]any {
+	out := map[string]any{}
+	for n, r := range ss {
+		out[n] = c.convert(r)
+	}
+	return out
+}
+
 func (c *converter) list(rs openapi3.SchemaRefs) []any {
 	out := make([]any, len(rs))
 	for i, r := range rs {
@@ -403,10 +421,26 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 		}
 	}
 	set("required", req, len(req) > 0)
-	if ap := v.AdditionalProperties; ap.Schema != nil {
-		m["additionalProperties"] = c.convert(ap.Schema)
-	} else if ap.Has != nil {
-		m["additionalProperties"] = *ap.Has
+	c.boolSchema(m, "additionalProperties", v.AdditionalProperties)
+	c.boolSchema(m, "unevaluatedProperties", v.UnevaluatedProperties)
+	c.boolSchema(m, "unevaluatedItems", v.UnevaluatedItems)
+	set("patternProperties", c.schemas(v.PatternProperties), len(v.PatternProperties) > 0)
+	set("dependentSchemas", c.schemas(v.DependentSchemas), len(v.DependentSchemas) > 0)
+	set("dependentRequired", v.DependentRequired, len(v.DependentRequired) > 0)
+	if v.Contains != nil {
+		m["contains"] = c.convert(v.Contains)
+	}
+	if v.MinContains != nil {
+		m["minContains"] = *v.MinContains
+	}
+	if v.MaxContains != nil {
+		m["maxContains"] = *v.MaxContains
+	}
+	// Palavras de subschema da 3.1 que a validação aplica (#42).
+	for k, r := range map[string]*openapi3.SchemaRef{"propertyNames": v.PropertyNames, "if": v.If, "then": v.Then, "else": v.Else} {
+		if r != nil {
+			m[k] = c.convert(r)
+		}
 	}
 	set("allOf", c.list(v.AllOf), len(v.AllOf) > 0)
 	set("anyOf", c.list(v.AnyOf), len(v.AnyOf) > 0)

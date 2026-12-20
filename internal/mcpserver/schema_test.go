@@ -179,3 +179,29 @@ func TestSchemaIrmaosDoRef(t *testing.T) {
 		t.Errorf("Money: %v", s["$defs"])
 	}
 }
+
+// if/then/else, propertyNames, patternProperties, dependent*, contains e
+// unevaluated* chegam à tool (#42).
+func TestSchemaPalavrasDeSubschema31(t *testing.T) {
+	cs, _ := conectar(t, "../../testdata/mcp-schema31.yaml", "http://x", nil, nil)
+	body := props(t, tools(t, cs)["pessoa_create"])["body"].(map[string]any)
+	want := map[string]string{
+		"propertyNames":         "map[pattern:^[a-z-]+$]",
+		"patternProperties":     "map[^x-:map[type:string]]",
+		"if":                    "map[properties:map[tipo:map[const:pj]]]",
+		"then":                  "map[required:[cnpj]]",
+		"else":                  "map[required:[cpf]]",
+		"dependentRequired":     "map[cnpj:[razao]]",
+		"dependentSchemas":      "map[cpf:map[properties:map[nascimento:map[type:string]]]]",
+		"unevaluatedProperties": "false",
+	}
+	for k, v := range want {
+		if got := fmt.Sprint(body[k]); got != v {
+			t.Errorf("%s: %s, esperava %s", k, got, v)
+		}
+	}
+	tags := body["properties"].(map[string]any)["tags"].(map[string]any)
+	if fmt.Sprint(tags["contains"], tags["minContains"], tags["maxContains"], tags["unevaluatedItems"]) != "map[const:ativo] 1 2 map[type:string]" {
+		t.Errorf("tags: %v", tags)
+	}
+}

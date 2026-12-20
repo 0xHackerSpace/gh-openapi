@@ -1,4 +1,5 @@
-# Schema booleano e restrições ao lado de $ref na tool MCP (#39, #40).
+# Schema booleano, restrições ao lado de $ref e palavras de subschema da
+# 3.1 na tool MCP (#39, #40, #42).
 openapi: 3.1.0
 info: {title: t, version: '1'}
 paths:
@@ -31,6 +32,32 @@ paths:
                   description: Valor da compra.
                 troco:
                   $ref: '#/components/schemas/Money'
+      responses: {'200': {description: ok}}
+  /pessoa:
+    post:
+      operationId: pessoa
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              propertyNames: {pattern: '^[a-z-]+$'}
+              patternProperties:
+                '^x-': {type: string}
+              if: {properties: {tipo: {const: pj}}}
+              then: {required: [cnpj]}
+              else: {required: [cpf]}
+              dependentRequired: {cnpj: [razao]}
+              dependentSchemas:
+                cpf: {properties: {nascimento: {type: string}}}
+              unevaluatedProperties: false
+              properties:
+                tags:
+                  type: array
+                  contains: {const: ativo}
+                  minContains: 1
+                  maxContains: 2
+                  unevaluatedItems: {type: string}
       responses: {'200': {description: ok}}
 components:
   schemas:
