@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [Unreleased]
+
+
+### Funcionalidades
+
+- [**breaking**] README e mensagens da CLI em inglês; a confirmação passa de `[s/N]` para `[y/N]` e só aceita y/yes (em scripts, use `--yes`)
+
 ## [1.0.0-rc.2] - 2026-12-20
 
 
