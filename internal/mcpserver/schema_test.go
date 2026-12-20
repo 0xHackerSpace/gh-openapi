@@ -149,3 +149,33 @@ func keys(m map[string]any) []string {
 	}
 	return out
 }
+
+// Schema false não aceita nada: vira not {}, nunca {}; true segue {} (#39).
+func TestSchemaBooleano(t *testing.T) {
+	cs, _ := conectar(t, "../../testdata/mcp-schema31.yaml", "http://x", nil, nil)
+	body := props(t, tools(t, cs)["x_create"])["body"].(map[string]any)["properties"].(map[string]any)
+	if fmt.Sprint(body["legado"]) != "map[not:map[]]" {
+		t.Errorf("legado: %v", body["legado"])
+	}
+	if fmt.Sprint(body["livre"]) != "map[]" {
+		t.Errorf("livre: %v", body["livre"])
+	}
+}
+
+// Restrições e anotações ao lado do $ref chegam à tool; o $defs segue o
+// componente e o $ref sem irmãos fica só (#40).
+func TestSchemaIrmaosDoRef(t *testing.T) {
+	cs, _ := conectar(t, "../../testdata/mcp-schema31.yaml", "http://x", nil, nil)
+	s := schemaOf(t, tools(t, cs)["pagar_create"])
+	body := s["properties"].(map[string]any)["body"].(map[string]any)["properties"].(map[string]any)
+	valor, troco := body["valor"].(map[string]any), body["troco"].(map[string]any)
+	if valor["$ref"] != "#/$defs/Money" || valor["maximum"] != float64(1000) || valor["default"] != float64(10) || valor["description"] != "Valor da compra." || valor["allOf"] != nil {
+		t.Errorf("valor: %v", valor)
+	}
+	if len(troco) != 1 || troco["$ref"] != "#/$defs/Money" {
+		t.Errorf("troco: %v", troco)
+	}
+	if fmt.Sprint(s["$defs"].(map[string]any)["Money"]) != "map[minimum:0 type:integer]" {
+		t.Errorf("Money: %v", s["$defs"])
+	}
+}

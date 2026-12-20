@@ -1,0 +1,37 @@
+# Schema booleano e restrições ao lado de $ref na tool MCP (#39, #40).
+openapi: 3.1.0
+info: {title: t, version: '1'}
+paths:
+  /x:
+    post:
+      operationId: criar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nome: {type: string}
+                legado: false
+                livre: true
+      responses: {'200': {description: ok}}
+  /pagar:
+    post:
+      operationId: pagar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valor:
+                  $ref: '#/components/schemas/Money'
+                  maximum: 1000
+                  default: 10
+                  description: Valor da compra.
+                troco:
+                  $ref: '#/components/schemas/Money'
+      responses: {'200': {description: ok}}
+components:
+  schemas:
+    Money: {type: integer, minimum: 0}
