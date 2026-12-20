@@ -498,3 +498,24 @@ paths:
 		}
 	}
 }
+
+// Parâmetro cookie não é enviado: informado, recusa em vez de sumir calado.
+func TestCookieRecusado(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.0.3
+info: {title: x, version: '1'}
+paths:
+  /x:
+    get:
+      parameters:
+        - {name: sess, in: cookie, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	o := spec.Operations(doc)[0]
+	_, _, err := Prepare(doc, o, "http://x", Input{Params: map[string][]string{"sess": {"v"}}})
+	if err == nil || !strings.Contains(err.Error(), `"sess" is a cookie`) {
+		t.Fatalf("esperava recusa: %v", err)
+	}
+	if _, _, err := Prepare(doc, o, "http://x", Input{}); err != nil {
+		t.Fatalf("sem o cookie, segue: %v", err)
+	}
+}

@@ -6,6 +6,7 @@
   its help exist). The same goes for `formData` without a file in Swagger 2.0.
 - XML bodies and vendor extensions that change behavior (`x-ms-*`) are not
   supported. Neither is Swagger 1.x.
+- `in: cookie` parameters are not sent: when one is given, the call is refused.
 - Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
 - Limits: 30 s per request, 10 MiB per response, 64 MiB per remote spec

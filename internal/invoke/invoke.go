@@ -168,6 +168,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			vs = strings.Split(strings.Join(vs, sep), sep)
 		}
 		switch where {
+		case "cookie":
+			// Não enviado (limitação): recusar em vez de descartar calado.
+			return nil, nil, fmt.Errorf("parameter %q is a cookie, which is not supported; nothing was sent", name)
 		case "path":
 			v := vs[len(vs)-1]
 			escaped := url.PathEscape(v)
