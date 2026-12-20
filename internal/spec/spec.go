@@ -238,6 +238,10 @@ func componentExists(doc *openapi3.T, coll, name string) bool {
 	return false
 }
 
+// MaxSpec é o teto de cada leitura remota (a spec e cada referência
+// externa): a leitura para ali e dá erro.
+var MaxSpec int64 = 64 << 20
+
 // fetch lê uma URL com httpClient e devolve o corpo e a URL final.
 func fetch(u *url.URL) ([]byte, *url.URL, error) {
 	resp, err := httpClient.Get(u.String())
@@ -248,9 +252,12 @@ func fetch(u *url.URL) ([]byte, *url.URL, error) {
 	if resp.StatusCode > 399 {
 		return nil, nil, fmt.Errorf("error reading %s: HTTP %s", u.Redacted(), resp.Status)
 	}
-	b, err := io.ReadAll(resp.Body)
+	b, err := io.ReadAll(io.LimitReader(resp.Body, MaxSpec+1))
 	if err != nil {
 		return nil, nil, err
+	}
+	if int64(len(b)) > MaxSpec {
+		return nil, nil, fmt.Errorf("error reading %s: larger than the limit of %d MiB", u.Redacted(), MaxSpec>>20)
 	}
 	return b, resp.Request.URL, nil
 }

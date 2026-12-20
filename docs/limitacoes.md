@@ -8,7 +8,8 @@
   supported. Neither is Swagger 1.x.
 - Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
-- Limits: 30 s per request, 10 MiB per response; pagination with 100 pages and
+- Limits: 30 s per request, 10 MiB per response, 64 MiB per remote spec
+  read (the spec and each external reference); pagination with 100 pages and
   10,000 items in the CLI, and 20 pages, 1,000 items and 256 KiB in the MCP
   tool; upload with 100 MiB in the CLI and 20 MiB in the tool.
 - A `pattern` that Go's regexp does not accept (e.g. lookahead) is not checked,
