@@ -50,6 +50,13 @@ func runAPI(name string, args []string, out io.Writer) error {
 	e, extra := c.Find(words)
 	if e == nil || len(extra) > 0 {
 		if len(c.Children(words)) > 0 {
+			// Grupo não executa: flag sem verbo é erro, não a ajuda com rc 0.
+			for _, a := range rest {
+				if a != "-h" && a != "--help" {
+					p := prog(name, words)
+					return fmt.Errorf("%s is a group, not a command: %q needs a verb; see %s --help", p, spec.Line(a), p)
+				}
+			}
 			groupHelp(out, name, c, words, problems)
 			return nil
 		}
