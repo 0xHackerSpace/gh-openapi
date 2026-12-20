@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.2.0] - 2026-12-20
+
+
+### Funcionalidades
+
+- Comando `component:schemas`: lista os schemas de `components.schemas` e mostra um deles com campos, restrições, composição, discriminator, `$defs` e as operações que o usam (#37)
+- A ajuda dos comandos gerados e o `show` mostram em cada parâmetro e campo o tipo, as restrições e o resumo do `description`; campos `readOnly` deixam de virar flag de corpo e continuam aceitos por `-f` (#37)
+
+### Correções
+
+- MCP: o `description` escrito ao lado de um `$ref` (OpenAPI 3.1) chega ao schema da tool (#37)
+
 ## [1.1.0] - 2026-12-20
 
 
