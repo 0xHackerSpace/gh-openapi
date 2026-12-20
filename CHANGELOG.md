@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.1.0] - 2026-12-20
+
+
+### Funcionalidades
+
+- Comando `init`: grava um template mínimo e válido de OpenAPI 3.1 (`openapi.yaml` por padrão), com schema em `components` e `--title`, `--server`, `--component` (repetível) e `--force` (#33)
+
+### Correções
+
+- Spec com `$ref` para `$defs` aninhado em propriedade registrava, mas o snapshot não reabria e todos os comandos da API falhavam; o registro agora também confere que o snapshot reabre (#35)
+
 ## [1.0.1] - 2026-12-20
 
 
