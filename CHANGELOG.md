@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-20
 
 
 ### Funcionalidades
