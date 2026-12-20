@@ -352,7 +352,14 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 	if s.Value.Nullable && len(names) > 0 && !slices.Contains(strings.Split(strings.Join(names, "|"), "|"), "null") {
 		names = append(names[:len(names):len(names)], "null")
 	}
-	return strings.Join(names, "|")
+	// sem repetir: anyOf [string, string|null] dá string|null
+	var out []string
+	for _, n := range strings.Split(strings.Join(names, "|"), "|") {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, "|")
 }
 
 // Line tira de um texto vindo da spec os caracteres de controle (inclusive
