@@ -18,6 +18,11 @@ chaves) e serializado por `go.yaml.in/yaml/v3`, a mesma biblioteca que o
 `registry.Save`. Sem `--force`, um `Lstat` recusa caminho existente (arquivo,
 pasta ou link).
 
+Os components (decisões 8 e 9) saem de `initComponentNames` (normaliza e valida
+nomes) e `initPaths` (monta paths e schemas), nas mesmas structs `yaml`; o
+`--component` é uma `StringArray` do `pflag` (sem separar por vírgula). A
+unicidade compara em minúsculas, porque o path é minúsculo.
+
 ## Artefatos
 
 | Arquivo | Ação | Papel |
@@ -47,6 +52,11 @@ pasta ou link).
 | 13 | `--help` do comando e `usageText` | `TestInitHelp` |
 | 14 | `NArg() > 1` | `TestInitArgumentosDemais` |
 | 15 | `ValidNewName` | `TestInitNomeReservado` |
+| 16 | schema `Item` e operações do template padrão | `TestInitTemplatePadraoTemItem` |
+| 17 | `initPaths` por nome | `TestInitComponentPadraoEmDoisComponents` |
+| 18 | `$ref` resolvido pelo gerador de comandos | `TestInitComponentPadraoEmDoisComponents` (flags, `--dry-run`, `name` ausente, `minimum`) |
+| 19 | regexp em `initComponentNames` | `TestInitComponentInvalidoOuRepetido` |
+| 20 | comparação em minúsculas | `TestInitComponentInvalidoOuRepetido` |
 
 ## Conformidade com o briefing
 
@@ -57,6 +67,7 @@ Ian confirma no PR, porque o briefing manda perguntar antes de dependência.
 ## Alternativas descartadas
 
 - `--json`: o issue sugere, a decisão do Ian é só YAML.
+- Plural por biblioteca ou tabela: peso desnecessário para um exemplo; fica `s`.
 - Montar o YAML por `fmt.Sprintf`: quebra com aspas e dois-pontos no título.
 - Recusar sobrescrita com `O_EXCL` direto no destino: não daria escrita atômica.
 

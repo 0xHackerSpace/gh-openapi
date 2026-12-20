@@ -8,6 +8,7 @@ own API or to try the extension without a real one.
 ```bash
 gh openapi init                                   # writes ./openapi.yaml
 gh openapi init api/spec.yaml --title "Orders" --server https://orders.example.com
+gh openapi init --component Pet --component Owner  # Pet and Owner instead of Item
 gh openapi list ./openapi.yaml                    # already works
 gh openapi api add orders ./openapi.yaml          # register it, when you want
 ```
@@ -21,7 +22,17 @@ gh openapi api add orders ./openapi.yaml          # register it, when you want
   you pass `--force`. The file is written atomically, with mode 0644.
 - `init` does not register the API: it only writes the file and prints the next
   step. `init` cannot be the name of a new registered API.
-- The template has `info` (title, version `0.1.0`), `servers` and one operation:
-  `GET /items` (`listItems`), answering 200 `ok`.
+- The template has `info` (title, version `0.1.0`), `servers`, an example schema
+  in `components.schemas` and two operations on it. By default the schema is
+  `Item` (`id` integer read-only, `name` string required, `price` number
+  `minimum: 0`), with `GET /items` (`listItems`, 200 with an array of
+  `$ref: '#/components/schemas/Item'`) and `POST /items` (`createItem`, required
+  body `$ref` Item, 201).
+- `--component NAME` replaces `Item`; repeat it for several
+  (`--component Pet --component Owner`). Each name gets its schema, `GET
+  /<name>s` (`list<Name>s`) and `POST /<name>s` (`create<Name>`). `NAME` matches
+  `^[A-Za-z][A-Za-z0-9]*$`; the first letter becomes uppercase in the schema and
+  the path is lowercase. The plural just appends `s`. An invalid or repeated
+  name is an error.
 
 See the [README](../README.md) and [SPEC-009](specs/SPEC-009-init/spec.md).

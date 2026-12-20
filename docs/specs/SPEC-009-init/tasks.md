@@ -18,6 +18,9 @@ atualizado_em: 2026-12-20
 - [x] **T03** — Despacho e ajuda geral em `cmd/cmd.go` · _(SPEC-009-13)_
 - [x] **T04** — Testes em `cmd/init_test.go` · _(SPEC-009-01 a 15)_
 - [x] **T05** — Guia `docs/criar-spec.md` (e `.pt-BR`), índices, README e referência · _(SPEC-009-12, SPEC-009-13)_
+- [x] **T06** — Schema `Item` de exemplo e `--component` em `cmd/init.go` · _(SPEC-009-16 a 20)_
+- [x] **T07** — Testes dos components em `cmd/init_test.go` · _(SPEC-009-16 a 20)_
+- [x] **T08** — Docs: `criar-spec` (en e pt-BR), `referencia` (en e pt-BR) · _(SPEC-009-16, SPEC-009-17)_
 
 ## Verificação final
 

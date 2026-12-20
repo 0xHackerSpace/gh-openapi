@@ -13,7 +13,7 @@ import (
 const usageText = `gh openapi — query APIs described by an OpenAPI specification
 
 Usage:
-  gh openapi init [FILE] [--title TEXT] [--server URL] [--force]
+  gh openapi init [FILE] [--title TEXT] [--server URL] [--component NAME]... [--force]
   gh openapi <api> <resource...> <verb> [flags]
   gh openapi list <spec> [--tag T] [--filter TEXT]
   gh openapi show <spec> <operationId | "METHOD /path">

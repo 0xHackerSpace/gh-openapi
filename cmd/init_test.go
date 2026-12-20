@@ -16,9 +16,9 @@ func TestInitCaminhoInformadoPassaPeloRegistroEList(t *testing.T) {
 	if !strings.Contains(out, "gh openapi list "+p) || !strings.Contains(out, "api add <name> "+p) {
 		t.Errorf("próximo passo ausente: %q", out)
 	}
-	// mesma leitura e validação do api add: sem avisos e uma operação
+	// mesma leitura e validação do api add: sem avisos e duas operações
 	e, warnings, total, err := registry.Prepare("minha", p, "")
-	if err != nil || len(warnings) != 0 || total != 0 || e.Operations != 1 {
+	if err != nil || len(warnings) != 0 || total != 0 || e.Operations != 2 {
 		t.Fatalf("Prepare: %v %v %d", err, warnings, total)
 	}
 	if e.OpenAPI != "3.1.0" || e.Title != "Minha API" || e.APIVersion != "0.1.0" || e.Base != "https://x.test/v1" {
@@ -116,5 +116,70 @@ func TestInitArgumentosDemais(t *testing.T) {
 	isolate(t)
 	if _, err := run(t, "init", "a.yaml", "b.yaml"); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// SPEC-009-16 a 20: components de exemplo e --component.
+func TestInitComponentPadraoEmDoisComponents(t *testing.T) {
+	isolate(t)
+	d := t.TempDir()
+	p := filepath.Join(d, "o.yaml")
+	mustRun(t, "init", p, "--component", "pet", "--component", "Owner")
+	e, warnings, _, err := registry.Prepare("z", p, "")
+	if err != nil || len(warnings) != 0 || e.Operations != 4 {
+		t.Fatalf("Prepare: %+v %v %v", e, warnings, err)
+	}
+	l := mustRun(t, "list", p)
+	for _, w := range []string{"listPets", "createPet", "/pets", "listOwners", "createOwner", "/owners"} {
+		if !strings.Contains(l, w) {
+			t.Errorf("list sem %q: %s", w, l)
+		}
+	}
+	if strings.Contains(l, "Item") {
+		t.Errorf("Item padrão sobrou: %s", l)
+	}
+	// $ref resolvido: campos do corpo viram flags e o obrigatório é validado
+	mustRun(t, "api", "add", "z", p)
+	if h := mustRun(t, "z", "pets", "create", "--help"); !strings.Contains(h, "--name") || !strings.Contains(h, "--price") {
+		t.Errorf("help sem flags dos campos: %s", h)
+	}
+	if out := mustRun(t, "z", "pets", "create", "--name", "rex", "--price", "3", "--dry-run"); !strings.Contains(out, `"name"`) {
+		t.Errorf("dry-run: %s", out)
+	}
+	if _, err := run(t, "z", "pets", "create", "--price", "3", "--dry-run"); err == nil || !strings.Contains(err.Error(), "name") {
+		t.Errorf("obrigatório ausente aceito: %v", err)
+	}
+	if _, err := run(t, "z", "pets", "create", "--name", "a", "--price", "-1", "--dry-run"); err == nil {
+		t.Error("minimum violado aceito")
+	}
+}
+
+func TestInitTemplatePadraoTemItem(t *testing.T) {
+	isolate(t)
+	p := filepath.Join(t.TempDir(), "o.yaml")
+	mustRun(t, "init", p)
+	l := mustRun(t, "list", p)
+	if !strings.Contains(l, "listItems") || !strings.Contains(l, "createItem") {
+		t.Errorf("list = %s", l)
+	}
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "$ref: '#/components/schemas/Item'") {
+		t.Errorf("sem $ref:\n%s", b)
+	}
+}
+
+func TestInitComponentInvalidoOuRepetido(t *testing.T) {
+	isolate(t)
+	for _, c := range [][]string{{"1a"}, {"a-b"}, {""}, {"a b"}, {"Pet", "pet"}, {"Pet", "Pet"}} {
+		p := filepath.Join(t.TempDir(), "o.yaml")
+		args := []string{"init", p}
+		for _, n := range c {
+			args = append(args, "--component", n)
+		}
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "--component") {
+			t.Errorf("%q: err = %v", c, err)
+		}
+		if _, e := os.Stat(p); e == nil {
+			t.Errorf("%q: arquivo criado", c)
+		}
 	}
 }
