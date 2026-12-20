@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/keystore"
@@ -285,8 +286,8 @@ func TestLoginWebPelaSpec(t *testing.T) {
 	if pr := w.p.Problems(); len(pr) > 0 {
 		t.Errorf("o provedor achou: %v", pr)
 	}
-	if !strings.Contains(w.p.LastPage(), "Login complete") {
-		t.Errorf("página: %q", w.p.LastPage())
+	if pg := w.p.WaitPage(5 * time.Second); !strings.Contains(pg, "Login complete") {
+		t.Errorf("página: %q", pg)
 	}
 	c, err := keystore.Load(w.api)
 	if err != nil || c == nil || c.OAuth == nil {

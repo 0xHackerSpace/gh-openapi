@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Prefixos dos sentinelas; cada token emitido leva um número.
@@ -134,6 +135,17 @@ func (p *Provider) Problems() []string {
 }
 
 // LastPage é a última página que o navegador simulado viu.
+// WaitPage espera até d pela página do retorno: o navegador falso roda em
+// goroutine e pode gravá-la depois que o login já retornou.
+func (p *Provider) WaitPage(d time.Duration) string {
+	for fim := time.Now().Add(d); time.Now().Before(fim); time.Sleep(10 * time.Millisecond) {
+		if s := p.LastPage(); s != "" {
+			return s
+		}
+	}
+	return p.LastPage()
+}
+
 func (p *Provider) LastPage() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
