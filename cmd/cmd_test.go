@@ -354,7 +354,8 @@ func TestFlagsDePaginacaoTemDescricao(t *testing.T) {
 	}
 }
 
-// show mostra o tipo de parâmetro e campo declarados por allOf (#6).
+// show mostra o tipo de parâmetro e campo declarados por allOf (#6), e o
+// comando gerado envia todos os valores de um header de lista por allOf.
 func TestShowTipoPorAllOf(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "allof.yaml")
 	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
@@ -366,6 +367,7 @@ paths:
       operationId: addPet
       parameters:
         - {name: limit, in: query, schema: {allOf: [{$ref: "#/components/schemas/Limit"}]}}
+        - {name: X-Tags, in: header, schema: {allOf: [{type: array, items: {type: string}}]}}
       requestBody:
         content:
           application/json:
@@ -374,6 +376,8 @@ paths:
               properties:
                 owner: {nullable: true, allOf: [{$ref: "#/components/schemas/Owner"}]}
       responses: {"200": {description: ok}}
+  /owners:
+    get: {operationId: listOwners, responses: {"200": {description: ok}}}
 components:
   schemas:
     Limit: {type: integer}
@@ -384,5 +388,13 @@ components:
 	out, err := run(t, "show", f, "addPet")
 	if err != nil || !regexp.MustCompile(`limit +query +integer\n`).MatchString(out) || !strings.Contains(out, "- owner: object|null\n") {
 		t.Errorf("show: %q %v", out, err)
+	}
+	if _, err := run(t, "api", "add", "allof", f); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { run(t, "api", "remove", "allof") })
+	out, err = run(t, "allof", "pets", "create", "--x-tags", "a", "--x-tags", "b", "--dry-run")
+	if err != nil || !strings.Contains(out, "X-Tags: a,b\n") {
+		t.Errorf("comando gerado: %q %v", out, err)
 	}
 }

@@ -332,26 +332,30 @@ func checkVersion(doc *openapi3.T) error {
 // "|" (ex.: "string|null"); sem tipo direto, os de anyOf/oneOf;
 // sem eles, os que todas as partes de allOf aceitam.
 func TypeName(s *openapi3.SchemaRef) string {
-	return typeName(s, map[*openapi3.Schema]bool{})
+	return typeName(s, map[*openapi3.Schema]string{})
 }
 
-// typeName guarda os schemas já visitados: a composição pode ser cíclica.
-func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
-	if s == nil || s.Value == nil || seen[s.Value] {
+// typeName guarda em done o tipo dos schemas já vistos: um deles pode se
+// repetir na composição, ou ser cíclico (vazio enquanto não termina).
+func typeName(s *openapi3.SchemaRef, done map[*openapi3.Schema]string) string {
+	if s == nil || s.Value == nil {
 		return ""
 	}
-	seen[s.Value] = true
+	if t, ok := done[s.Value]; ok {
+		return t
+	}
+	done[s.Value] = ""
 	names := s.Value.Type.Slice()
 	if len(names) == 0 {
 		for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
-			if n := typeName(sub, seen); n != "" {
+			if n := typeName(sub, done); n != "" {
 				names = append(names, n)
 			}
 		}
 	}
 	if len(names) == 0 {
 		for _, sub := range s.Value.AllOf {
-			if n := typeName(sub, seen); n != "" {
+			if n := typeName(sub, done); n != "" {
 				names = bothTypes(names, strings.Split(n, "|"))
 			}
 		}
@@ -368,11 +372,12 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 			out = append(out, n)
 		}
 	}
-	return strings.Join(out, "|")
+	done[s.Value] = strings.Join(out, "|")
+	return done[s.Value]
 }
 
 // bothTypes são os tipos aceitos por a e por b (integer é um number). Sem
-// nenhum em comum, fica a: um schema já visitado não diz os tipos de novo.
+// nenhum em comum (nenhum valor serve), fica a.
 func bothTypes(a, b []string) []string {
 	if len(a) == 0 {
 		return b

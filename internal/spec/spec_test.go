@@ -63,6 +63,7 @@ func TestTypeName(t *testing.T) {
 	}
 	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
 	null := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"null"}}}
+	two := typed("string", "integer")
 	cases := []struct {
 		name string
 		in   *openapi3.SchemaRef
@@ -81,6 +82,8 @@ func TestTypeName(t *testing.T) {
 		{"allOf cruza os tipos", allOf(typed("string", "null"), typed("string", "integer")), "string"},
 		{"allOf integer e number", allOf(typed("number", "null"), typed("integer", "null")), "integer|null"},
 		{"allOf nullable", &openapi3.SchemaRef{Value: &openapi3.Schema{Nullable: true, AllOf: openapi3.SchemaRefs{str}}}, "string|null"},
+		{"schema repetido em anyOf e allOf", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{allOf(two, str), two}}}, "string|integer"},
+		{"allOf com parte repetida depois", allOf(&openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}, str), "string"},
 		{"allOf com parte repetida", allOf(str, &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}), "string"},
 	}
 	for _, c := range cases {
@@ -294,9 +297,13 @@ func TestTypeNameCiclico(t *testing.T) {
 	s := &openapi3.Schema{}
 	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
 	s.OneOf = openapi3.SchemaRefs{{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{{Value: s}}}}}
-	s.AllOf = openapi3.SchemaRefs{{Value: s}}
 	if got := TypeName(&openapi3.SchemaRef{Value: s}); got != "string" {
 		t.Errorf("ciclo: %q", got)
+	}
+	a := &openapi3.Schema{}
+	a.AllOf = openapi3.SchemaRefs{{Value: a}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
+	if got := TypeName(&openapi3.SchemaRef{Value: a}); got != "string" {
+		t.Errorf("ciclo por allOf: %q", got)
 	}
 }
 
