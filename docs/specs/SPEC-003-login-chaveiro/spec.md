@@ -41,8 +41,8 @@ dois:
 - O token do `gh` (PR #7, `internal/invoke/token.go`): só por `https`, só
   para hosts do GitHub ou que o `gh` conhece, e redirect que o levaria para
   fora é recusado. Essa regra não muda (SPEC-001, fora de escopo).
-- O `-H` da pessoa: vai em toda requisição, inclusive em redirect. Para
-  host que o `gh` não conhece, o redirect segue a regra padrão do Go, que
+- O `-H` da pessoa: antes de SPEC-003-41, ia em toda requisição, inclusive em
+  redirect. Para host que o `gh` não conhece, valia a regra padrão do Go, que
   descarta `Authorization` ao trocar de domínio, mas repassa a subdomínio e
   repassa qualquer outro header (ex.: `X-API-Key`) a qualquer host.
 
@@ -226,6 +226,17 @@ de longa duração criado no próprio Mealie, como o CI já faz
   é seguido; o erro nomeia o destino sem credencial na URL, e o código de
   saída é diferente de zero.
 - **SPEC-003-21** — Redirect na mesma origem é seguido e leva a credencial.
+- **SPEC-003-40** — Numa requisição sem a credencial da API, redirect que
+  repetiria em outra origem um método diferente de GET e HEAD (307 e 308) não
+  é seguido; o erro nomeia o destino sem senha, e o código de saída é
+  diferente de zero. Na mesma origem, e quando o redirect vira GET, segue como
+  antes. (Decisão do Ian em 2026-12-21, issue #10.)
+- **SPEC-003-41** — Numa requisição sem a credencial da API, o redirect seguido
+  para outra origem não leva o corpo nem os headers da chamada (`-H`, `-p` e o
+  `Referer`), só o `Accept`. A comparação é com a origem da primeira requisição, em todos
+  os saltos. Na mesma origem tudo segue. O token do `gh` mantém a regra
+  própria. (Headers: decisão do Ian em 2026-12-21, issue #10; corpo: revisão de
+  `seguranca` no PR #55.)
 - **SPEC-003-22** — `api refresh` ou substituição que muda a origem do
   endereço base, numa API com credencial no chaveiro, pede confirmação que
   diz, antes de gravar, que a credencial será apagada; confirmada, a
@@ -324,8 +335,6 @@ de longa duração criado no próprio Mealie, como o CI já faz
 - Mudar a regra do token do `gh` (PR #7).
 - Credencial para spec usada por caminho ou URL, sem registro.
 - Gravar credencial em arquivo quando não há chaveiro.
-- Redirect 307/308 que leva DELETE a host não confirmado sem credencial
-  (issue #10, item do `seguranca`): fica na issue #10.
 - Demais itens da issue #10, salvo SPEC-003-35.
 
 ## Questões em aberto

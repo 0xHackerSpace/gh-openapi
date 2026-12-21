@@ -213,7 +213,7 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 	}
 	warnAll(invoke.Warnings(req))
 	if dry {
-		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL)
+		fmt.Fprintf(out, "%s %s\n", req.Method, req.URL.Redacted())
 		// Header de credencial sai mascarado, com a fonte (SPEC-003-34).
 		lines := map[string]string{}
 		for k, vs := range req.Header {

@@ -1,4 +1,4 @@
-package credential
+package credential_test
 
 import (
 	"net/url"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	. "github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/getkin/kin-openapi/openapi3"
 )

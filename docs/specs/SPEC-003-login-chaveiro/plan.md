@@ -146,7 +146,8 @@ a spec declara obrigatório não falha à toa; o valor nunca aparece no erro
   levaria a credencial de <api>`, e o limite de 10 saltos como em
   `semTokenFora`. Mesma origem: segue; o `http.Client` do Go recopia os
   headers no mesmo host, inclusive `Authorization` e o do `apiKey` (21).
-  Não anexada: o `CheckRedirect` padrão.
+  Não anexada: `crossOrigin` (40, 41), que recusa repetir escrita em outra
+  origem e tira o corpo e os headers, menos `Accept`; o resto segue a regra do cliente.
 
 **Quem autentica, para o `--dry-run`** (SPEC-003-34):
 `func AuthHeaders(req *http.Request) []AuthHeader` (`{Name, Source}`),

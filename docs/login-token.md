@@ -60,7 +60,11 @@ operations whose `security` names the scheme (`security: []` is sent without it)
 `--server` with another origin is sent without it, with a warning on stderr; an
 operation or path whose `servers` is in another origin is refused before
 sending, so the credential does not go there; a
-redirect to another origin or from `https` to `http` is not followed. Over
+redirect to another origin or from `https` to `http` is not followed. Without
+the credential, only `GET` and `HEAD` follow a redirect to another origin:
+writes and `DELETE` are never repeated there, the body is not sent, and of the
+headers you pass with `-H` or `-p` only `Accept` goes along. `http` to `https` on the same host is
+also another origin: register the `https` address. Over
 `http`, it only goes to `localhost`, `127.0.0.0/8` or `::1`; for any other
 `http` host, the login asks for explicit confirmation. `api refresh` or
 `api add --force` that change the origin delete the credential, after

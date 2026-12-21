@@ -231,7 +231,14 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 	req, err := http.NewRequest(op.Method, full, bytes.NewReader(body))
 	if err != nil {
-		return nil, nil, err
+		var ue *url.Error
+		switch {
+		case !errors.As(err, &ue):
+			return nil, nil, err
+		case strings.Contains(full, "@"):
+			return nil, nil, errors.New("the URL of the call is invalid; nothing was sent") // o detalhe pode repetir parte da senha
+		}
+		return nil, nil, fmt.Errorf("the URL of the call is invalid: %s; nothing was sent", spec.Line(ue.Error()))
 	}
 	// Caminho da spec sem "/" inicial (".x.com/y", "@x.com/y") emendaria no
 	// host da base e mudaria o destino.
@@ -759,6 +766,9 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 			return nil, nil, err
 		}
 	}
+	if st == nil || !st.attached {
+		c.CheckRedirect = crossOrigin(c.CheckRedirect)
+	}
 	if upload {
 		// Os dois clientes são novos por chamada: trocar a regra não vaza.
 		c.CheckRedirect = noRedirect(orig) // decisão 7
@@ -775,14 +785,7 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 		if e := ctxError(parent, ctx, req.Method); e != nil {
 			return nil, nil, e
 		}
-		// O net/http põe no erro a URL do redirect como veio, com senha.
-		var ue *url.Error
-		if errors.As(err, &ue) {
-			if u, perr := url.Parse(ue.URL); perr == nil {
-				ue.URL = u.Redacted()
-			}
-		}
-		return nil, nil, err
+		return nil, nil, spec.RedactURL(err)
 	}
 	defer r.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(r.Body, MaxBody+1))

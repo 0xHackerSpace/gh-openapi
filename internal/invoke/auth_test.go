@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -397,6 +398,159 @@ func TestCaminhoNaoMudaAOrigem(t *testing.T) {
 	for _, b := range []string{base, "https://API.example.com:443/v1/"} {
 		if req, _, err := Prepare(d, op, b, Input{}); err != nil || !strings.HasSuffix(req.URL.Path, "/x") {
 			t.Errorf("%s: %v", b, err)
+		}
+	}
+}
+
+// SPEC-003-40: sem credencial anexada, só GET e HEAD seguem para outra origem.
+func TestRedirectSemCredencialNaoRepeteEscrita(t *testing.T) {
+	ambienteGh(t, "")
+	doc := loadDoc(t, `{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/itens":{
+		"get":{"responses":{"200":{"description":"ok"}}},
+		"post":{"requestBody":{"content":{"application/json":{"schema":{"type":"object"}}}},"responses":{"200":{"description":"ok"}}},
+		"delete":{"responses":{"200":{"description":"ok"}}}}}}`)
+	src, outro := novoGravador(t, false), novoGravador(t, false)
+	ou, _ := url.Parse(outro.URL)
+	fora := "http://user:s3nha@" + ou.Host + "/x"
+	for _, own := range []bool{false, true} { // true: API com login que não vale aqui
+		for _, c := range []struct {
+			method string
+			code   int
+			to     string
+			segue  bool
+		}{
+			{"DELETE", 307, fora, false}, {"DELETE", 308, fora, false},
+			{"POST", 307, fora, false}, {"POST", 308, fora, false},
+			{"GET", 307, fora, true}, {"POST", 303, fora, true}, // vira GET, sem corpo
+			{"DELETE", 307, "/x", true}, {"POST", 308, "/x", true},
+		} {
+			src.redir, src.code = c.to, c.code
+			src.seen, outro.seen = map[string]http.Header{}, map[string]http.Header{}
+			in := Input{}
+			if c.method == "POST" {
+				in.Body = []byte(`{"a":1}`)
+			}
+			if own {
+				in.Auth = &credential.Credential{API: "minha", Value: valor, Origin: "https://outra.example:443", Scheme: credential.Scheme{Kind: credential.Bearer, Header: "Authorization"}}
+			}
+			op, err := spec.Find(doc, c.method+" /itens")
+			if err != nil {
+				t.Fatal(err)
+			}
+			req, body, err := Prepare(doc, op, src.URL, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, _, err = Send(req, body)
+			destino := src
+			if c.to == fora {
+				destino = outro
+			}
+			if (err == nil) != c.segue || (destino.seen["/x"] != nil) != c.segue {
+				t.Errorf("own=%v %s %d %s: erro %v, destino %v", own, c.method, c.code, c.to, err, destino.seen["/x"])
+			}
+			if err != nil && (!strings.Contains(err.Error(), "not followed") || strings.Contains(err.Error(), "s3nha")) {
+				t.Errorf("mensagem: %v", err)
+			}
+		}
+	}
+}
+
+func TestURLInvalidaNaoMostraSenha(t *testing.T) {
+	op := spec.Operation{Method: "GET", Path: ":x/y", Op: &openapi3.Operation{}}
+	for _, base := range []string{"https://u53r:s3nha@h.example.com", "https://h.example.com"} {
+		_, _, err := Prepare(&openapi3.T{}, op, base, Input{})
+		if err == nil || !strings.Contains(err.Error(), "the URL of the call is invalid") || strings.Contains(err.Error(), "s3nha") || strings.Contains(err.Error(), "u53r") {
+			t.Errorf("%s: %v", base, err)
+		}
+	}
+}
+
+func TestRedirectParaOutraOrigemNaoLevaHeaders(t *testing.T) {
+	ambienteGh(t, "")
+	doc := loadDoc(t, `{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/itens":{
+		"get":{"parameters":[{"name":"X-Chave","in":"header","schema":{"type":"string"}}],"responses":{"200":{"description":"ok"}}},
+		"post":{"responses":{"200":{"description":"ok"}}}}}}`)
+	for _, c := range []struct {
+		nome, method string
+		code         int
+		cadeia       bool // A manda a B, e B a outro caminho de B
+		mesma        bool
+	}{
+		{"GET", "GET", 302, false, false},
+		{"dois saltos", "GET", 307, true, false},
+		{"POST que vira GET", "POST", 303, false, false},
+		{"mesma origem", "GET", 302, false, true},
+	} {
+		src, outro := novoGravador(t, false), novoGravador(t, false)
+		src.code, src.redir = c.code, outro.URL+"/x"
+		destino, caminho := outro, "/x"
+		if c.mesma {
+			src.redir, destino = "/x", src
+		}
+		if c.cadeia {
+			src.redir, caminho = outro.URL+"/itens", "/x"
+			outro.code, outro.redir = 302, "/x"
+		}
+		in := Input{Header: http.Header{"X-Api-Key": {valor}, "Authorization": {valor}, "Accept": {"text/csv"}}}
+		if c.method == "GET" {
+			in.Params = map[string][]string{"X-Chave": {valor}}
+		}
+		op, err := spec.Find(doc, c.method+" /itens")
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, body, err := Prepare(doc, op, src.URL, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := Send(req, body); err != nil {
+			t.Fatalf("%s: %v", c.nome, err)
+		}
+		h := destino.seen[caminho]
+		if h == nil || h.Get("Accept") != "text/csv" {
+			t.Fatalf("%s: destino recebeu %v", c.nome, h)
+		}
+		for _, k := range []string{"X-Api-Key", "Authorization", "Referer"} {
+			if (h.Get(k) != "") != c.mesma {
+				t.Errorf("%s: %s = %q", c.nome, k, h.Get(k))
+			}
+		}
+		if c.method == "GET" && (h.Get("X-Chave") != "") != c.mesma {
+			t.Errorf("%s: header de -p = %q", c.nome, h.Get("X-Chave"))
+		}
+	}
+}
+
+func TestRedirectParaOutraOrigemNaoLevaCorpo(t *testing.T) {
+	ambienteGh(t, "")
+	var corpo []byte
+	destino := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		corpo, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{}`))
+	}))
+	defer destino.Close()
+	para := ""
+	src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/itens" {
+			http.Redirect(w, r, para, http.StatusTemporaryRedirect)
+			return
+		}
+		corpo, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{}`))
+	}))
+	defer src.Close()
+	for to, want := range map[string]string{destino.URL + "/x": "", "/x": `{"a":1}`} {
+		para, corpo = to, nil
+		req, err := http.NewRequest("GET", src.URL+"/itens", strings.NewReader(`{"a":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := Send(req, []byte(`{"a":1}`)); err != nil {
+			t.Fatal(err)
+		}
+		if string(corpo) != want {
+			t.Errorf("%s: corpo %q, queria %q", to, corpo, want)
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -228,6 +229,19 @@ func TestReadRemotaMesmaOrigemEInstantaneo(t *testing.T) {
 	}
 }
 
+func TestSameOrigin(t *testing.T) {
+	a, _ := url.Parse("https://api.σ.example/spec.yaml")
+	for u, want := range map[string]bool{
+		"https://API.σ.example:443/x": true,
+		"https://api.ς.example/x":     false, // outro nome IDNA; EqualFold os iguala
+		"http://api.σ.example/x":      false,
+	} {
+		if b, _ := url.Parse(u); sameOrigin(a, b) != want {
+			t.Errorf("%s: queria %v", u, want)
+		}
+	}
+}
+
 func TestReadRecusaRedirecionamentoParaOutraOrigem(t *testing.T) {
 	outro := newServe(t, map[string]string{"/spec.yaml": refSpec("#/x")})
 	src := httptest.NewServer(http.RedirectHandler(outro.URL+"/spec.yaml", http.StatusFound))
@@ -436,6 +450,10 @@ func TestTypeNameNullable(t *testing.T) {
 	if Line("a\x1b[31m\r\nb") != "a [31m  b" || Text("a\x1b\r\nb") != "a\nb" {
 		t.Errorf("Line/Text: %q %q", Line("a\x1b[31m\r\nb"), Text("a\x1b\r\nb"))
 	}
+	// Bidi, largura zero e tags escondem texto da pessoa e não do agente.
+	if s := "a\u202e\u200b\U000e0041\nção"; Line(s) != "a    ção" || Text(s) != "a\nção" {
+		t.Errorf("formato em Line/Text: %q %q", Line(s), Text(s))
+	}
 }
 
 // $defs aninhado ao lado de $ref (issue #35) e $defs direto no componente:
@@ -536,5 +554,19 @@ components:
 	}
 	if ws, _ := Warnings(context.Background(), doc); len(ws) != 1 || !strings.Contains(ws[0], "[bogus]") {
 		t.Errorf("esperava só o aviso de bogus: %q", ws)
+	}
+}
+
+func TestReadErroDeRedirectNaoMostraSenha(t *testing.T) {
+	for _, to := range []string{"http://u:s3nha@h.example/x", "http://u:s3nha@h.example:x/"} {
+		src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", to)
+			w.WriteHeader(http.StatusFound)
+		}))
+		_, _, _, err := Read(src.URL + "/spec.yaml")
+		src.Close()
+		if err == nil || !strings.Contains(err.Error(), "redirect") || strings.Contains(err.Error(), "s3nha") {
+			t.Errorf("%s: %v", to, err)
+		}
 	}
 }
