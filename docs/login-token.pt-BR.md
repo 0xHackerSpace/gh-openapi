@@ -59,7 +59,9 @@ operações cujo `security` cita o esquema (`security: []` sai sem). `--server`
 de outra origem sai sem ela, com aviso no stderr; operação ou caminho com
 `servers` em outra origem é recusado antes do envio, e a credencial não vai
 para lá; redirect para outra origem
-ou de `https` para `http` não é seguido. Por `http`, só vai a `localhost`,
+ou de `https` para `http` não é seguido. Sem a credencial, só `GET` e `HEAD`
+seguem redirect para outra origem: escrita e `DELETE` nunca são repetidos lá,
+e dos headers passados por `-H` ou `-p` só o `Accept` vai junto. Por `http`, só vai a `localhost`,
 `127.0.0.0/8` ou `::1`; para outro host `http`, o login pede confirmação
 explícita. `api refresh` ou `api add --force` que mudam a origem apagam a
 credencial, depois de confirmar (`--yes`); `api remove` também apaga.

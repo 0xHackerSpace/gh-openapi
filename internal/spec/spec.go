@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
@@ -276,7 +277,7 @@ var httpClient = &http.Client{
 	Timeout: 30 * time.Second,
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if !sameOrigin(req.URL, via[0].URL) {
-			return fmt.Errorf("redirect refused: %s (outside the origin %s://%s)", req.URL, via[0].URL.Scheme, via[0].URL.Host)
+			return fmt.Errorf("redirect refused: %s (outside the origin %s://%s)", req.URL.Redacted(), via[0].URL.Scheme, via[0].URL.Host)
 		}
 		if len(via) >= 10 {
 			return errors.New("too many redirects")
@@ -287,7 +288,7 @@ var httpClient = &http.Client{
 
 // sameOrigin compara esquema, host e porta.
 func sameOrigin(a, b *url.URL) bool {
-	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
+	return credential.Origin(a) == credential.Origin(b)
 }
 
 // under diz se o caminho p fica dentro de dir (ou é o próprio dir).
@@ -398,10 +399,11 @@ func bothTypes(a, b []string) []string {
 }
 
 // Line tira de um texto vindo da spec os caracteres de controle (inclusive
-// quebras de linha e ESC), para ele não mexer no terminal nem no layout.
+// quebras de linha e ESC) e os de formato (bidi, largura zero, tags), para
+// ele não mexer no terminal nem no layout nem esconder texto do leitor.
 func Line(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return ' '
 		}
 		return r
@@ -411,7 +413,7 @@ func Line(s string) string {
 // Text é Line para texto de várias linhas: mantém só as quebras de linha.
 func Text(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r != '\n' && unicode.IsControl(r) {
+		if r != '\n' && unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r
