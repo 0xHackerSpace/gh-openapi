@@ -2,6 +2,25 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.3.1] - 2026-12-21
+
+
+### Correções
+
+- **Segurança:** numa chamada sem a credencial da API (login ou variável), um redirect para outra origem podia repetir lá a escrita e levar o corpo e os headers informados por `-H` e `-p`. Todas as versões até a v1.3.0 são afetadas: atualize. **Muda em relação à v1.3.0:** o redirect 307 ou 308 que repetiria `POST`, `PUT`, `PATCH` ou `DELETE` em outra origem é recusado com erro; `GET` e `HEAD` seguem sem o corpo e, dos headers informados por `-H` ou `-p`, só com o `Accept`. De `http` para `https` no mesmo host também é outra origem: use o endereço `https` no registro ou em `--server` (#10)
+- **Segurança:** a chamada com `Authorization` seu (`-H` ou `-p`) podia levar o token do `gh` quando o header estava vazio ou era retirado num redirect, sempre em hosts que o `gh` conhece. Todas as versões até a v1.3.0 são afetadas. **Muda em relação à v1.3.0:** informar `Authorization`, também vazio, dispensa o token do `gh` em toda a chamada, incluindo redirects e páginas (#10)
+- **Segurança:** a senha embutida numa URL podia aparecer no `--dry-run` e em mensagens de erro, como as de URL inválida e de redirect. Nesses casos ela não aparece mais, e uma origem `http(s)` inválida dá erro próprio, sem ser tratada como arquivo (#10)
+- **Segurança:** caracteres invisíveis ou que invertem a ordem do texto, vindos da spec, saem do que a CLI mostra e dos resumos e descrições das tools MCP. No schema da tool os valores seguem exatos, e a descrição mostra com escapes `\u` os que têm esses caracteres (#10)
+- **Segurança:** `api login` e `api logout` podiam terminar com sucesso e deixar no chaveiro partes de um login pelo navegador. **Muda em relação à v1.3.0:** o login novo é recusado, e o atual continua valendo, enquanto houver restos antigos que o chaveiro não apaga; se o que sobra é do login recém-substituído ou removido, o comando também termina com erro. A mensagem diz qual login vale, os itens que sobraram e o que fazer. No Linux, cancelar a confirmação do chaveiro passa a contar como falha. A renovação automática continua funcionando com restos presos (#24)
+- Lista declarada por `allOf`, `anyOf` ou `oneOf`: `-p` repetido no `call` leva todos os valores, e não só o último. **Muda em relação à v1.3.0:** em query com `explode: false`, essa lista vai num valor só (`ids=1%2C2` no lugar de `ids=1&ids=2`), no `call`, nos comandos gerados e no MCP, e todos os itens são validados (#10)
+- `show`, a ajuda dos comandos gerados e `component:schemas` mostram o enum e as restrições declarados por `allOf`; do enum, só os valores que todas as partes aceitam (#6)
+- Na leitura da spec, redirect e `$ref` externo comparam a origem com a mesma regra da credencial: a porta padrão escrita na URL (ex.: `:443` em `https`) conta como a mesma origem (#10)
+- MCP: em spec 3.0, o schema da tool aceita `null` em campo `nullable` com `allOf`, `anyOf`, `oneOf` ou `not`, como a validação já aceitava (#51)
+
+### Build e CI
+
+- Bump go.yaml.in/yaml/v3 from 3.0.5 to 3.0.6 (#54)
+
 ## [1.3.0] - 2026-12-21
 
 
