@@ -231,12 +231,15 @@ declaração em silêncio.
 - **SPEC-001-56** — Origem que começa com `http://` ou `https://` (sem
   diferenciar maiúsculas; também com uma barra só, ou depois de espaço ou
   caractere invisível) e não é URL válida (ex.: senha com `/` sem escape) dá
-  erro de URL inválida e nunca é lida como arquivo. Nenhum erro da CLI repete
-  usuário, senha nem parte deles de uma URL inválida passada em qualquer
-  argumento. Limite: senha que é só dígitos até uma `/`, `?` ou `#`
-  (`user:2024/resto@host`) forma uma URL válida, com host `user` e porta
-  `2024`, e pode aparecer no erro. (Autorizado pelo Ian em 2026-12-21; achado da
-  revisão do PR #55.)
+  erro de URL inválida e nunca é lida como arquivo. O erro não repete
+  usuário, senha nem parte deles, também quando a URL vem em `--server` ou no
+  lugar de um nome, recurso, operação, schema ou comando. Nos outros argumentos
+  a CLI tira usuário e senha só quando o erro os repete como foram digitados.
+  Limites: valor de `-p` que o erro mostra codificado (`%3A`) ou cortado no
+  `=`; URL no lugar do arquivo do `init`; e senha só de dígitos até uma `/`,
+  `?` ou `#` (`user:2024/resto@host`), que forma uma URL válida com host
+  `user` e porta `2024`. (Autorizado pelo Ian em 2026-12-21; achado da revisão
+  do PR #55.)
 
 ### `servers` do caminho ou da operação (issue #6)
 
