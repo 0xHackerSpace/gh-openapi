@@ -43,4 +43,76 @@ recipes new = create_one_api_recipes_post
 Words use only lowercase letters, digits and hyphens. An invalid entry is
 refused with its line number and the operation keeps the generated name.
 
-See the [README](../README.md) and [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).
+Details below; see also [SPEC-002](specs/SPEC-002-comandos-gerados/spec.md).
+
+## Details
+
+**Generated commands:** each operation of a registered API becomes a command,
+built at run time from the stored spec (no code is generated). The name is the
+words of the path, without the prefix common to all of them (in Mealie,
+`/api`), plus a verb: `list`, `get`, `create`, `update`, `patch`, `delete`,
+and `bulk-<verb>` for PUT, PATCH and DELETE on the collection when the item
+has the same method. Collisions get `-by-<parameter>` and, if needed, a
+numeric suffix.
+
+```bash
+gh openapi mealie --help                         # resources
+gh openapi mealie recipes --help                 # commands of the resource
+gh openapi mealie recipes list --per-page 10     # GET /api/recipes?perPage=10
+gh openapi mealie recipes create --name Cake     # authenticates with the login (below)
+gh openapi mealie recipes patch --slug cake --description "carrot"
+gh openapi mealie recipes delete --slug cake     # asks first; --yes skips
+```
+
+Each path, query and header parameter becomes a lowercase, hyphenated flag
+(`perPage` becomes `--per-page`), and so does each top-level scalar field of
+the JSON body (including `string|null`; `null` becomes null). Object or list
+fields, bodies that are not objects, and parameters or fields named like a
+fixed flag (or a field named like a parameter, such as `slug` in
+`recipes update`) go through `-p name=value`, `-f key=value` or `--input`; the
+command help says which. The fixed flags are those of `call` (`-p`, `-f`,
+`--input`, `-H`, `--server`, `--dry-run`) plus `--yes` and `--help`. Boolean
+flag: `--x` sends `true` and `--x=false` sends `false`. `show` for a
+registered API also shows the generated command (`Command: gh openapi <api> ...`).
+Operations with a `multipart/form-data` or `application/x-www-form-urlencoded`
+body have a command and help, but refuse to send; GET and DELETE where that
+body is optional are sent without a body when none is given.
+
+Before sending, also under `--dry-run` and also in `call`, parameters and body
+are validated against the operation's schema (required, type, `enum` and the
+other constraints); if anything does not match, nothing is sent and the
+message says what failed. Validation cannot be skipped: a spec header sent
+with `-H` is validated too. A `readOnly` field is not required in the
+request, and a `pattern` that Go's regexp does not accept (e.g. lookahead) is
+left unchecked, with a warning on stderr on every call that uses it. DELETE,
+in the generated command and in `call`, asks in the terminal showing the URL;
+`--yes` sends without asking and is required without a terminal.
+
+**Aliases:** the optional file `<gh config>/openapi/apis/<api>.aliases` gives
+an operation another name, and that name **replaces** the generated one:
+
+```
+# <alias> = <operationId | METHOD /path>
+recipes list-all = GET /api/recipes
+recipes new = create_one_api_recipes_post
+```
+
+Words made only of lowercase letters, digits and hyphens. An entry with an
+invalid format, a nonexistent target, a repeated alias, a second entry for the
+same operation, or a name equal to the generated name of another operation is
+refused with the line number (`api show`, the help and the errors list it) and
+the operation keeps its generated name. `api refresh` and `api add --force`
+keep the file and warn about the entries that stopped applying; `api remove`
+deletes the file.
+
+The base URL is `--server` when given; otherwise the first absolute `servers`
+entry of the spec; otherwise the one derived from the source URL. A `servers`
+item with a variable without a default, or that does not become a valid URL
+(e.g. port `abc`), is skipped; if none is usable, the error names the item. In
+direct use by URL, the base is the same one registering that URL would give. A
+registered name wins over a file with the same name (`./name` uses the file).
+External `$ref` references are only followed inside the spec's origin (same
+scheme, host and port, or files under the spec's directory), also in direct use
+by path or URL; if redirected to another directory, it is refused (its relative
+references would resolve wrongly). Two external references with the same name
+both stay in the registered copy.

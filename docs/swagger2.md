@@ -24,4 +24,44 @@ What is specific to 2.0:
 - Not supported: Swagger 1.x, vendor extensions that change behavior
   (`x-ms-*`) and XML bodies.
 
-See the [README](../README.md) and [SPEC-007](specs/SPEC-007-swagger-2/spec.md).
+Details below; see also [SPEC-007](specs/SPEC-007-swagger-2/spec.md).
+
+## Details
+
+**Swagger 2.0:** a `swagger: "2.0"` spec is used as a 3.x one, with the same
+rules: registry, generated commands, `call`, MCP tools, login, pagination and
+upload. The conversion is done in memory on every open; the registry keeps
+the 2.0 spec as published (with external `$ref` merged into a single file) and
+`api show` shows `swagger 2.0`. What is specific to 2.0:
+
+- Base URL: `host` + `basePath`, with `https` if `schemes` lists it, otherwise
+  `http`; without `schemes`, the scheme the spec was read from (`https` when
+  read from a file). Without `host`, the origin of the spec URL plus the
+  `basePath` (read from a file, it asks for `--server`). `ws` and `wss` do not
+  count: a spec with only those asks for `--server`. An operation's `schemes`
+  does not change the URL. A `host` with a scheme, path or `user:password@` is
+  refused.
+- Body: the `in: body` parameter, in the format of the operation's `consumes`,
+  otherwise the global one; with none, JSON. The response follows the
+  operation's `produces`, otherwise the global one, otherwise JSON.
+- Lists in query, header, path and `formData` are serialized per `collectionFormat`: `csv`
+  (also when absent) `a,b`, `ssv` `a b`, `tsv` with a tab, `pipes` `a|b`,
+  `multi` repeated (in `formData`, one part per item). In `call`, a repeated
+  `-p` on a list parameter accumulates the items (`-p tags=a -p tags=b`), in
+  any format; a value already joined with the format's separator also works
+  (`-p tags=a,b` in `csv`, `-p "tags=a b"` in `ssv`). On a scalar parameter
+  the last `-p` wins.
+- `formData` does not inherit a global `consumes` without a form type (e.g.
+  only `application/json`): it follows the rule for when there is no
+  `consumes`.
+- `formData` with `type: file` is a multipart upload (also without
+  `consumes`); `formData` without a file would be
+  `application/x-www-form-urlencoded` and is refused, as in 3.x. A binary
+  `in: body` with a non-JSON `consumes` is the whole body as a file.
+- Login: each `securityDefinitions` entry is a scheme (`api login --scheme
+  <name>`); `apiKey` in a header takes the value as typed (e.g. `token abc` in
+  Gitea), `oauth2` of any flow goes as `Bearer`; `basic` and `apiKey` in query
+  are refused.
+- An unusable spec (two `in: body`, `body` with `formData`, unknown `oauth2`
+  flow) is refused with the operation in the message. Out of scope: Swagger
+  1.x, vendor extensions that change behavior (`x-ms-*`), XML body.

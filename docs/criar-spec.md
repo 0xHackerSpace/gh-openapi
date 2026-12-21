@@ -35,4 +35,11 @@ gh openapi api add orders ./openapi.yaml          # register it, when you want
   the path is lowercase. The plural just appends `s`. An invalid or repeated
   name is an error.
 
-See the [README](../README.md) and [SPEC-009](specs/SPEC-009-init/spec.md).
+Details below; see also [SPEC-009](specs/SPEC-009-init/spec.md).
+
+## Details
+
+**Start a spec:** `gh openapi init [FILE] [--title TEXT] [--server URL] [--force]`
+writes a minimal, valid OpenAPI 3.1 template (default `openapi.yaml`; never
+overwrites without `--force`; does not register the API). Then
+`gh openapi list ./openapi.yaml`. See [Creating a spec](criar-spec.md).

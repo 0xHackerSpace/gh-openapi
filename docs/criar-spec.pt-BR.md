@@ -35,4 +35,11 @@ gh openapi api add pedidos ./openapi.yaml         # registre, quando quiser
   fica em minúsculas. O plural só acrescenta `s`. Nome inválido ou repetido é
   erro.
 
-Veja o [README](../README.pt-BR.md) e a [SPEC-009](specs/SPEC-009-init/spec.md).
+Detalhes abaixo; veja também a [SPEC-009](specs/SPEC-009-init/spec.md).
+
+## Detalhes
+
+**Começar uma spec:** `gh openapi init [ARQUIVO] [--title TEXTO] [--server URL] [--force]`
+grava um template mínimo e válido de OpenAPI 3.1 (padrão `openapi.yaml`; nunca
+sobrescreve sem `--force`; não registra a API). Depois,
+`gh openapi list ./openapi.yaml`. Veja [Criar uma spec](criar-spec.pt-BR.md).

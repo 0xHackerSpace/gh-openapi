@@ -23,5 +23,5 @@
 - A spec de uma API registrada fica fixa até `api refresh`; o servidor MCP lê
   spec e apelidos só ao iniciar.
 
-Detalhes e justificativas no [README](../README.pt-BR.md) e nas
+Detalhes em cada [guia](README.pt-BR.md); justificativas nas
 [especificações](specs/README.md).

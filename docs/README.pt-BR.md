@@ -3,8 +3,8 @@
 [English](README.md) · **Português**
 
 Guias de uso da extensão `gh openapi`, por recurso. O [README](../README.pt-BR.md) do
-repositório traz a instalação e a visão geral; o texto completo e detalhado de
-cada comportamento continua nele e nas especificações.
+repositório traz a instalação e um tour rápido; cada guia começa com um resumo
+e termina com o texto completo e detalhado de cada comportamento.
 
 | Guia | Assunto | Especificação |
 |---|---|---|
@@ -20,6 +20,7 @@ cada comportamento continua nele e nas especificações.
 | [Swagger 2.0](swagger2.pt-BR.md) | o que muda em relação à 3.x | [SPEC-007](specs/SPEC-007-swagger-2/spec.md) |
 | [Referência de comandos](referencia.pt-BR.md) | comandos, flags fixas, variáveis | |
 | [Limitações conhecidas](limitacoes.pt-BR.md) | tetos, recusas | |
+| [Desenvolvimento](desenvolvimento.pt-BR.md) | alvos do `make`, estrutura do código, release, GIFs de demonstração | |
 
 As [especificações](specs/README.md) são documentação de projeto (o quê e por
 quê), não guias de uso.

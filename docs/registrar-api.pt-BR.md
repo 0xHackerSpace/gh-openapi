@@ -26,4 +26,20 @@ gh openapi api remove mealie
 - `mcp` é comando da extensão e não pode ser nome de API registrada.
 - Referências `$ref` externas só são seguidas dentro da origem da spec.
 
-Veja o [README](../README.pt-BR.md) e a [SPEC-001](specs/SPEC-001-registrar-api/spec.md).
+Detalhes abaixo; veja também a [SPEC-001](specs/SPEC-001-registrar-api/spec.md).
+
+## Detalhes
+
+**Registro por nome:** registre a API uma vez e use o nome no lugar da spec.
+O registro guarda uma cópia da spec e o endereço base das chamadas, fixados
+no momento do registro, em `<config do gh>/openapi/apis/` (respeita
+`GH_CONFIG_DIR`). Nunca guarda credencial: ela fica no chaveiro do sistema
+(veja **Login** abaixo).
+
+```bash
+gh openapi api add mealie https://mealie.exemplo/openapi.json   # mostra o que ficou valendo
+gh openapi list mealie
+gh openapi call mealie get_app_info_api_app_about_get --dry-run
+gh openapi api list | api show mealie | api remove mealie
+gh openapi api refresh mealie        # relê a origem; mudança de esquema, host ou porta da base pede confirmação (--yes)
+```
