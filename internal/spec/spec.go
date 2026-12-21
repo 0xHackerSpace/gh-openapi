@@ -244,11 +244,29 @@ func componentExists(doc *openapi3.T, coll, name string) bool {
 // externa): a leitura para ali e dá erro.
 var MaxSpec int64 = 64 << 20
 
+// RedactURL esconde a senha no erro de um http.Client, que repete o Location
+// de um redirect como veio.
+func RedactURL(err error) error {
+	var ue *url.Error
+	if !errors.As(err, &ue) {
+		return err
+	}
+	if u, perr := url.Parse(ue.URL); perr == nil {
+		ue.URL = u.Redacted()
+	} else {
+		ue.URL = "(invalid URL)"
+	}
+	if strings.HasPrefix(ue.Err.Error(), "failed to parse Location header") {
+		ue.Err = errors.New("the redirect has an invalid Location")
+	}
+	return err
+}
+
 // fetch lê uma URL com httpClient e devolve o corpo e a URL final.
 func fetch(u *url.URL) ([]byte, *url.URL, error) {
 	resp, err := httpClient.Get(u.String())
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, RedactURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode > 399 {

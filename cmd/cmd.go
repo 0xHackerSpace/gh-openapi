@@ -166,8 +166,9 @@ GH_OPENAPI_TOKEN_<NAME> (uppercase, "-" becomes "_"), which wins over the
 keychain. It goes only to the origin (scheme, host and port) of the login's
 base URL, on the operations whose security requires it; over http, only
 loopback or with confirmation at login (the variable, never). A redirect to
-another origin is not followed. Only one credential is sent per call, in this
-order: -H on the same header, then the API's, then the gh token.
+another origin is not followed. Without the credential, only GET and HEAD
+follow it, without the body and with only the Accept header of the call.
+Only one credential is sent per call, in this order: -H on the same header, then the API's, then the gh token.
 The spec's credential header does not become a flag; in --dry-run it
 appears masked with the source (login, env, -H, gh).
 

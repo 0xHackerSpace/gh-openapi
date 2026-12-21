@@ -85,8 +85,8 @@ func sameOrigin(origin, api string) func(*http.Request, []*http.Request) error {
 
 // crossOrigin é a regra de redirect sem a credencial da API. Para outra origem,
 // recusa repetir um método que não é GET nem HEAD (307 e 308): a pessoa só
-// confirmou o primeiro destino (SPEC-003-40). Nos demais, tira todos os headers
-// menos Accept: podem levar chave da pessoa, e o Referer leva a query
+// confirmou o primeiro destino (SPEC-003-40). Nos demais, tira o corpo e todos os
+// headers menos Accept: podem levar chave da pessoa, e o Referer leva a query
 // (SPEC-003-41). Compara com a primeira requisição, porque o net/http copia os
 // headers dela a cada salto. O resto segue next.
 func crossOrigin(next func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
@@ -96,6 +96,7 @@ func crossOrigin(next func(*http.Request, []*http.Request) error) func(*http.Req
 				return fmt.Errorf("redirect to %s not followed: it would repeat the %s in another origin", req.URL.Redacted(), req.Method)
 			}
 			maps.DeleteFunc(req.Header, func(k string, _ []string) bool { return !strings.EqualFold(k, "Accept") })
+			req.Body, req.GetBody, req.ContentLength = nil, nil, 0
 		}
 		if next != nil {
 			return next(req, via)

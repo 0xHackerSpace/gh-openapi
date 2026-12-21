@@ -61,7 +61,8 @@ de outra origem sai sem ela, com aviso no stderr; operação ou caminho com
 para lá; redirect para outra origem
 ou de `https` para `http` não é seguido. Sem a credencial, só `GET` e `HEAD`
 seguem redirect para outra origem: escrita e `DELETE` nunca são repetidos lá,
-e dos headers passados por `-H` ou `-p` só o `Accept` vai junto. Por `http`, só vai a `localhost`,
+o corpo não é enviado e dos headers passados por `-H` ou `-p` só o `Accept` vai junto. De `http` para
+`https` no mesmo host também é outra origem: registre o endereço `https`. Por `http`, só vai a `localhost`,
 `127.0.0.0/8` ou `::1`; para outro host `http`, o login pede confirmação
 explícita. `api refresh` ou `api add --force` que mudam a origem apagam a
 credencial, depois de confirmar (`--yes`); `api remove` também apaga.

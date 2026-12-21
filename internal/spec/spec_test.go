@@ -556,3 +556,17 @@ components:
 		t.Errorf("esperava só o aviso de bogus: %q", ws)
 	}
 }
+
+func TestReadErroDeRedirectNaoMostraSenha(t *testing.T) {
+	for _, to := range []string{"http://u:s3nha@h.example/x", "http://u:s3nha@h.example:x/"} {
+		src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", to)
+			w.WriteHeader(http.StatusFound)
+		}))
+		_, _, _, err := Read(src.URL + "/spec.yaml")
+		src.Close()
+		if err == nil || !strings.Contains(err.Error(), "redirect") || strings.Contains(err.Error(), "s3nha") {
+			t.Errorf("%s: %v", to, err)
+		}
+	}
+}

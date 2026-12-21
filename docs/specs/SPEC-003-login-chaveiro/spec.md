@@ -232,10 +232,11 @@ de longa duração criado no próprio Mealie, como o CI já faz
   diferente de zero. Na mesma origem, e quando o redirect vira GET, segue como
   antes. (Decisão do Ian em 2026-12-21, issue #10.)
 - **SPEC-003-41** — Numa requisição sem a credencial da API, o redirect seguido
-  para outra origem não leva os headers da chamada (`-H`, `-p` e o `Referer`),
-  só o `Accept`. A comparação é com a origem da primeira requisição, em todos
-  os saltos. Na mesma origem os headers seguem. O token do `gh` mantém a regra
-  própria. (Decisão do Ian em 2026-12-21, issue #10.)
+  para outra origem não leva o corpo nem os headers da chamada (`-H`, `-p` e o
+  `Referer`), só o `Accept`. A comparação é com a origem da primeira requisição, em todos
+  os saltos. Na mesma origem tudo segue. O token do `gh` mantém a regra
+  própria. (Headers: decisão do Ian em 2026-12-21, issue #10; corpo: revisão de
+  `seguranca` no PR #55.)
 - **SPEC-003-22** — `api refresh` ou substituição que muda a origem do
   endereço base, numa API com credencial no chaveiro, pede confirmação que
   diz, antes de gravar, que a credencial será apagada; confirmada, a

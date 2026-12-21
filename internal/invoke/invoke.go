@@ -785,14 +785,7 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 		if e := ctxError(parent, ctx, req.Method); e != nil {
 			return nil, nil, e
 		}
-		// O net/http põe no erro a URL do redirect como veio, com senha.
-		var ue *url.Error
-		if errors.As(err, &ue) {
-			if u, perr := url.Parse(ue.URL); perr == nil {
-				ue.URL = u.Redacted()
-			}
-		}
-		return nil, nil, err
+		return nil, nil, spec.RedactURL(err)
 	}
 	defer r.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(r.Body, MaxBody+1))

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -517,6 +518,39 @@ func TestRedirectParaOutraOrigemNaoLevaHeaders(t *testing.T) {
 		}
 		if c.method == "GET" && (h.Get("X-Chave") != "") != c.mesma {
 			t.Errorf("%s: header de -p = %q", c.nome, h.Get("X-Chave"))
+		}
+	}
+}
+
+func TestRedirectParaOutraOrigemNaoLevaCorpo(t *testing.T) {
+	ambienteGh(t, "")
+	var corpo []byte
+	destino := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		corpo, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{}`))
+	}))
+	defer destino.Close()
+	para := ""
+	src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/itens" {
+			http.Redirect(w, r, para, http.StatusTemporaryRedirect)
+			return
+		}
+		corpo, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{}`))
+	}))
+	defer src.Close()
+	for to, want := range map[string]string{destino.URL + "/x": "", "/x": `{"a":1}`} {
+		para, corpo = to, nil
+		req, err := http.NewRequest("GET", src.URL+"/itens", strings.NewReader(`{"a":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := Send(req, []byte(`{"a":1}`)); err != nil {
+			t.Fatal(err)
+		}
+		if string(corpo) != want {
+			t.Errorf("%s: corpo %q, queria %q", to, corpo, want)
 		}
 	}
 }
