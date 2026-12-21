@@ -171,6 +171,9 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 		OAuth: &credential.OAuth{ClientID: f.clientID, AuthURL: ep.Auth.String(), TokenURL: ep.Token.String(), Issuer: ep.Issuer,
 			Scopes: scopes, Granted: granted, Refresh: tok.Refresh, Expiry: tok.Expiry}}
 	if err := saveCredential(c); err != nil {
+		if errors.Is(err, keystore.ErrLeftover) {
+			warnEnv(out, name)
+		}
 		return fmt.Errorf("%v%s", err, suffix(err))
 	}
 	when := "expiry unknown"
@@ -181,9 +184,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	if tok.Refresh == "" {
 		fmt.Fprintln(out, "Warning: the provider did not return a refresh token; when the token expires, log in again (request offline_access with --scope if the provider requires it).")
 	}
-	if keystore.Env(name) != "" {
-		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", credential.EnvName(name))
-	}
+	warnEnv(out, name)
 	return nil
 }
 

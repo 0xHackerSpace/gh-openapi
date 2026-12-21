@@ -135,15 +135,21 @@ func apiLogin(args []string, out io.Writer) error {
 	}
 	c := credential.Credential{API: name, Value: value, Source: "login", Scheme: s, Origin: origin, AllowHTTP: allowHTTP}
 	if err := saveCredential(c); errors.Is(err, keystore.ErrLeftover) {
+		warnEnv(out, name)
 		return err // já diz o que ficou gravado
 	} else if err != nil {
 		return fmt.Errorf("%v: nothing was written; use the %s environment variable", err, credential.EnvName(name))
 	}
 	fmt.Fprintf(out, "Credential for %s saved in the keychain (scheme %s), pinned to %s.\n", name, line(s.Label()), origin)
+	warnEnv(out, name)
+	return nil
+}
+
+// warnEnv avisa que a variável da API, se definida, vale sobre o login.
+func warnEnv(out io.Writer, name string) {
 	if keystore.Env(name) != "" {
 		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", credential.EnvName(name))
 	}
-	return nil
 }
 
 const loginUsage = "usage: gh openapi api login <name> [--scheme NAME] (the token comes from the terminal or standard input)\n" +

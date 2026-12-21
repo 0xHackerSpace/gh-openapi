@@ -442,6 +442,11 @@ func Update(ctx context.Context, api string, fn func(cur *credential.Credential)
 	if err != nil {
 		return nil, err
 	}
+	// Antes de fn: se save não puder ler #pending, o par que o provedor já
+	// trocou se perderia.
+	if _, _, err := state(api); err != nil {
+		return cur, err
+	}
 	next, ferr := fn(cur)
 	if next != nil {
 		if _, err := save(*next); err != nil {

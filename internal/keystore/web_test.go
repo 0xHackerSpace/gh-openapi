@@ -736,3 +736,28 @@ func TestPendingAdulterado(t *testing.T) {
 	}
 	r.soDe(t, "graph")
 }
+
+// SPEC-008-43: #pending que não se lê impede a renovação antes de falar com o
+// provedor, que invalidaria o par gravado.
+func TestUpdateSemLerPending(t *testing.T) {
+	rastrear(t)
+	a := webCred("graph", "SENTINELA-A", "ra")
+	if err := Save(a); err != nil {
+		t.Fatal(err)
+	}
+	get = func(s, u string) (string, error) {
+		if u == pendingUser("graph") {
+			return "", errors.New("falha simulada")
+		}
+		return keyring.Get(s, u)
+	}
+	_, err := Update(t.Context(), "graph", func(cur *credential.Credential) (*credential.Credential, error) {
+		t.Error("renovou sem poder gravar")
+		return cur, nil
+	})
+	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "graph#pending") {
+		t.Errorf("Update: %v", err)
+	}
+	got, _ := Load("graph")
+	mesmo(t, got, a)
+}

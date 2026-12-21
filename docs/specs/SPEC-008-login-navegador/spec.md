@@ -287,7 +287,9 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
 - **SPEC-008-43** — Restos que não saem do chaveiro não impedem a renovação:
   o par novo é gravado, a chamada sai, e os restos seguem registrados
   (SPEC-008-42). Recusar ali perderia o login, porque o provedor já pode ter
-  invalidado o token de renovação anterior. (Issue #24.)
+  invalidado o token de renovação anterior. Pelo mesmo motivo, se o registro
+  dos restos não puder ser lido, a renovação falha antes de falar com o
+  provedor, e o login gravado segue inteiro. (Issue #24.)
 - **SPEC-008-30** — Com a variável `GH_OPENAPI_TOKEN_<NOME>` definida, vale
   a variável, sem renovação, e o estado diz isso (SPEC-003-10).
 

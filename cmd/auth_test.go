@@ -770,20 +770,21 @@ func TestRestosNoChaveiro(t *testing.T) {
 	save, del := saveCredential, deleteCredential
 	t.Cleanup(func() { saveCredential, deleteCredential = save, del })
 	saveCredential = func(credential.Credential) error { return resto }
-	_, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "a")
-	if err == nil || err.Error() != resto.Error() {
-		t.Errorf("login --web: %v", err)
+	t.Setenv(credential.EnvName(w.api), "x")
+	out, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "a")
+	if err == nil || err.Error() != resto.Error() || !strings.Contains(out, "takes precedence") {
+		t.Errorf("login --web: %q %v", out, err)
 	}
 	srv := novoGravado(t)
 	mustRun(t, "api", "add", "a", authUm, "--server", srv.URL)
 	ttyIn = func() bool { return false }
 	entrada(t, sentLogin)
-	if out, err := run(t, "api", "login", "a"); err == nil || err.Error() != resto.Error() || strings.Contains(out, "saved in the keychain") {
+	t.Setenv(credential.EnvName("a"), "x")
+	if out, err := run(t, "api", "login", "a"); err == nil || err.Error() != resto.Error() || strings.Contains(out, "saved in the keychain") || !strings.Contains(out, "takes precedence") {
 		t.Errorf("login colado: %q %v", out, err)
 	}
 	deleteCredential = func(string) (bool, error) { return true, resto }
-	t.Setenv(credential.EnvName("a"), "x")
-	out, err := run(t, "api", "logout", "a")
+	out, err = run(t, "api", "logout", "a")
 	if err == nil || err.Error() != resto.Error() || strings.Contains(out, "deleted from the keychain") || !strings.Contains(out, "still applies") {
 		t.Errorf("logout: %q %v", out, err)
 	}
