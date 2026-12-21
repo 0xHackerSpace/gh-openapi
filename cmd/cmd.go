@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/spf13/pflag"
@@ -177,6 +178,18 @@ func Run(args []string, out io.Writer) error {
 		return err
 	}
 	return nil
+}
+
+// helpFlag imprime o uso de um comando sem FlagSet quando há -h ou --help em
+// qualquer posição, e devolve pflag.ErrHelp, que Run não trata como erro (#47).
+func helpFlag(args []string, out io.Writer, usage string) error {
+	if !slices.Contains(args, "-h") && !slices.Contains(args, "--help") {
+		return nil
+	}
+	if _, err := fmt.Fprintln(out, usage); err != nil {
+		return err
+	}
+	return pflag.ErrHelp
 }
 
 func dispatch(args []string, out io.Writer) error {

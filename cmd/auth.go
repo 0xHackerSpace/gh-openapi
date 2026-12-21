@@ -235,8 +235,12 @@ func readToken(out io.Writer, name string) (string, error) {
 
 // apiLogout apaga a credencial da API do chaveiro (SPEC-003-29, 30).
 func apiLogout(args []string, out io.Writer) error {
+	const usage = "usage: gh openapi api logout <name>"
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	if len(args) != 1 {
-		return errors.New("usage: gh openapi api logout <name>")
+		return errors.New(usage)
 	}
 	name := args[0]
 	if err := registry.ValidName(name); err != nil {
@@ -264,6 +268,10 @@ func apiLogout(args []string, out io.Writer) error {
 // apiStatus mostra, por API, de onde vem a credencial, o esquema e a
 // origem presa; nunca o valor (SPEC-003-10, 27, 28).
 func apiStatus(args []string, out io.Writer) error {
+	const usage = "usage: gh openapi api status [<name>]"
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	var entries []*registry.Entry
 	switch len(args) {
 	case 0:
@@ -282,7 +290,7 @@ func apiStatus(args []string, out io.Writer) error {
 		}
 		entries = []*registry.Entry{e}
 	default:
-		return errors.New("usage: gh openapi api status [<name>]")
+		return errors.New(usage)
 	}
 	for i, e := range entries {
 		if i > 0 {

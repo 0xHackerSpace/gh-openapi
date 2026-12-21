@@ -64,14 +64,13 @@ Example (Claude Code):
 // mcpCmd é gh openapi mcp <api>: serve pela entrada e saída padrão. out
 // nunca é usado fora da ajuda (a saída padrão é só do protocolo).
 func mcpCmd(args []string, out io.Writer) error {
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		_, err := fmt.Fprint(out, mcpHelp)
-		return err
-	}
 	fs := pflag.NewFlagSet("mcp", pflag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dirs := fs.StringArray("upload-dir", nil, "")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, pflag.ErrHelp) {
+		_, err := fmt.Fprint(out, mcpHelp)
+		return err
+	} else if err != nil {
 		return fmt.Errorf("%v (see gh openapi mcp --help)", err)
 	}
 	if fs.NArg() != 1 {

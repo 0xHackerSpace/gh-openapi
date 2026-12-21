@@ -22,15 +22,13 @@ composition (one of, any of, all of merged, discriminator), each field with
 type, required, constraints and the first line of its description, and the
 operations that use it (directly or through another schema; parameter,
 request body or response; callbacks and webhooks are not followed). Response
-schemas of each operation are not shown.
-`
+schemas of each operation are not shown.`
 
 const schemaPrefix = "#/components/schemas/"
 
 // componentSchemas é gh openapi component:schemas <spec> [NAME] (SPEC-010).
 func componentSchemas(args []string, out io.Writer) error {
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		_, err := fmt.Fprint(out, schemasUsage)
+	if err := helpFlag(args, out, schemasUsage); err != nil {
 		return err
 	}
 	if len(args) < 1 || len(args) > 2 {
