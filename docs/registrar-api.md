@@ -21,7 +21,11 @@ gh openapi api remove mealie
   or port of the base URL asks for confirmation (`--yes` skips it) and deletes
   the credential. `api add --force` overwrites an existing registration.
 - Base URL: the `--server` given; otherwise the first absolute `servers` entry
-  in the spec; otherwise the one derived from the source URL. The `servers` of
+  in the spec; otherwise the one derived from the source URL. An entry that
+  could not be called (a scheme other than `http` or `https`, a relative path
+  without a leading `/`, a query or a fragment) is skipped; if none is usable,
+  `api add` asks for `--server`, and `api refresh` fails until the API is added
+  again with `api add --force --server`. The `servers` of
   an operation or path does not change it: it only counts in calls to that
   operation, in the same origin (see
   [Generated commands](comandos-gerados.md)).

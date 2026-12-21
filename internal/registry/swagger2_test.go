@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,13 +198,20 @@ func TestPrepareSwagger2RuimNaoGrava(t *testing.T) {
 }
 
 // Issue #65: basePath sem "/" inicial, sem host, vale a partir da raiz da
-// origem, como com "/": não é relativo à pasta da spec nem recusado.
+// origem, como com "/": não é relativo à pasta da spec (/docs) nem recusado.
 func TestSwagger2BasePathSemBarra(t *testing.T) {
 	isolate(t)
 	for _, b := range []string{"api/v1", "/api/v1"} {
 		body := "swagger: \"2.0\"\ninfo: {title: t, version: \"1\"}\nbasePath: " + b + "\npaths:\n  /x:\n    get:\n      responses: {\"200\": {description: ok}}\n"
-		srv, _ := serveSpec(t, body)
-		e, _, _, err := Prepare("a", srv.URL+"/openapi.json", "")
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/docs/openapi.json" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Write([]byte(body))
+		}))
+		t.Cleanup(srv.Close)
+		e, _, _, err := Prepare("a", srv.URL+"/docs/openapi.json", "")
 		if err != nil || e.Base != srv.URL+"/api/v1" {
 			t.Errorf("basePath %s: %+v %v", b, e, err)
 		}
