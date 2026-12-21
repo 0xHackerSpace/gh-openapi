@@ -83,22 +83,10 @@ func declared(s *openapi3.Server) string {
 	return spec.Line(spec.NoUser(s.URL))
 }
 
-// usable recusa o item que não serve de endereço (SPEC-001-44, 47). Query ou
-// fragmento também: o caminho da operação cairia dentro deles.
+// usable recusa o item que não serve de endereço (SPEC-001-44, 47).
 func usable(s *openapi3.Server, raw string, u *url.URL) error {
-	why := ""
-	switch {
-	case u.User != nil:
-		why = "it has a user or password"
-	case strings.ContainsAny(raw, "?#"):
-		why = "it has a query or a fragment"
-	case u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https":
-		why = "only http and https are supported"
-	case (u.Scheme != "" || strings.HasPrefix(raw, "//")) && u.Hostname() == "":
-		why = "it has no host"
-	case u.Scheme == "" && !strings.HasPrefix(raw, "/"):
-		why = "a relative address must start with /"
-	default:
+	why := spec.Unusable(raw, u)
+	if why == "" {
 		return nil
 	}
 	return fmt.Errorf("the spec declares the server %s for this operation, which cannot be used: %s", declared(s), why)

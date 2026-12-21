@@ -87,9 +87,11 @@ construído aqui.
   `//host` ganha o esquema da origem, e o `base_from` dele é `servers`, porque
   o host veio de lá (issue #61); relativo sem host fica `origem`. Variáveis
   (`{region}`) são trocadas pelo `default`. Item com variável sem `default`
-  (SPEC-007-44) ou que não vira URL válida (SPEC-007-45) é pulado quando há
-  outro utilizável; sem nenhum, é erro que nomeia o primeiro item que falhou e
-  pede `--server`. Origem em arquivo sem base absoluta e sem `--server`: erro.
+  (SPEC-007-44), que não vira URL válida (SPEC-007-45) ou que
+  `spec.Unusable` recusa (outro esquema, relativo sem `/`, query ou
+  fragmento; issue #65) é pulado quando há outro utilizável; sem nenhum, é
+  erro que nomeia o primeiro item que falhou e pede `--server`. Origem em
+  arquivo sem base absoluta e sem `--server`: erro.
 - **Origem.** URL com `User` (credencial embutida) é recusada antes de
   qualquer leitura. `http://` é aceito; a CLI mostra o aviso a partir de
   `source`, sem gravar nada a mais.
@@ -359,8 +361,10 @@ Os erros de `ServerURL` não trazem a dica: `baseFor` acrescenta
 `; provide --server`, e as mensagens do registro ficam como hoje.
 
 O resto do laço de `baseFor` **não** é reusado, porque a regra da raiz é outra
-em três pontos: aceita relativo sem `/` inicial, para com erro em item com
-usuário e senha e usa o primeiro absoluto, seja qual for a origem.
+em dois pontos: para com erro em item com usuário e senha e usa o primeiro
+absoluto, seja qual for a origem. _Desde a issue #65 (2026-12-21), a raiz
+recusa os mesmos itens que `usable`: o motivo saiu para `spec.Unusable`, que
+`usable` e `baseFor` chamam; relativo sem `/` inicial deixou de valer._
 
 ### 2. Decidir o endereço (`internal/invoke/server.go`, novo)
 

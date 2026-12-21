@@ -300,6 +300,16 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-45** — Item de `servers` que não vira URL válida depois das
   variáveis (ex.: `:{port}` com default `abc`) dá erro que nomeia o item
   quando é o único; nunca vira silenciosamente a origem.
+  _Emenda (issue #65): vale também para o item que a CLI recusaria como
+  `servers` de operação (SPEC-001-44 e 47): esquema diferente de `http` e
+  `https` (`ftp://x.example/api`, ou `localhost:8080/api`, em que `localhost`
+  é lido como esquema), relativo sem `/` inicial (`api.example.com/v1`) e
+  item com query ou fragmento. Ele é pulado quando há outro utilizável; sem
+  nenhum, o erro nomeia o item, diz o motivo e pede `--server`. Seguem iguais:
+  `url: ""` vale `/`, `//host` é resolvido contra a origem, relativo com `/`
+  e `--server`, que vence tudo. No 2.0, `basePath` sem `/` inicial
+  (`api/v1`) vale a partir da raiz, como `/api/v1`. (Autorizado pelo Ian em
+  2026-12-21, issue #65.)_
 
 ### Compatibilidade
 

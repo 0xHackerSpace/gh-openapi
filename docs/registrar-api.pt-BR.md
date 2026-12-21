@@ -21,7 +21,11 @@ gh openapi api remove mealie
   ou porta do endereço base pede confirmação (`--yes` pula) e apaga a
   credencial. `api add --force` sobrescreve um registro existente.
 - Endereço base: o `--server` informado; senão o primeiro `servers` absoluto
-  da spec; senão o derivado da URL de origem. O `servers` de uma operação ou
+  da spec; senão o derivado da URL de origem. Item que não serve para a chamada
+  (esquema que não é `http` nem `https`, caminho relativo sem `/` inicial,
+  query ou fragmento) é pulado; se nenhum servir, o `api add` pede `--server`,
+  e o `api refresh` falha até a API ser registrada de novo com
+  `api add --force --server`. O `servers` de uma operação ou
   de um caminho não o muda: só vale nas chamadas dessa operação, na mesma
   origem (veja [Comandos gerados](comandos-gerados.pt-BR.md)).
 - Um nome registrado vence um arquivo de mesmo nome (`./nome` usa o arquivo).

@@ -58,3 +58,23 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 	}
 	return raw, u, nil
 }
+
+// Unusable diz por que um item de servers, já lido por ServerURL, não serve
+// de endereço; "" quando serve (SPEC-001-44, 47). A mesma regra vale para a
+// base registrada e para o servers da operação ou do caminho (#65). Query ou
+// fragmento também: o caminho da operação cairia dentro deles.
+func Unusable(raw string, u *url.URL) string {
+	switch {
+	case u.User != nil:
+		return "it has a user or password"
+	case strings.ContainsAny(raw, "?#"):
+		return "it has a query or a fragment"
+	case u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https":
+		return "only http and https are supported"
+	case (u.Scheme != "" || strings.HasPrefix(raw, "//")) && u.Hostname() == "":
+		return "it has no host"
+	case u.Scheme == "" && !strings.HasPrefix(raw, "/"):
+		return "a relative address must start with /"
+	}
+	return ""
+}

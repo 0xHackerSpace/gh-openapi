@@ -418,7 +418,8 @@ func servers2(doc *openapi2.T, loc *url.URL, mark *swagger2Mark) openapi3.Server
 		if doc.BasePath == "" {
 			return nil
 		}
-		return openapi3.Servers{{URL: (&url.URL{Path: doc.BasePath}).String()}}
+		// basePath é sempre a partir da raiz (o 2.0 exige a "/" inicial).
+		return openapi3.Servers{{URL: (&url.URL{Path: "/" + strings.TrimPrefix(doc.BasePath, "/")}).String()}}
 	}
 	scheme := "https"
 	switch {

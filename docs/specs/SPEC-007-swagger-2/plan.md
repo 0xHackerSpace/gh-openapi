@@ -290,7 +290,8 @@ Só entram se o dono responder A na pergunta 1 (critérios propostos 40 a
   mensagem nomeia a variável.
 - **SPEC-007-45** — Item de `servers` que não vira URL válida depois das
   variáveis (ex.: `:{port}` com default `abc`) dá erro que nomeia o item
-  quando é o único; nunca vira silenciosamente a origem.
+  quando é o único; nunca vira silenciosamente a origem. _Ampliado pela
+  issue #65: ver a emenda na `spec.md`._
 
 ### 8. CLI e documentação (`cmd`, `README.md`)
 

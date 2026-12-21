@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,6 +143,49 @@ func TestBaseForItensQueNaoServem(t *testing.T) {
 	}
 }
 
+// Issue #65: item que a CLI recusaria em servers de operação (usable,
+// SPEC-001-44, 47) também não serve de base: é pulado se há outro
+// utilizável; sem nenhum, o erro nomeia o item, diz o motivo e pede
+// --server, nunca a origem calada.
+func TestBaseForItemRecusadoPorUsable(t *testing.T) {
+	doc := func(us ...string) *openapi3.T {
+		d := &openapi3.T{}
+		for _, u := range us {
+			d.Servers = append(d.Servers, &openapi3.Server{URL: u})
+		}
+		return d
+	}
+	src := "https://o.example/docs/openapi.json"
+	for _, c := range []struct{ url, why string }{
+		{"ftp://x.example/api", "only http and https"},
+		{"localhost:8080/api", "only http and https"},
+		{"api.example.com/v1", "must start with /"},
+		{"https://x.example/api?v=1", "query or a fragment"},
+	} {
+		_, _, err := baseFor(doc(c.url), src, "")
+		if err == nil || !strings.Contains(err.Error(), c.url) || !strings.Contains(err.Error(), c.why) || !strings.Contains(err.Error(), "--server") {
+			t.Errorf("%s sozinho: %v", c.url, err)
+		}
+		if base, from, err := baseFor(doc(c.url, "/api"), src, ""); err != nil || base != "https://o.example/api" || from != BaseOrigem {
+			t.Errorf("%s e depois relativo: %q %q %v", c.url, base, from, err)
+		}
+		if base, from, err := baseFor(doc(c.url, "https://ok.example/v1"), src, ""); err != nil || base != "https://ok.example/v1" || from != BaseServers {
+			t.Errorf("%s e depois absoluto: %q %q %v", c.url, base, from, err)
+		}
+		if base, from, err := baseFor(doc(c.url), src, "https://s.example"); err != nil || base != "https://s.example" || from != BaseInformado {
+			t.Errorf("%s com --server: %q %q %v", c.url, base, from, err)
+		}
+	}
+	// a senha do item recusado não aparece no erro; com outro, ele é pulado
+	_, _, err := baseFor(doc("ftp://u:s3gr3d0@x.example/api"), src, "")
+	if err == nil || strings.Contains(err.Error(), "s3gr3d0") {
+		t.Errorf("credencial em ftp: %v", err)
+	}
+	if base, _, err := baseFor(doc("ftp://u:s3gr3d0@x.example/api", "https://ok.example/v1"), src, ""); err != nil || base != "https://ok.example/v1" {
+		t.Errorf("credencial em ftp e depois absoluto: %q %v", base, err)
+	}
+}
+
 // Fixture ruim não cria nem altera registro (SPEC-007-05).
 func TestPrepareSwagger2RuimNaoGrava(t *testing.T) {
 	isolate(t)
@@ -148,6 +193,27 @@ func TestPrepareSwagger2RuimNaoGrava(t *testing.T) {
 	for _, f := range []string{"host-esquema.yaml", "host-caminho.yaml", "dois-body.yaml", "body-formdata.yaml", "swagger12.yaml", "fora/api.yaml"} {
 		if _, _, _, err := Prepare("ruim", filepath.Join(dir, f), ""); err == nil {
 			t.Errorf("%s: aceita", f)
+		}
+	}
+}
+
+// Issue #65: basePath sem "/" inicial, sem host, vale a partir da raiz da
+// origem, como com "/": não é relativo à pasta da spec (/docs) nem recusado.
+func TestSwagger2BasePathSemBarra(t *testing.T) {
+	isolate(t)
+	for _, b := range []string{"api/v1", "/api/v1"} {
+		body := "swagger: \"2.0\"\ninfo: {title: t, version: \"1\"}\nbasePath: " + b + "\npaths:\n  /x:\n    get:\n      responses: {\"200\": {description: ok}}\n"
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/docs/openapi.json" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Write([]byte(body))
+		}))
+		t.Cleanup(srv.Close)
+		e, _, _, err := Prepare("a", srv.URL+"/docs/openapi.json", "")
+		if err != nil || e.Base != srv.URL+"/api/v1" {
+			t.Errorf("basePath %s: %+v %v", b, e, err)
 		}
 	}
 }
