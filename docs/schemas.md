@@ -40,6 +40,9 @@ characters, with `…`) and the enum values:
 --limit  query limit: integer, minimum 1, maximum 100, default 20. Items per page
 ```
 
+With `allOf`, the constraints of every part are listed, and the enum shows only
+the values all parts accept.
+
 `readOnly` body fields do not become flags (the server fills them); they still
 go through `-f name=value`. The MCP tools receive the full description, also
 the one written next to a `$ref` (OpenAPI 3.1).

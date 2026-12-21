@@ -95,8 +95,10 @@ func showSchema(out io.Writer, doc *openapi3.T, name string, s *openapi3.SchemaR
 	}
 	var rules []string
 	rules = append(rules, spec.Constraints(s)...)
-	if len(v.Enum) > 0 {
-		rules = append(rules, "values: "+values(v.Enum))
+	if len(v.Enum)+len(v.AllOf) > 0 { // enum de anyOf/oneOf não é do próprio schema
+		if enum := spec.Enum(s); len(enum) > 0 {
+			rules = append(rules, "values: "+values(enum))
+		}
 	}
 	if len(rules) > 0 {
 		fmt.Fprintf(out, "Constraints: %s\n", line(strings.Join(rules, ", ")))

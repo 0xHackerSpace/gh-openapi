@@ -5,9 +5,10 @@ status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-20
-atualizado_em: 2026-12-20
+atualizado_em: 2026-12-21
 implementado_por:
   - internal/spec/describe.go
+  - internal/spec/spec.go
   - internal/catalog/catalog.go
   - internal/mcpserver/schema.go
   - internal/mcpserver/server.go
@@ -52,8 +53,10 @@ por flag (fica uma linha, que cabe em `grep`).
    A..B` / `min length A` / `max length B`, `items A..B` / `min items A` /
    `max items B`, `unique items`, `default V`, `const V` (V em JSON),
    `read-only`, `write-only`, `deprecated`. Valem as do schema direto (na 3.1,
-   com os irmãos de um `$ref` aplicados); as das partes de `oneOf`/`anyOf`
-   aparecem só no `component:schemas`. O `enum` segue como `(values: ...)`.
+   com os irmãos de um `$ref` aplicados) e, depois delas, as das partes de
+   `allOf`, sem repetir e com um `default` só (o primeiro); as das partes de
+   `oneOf`/`anyOf` aparecem só no `component:schemas`. O `enum` segue como
+   `(values: ...)`; com `allOf`, só os valores que todas as partes aceitam.
 3. **Linha da ajuda:** `tipo, required, restrições. resumo (values: ...)`, a
    mesma no `--help` dos comandos gerados, no `show` e nos campos do
    `component:schemas`.
@@ -66,7 +69,7 @@ por flag (fica uma linha, que cabe em `grep`).
    `show` (nome registrado, arquivo ou URL; Swagger 2.0 incluído). Sem
    `NOME`: um schema por linha, em ordem alfabética, com nome, tipo e o
    `title` ou o resumo do description. Com `NOME`: title, description
-   inteiro, tipo, restrições do próprio schema, composição, `$defs` locais
+   inteiro, tipo, restrições (decisão 2), composição, `$defs` locais
    (só os nomes), campos e onde é usado.
 7. **Composição:** `oneOf`/`anyOf` aparecem como `One of: A | B` (nome do
    schema referenciado, senão o tipo com as restrições entre parênteses);
@@ -121,6 +124,7 @@ components.schemas.`. Erros em inglês com o prefixo `error:`.
 - **SPEC-010-15** — `component:schemas` funciona com nome registrado e aparece na ajuda geral.
 - **SPEC-010-16** — `api add component:schemas ...` é recusado.
 - **SPEC-010-17** — Na tool MCP, um campo `$ref` com `description` ao lado (3.1) leva esse description junto do `$ref`, e o `$defs` do schema referenciado tem o description do componente.
+- **SPEC-010-18** — O `enum` e as restrições de parâmetro ou campo declarado por `allOf` aparecem no `show`, no `--help` do comando gerado e no `component:schemas`, com só os valores que todas as partes aceitam (issue #6).
 
 ## Fora de escopo
 
@@ -138,7 +142,7 @@ implementador, pelo caminho mais simples; dependem da aprovação do Ian.
 ## Notas de estado
 
 Todos os critérios têm teste automatizado: `internal/spec/describe_test.go`
-(01, 02) e `cmd/schemas_test.go` (03 a 17), com a fixture
+(01, 02, 18) e `cmd/schemas_test.go` (03 a 18), com a fixture
 `testdata/schemas31.yaml`. A saída real foi conferida à mão com o binário
 contra duas specs 3.1 grandes (com `allOf`, `oneOf`, discriminator,
 `$defs`, schemas booleanos e recursão) e contra a fixture Swagger 2.0.
