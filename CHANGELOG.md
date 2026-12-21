@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.3.0] - 2026-12-21
+
+
+### Funcionalidades
+
+- O `servers` declarado na operação ou no caminho passa a valer, na CLI e no MCP, quando está na mesma origem (esquema, host e porta) do endereço base; a ordem é `--server`, operação, caminho e base. **Muda em relação à v1.2.2**, que ignorava esse `servers`: a URL da operação pode ganhar outro prefixo (ex.: `/v2` no lugar de `/v1`), e a operação cujo `servers` é de outra origem, ou não serve de endereço, é recusada antes do envio e passa a exigir `--server`, que não leva a credencial da API a outra origem. No MCP, a tool recusa a chamada e explica o que fazer. `show`, `--help` e `--dry-run` mostram o endereço ou a recusa (#6)
+
+### Correções
+
+- **Segurança:** um caminho malformado na spec podia levar a chamada, com os dados dela, a uma origem diferente da do endereço base e, em casos específicos, levar junto a credencial. Agora a chamada é recusada antes do envio, e a comparação de hosts que decide o envio da credencial da API e do token do `gh` ficou mais estrita, também em redirect. A v1.2.2 e as anteriores são afetadas: atualize, sobretudo se você usa specs de terceiros (#52)
+- `--help` e `-h` mostram a ajuda em todos os subcomandos e em qualquer posição, sem executar nada; `show`, `api list`, `api show`, `api remove`, `api status` e `api logout` os tratavam como argumento e saíam com código 1 (#47)
+- `show` e a ajuda dos comandos gerados mostram o tipo de parâmetro e campo declarado por `allOf`; nos comandos gerados, header de lista declarado assim leva todos os valores (#6)
+
 ## [1.2.2] - 2026-12-20
 
 
