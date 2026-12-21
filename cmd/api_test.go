@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -451,5 +452,89 @@ func TestCallPorNomeNaoEnviaTokenForaDaRegra(t *testing.T) {
 				t.Errorf("Authorization %q, esperava %q", got, c.want)
 			}
 		})
+	}
+}
+
+// URL que não é válida dá erro sem a senha e nunca é lida como arquivo
+// (SPEC-001-56).
+func TestURLInvalidaNaoMostraSenha(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-x", petstore, "--server", d.URL)
+	for _, esquema := range []string{"https://", "HTTPS://", "http://", " https://", "\x01https://", "\ufeffhttps://", "https:/"} {
+		ruim := esquema + "ana:metadeum/metadedois@host.invalid/x"
+		for _, args := range [][]string{
+			{"api", "add", "demo-y", ruim},
+			{"list", ruim},
+			{"show", ruim, "listPets"},
+			{"call", ruim, "listPets"},
+			{"component:schemas", ruim},
+			{"api", "add", "demo-y", petstore, "--server", ruim},
+			{"call", petstore, "listPets", "--server", ruim},
+			{"demo-x", "pets", "list", "--server", ruim},
+			// no lugar de um nome
+			{"api", "add", ruim, petstore},
+			{"api", "show", ruim},
+			{"api", "refresh", ruim},
+			{"api", ruim},
+			{"mcp", ruim},
+			{ruim},
+			// no lugar de um recurso, operação, schema, valor ou arquivo
+			{"demo-x", "pets", "--server=" + ruim},
+			{"demo-x", ruim},
+			{"demo-x", "pets", "list", ruim},
+			{"demo-x", "pets", "list", "--dry-run", "--", ruim},
+			{"demo-x", "pets", "list", "--limit", ruim},
+			{"demo-x", "pets", "list", "-p", ruim},
+			{"demo-x", "pets", "list", "--yes=" + ruim},
+			{"show", petstore, ruim},
+			{"call", petstore, ruim},
+			{"call", petstore, "listPets", "-p", ruim},
+			{"call", petstore, "createPet", "--input", ruim},
+			{"component:schemas", petstore, ruim},
+			{"mcp", "demo-x", "--upload-dir", ruim},
+			{"init", ruim + "/y.yaml"},
+			{"init", "--server", ruim, filepath.Join(t.TempDir(), "z.yaml")},
+			// senha com caractere que o %q escapa
+			{"demo-x", strings.Replace(ruim, "um/", "um\"\\\x1b/", 1)},
+			// URL válida com senha
+			{"demo-x", "pets", "list", strings.Replace(ruim, "um/metadedois", "um", 1)},
+		} {
+			out, err := run(t, args...)
+			if err == nil {
+				t.Errorf("%q: esperava erro", args)
+				continue
+			}
+			for _, nao := range []string{"metadeum", "metadedois", "no such file"} {
+				if nao == "no such file" && (args[0] == "init" || slices.Contains(args, "--input")) {
+					continue // ali é mesmo um caminho
+				}
+				if strings.Contains(out+err.Error(), nao) {
+					t.Errorf("%q: %q em %q", args, nao, out+err.Error())
+				}
+			}
+		}
+	}
+	// Sem host também não vira caminho de arquivo.
+	for _, args := range [][]string{{"api", "add", "demo-y", "https:///x"}, {"list", "https:///x"}, {"list", "https:/x"}, {"list", " https://x"}} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "not a valid URL") {
+			t.Errorf("%q: %v", args, err)
+		}
+	}
+	// URL válida com senha, com o schema inexistente.
+	f := newFakeAPI(t, apiSpec("1.0", "", 1))
+	com := strings.Replace(f.spec(), "://", "://ana:metadeum@", 1)
+	if _, err := run(t, "component:schemas", com, "Nada"); err == nil || !strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "metadeum") {
+		t.Errorf("component:schemas: %v", err)
+	}
+}
+
+// O "@" no caminho de uma URL válida não é senha: o erro mostra o host.
+func TestURLComArrobaNoCaminho(t *testing.T) {
+	isolate(t)
+	f := newFakeAPI(t, "")
+	f.set("", 404)
+	if _, err := run(t, "list", f.URL+"/@org/x.json"); err == nil || !strings.Contains(err.Error(), f.URL+"/@org/x.json") {
+		t.Errorf("erro sem a URL: %v", err)
 	}
 }

@@ -52,6 +52,9 @@ func Load(ref string) (*openapi3.T, error) {
 // da spec. A leitura remota não envia header de autenticação, e erros nunca
 // mostram a senha de uma URL com credencial embutida.
 func Read(ref string) (*openapi3.T, []byte, string, error) {
+	if err := CheckURL(ref); err != nil {
+		return nil, nil, "", err
+	}
 	doc, data, final, err := read(ref)
 	if err != nil {
 		if u, perr := url.Parse(ref); perr == nil && u.User != nil {
@@ -63,6 +66,21 @@ func Read(ref string) (*openapi3.T, []byte, string, error) {
 		return nil, nil, "", err
 	}
 	return doc, data, final, nil
+}
+
+// CheckURL recusa a origem que começa com http:/ ou https:/, também depois de
+// espaço ou caractere invisível, e não é URL válida, que senão passaria por
+// caminho de arquivo. O erro não repete nada
+// dela: pode ter a senha (SPEC-001-56).
+func CheckURL(ref string) error {
+	l := strings.ToLower(strings.TrimLeft(Line(ref), " "))
+	if !strings.HasPrefix(l, "http:/") && !strings.HasPrefix(l, "https:/") {
+		return nil
+	}
+	if u, err := url.Parse(ref); err != nil || u.Host == "" {
+		return errors.New("the source is not a valid URL: check the host and port, and percent-encode special characters")
+	}
+	return nil
 }
 
 func read(ref string) (*openapi3.T, []byte, string, error) {

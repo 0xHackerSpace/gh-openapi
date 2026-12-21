@@ -19,6 +19,8 @@ gh openapi mcp --help
   input for credentials, free-form headers, server, `--dry-run` or `--yes`.
   The description and constraints of each parameter and field go in full
   into the input schema, also a description written next to a `$ref` (3.1).
+  Values and property names go unchanged; if one has invisible characters, the
+  tool description shows it with `\u` escapes.
 - GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH are destructive;
   POST is not. DELETE is sent without asking: the protection is the annotation
   in the client.

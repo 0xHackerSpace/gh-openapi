@@ -135,7 +135,7 @@ func AuthHeaders(req *http.Request) []AuthHeader {
 			out = append(out, AuthHeader{k, src})
 		}
 	}
-	if !st.own && req.Header.Get("Authorization") == "" {
+	if !st.own && !hasAuthorization(req) {
 		if _, _, token := ghToken(req.URL); token != "" {
 			out = append(out, AuthHeader{"Authorization", "gh"})
 		}

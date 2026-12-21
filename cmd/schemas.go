@@ -68,7 +68,7 @@ func componentSchemas(args []string, out io.Writer) error {
 	}
 	s := all[args[1]]
 	if s == nil || s.Value == nil {
-		return fmt.Errorf("schema %q not found in components.schemas (see gh openapi component:schemas %s)", args[1], args[0])
+		return fmt.Errorf("schema %q not found in components.schemas (see gh openapi component:schemas <spec>)", args[1])
 	}
 	showSchema(out, doc, args[1], s)
 	return nil

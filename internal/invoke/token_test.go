@@ -60,7 +60,7 @@ func enviaToken(t *testing.T, u, destino string) (map[string]string, error) {
 	Transport = f
 	t.Cleanup(func() { Transport = nil })
 	req, _ := http.NewRequest("GET", u, nil)
-	c, err := client(req.URL)
+	c, err := client(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +158,73 @@ func TestGhClientRedirect(t *testing.T) {
 			if (a == "token falso") != pode {
 				t.Errorf("%s: token em %s=%v, queria %v", destino, u, a != "", pode)
 			}
+		}
+	}
+}
+
+// saltos responde 302 para cada destino, na ordem, e grava a URL e o
+// Authorization de cada requisição.
+type saltos struct {
+	destinos []string
+	visto    []string
+	versao   string // X-GitHub-Api-Version da primeira requisição
+}
+
+func (s *saltos) RoundTrip(r *http.Request) (*http.Response, error) {
+	if len(s.visto) == 0 {
+		s.versao = r.Header.Get("X-GitHub-Api-Version")
+	}
+	s.visto = append(s.visto, r.URL.Host+" "+strings.Join(r.Header.Values("Authorization"), ","))
+	resp := &http.Response{StatusCode: 200, Header: http.Header{}, Body: http.NoBody, Request: r}
+	if n := len(s.visto); n <= len(s.destinos) {
+		resp.StatusCode = http.StatusFound
+		resp.Header.Set("Location", s.destinos[n-1])
+	}
+	return resp, nil
+}
+
+// Com Authorization da pessoa, o token do gh não vai em nenhum salto
+// (SPEC-003-42).
+func TestAuthorizationDaPessoaSemTokenDoGh(t *testing.T) {
+	ambienteGh(t, "")
+	t.Setenv("GH_TOKEN", "falso")
+	t.Cleanup(func() { Transport = nil })
+	const api, up = "https://api.github.com/x", "https://uploads.github.com/y"
+	for _, c := range []struct {
+		nome     string
+		header   http.Header
+		destinos []string
+		want     []string
+	}{
+		{"mesma origem", http.Header{"Authorization": {"meu"}}, []string{api}, []string{"api.github.com meu", "api.github.com meu"}},
+		{"outro host do gh", http.Header{"Authorization": {"meu"}}, []string{up}, []string{"api.github.com meu", "uploads.github.com "}},
+		{"subdomínio", http.Header{"Authorization": {"meu"}}, []string{"https://gist.github.com/y"}, []string{"api.github.com meu", "gist.github.com "}},
+		{"ida e volta", http.Header{"Authorization": {"meu"}}, []string{"https://evil.com/y", up}, []string{"api.github.com meu", "evil.com ", "uploads.github.com "}},
+		{"vazio", http.Header{"Authorization": {""}}, []string{up}, []string{"api.github.com ", "uploads.github.com "}},
+		{"sem Authorization", http.Header{}, []string{up}, []string{"api.github.com token falso", "uploads.github.com token falso"}},
+	} {
+		s := &saltos{destinos: c.destinos}
+		Transport = s
+		req, _ := http.NewRequest("GET", api, nil)
+		req.Header = c.header
+		fontes := AuthHeaders(req)
+		if _, _, _, err := Send(req, nil); err != nil {
+			t.Errorf("%s: %v", c.nome, err)
+		}
+		if !slices.Equal(s.visto, c.want) {
+			t.Errorf("%s: %q, queria %q", c.nome, s.visto, c.want)
+		}
+		if s.versao == "" {
+			t.Errorf("%s: sem os headers padrão do cliente do gh", c.nome)
+		}
+		// Outro envio da mesma requisição, como na paginação: a mesma regra.
+		s.visto = nil
+		if _, _, _, err := Send(req, nil); err != nil || !slices.Equal(s.visto, c.want) {
+			t.Errorf("%s: segundo envio: %q %v, queria %q", c.nome, s.visto, err, c.want)
+		}
+		doGh := slices.Contains(fontes, AuthHeader{"Authorization", "gh"})
+		if doGh != (len(c.header) == 0) {
+			t.Errorf("%s: AuthHeaders %v", c.nome, fontes)
 		}
 	}
 }

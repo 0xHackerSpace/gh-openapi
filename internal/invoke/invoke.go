@@ -747,7 +747,8 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 		defer cancel()
 	}
 	orig := req
-	req = req.WithContext(ctx) // ctx deriva do da requisição: o estado segue
+	req = req.WithContext(ctx)      // ctx deriva do da requisição: o estado segue
+	req.Header = req.Header.Clone() // o go-gh grava o token e os headers dele aqui
 	req.Body = io.NopCloser(bytes.NewReader(body))
 	if upload {
 		req.Body, req.ContentLength = &progressReader{r: bytes.NewReader(body), u: timer}, int64(len(body))
@@ -762,7 +763,7 @@ func send(req *http.Request, body []byte) (*http.Response, []byte, error) {
 		}
 	} else {
 		var err error
-		if c, err = client(req.URL); err != nil {
+		if c, err = client(req); err != nil {
 			return nil, nil, err
 		}
 	}

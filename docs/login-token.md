@@ -102,7 +102,9 @@ sent over `https`:
 - `http` and any other host never receive the token, even with
   `GH_ENTERPRISE_TOKEN` in the environment. A redirect that would take the
   token to them is not followed: `call` fails with the destination.
-  `--dry-run` shows only `Authorization: *** (gh)`.
+  `--dry-run` shows only `Authorization: *** (gh)`;
+- a call with your own `Authorization` (`-H` or `-p`) never carries the `gh`
+  token, not even after a redirect that drops your header.
 
 For any other API without a login or variable, the request is sent without a
 credential; use `-H "Authorization: ..."`, which is sent as given.
