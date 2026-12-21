@@ -52,7 +52,7 @@ func Base(doc *openapi3.T, regBase, server string) (string, error) {
 	if base == "" {
 		base = regBase
 	}
-	if base == "" && len(doc.Servers) > 0 {
+	if base == "" && len(doc.Servers) > 0 && doc.Servers[0] != nil {
 		base = doc.Servers[0].URL
 	}
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
@@ -108,7 +108,8 @@ func OptionalNonJSON(op spec.Operation) bool {
 }
 
 // Prepare monta a requisição e a valida contra o schema, sem rede. Devolve a
-// requisição e os bytes originais do corpo, que são os enviados.
+// requisição e os bytes originais do corpo, que são os enviados. base vem de
+// Address: Prepare não olha o servers da operação nem o do caminho.
 func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.Request, []byte, error) {
 	mt := ""
 	body := in.Body // o validado; no upload, os campos de texto com marcadores

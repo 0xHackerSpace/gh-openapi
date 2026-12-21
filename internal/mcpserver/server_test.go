@@ -252,3 +252,24 @@ func TestBodyFilesBordas(t *testing.T) {
 		t.Errorf("corpo inteiro: %v %q", up, m)
 	}
 }
+
+// SPEC-001-51, 54: a tool com servers em outra origem recusa sem pedir a
+// credencial nem enviar; as outras seguem.
+func TestServersEmOutraOrigem(t *testing.T) {
+	a := novaAPI(t)
+	auths := 0
+	cs, c := conectar(t, authFile, a.URL, func() (*credential.Credential, error) { auths++; return nil, nil }, nil)
+	ts := tools(t, cs)
+	if len(ts) != len(c.Entries) || !strings.Contains(ts["outro_get"].Description, "call refused:") || strings.Contains(ts["itens_get"].Description, "refused") {
+		t.Errorf("%d tools; descrição %q", len(ts), ts["outro_get"].Description)
+	}
+	for name, recusa := range map[string]bool{"outro_get": true, "itens_get": false} {
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name})
+		if err != nil || res.IsError != recusa {
+			t.Fatalf("%s: %+v %v", name, res, err)
+		}
+	}
+	if auths != 1 || len(a.pedidos()) != 1 {
+		t.Errorf("%d pedidos de credencial, %d requisições", auths, len(a.pedidos()))
+	}
+}

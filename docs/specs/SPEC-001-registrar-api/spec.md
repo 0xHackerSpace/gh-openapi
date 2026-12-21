@@ -5,15 +5,21 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-05
+atualizado_em: 2026-12-21
 implementado_por:
   - internal/spec/spec.go
+  - internal/spec/server.go
   - internal/registry/registry.go
   - cmd/api.go
   - cmd/cmd.go
   - cmd/list.go
   - cmd/show.go
   - cmd/call.go
+  - cmd/generated.go
+  - cmd/mcp.go
+  - internal/invoke/invoke.go
+  - internal/invoke/server.go
+  - internal/mcpserver/server.go
   - e2e/mealie_test.go
   - testdata/openapi31.yaml
 ---
@@ -87,6 +93,19 @@ A regra de autenticação vigente (PR #7: token do `gh` só por `https`, o de
 não muda nesta fatia e vale também para o endereço base de uma API
 registrada.
 
+**`servers` do caminho ou da operação (issue #6, aprovada pelo Ian em
+2026-12-21).** Antes, a extensão ignorava `servers` declarado
+num caminho ou numa operação e chamava sempre o endereço base, que podia ser o
+endereço errado. Agora o endereço da chamada segue a especificação:
+o da operação, senão o do caminho, senão a base. A spec, porém, não escolhe
+para qual host a chamada vai: o endereço declarado só vale na mesma
+**origem** (esquema, host e porta) da base. Em outra origem, a chamada é
+recusada antes de qualquer envio, e a mensagem diz como usar `--server`, que
+é escolha da pessoa. A regra é uma só para comando gerado, `call` e tool
+MCP. Descartado: seguir a outra origem sem credencial (a spec ainda
+escolheria quem recebe o corpo, o arquivo e o `-H`) e continuar ignorando a
+declaração em silêncio.
+
 ## Critérios de aceitação
 
 ### Abrir OpenAPI 3.1
@@ -144,6 +163,8 @@ registrada.
 - **SPEC-001-14** — Com o nome do Mealie registrado, `call --dry-run` de
   uma operação mostra a URL formada pelo endereço base do registro mais o
   caminho da operação.
+  _Emenda (issue #6, aprovada em 2026-12-21):
+  operação ou caminho com `servers` próprio segue SPEC-001-34 a 54._
 - **SPEC-001-15** — Passar caminho de arquivo ou URL continua funcionando
   em `list`, `show` e `call`, sem exigir registro. A regra de `$ref`
   externo de SPEC-001-24 e SPEC-001-29 vale também nesse uso: uma spec com
@@ -205,8 +226,115 @@ registrada.
   host e porta) da chamada: se a URL final cai fora da origem do endereço base
   ou do `--server` (ex.: caminho `.outro.example/x` ou `@outro.example/x`, sem
   `/` inicial), a chamada é recusada antes do envio e de abrir arquivo de upload, no
-  comando gerado, em `call` e na tool MCP. (Decisão do Ian em 2026-12-21; 34 a
-  54 estão reservados à proposta de `servers` por operação, issue #6.)
+  comando gerado, em `call` e na tool MCP. (Decisão do Ian em
+  2026-12-21; já implementado, PR #52.)
+
+### `servers` do caminho ou da operação (issue #6)
+
+Critérios aprovados pelo Ian em 2026-12-21.
+"Base" é o endereço base da SPEC-001-28;
+"endereço declarado" é o `servers` da operação ou do caminho que vale para a
+chamada; "recusada" quer dizer: nenhuma requisição sai, e o comando termina
+com código diferente de zero.
+
+Escolha do endereço:
+
+- **SPEC-001-34** — Com `servers` na operação e no caminho, vale só o da
+  operação; só no caminho, vale o do caminho, para todas as operações dele;
+  em nenhum dos dois, vale a base, como antes. Lista vazia conta como
+  ausente.
+- **SPEC-001-35** — O endereço declarado substitui a base inteira, inclusive
+  o prefixo de caminho: com base `https://api.example.com/v1` e operação `/itens`
+  com `servers` `https://api.example.com/v2`, a URL é
+  `https://api.example.com/v2/itens`.
+- **SPEC-001-36** — Endereço declarado na mesma origem da base é usado sem
+  pergunta. Porta padrão explícita ou omitida e maiúsculas no host não mudam
+  a origem; subdomínio, outra porta e outro esquema (`http` e `https`) mudam.
+- **SPEC-001-37** — Endereço declarado em outra origem faz a chamada ser
+  recusada, com ou sem credencial, também em operação com `security: []`. Ela
+  nunca vai, em silêncio, para o `servers` do caminho nem para a base.
+- **SPEC-001-38** — A mensagem da recusa mostra o endereço declarado, a
+  origem da base e a dica de repetir com `--server` e o endereço completo, e
+  diz que a credencial da API não acompanha outra origem (SPEC-003-18).
+
+`--server` e registro:
+
+- **SPEC-001-39** — `--server` na chamada vence o `servers` da operação, do
+  caminho e a base, na mesma origem ou em outra: a URL é o valor de
+  `--server` mais o caminho da operação, sem o prefixo do endereço declarado.
+  O registro não muda (SPEC-001-30).
+- **SPEC-001-40** — Numa API registrada com `--server`, a origem de
+  comparação é a do endereço informado no registro: `servers` da operação ou
+  do caminho na mesma origem vale; em outra, a chamada é recusada.
+- **SPEC-001-41** — `servers` de operação ou de caminho não altera a base
+  registrada, nem a origem a que a credencial fica presa, nem pede
+  confirmação em `api refresh`. Registro sem base continua recusado
+  (SPEC-001-28), mesmo que toda operação declare `servers` absoluto.
+- **SPEC-001-42** — A regra vale para APIs já registradas, sem registrar de
+  novo nem atualizar, e usar a API pelo nome segue sem ler a origem da spec
+  (SPEC-001-17).
+
+Uso direto, sem registro:
+
+- **SPEC-001-43** — Em `call` com spec por arquivo ou URL, a origem de
+  comparação é a da base que esse uso já tem hoje, e valem SPEC-001-34 a 39.
+  Sem base e sem `--server`, a chamada é recusada com a dica de `--server`,
+  mesmo que a operação declare `servers` absoluto.
+
+Endereço relativo, variáveis e vários itens:
+
+- **SPEC-001-44** — Endereço declarado que começa com `/` (ou vazio, que vale
+  `/`) fica na origem da base e troca o caminho dela: com base
+  `https://api.example.com/v1`, `/v2` dá `https://api.example.com/v2`. Relativo sem
+  `/` inicial (`v2`, `../v2`) não é utilizável.
+- **SPEC-001-45** — `//host/caminho` recebe o esquema da base e segue a mesma
+  comparação: no host e porta da base, vale; em outro, a chamada é recusada.
+- **SPEC-001-46** — Variável com default é trocada pelo default antes da
+  comparação de origem; o resultado, e não o modelo, decide se a origem é a
+  mesma.
+- **SPEC-001-47** — Não são utilizáveis: item com variável sem default (ou
+  com default vazio, SPEC-007-43), item que não vira URL válida, item de
+  esquema diferente de `http` e `https` e item com usuário e senha na URL.
+  Eles não impedem o uso de outro item da mesma lista.
+- **SPEC-001-48** — Com vários itens na lista que vale, usa-se o primeiro
+  utilizável na mesma origem da base, mesmo que itens anteriores apontem para
+  outra origem.
+- **SPEC-001-49** — Se nenhum item serve, a chamada é recusada com a dica de
+  `--server`. Havendo item em outra origem, a mensagem é a de SPEC-001-38;
+  senão, ela diz o motivo (ex.: o nome da variável sem default). Nenhuma
+  saída repete usuário ou senha que venha no endereço.
+
+Mesma regra nas três interfaces:
+
+- **SPEC-001-50** — Para a mesma operação e os mesmos valores numa API
+  registrada, comando gerado, `call` e tool MCP chamam a mesma URL ou recusam
+  os três. Operação sem `servers` próprio mantém a URL de antes.
+- **SPEC-001-51** — No MCP, o servidor sobe e toda operação continua sendo
+  tool (SPEC-004-08). A tool de operação recusável diz isso na descrição, e a
+  chamada devolve um resultado de erro, sem encerrar o servidor. Como a tool
+  não tem `--server` (SPEC-004-14), o erro diz que a pessoa pode usar o
+  comando com `--server` ou registrar a API com outro nome e esse endereço em
+  `--server`.
+
+O que a pessoa vê:
+
+- **SPEC-001-52** — Para operação com `servers` próprio ou do caminho, `show`
+  e a ajuda do comando gerado mostram o endereço que a chamada usaria ou, se
+  ela seria recusada, o endereço declarado, o motivo e `--server`. Os dois
+  terminam sem erro. Sem `servers` próprio, a saída não muda. `show` por nome
+  e por spec só difere nessa linha quando as bases diferem (SPEC-001-13).
+- **SPEC-001-53** — `--dry-run` mostra a URL final, com o endereço declarado
+  já resolvido, e recusa o que o envio recusaria, com a mesma mensagem e
+  código diferente de zero.
+
+Credencial, paginação e upload:
+
+- **SPEC-001-54** — A recusa acontece antes de renovar credencial no
+  provedor, de abrir arquivo de upload e de perguntar no DELETE. Na mesma
+  origem, credencial, paginação e upload seguem as regras de antes: a
+  credencial só vai à origem presa (SPEC-003-17), `--paginate` parte da URL
+  resolvida e só segue páginas na origem dela (SPEC-005-14 e 15), e o arquivo
+  vai para a URL resolvida (SPEC-006-27 e 28).
 
 ### Mealie real
 
@@ -229,15 +357,48 @@ registrada.
 - Compartilhar registros entre máquinas ou usuários, e importar/exportar
   registros.
 - Mudar a regra atual de quando o token do `gh` é enviado.
+- No `servers` do caminho ou da operação (issue #6): escolher
+  item da lista ou valor de variável por flag; confirmar uma vez e gravar
+  outra origem como permitida; avisar em `api add` ou `api refresh` quantas
+  operações seriam recusadas; mudar como a base é escolhida no uso direto por
+  arquivo (hoje sem trocar variáveis do `servers` da raiz); `schemes` de
+  operação no Swagger 2.0 (SPEC-007-10).
 
 ## Questões em aberto
 
 Nenhuma. As oito dúvidas do rascunho foram decididas em 2026-12-05: o Ian
 aprovou as recomendações sem mudanças (SPEC-001-23 a 25 e 28 a 33).
 
+As quatro de `servers` do caminho ou da operação (issue #6) foram decididas
+pelo Ian em 2026-12-21, todas como recomendado (opção A):
+
+1. **API registrada com `--server`:** a origem de comparação é a informada no
+   registro; outra origem é recusada (SPEC-001-40). Descartado: o endereço
+   do registro vencer o da operação, que podia chamar o prefixo errado.
+2. **Uso direto, sem registro:** compara com a base que esse uso já tem; sem
+   base, pede `--server` (SPEC-001-43). Descartado: aceitar o endereço da
+   operação, que deixaria a spec escolher o host.
+3. **Endereço relativo:** resolve contra a base, e sem `/` inicial não é
+   utilizável (SPEC-001-44 e 45). Descartado: resolver contra a URL da spec,
+   que falha com spec em arquivo ou em outra origem.
+4. **Vários itens:** vale o primeiro utilizável na mesma origem da base
+   (SPEC-001-48). Descartado: considerar só o primeiro utilizável.
+
 ## Notas de estado
 
-Implementada em 2026-12-05 (ramo `docs/spec-fatia-1`). Todos os critérios
+**`servers` do caminho ou da operação (issue #6): implementada em
+2026-12-21.** SPEC-001-34 a 54 têm teste automático, com servidores locais e
+endereços de exemplo; SPEC-001-55 (PR #52) ganhou teste no comando gerado, em
+`call` e na tool. A regra fica nesta spec porque decide para onde a chamada
+vai, com ou sem credencial. Item com query ou fragmento conta como não
+utilizável (decidido na aprovação do plano). Na mesma origem, a URL sai com o
+esquema, o host e a porta escritos como na base. Conferido: o registro gravado
+preserva `servers` de caminho e de operação, também com `$ref` externo e path
+item por `$ref`. Não exercitado: nenhuma API real com `servers` de caminho ou
+de operação foi chamada (uma spec real de AAP declara esse caso, na mesma
+origem e com outro prefixo), e o e2e não rodou localmente.
+
+O restante foi implementado em 2026-12-05 (ramo `docs/spec-fatia-1`). Os critérios 01 a 33
 têm teste automático (`go test ./...`), exceto o que segue.
 
 - **Mealie `v3.32.0` (01, 02, 03, 13, 14, 27).** O e2e rodou no CI contra o

@@ -57,6 +57,7 @@ func New(o Options) *mcp.Server {
 	}
 	for _, e := range o.Catalog.Entries {
 		in := buildInput(e, comps)
+		base, _, refused := invoke.Address(o.Doc, e.Op, o.Base, "")
 		schema, err := json.Marshal(in.schema)
 		if err != nil {
 			// shortcut: valor da spec que não vira JSON (não acontece com
@@ -65,10 +66,10 @@ func New(o Options) *mcp.Server {
 		}
 		s.AddTool(&mcp.Tool{
 			Name:        e.Tool,
-			Description: description(o, e, in),
+			Description: description(o, e, in, refused),
 			InputSchema: json.RawMessage(schema),
 			Annotations: annotations(e.Op.Method),
-		}, handler(o, e, in))
+		}, handler(o, e, in, base, refused))
 	}
 	return s
 }
@@ -93,15 +94,19 @@ func uploadRule(o Options) string {
 }
 
 // description traz METHOD /path, o resumo e a descrição da operação, sem
-// caracteres de controle (SPEC-004-11), a linha Paginável (SPEC-005-02) e o
-// formato do corpo não suportado.
-func description(o Options, e *catalog.Entry, in input) string {
+// caracteres de controle (SPEC-004-11), a recusa pelo servers da operação
+// (SPEC-001-51), a linha Paginável (SPEC-005-02) e o formato do corpo não
+// suportado.
+func description(o Options, e *catalog.Entry, in input, refused error) string {
 	parts := []string{e.Op.Method + " " + spec.Line(e.Op.Path)}
 	if s := strings.TrimSpace(spec.Line(e.Op.Op.Summary)); s != "" {
 		parts = append(parts, s)
 	}
 	if d := strings.TrimSpace(spec.Text(e.Op.Op.Description)); d != "" {
 		parts = append(parts, d)
+	}
+	if refused != nil {
+		parts = append(parts, refusal(refused))
 	}
 	if in.paging != "" {
 		parts = append(parts, "Pageable: with "+in.paging+"=true, "+pagingDesc())
@@ -136,6 +141,21 @@ func description(o Options, e *catalog.Entry, in input) string {
 	return strings.Join(parts, "\n\n")
 }
 
+// refusal é o texto da recusa pelo servers da operação. A tool não tem
+// --server: quem resolve é a pessoa (SPEC-001-51).
+func refusal(err error) string {
+	why, addr, note := err.Error(), "the right address", ""
+	var se *invoke.ServerError
+	if errors.As(err, &se) {
+		why = "call refused: " + se.Why
+		if se.Addr != "" {
+			addr = "that address"
+			note = " (check the address first: the request data goes there, the API credential does not)"
+		}
+	}
+	return why + "; this tool cannot choose another address: the person can run the command with --server, or register the API under another name with " + addr + " in --server" + note
+}
+
 // annotations segue a decisão 2 da spec: GET, HEAD e OPTIONS só leitura;
 // DELETE, PUT e PATCH destrutivos; POST não. destructiveHint sempre
 // explícito.
@@ -166,8 +186,9 @@ func withWarnings(text string, warnings []string) string {
 
 // handler traduz a chamada da tool. Nunca devolve erro Go nem entra em
 // pânico por entrada do agente: todo erro é resultado de erro, e o servidor
-// segue atendendo (SPEC-004-07).
-func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
+// segue atendendo (SPEC-004-07). base é o endereço da operação; refused, a
+// recusa dele.
+func handler(o Options, e *catalog.Entry, in input, base string, refused error) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (res *mcp.CallToolResult, err error) {
 		defer func() {
 			if r := recover(); r != nil {
@@ -180,6 +201,9 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 			// Sem pasta, o que falta é autorizar: antes de qualquer outra validação.
 			return errorResult(invoke.ErrNoUploadDir.Error()), nil
 		}
+		if refused != nil {
+			return errorResult(refusal(refused)), nil
+		}
 		if msg != "" {
 			return errorResult(msg + "; nothing was sent"), nil
 		}
@@ -190,7 +214,7 @@ func handler(o Options, e *catalog.Entry, in input) mcp.ToolHandler {
 				return errorResult(err.Error()), nil
 			}
 		}
-		r, sent, err := invoke.Prepare(o.Doc, e.Op, o.Base, call)
+		r, sent, err := invoke.Prepare(o.Doc, e.Op, base, call)
 		var ve *invoke.ValidationError
 		switch {
 		case errors.As(err, &ve):

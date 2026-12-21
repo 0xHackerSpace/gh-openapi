@@ -1,0 +1,60 @@
+package spec
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+var varRe = regexp.MustCompile(`\{([^}]*)\}`)
+
+// userRe vai até o último "@": a senha pode ter "/", "?" ou "#".
+var userRe = regexp.MustCompile(`(?s)^([^/]*//)?.*@`)
+
+// NoUser tira usuário e senha de um item de servers para a mensagem (o
+// item pode não ser URL válida, então não passa por url.Parse).
+func NoUser(s string) string { return userRe.ReplaceAllString(s, "${1}xxxxx@") }
+
+// ServerURL lê um item de servers: troca as variáveis pelo default e trata
+// vazio (ex.: NetBox) como "/", a raiz da origem. O erro não repete usuário
+// nem senha.
+func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
+	if s == nil {
+		return "", nil, errors.New("a spec server is null")
+	}
+	var missing string
+	raw := varRe.ReplaceAllStringFunc(s.URL, func(m string) string {
+		name := m[1 : len(m)-1]
+		if v, ok := s.Variables[name]; ok && v != nil && v.Default != "" {
+			return v.Default
+		}
+		if missing == "" {
+			missing = m
+		}
+		return m
+	})
+	if missing != "" {
+		if strings.Contains(s.URL, "@") {
+			missing = "in its URL" // o nome pode conter parte da senha
+		}
+		return "", nil, fmt.Errorf("a spec server uses the variable %s without a default (%s)", Line(missing), Line(NoUser(s.URL)))
+	}
+	if raw == "" {
+		raw = "/"
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		why := "invalid URL"
+		var ue *url.Error
+		// Com "@", o texto do net/url pode repetir parte da senha.
+		if !strings.Contains(raw, "@") && errors.As(err, &ue) && ue.Err != nil {
+			why = ue.Err.Error() // sem a URL inteira
+		}
+		return "", nil, fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s)", Line(NoUser(s.URL)), Line(why))
+	}
+	return raw, u, nil
+}

@@ -24,6 +24,10 @@ gh openapi mcp --help
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem
   na chamada seguinte; spec e apelidos são lidos ao iniciar.
+- Operação com `servers` (dela ou do caminho) em outra origem continua sendo
+  tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
+  A tool não tem entrada para o endereço: use o comando com `--server` ou
+  registre a API com outro nome e esse endereço em `--server`.
 - Upload: `--upload-dir PASTA` (repetível). Sem ele, as tools de upload
   recusam arquivo. Veja [Upload](upload.pt-BR.md).
 

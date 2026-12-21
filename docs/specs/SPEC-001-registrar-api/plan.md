@@ -1,7 +1,7 @@
 ---
 spec: SPEC-001
 criado_em: 2026-12-05
-atualizado_em: 2026-12-05
+atualizado_em: 2026-12-21
 ---
 
 # Plano — SPEC-001
@@ -320,3 +320,254 @@ desbloqueadas em `tasks.md`.
 - `refresh` e confirmação em terminal real; Windows e macOS
   (`ConfigDir`, `rename` sobre arquivo existente).
 - Redirecionamento entre origens no cliente HTTP (desenhado, não testado).
+
+---
+
+# Plano — `servers` do caminho ou da operação (issue #6)
+
+Cobre SPEC-001-34 a 54, aprovados pelo Ian em 2026-12-21, assim como este
+plano. O que está acima não muda.
+
+## Abordagem
+
+Uma função nova em `internal/invoke` decide o endereço da chamada, e cinco
+pontos a usam: `call`, comando gerado, tool MCP, `show` e a ajuda do comando.
+O resultado entra em `invoke.Prepare` como o `base` de hoje. `Prepare`,
+credencial, paginação e upload não mudam: já partem da URL montada.
+
+### 1. Ler um item de `servers` (`internal/spec`)
+
+`expand` e `noUser` saem de `internal/registry` e vão para `internal/spec`,
+que `registry` e `invoke` já importam. Nenhum pacote passa a depender de outro
+novo.
+
+- `spec.ServerURL(s *openapi3.Server) (raw string, u *url.URL, err error)`:
+  troca as variáveis pelo default, trata vazio como `/` e faz o `url.Parse`.
+  É o começo do laço de `baseFor`, que passa a chamá-la. Item nulo
+  (`servers: [null]`) dá erro, não pânico.
+- `spec.NoUser(s string) string`: o texto do item sem usuário e senha, para
+  mensagens. A expressão atual não reconhece senha com `/`, `?` ou `#`; passa
+  a cobrir tudo entre `//` e o último `@`. Se o item tem `@` e não vira URL, o
+  motivo é fixo ("invalid URL"), porque o texto do `net/url` pode repetir
+  parte da senha.
+
+Os erros de `ServerURL` não trazem a dica: `baseFor` acrescenta
+`; provide --server`, e as mensagens do registro ficam como hoje.
+
+O resto do laço de `baseFor` **não** é reusado, porque a regra da raiz é outra
+em três pontos: aceita relativo sem `/` inicial, para com erro em item com
+usuário e senha e usa o primeiro absoluto, seja qual for a origem.
+
+### 2. Decidir o endereço (`internal/invoke/server.go`, novo)
+
+```go
+// Address é o endereço da chamada: --server, senão o servers da operação,
+// senão o do caminho, senão a base. own diz se a operação ou o caminho
+// declara servers.
+func Address(doc *openapi3.T, op spec.Operation, regBase, server string) (addr string, own bool, err error)
+
+// ServerError é a recusa. Addr é o endereço em outra origem ("" quando
+// nenhum item serve).
+type ServerError struct{ Why, Addr string }
+```
+
+Passos, nesta ordem:
+
+1. Lista que vale: `op.Op.Servers`, se não vazia; senão
+   `doc.Paths.Value(op.Path).Servers`, se não vazia. `own` = há lista.
+2. `Base(doc, regBase, server)`, como hoje. Com `server` informado ou sem
+   lista, o resultado dela é o final. Se ela falha e há lista, a recusa é um
+   `ServerError` com o item declarado e a falta de base.
+3. Para cada item: `spec.ServerURL`; depois, não é utilizável o que tem
+   usuário ou senha, esquema fora de `http` e `https`, host vazio num endereço
+   com `//`, ou caminho relativo sem `/` inicial. Também não é utilizável item
+   com query ou fragmento (ver Perguntas).
+4. O item utilizável é resolvido com `base.ResolveReference(u)`, sem
+   `User`. Isso cobre absoluto, `/v2` e `//host/v2` com uma chamada só.
+5. `credential.Origin(resolvido) == credential.OriginOf(base)`: devolve o
+   endereço na hora (o primeiro utilizável na mesma origem vence). Senão,
+   guarda o primeiro em outra origem.
+6. Fim da lista: `ServerError` com `Addr` se houve item em outra origem;
+   senão, com o motivo do primeiro item que falhou.
+
+Se a base não vira URL (uso direto por arquivo com variável no host do
+`servers` da raiz), `OriginOf` devolve vazio. Nenhum item é igual a vazio, e a
+recusa diz que a base não é uma URL válida.
+
+Exemplos, com base `https://api.example.com/v1`:
+
+| Declarado | Resultado |
+|---|---|
+| `https://api.example.com/v2`, `https://API.example.com:443/v2`, `/v2`, `//api.example.com/v2` | `https://api.example.com/v2` |
+| vazio ou `/` | `https://api.example.com` |
+| `http://api.example.com/v2`, `https://api.example.com:8443`, `https://x.api.example.com`, `//outro.example.com` | recusa por origem |
+| `v2`, `../v2`, `ws://api.example.com`, `https://u:p@api.example.com`, `https://api.example.com/{v}` sem default | não utilizável |
+
+**Mensagens.** `ServerError.Error()` começa com `call refused:`, traz `Why` e
+termina com a dica. Em outra origem, `Why` tem o endereço declarado já
+resolvido e a origem da base; a dica diz para repetir com `--server` e esse
+endereço completo, e que a credencial da API não acompanha outra origem. A
+mensagem não monta uma linha de comando com o endereço: ele vem da spec e pode
+ter caractere que o shell interpreta. Todo texto da spec passa por `spec.Line`
+e, quando é o item cru, por `spec.NoUser`.
+
+### 3. Onde a recusa entra
+
+A renovação da credencial acontece antes de `Prepare`; o arquivo de upload é
+aberto no fim de `Prepare`; a pergunta do DELETE vem depois, em `execute`.
+Recusar no lugar em que hoje se calcula a base vem antes dos três.
+
+| Ponto | Hoje | Mudança |
+|---|---|---|
+| `call` | `invoke.Base` em `cmd/call.go:58`, antes de corpo, credencial e envio | Chama `Address` no mesmo lugar |
+| Comando gerado | `invoke.Base` em `cmd/generated.go:296`, depois de `g.body` e antes de `effective` | Chama `Address` logo depois de `pagingFlags`: uma chamada recusada também não lê `--input` nem a entrada padrão, igual a `call` |
+| Tool | `invoke.Base` em `cmd/mcp.go:117`, uma vez por processo | Continua como está. `mcpserver.New` chama `Address(o.Doc, e.Op, o.Base, "")` por tool e entrega o resultado à descrição e ao handler. O handler recusa depois da checagem de pasta de upload (SPEC-006-13) e antes de `o.Auth()` |
+
+`--dry-run` passa pelo mesmo ponto: mostra a URL resolvida ou devolve o mesmo
+erro. `Prepare` não confere `servers`; o comentário dela passa a dizer que
+`base` vem de `Address`.
+
+### 4. O que a pessoa e o agente veem
+
+Os três textos usam o mesmo `Address`, sem `--server`:
+
+- **`show` e ajuda:** um auxiliar em `cmd` escreve `Server: <endereço>` ou
+  `Server: <erro>`, só quando `own`. Erro vira texto, e o comando termina sem
+  erro. `show` passa a usar a base que `registry.Resolve` já devolve, e
+  `commandHelp` recebe a base do registro.
+- **Descrição da tool:** ganha uma parte só quando a chamada seria recusada.
+- **Dica no MCP:** a tool não tem `--server`. O pacote `mcpserver` usa `Why` e
+  troca a dica: a pessoa pode usar o comando com `--server` ou registrar a API
+  com outro nome e esse endereço em `--server`.
+
+### 5. Instantâneo gravado
+
+Conferido lendo o código da `kin-openapi` v0.153.0, sem executar:
+
+- Spec de um só arquivo: `load` guarda os bytes originais.
+- Spec com `$ref` externo: `InternalizeRefs` e `json.Marshal` reescrevem o
+  documento, e `servers` de operação e de caminho são escritos
+  (`operation.go`, `path_item.go`).
+- Path item por `$ref`, interno ou externo: o carregador copia o item apontado,
+  com `servers`. Se há `servers` também ao lado do `$ref`, vence o que está ao
+  lado. Na reescrita, `derefPaths` limpa o `$ref` e o item vai inteiro.
+- Swagger 2.0: a conversão não cria `servers` de operação, e path item por
+  `$ref` é recusado. Nada muda.
+
+Logo, nenhum código de leitura ou gravação muda; a tarefa T27 prova isso com
+teste de ida e volta.
+
+## Artefatos
+
+| Arquivo | Ação | Papel |
+|---|---|---|
+| `internal/spec/server.go`, `internal/spec/server_test.go` | criar | `ServerURL` e `NoUser`, vindos de `registry` |
+| `internal/registry/registry.go` | alterar | `baseFor` usa os dois; regra da raiz igual |
+| `internal/invoke/server.go`, `internal/invoke/server_test.go` | criar | `Address`, `ServerError` e a tabela de casos |
+| `internal/invoke/invoke.go` | alterar | Só o comentário de `Prepare` |
+| `internal/invoke/auth_test.go` | alterar | Caso `getOutro` |
+| `cmd/call.go`, `cmd/generated.go` | alterar | `Address` no lugar de `Base`; linha `Server:` na ajuda; texto de `--server` |
+| `cmd/show.go` | alterar | Linha `Server:` |
+| `internal/mcpserver/server.go` | alterar | Endereço por tool, descrição e recusa |
+| `cmd/cmd.go`, `cmd/mcp.go` | alterar | Só texto de ajuda |
+| `cmd/servers_test.go` | criar | Testes das três interfaces |
+| `internal/spec/spec_test.go`, `internal/registry/registry_test.go`, `internal/mcpserver/server_test.go` | alterar | Instantâneo, base e descrição |
+
+**Documentação.** Cada arquivo em inglês e no par `.pt-BR.md`:
+
+| Arquivo | O que muda |
+|---|---|
+| `docs/comandos-gerados.md` | Parágrafo do endereço base: ordem `--server`, operação, caminho, base; recusa em outra origem |
+| `docs/registrar-api.md` | Item "Base URL": `servers` de operação não muda a base registrada |
+| `docs/referencia.md` | `--server` vence também o `servers` da operação e do caminho |
+| `docs/login-token.md` | `servers` em outra origem é recusado; a credencial não vai |
+| `docs/servidor-mcp.md` | Tool recusável, descrição e as duas saídas |
+| `docs/limitacoes.md` | Outra origem só por `--server`; não há como escolher item da lista nem valor de variável |
+
+Textos da extensão: `gh openapi help` (`usageText`, incluindo a linha de
+`--server`), `fixedFlagsHelp` e `mcpHelp`. `docs/swagger2.md` não muda. O
+`CHANGELOG.md` é gerado pelo git-cliff.
+
+## Cobertura dos critérios
+
+`go test ./...` em todos; nada depende do Mealie. "Tabela" é o teste de
+`Address` em `internal/invoke/server_test.go`; "CLI" é `cmd/servers_test.go`,
+com specs servidas por `httptest`.
+
+| Critério | Como é satisfeito | Como é verificado |
+|---|---|---|
+| SPEC-001-34 | Passo 1 de `Address` | Tabela: só operação, só caminho (duas operações), os dois, nenhum, `servers: []` na operação com e sem lista no caminho |
+| SPEC-001-35 | O endereço resolvido substitui `base` | Tabela com o exemplo do critério; CLI: `call --dry-run` mostra `/v2/itens`, sem `/v1` |
+| SPEC-001-36 | `credential.Origin` dos dois lados | Tabela: `:443` explícita, host em maiúsculas (iguais); subdomínio, outra porta, `http` (recusados) |
+| SPEC-001-37 | `ServerError`, sem cair para outra lista | Tabela: operação em outra origem com caminho na mesma origem é recusada. CLI: com e sem login e com `security: []`, nenhum servidor recebe requisição |
+| SPEC-001-38 | `Why`, `Addr` e a dica | Tabela: a mensagem tem o endereço, a origem da base, `--server` e a frase da credencial |
+| SPEC-001-39 | `server` informado encerra no passo 2 | Tabela: `--server` na mesma origem e em outra. CLI: a URL não tem o prefixo declarado e o arquivo do registro fica igual |
+| SPEC-001-40 | A base comparada é `reg.Base` | CLI: `api add --server` com `servers` da raiz em outra origem; operação na origem informada vale, na origem da raiz é recusada |
+| SPEC-001-41 | `baseFor` só lê `doc.Servers` | Registro (T27): base igual com e sem `servers` de operação; sem base, recusado. CLI: `api refresh` que só muda `servers` de operação grava sem perguntar e mantém a credencial |
+| SPEC-001-42 | Decisão a cada chamada, pelo instantâneo | CLI: registro gravado por `registry.Save`, origem fora do ar, URL com o endereço declarado |
+| SPEC-001-43 | `Base` antes da lista | Tabela: sem base e operação absoluta, recusada com `--server`. CLI: `call` por arquivo e por URL, na mesma origem e em outra; variável no host da raiz recusa sem pânico |
+| SPEC-001-44 | `ResolveReference`; `/` inicial exigido | Tabela: `/v2`, vazio, `v2`, `../v2` |
+| SPEC-001-45 | `ResolveReference` com o esquema da base | Tabela: `//` com o mesmo host, outro host e outra porta |
+| SPEC-001-46 | `spec.ServerURL` antes da comparação | Tabela: default que leva à mesma origem e default que leva a outra |
+| SPEC-001-47 | Passo 3 | Tabela: cada tipo de item sozinho (recusa) e seguido de um que serve (vale o segundo); item nulo |
+| SPEC-001-48 | Passo 5 | Tabela: outra origem e depois mesma origem; dois na mesma origem, vale o primeiro |
+| SPEC-001-49 | Passo 6; `spec.NoUser` | Tabela: motivo com o nome da variável; não utilizável antes de outra origem dá a mensagem do 38. Unit de `spec`: senha sentinela, também com `/`, `?` e `#`, não aparece |
+| SPEC-001-50 | As três interfaces usam `Address` | CLI: para operação sem `servers`, na mesma origem e em outra, comando gerado, `call` e tool chegam à mesma URL ou recusam os três |
+| SPEC-001-51 | `Address` por tool em `New`; recusa no handler | `mcpserver`: mesma quantidade de tools, descrição com a recusa, `IsError` com as duas saídas; depois, outra tool responde no mesmo servidor |
+| SPEC-001-52 | Auxiliar `Server:` com `own` | CLI: `show` e `--help` nos três casos (vale, recusa, sem `servers`), sem erro; `show` por arquivo sem base mostra declarado, motivo e `--server`; por nome e por spec, com bases iguais, a linha é a mesma |
+| SPEC-001-53 | Mesmo ponto de `--dry-run` e envio | CLI: URL final resolvida; na recusa, erro igual com e sem `--dry-run` |
+| SPEC-001-54 | Recusa antes de `effective` e `o.Auth()`; resto intacto | CLI e MCP: login vencido, e o provedor de teste não recebe pedido de renovação; upload com arquivo inexistente dá a recusa de endereço; DELETE em terminal de teste não pergunta. Na mesma origem: credencial chega em `/v2`, `--paginate` segue e para fora da origem, arquivo chega em `/v2` |
+| SPEC-001-55 | `Prepare` compara a origem da URL final com a da base (PR #52) | `internal/invoke/auth_test.go`: caminhos sem `/` inicial, também com `İ`. CLI e MCP: comando gerado, `call` e tool recusam antes de abrir o arquivo |
+
+## Conformidade com o briefing
+
+- Sem dependência nova e sem código gerado por API.
+- CLI e MCP usam a mesma função em `internal/invoke`.
+- O token só vai para a origem presa: `attach` continua comparando a URL final
+  com ela, e a recusa fica antes, como segunda barreira.
+- Revisão: `revisor`, `verificador`, `seguranca` e `especialista-openapi`.
+
+## Alternativas descartadas
+
+- **Conferir dentro de `Prepare`:** a credencial já teria sido renovada, e
+  `Prepare` não sabe se a base veio de `--server`.
+- **Mudar `Base` para receber a operação:** o servidor MCP precisa da base uma
+  vez, antes de haver operação.
+- **Guardar o endereço no registro ou em `spec.Operation`:** exigiria
+  registrar de novo (contra SPEC-001-42) ou repetir um dado que o documento já
+  tem.
+- **Reusar `baseFor` inteiro:** ver os três pontos de diferença na parte 1.
+- **`invoke` importar `registry`:** dependência nova entre pacotes por duas
+  funções curtas.
+
+## Riscos
+
+- **Chamada que hoje funciona passa a ser recusada**, quando a operação declara
+  outra origem e a base também a atende. É o decidido na spec. Provável em APIs
+  com host próprio para upload. Sinal: relato de `call refused`; saída:
+  `--server`. Deve constar na nota da release.
+- **Chamada na mesma origem muda de URL**, inclusive em API já registrada e sem
+  aviso. É a correção pedida, mas uma spec com `servers` de operação errado
+  passa a falhar.
+- **Caminho novo que chame `Prepare` sem `Address`** voltaria a ignorar
+  `servers`. O teste do SPEC-001-50 cobre as três interfaces de hoje; o
+  comentário de `Prepare` avisa as próximas.
+- **`baseFor` é tocado:** é a regra que escolhe o host da credencial. Os testes
+  de `TestBaseFor` e `TestBaseForItensQueNaoServem` têm de passar sem mudança.
+- **O plano da SPEC-003** ainda descreve a regra antiga na linha do
+  SPEC-003-19. É registro histórico; vale a emenda na spec.
+
+## Perguntas
+
+- **Endereço declarado com query ou fragmento** (`https://api.example.com/v2?x=1`):
+  a spec não diz. O caminho da operação é juntado no fim do texto e cairia
+  dentro da query ou do fragmento; a chamada iria para o endereço errado.
+  Recomendação, já escrita no passo 3: tratar como não utilizável, com o
+  motivo na mensagem. Aprovar o plano confirma. A base e o `--server` têm o
+  mesmo comportamento hoje e ficam fora desta mudança.
+
+## Não conferido
+
+- Nada foi executado: a conferência do instantâneo e da ordem das chamadas é
+  leitura de código.
+- Nenhuma API real com `servers` de caminho ou de operação foi chamada.

@@ -24,6 +24,11 @@ gh openapi mcp --help
   in the client.
 - Same validation, credential and sending as the generated command. Login and
   logout take effect on the next call; the spec and aliases are read at startup.
+- An operation whose `servers` (its own or its path's) is in another origin is
+  still a tool, but its description says the call is refused, and the call
+  returns an error. The tool has no input for the address: run the command with
+  `--server`, or register the API under another name with that address in
+  `--server`.
 - Upload: `--upload-dir DIR` (repeatable). Without it, upload tools refuse
   files. See [Upload](upload.md).
 

@@ -1,7 +1,7 @@
 ---
 spec: SPEC-001
 criado_em: 2026-12-05
-atualizado_em: 2026-12-05
+atualizado_em: 2026-12-21
 ---
 
 # Tarefas — SPEC-001
@@ -246,4 +246,103 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 - [x] `implementado_por` lista os arquivos que de fato a realizam
 - [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado (incluir T19 manual e a spec do Mealie exata)
+- [x] Índice de `docs/specs/README.md` atualizado
+
+---
+
+# Tarefas — `servers` do caminho ou da operação (issue #6)
+
+Derivadas da seção de mesmo nome no `plan.md`. Só começam depois que o Ian
+aprovar o plano. Um PR só, que referencia a issue #6. A numeração começa em
+T22, porque a divisão em PRs acima cita T21, que não existe.
+
+## Tarefas
+
+- [x] **T22** — `internal/spec/server.go` com `ServerURL` e `NoUser`, vindos de
+  `expand` e `noUser` do `registry`; `baseFor` passa a usá-los e acrescenta a
+  dica `; provide --server`. Verifica: `TestBaseFor` e
+  `TestBaseForItensQueNaoServem` passam sem mudança; em `server_test.go`,
+  variável com default, sem default e com default vazio, porta inválida, item
+  vazio, item nulo sem pânico, e senha sentinela (também com `/`, `?` e `#`)
+  fora de toda mensagem. · _(SPEC-001-46, SPEC-001-47, SPEC-001-49)_
+- [x] **T23** — `internal/invoke/server.go` com `Address` e `ServerError`;
+  comentário de `Prepare` atualizado. Verifica: tabela em `server_test.go` com
+  os casos que o plano lista para cada critério; o caso `getOutro` de
+  `auth_test.go` passa a chamar `Address`, espera a recusa e confere que o
+  servidor de teste não recebeu nada. Depende de T22. · _(SPEC-001-34,
+  SPEC-001-35, SPEC-001-36, SPEC-001-37, SPEC-001-38, SPEC-001-39,
+  SPEC-001-43, SPEC-001-44, SPEC-001-45, SPEC-001-46, SPEC-001-47,
+  SPEC-001-48, SPEC-001-49)_
+- [x] **T24** — `call` e comando gerado usam `Address`; no gerado, antes de
+  `g.body`. Verifica, em `cmd/servers_test.go`: URL do `--dry-run` e do envio;
+  mesma recusa com e sem `--dry-run`; recusa com login, sem login e com
+  `security: []`, sem requisição em nenhum servidor; `--server` na mesma origem
+  e em outra, com o registro intacto; `api add --server` com a raiz em outra
+  origem; `call` por arquivo e por URL, com e sem base; recusa sem pedido de
+  renovação ao provedor, sem abrir arquivo de upload e sem perguntar no DELETE;
+  na mesma origem, credencial, `--paginate` e upload chegam em `/v2`. Depende de
+  T23. · _(SPEC-001-35, SPEC-001-37, SPEC-001-39, SPEC-001-40, SPEC-001-43,
+  SPEC-001-53, SPEC-001-54)_
+- [x] **T25** — Linha `Server:` em `show` e na ajuda do comando gerado, por um
+  auxiliar só. Verifica: endereço que vale, recusa e operação sem `servers`
+  (saída igual à de antes), sempre sem erro; `show` por arquivo sem base mostra
+  o declarado, o motivo e `--server`; por nome e por spec com a mesma base, a
+  mesma linha. Depende de T23. · _(SPEC-001-52)_
+- [x] **T26** — `mcpserver.New` calcula o endereço por tool; descrição e handler
+  usam o resultado; dica própria do MCP. Verifica: mesma quantidade de tools;
+  descrição só muda na tool recusável; erro com as duas saídas, sem chamar
+  `Auth` nem abrir arquivo; outra tool responde em seguida; comando gerado,
+  `call` e tool dão a mesma URL ou recusam os três, também sem `servers`
+  próprio. Depende de T24. · _(SPEC-001-50, SPEC-001-51, SPEC-001-54)_
+- [x] **T27** — Testes de registro e instantâneo, sem código novo esperado.
+  Verifica: `servers` de caminho e de operação iguais depois de `Read` e
+  `LoadSnapshot` com `$ref` externo de schema, path item por `$ref` interno e
+  externo e `servers` ao lado do `$ref`; API gravada antes da mudança, com a
+  origem fora do ar, usa o endereço declarado; `servers` de operação não muda a
+  base, não salva registro sem base e não faz `api refresh` perguntar nem
+  apagar a credencial. Se algum caso falhar, a tarefa volta ao `arquiteto`.
+  Depende de T24. · _(SPEC-001-34, SPEC-001-41, SPEC-001-42)_
+- [x] **T28** — Textos: `usageText`, `fixedFlagsHelp`, `mcpHelp` e os seis
+  pares de documentação listados no plano, em inglês e pt-BR. Verifica: teste
+  de que `gh openapi help` e `gh openapi mcp --help` citam a regra; leitura dos
+  pares lado a lado. Depende de T24 a T26. · _(SPEC-001-38, SPEC-001-39,
+  SPEC-001-51, SPEC-001-52)_
+- [x] **T29** — Fechamento: `make vet test build` limpos; revisão de `revisor`,
+  `verificador`, `seguranca` e `especialista-openapi`; `spec.md` com `status`,
+  `implementado_por` e Notas de estado; tirar "ainda não implementada" das
+  emendas em SPEC-001-14, SPEC-003 e SPEC-007; índice. Verifica: CI verde e as
+  quatro aprovações no PR. Depende de todas. · _(SPEC-001-34 a SPEC-001-54)_
+
+## Cobertura
+
+| Critério | Tarefas |
+|---|---|
+| SPEC-001-34 | T23, T27 |
+| SPEC-001-35 | T23, T24 |
+| SPEC-001-36 | T23 |
+| SPEC-001-37 | T23, T24 |
+| SPEC-001-38 | T23, T28 |
+| SPEC-001-39 | T23, T24, T28 |
+| SPEC-001-40 | T24 |
+| SPEC-001-41 | T27 |
+| SPEC-001-42 | T27 |
+| SPEC-001-43 | T23, T24 |
+| SPEC-001-44 | T23 |
+| SPEC-001-45 | T23 |
+| SPEC-001-46 | T22, T23 |
+| SPEC-001-47 | T22, T23 |
+| SPEC-001-48 | T23 |
+| SPEC-001-49 | T22, T23 |
+| SPEC-001-50 | T26 |
+| SPEC-001-51 | T26, T28 |
+| SPEC-001-52 | T25, T28 |
+| SPEC-001-53 | T24 |
+| SPEC-001-54 | T24, T26 |
+
+## Verificação final
+
+- [x] Todo critério de SPEC-001-34 a 54 foi exercitado
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` inclui os arquivos novos
+- [x] Notas de estado dizem o que foi e o que não foi exercitado
 - [x] Índice de `docs/specs/README.md` atualizado

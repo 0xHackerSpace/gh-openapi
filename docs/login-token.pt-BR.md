@@ -56,7 +56,9 @@ ou cookie, `http` `basic`, `mutualTLS`) são recusados no login.
 A credencial fica presa à **origem** (esquema, host e porta) do endereço base
 no momento do login e só vai em requisição para essa origem exata, nas
 operações cujo `security` cita o esquema (`security: []` sai sem). `--server`
-de outra origem sai sem ela, com aviso no stderr; redirect para outra origem
+de outra origem sai sem ela, com aviso no stderr; operação ou caminho com
+`servers` em outra origem é recusado antes do envio, e a credencial não vai
+para lá; redirect para outra origem
 ou de `https` para `http` não é seguido. Por `http`, só vai a `localhost`,
 `127.0.0.0/8` ou `::1`; para outro host `http`, o login pede confirmação
 explícita. `api refresh` ou `api add --force` que mudam a origem apagam a

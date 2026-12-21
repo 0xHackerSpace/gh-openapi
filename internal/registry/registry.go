@@ -254,24 +254,10 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	var relative *url.URL
 	var failed error
 	for _, s := range doc.Servers {
-		raw, err := expand(s)
-		if err == nil && raw == "" {
-			raw = "/" // servers url vazio (ex.: NetBox) é a raiz da origem
-		}
-		var u *url.URL
-		if err == nil {
-			if u, err = url.Parse(raw); err != nil {
-				var ue *url.Error
-				why := "invalid URL"
-				if errors.As(err, &ue) && ue.Err != nil {
-					why = ue.Err.Error() // sem a URL, que pode ter senha
-				}
-				err = fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s); provide --server", spec.Line(noUser(s.URL)), spec.Line(why))
-			}
-		}
+		raw, u, err := spec.ServerURL(s)
 		if err != nil {
 			if failed == nil {
-				failed = err
+				failed = fmt.Errorf("%w; provide --server", err)
 			}
 			continue
 		}
@@ -298,33 +284,6 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	base := src.ResolveReference(relative)
 	base.User = nil
 	return strings.TrimRight(base.String(), "/"), BaseOrigem, nil
-}
-
-var varRe = regexp.MustCompile(`\{([^}]*)\}`)
-
-var userRe = regexp.MustCompile(`//[^/?#@]*@`)
-
-// noUser tira usuário e senha de um item de servers para a mensagem (o
-// item pode não ser URL válida, então não passa por url.Parse).
-func noUser(s string) string { return userRe.ReplaceAllString(s, "//xxxxx@") }
-
-// expand troca as variáveis de um server pelo default.
-func expand(s *openapi3.Server) (string, error) {
-	var missing string
-	out := varRe.ReplaceAllStringFunc(s.URL, func(m string) string {
-		name := m[1 : len(m)-1]
-		if v, ok := s.Variables[name]; ok && v != nil && v.Default != "" {
-			return v.Default
-		}
-		if missing == "" {
-			missing = name
-		}
-		return m
-	})
-	if missing != "" {
-		return "", fmt.Errorf("a spec server uses the variable {%s} without a default (%s); provide --server", missing, noUser(s.URL))
-	}
-	return out, nil
 }
 
 // Prepare lê a origem e monta o registro sem gravar, para a CLI mostrar e

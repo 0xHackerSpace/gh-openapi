@@ -3,6 +3,7 @@ package invoke
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -152,12 +153,18 @@ func TestCredencialPorEsquema(t *testing.T) {
 			t.Errorf("%s com %s: credencial enviada", c.id, c.scheme)
 		}
 	}
-	// servers da operação não muda a URL: vai à base, com a credencial.
+	// servers da operação em outra origem: recusada, sem envio (SPEC-001-37).
 	g.seen = map[string]http.Header{}
-	chamar(t, auth, "getOutro", g.URL, Input{Auth: &credential.Credential{API: "minha", Value: valor, Scheme: credential.Scheme{Kind: credential.Bearer, Header: "Authorization"}, Origin: origem(t, g.URL)}})
-	// getOutro usa o security global (bearerAuth): o esquema padrão não é citado.
-	if _, ok := g.got("/outro", "Authorization"); !ok {
-		t.Error("servers da operação mudou a URL")
+	op, err := spec.Find(auth, "getOutro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var se *ServerError
+	if addr, own, err := Address(auth, op, g.URL, ""); !errors.As(err, &se) || !own || addr != "" || se.Addr != "http://outro.example" {
+		t.Errorf("servers em outra origem: %q %v %v", addr, own, err)
+	}
+	if len(g.seen) != 0 {
+		t.Errorf("o servidor recebeu %v", g.seen)
 	}
 
 	// Spec sem securitySchemes: bearer em toda operação.
