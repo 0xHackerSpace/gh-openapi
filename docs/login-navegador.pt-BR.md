@@ -88,7 +88,11 @@ gh openapi api login graph --web --client-id <id> \
   `client_id`, as origens, os escopos concedidos, a validade, se há token de
   renovação e se a última renovação foi recusada; nunca valores. `api
   logout` e `api remove` apagam tudo; os tokens seguem válidos no provedor
-  até vencer (não há revogação).
+  até vencer (não há revogação). Se o chaveiro não apagar algum item, login e
+  logout terminam com erro que diz qual login vale, os itens que sobraram e o
+  que fazer; `api remove` mostra isso como aviso. O login, a renovação ou o
+  logout seguinte tenta apagá-los de novo, mas um login novo é recusado
+  enquanto houver restos antigos.
 - **Máquina remota:** a porta do receptor aparece no `redirect_uri` da URL
   impressa no stderr; encaminhe-a (`ssh -L <porta>:127.0.0.1:<porta>
   <máquina>`) e abra a URL no navegador local.

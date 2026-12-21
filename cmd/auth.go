@@ -31,6 +31,13 @@ var (
 	readPassword = func() ([]byte, error) { return xterm.ReadPassword(int(os.Stdin.Fd())) }
 )
 
+// saveCredential e deleteCredential são trocáveis em teste: o chaveiro
+// simulado não falha só em parte da gravação.
+var (
+	saveCredential   = keystore.Save
+	deleteCredential = keystore.Delete
+)
+
 // effective é a credencial da API registrada (variável, senão chaveiro);
 // nil quando o argumento não é registro. Fora do --dry-run, o login pelo
 // navegador vencido ou a vencer é renovado antes (SPEC-008-25); o
@@ -127,14 +134,22 @@ func apiLogin(args []string, out io.Writer) error {
 		return err
 	}
 	c := credential.Credential{API: name, Value: value, Source: "login", Scheme: s, Origin: origin, AllowHTTP: allowHTTP}
-	if err := keystore.Save(c); err != nil {
+	if err := saveCredential(c); errors.Is(err, keystore.ErrLeftover) {
+		warnEnv(out, name)
+		return err // já diz o que ficou gravado
+	} else if err != nil {
 		return fmt.Errorf("%v: nothing was written; use the %s environment variable", err, credential.EnvName(name))
 	}
 	fmt.Fprintf(out, "Credential for %s saved in the keychain (scheme %s), pinned to %s.\n", name, line(s.Label()), origin)
+	warnEnv(out, name)
+	return nil
+}
+
+// warnEnv avisa que a variável da API, se definida, vale sobre o login.
+func warnEnv(out io.Writer, name string) {
 	if keystore.Env(name) != "" {
 		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", credential.EnvName(name))
 	}
-	return nil
 }
 
 const loginUsage = "usage: gh openapi api login <name> [--scheme NAME] (the token comes from the terminal or standard input)\n" +
@@ -247,22 +262,23 @@ func apiLogout(args []string, out io.Writer) error {
 		return err
 	}
 	old, _ := keystore.Load(name)
-	had, err := keystore.Delete(name)
-	if err != nil {
+	had, err := deleteCredential(name)
+	switch {
+	case errors.Is(err, keystore.ErrLeftover): // devolvido no fim, depois dos avisos
+	case err != nil:
 		return fmt.Errorf("%v: nothing was deleted", err)
-	}
-	if had {
+	case had:
 		fmt.Fprintf(out, "Credential for %s deleted from the keychain.\n", name)
-		if old != nil && old.OAuth != nil {
-			fmt.Fprintln(out, "The browser login tokens remain valid at the provider until they expire (there is no revocation).")
-		}
-	} else {
+	default:
 		fmt.Fprintf(out, "There was no credential for %s in the keychain.\n", name)
+	}
+	if old != nil && old.OAuth != nil {
+		fmt.Fprintln(out, "The browser login tokens remain valid at the provider until they expire (there is no revocation).")
 	}
 	if keystore.Env(name) != "" {
 		fmt.Fprintf(out, "Warning: the %s variable is set and still applies.\n", credential.EnvName(name))
 	}
-	return nil
+	return err
 }
 
 // apiStatus mostra, por API, de onde vem a credencial, o esquema e a
@@ -373,8 +389,10 @@ func staleCredential(name, newBase string) (string, bool) {
 
 // dropCredential apaga a credencial da API e diz na saída.
 func dropCredential(out io.Writer, name, why string) {
-	had, err := keystore.Delete(name)
+	had, err := deleteCredential(name)
 	switch {
+	case errors.Is(err, keystore.ErrLeftover):
+		fmt.Fprintf(out, "Warning: %v.\n", err)
 	case err != nil:
 		fmt.Fprintf(out, "Warning: %v; the login credential for %s, if any, was not deleted (use gh openapi api logout %s afterwards).\n", err, name, name)
 	case had:

@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -757,5 +758,37 @@ func TestStatusVariavelHTTP(t *testing.T) {
 	t.Setenv("GH_OPENAPI_TOKEN_B", sentEnv)
 	if out := mustRun(t, "api", "status", "b"); strings.Contains(out, "not sent") {
 		t.Errorf("loopback: %q", out)
+	}
+}
+
+// SPEC-008-42: com restos no chaveiro, login (colado e pelo navegador) e logout
+// falham sem contradizer o que ficou gravado; remove avisa.
+func TestRestosNoChaveiro(t *testing.T) {
+	w := novoWeb(t, "web", oauthFix)
+	terminalLogin(t, "", "")
+	resto := fmt.Errorf("the new login was saved; %w: web#abc#0", keystore.ErrLeftover)
+	save, del := saveCredential, deleteCredential
+	t.Cleanup(func() { saveCredential, deleteCredential = save, del })
+	saveCredential = func(credential.Credential) error { return resto }
+	t.Setenv(credential.EnvName(w.api), "x")
+	out, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "a")
+	if err == nil || err.Error() != resto.Error() || !strings.Contains(out, "takes precedence") {
+		t.Errorf("login --web: %q %v", out, err)
+	}
+	srv := novoGravado(t)
+	mustRun(t, "api", "add", "a", authUm, "--server", srv.URL)
+	ttyIn = func() bool { return false }
+	entrada(t, sentLogin)
+	t.Setenv(credential.EnvName("a"), "x")
+	if out, err := run(t, "api", "login", "a"); err == nil || err.Error() != resto.Error() || strings.Contains(out, "saved in the keychain") || !strings.Contains(out, "takes precedence") {
+		t.Errorf("login colado: %q %v", out, err)
+	}
+	deleteCredential = func(string) (bool, error) { return true, resto }
+	out, err = run(t, "api", "logout", "a")
+	if err == nil || err.Error() != resto.Error() || strings.Contains(out, "deleted from the keychain") || !strings.Contains(out, "still applies") {
+		t.Errorf("logout: %q %v", out, err)
+	}
+	if out := mustRun(t, "api", "remove", "a"); !strings.Contains(out, "Warning: "+resto.Error()) || strings.Contains(out, "was not deleted") {
+		t.Errorf("remove: %q", out)
 	}
 }
