@@ -292,6 +292,14 @@ Uso direto, sem registro:
   comparação é a da base que esse uso já tem hoje, e valem SPEC-001-34 a 39.
   Sem base e sem `--server`, a chamada é recusada com a dica de `--server`,
   mesmo que a operação declare `servers` absoluto.
+  _Emenda (issue #65, 2026-12-21): quando esse uso não tem base e cai no
+  primeiro `servers` da spec, o item passa pela mesma regra da SPEC-001-47
+  (variável trocada pelo default; usuário e senha, query ou fragmento,
+  esquema que não é http(s), endereço sem host ou relativo, variável sem
+  default e URL inválida recusam a chamada com a dica de `--server`, sem
+  repetir usuário nem senha). Diferente do registro, aqui só o primeiro item
+  conta: um item recusado não passa a vez ao seguinte. (Autorizado pelo Ian
+  em 2026-12-21.)_
 
 Endereço relativo, variáveis e vários itens:
 

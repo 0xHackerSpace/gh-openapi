@@ -91,10 +91,15 @@ func TestAddressVale(t *testing.T) {
 			t.Errorf("%s: %q %v %v", c.list[0].URL, addr, own, err)
 		}
 	}
-	// A base pode ter a porta explícita e usuário (uso direto por arquivo).
-	doc, op, _ := comServers(servers("https://u:s3gr3d0@api.example.com:443/v1"), nil, servers("/v2"))
+	// A base pode ter a porta explícita (uso direto por arquivo).
+	doc, op, _ := comServers(servers("https://api.example.com:443/v1"), nil, servers("/v2"))
 	if addr, _, err := Address(doc, op, "", ""); err != nil || addr != "https://api.example.com:443/v2" {
 		t.Errorf("base com porta: %q %v", addr, err)
+	}
+	// Com usuário e senha, não é base (spec.Unusable, #65): recusa sem a senha.
+	doc, op, _ = comServers(servers("https://u:s3gr3d0@api.example.com:443/v1"), nil, servers("/v2"))
+	if msg := recusa(t, doc, op, "", ""); strings.Contains(msg, "s3gr3d0") || strings.Count(msg, "--server") != 1 || !strings.Contains(msg, "user or password") {
+		t.Errorf("base com usuário: %q", msg)
 	}
 }
 
@@ -227,7 +232,7 @@ func TestAddressUsoDireto(t *testing.T) {
 		t.Errorf("sem base e sem servers próprio: %v", err)
 	}
 	doc, op, _ = comServers(servers("https://{h}.example.com"), nil, servers("https://{h}.example.com/v2"))
-	if msg := recusa(t, doc, op, "", ""); !strings.Contains(msg, "not a valid URL") {
+	if msg := recusa(t, doc, op, "", ""); !strings.Contains(msg, "no absolute base URL") {
 		t.Errorf("variável no host da base: %q", msg)
 	}
 }

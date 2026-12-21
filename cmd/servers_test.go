@@ -333,10 +333,16 @@ func TestServersUsoDireto(t *testing.T) {
 	}
 	contem(t, mustRun(t, "call", f, "fora", "--server", api, "--dry-run"), "GET "+api+"/fora")
 	contem(t, mustRun(t, "show", f, "fora"), "Server: call refused:", outro+"/v2", "no absolute base URL", "--server")
-	// Variável no host da raiz não é trocada no uso direto: recusa, sem pânico.
+	// Variável sem default no host da raiz: não há base no uso direto; recusa, sem pânico.
 	f = arq(t, t.TempDir(), "s.yaml", strings.Replace(com, api+"/v1", "https://{h}.example.com", 1))
-	if _, err := run(t, "call", f, "mesma", "--dry-run"); err == nil || !strings.Contains(err.Error(), "not a valid URL") {
+	if _, err := run(t, "call", f, "mesma", "--dry-run"); err == nil || !strings.Contains(err.Error(), "no absolute base URL") {
 		t.Errorf("variável no host da raiz: %v", err)
+	}
+	// Senha no servers da raiz não vira base nem aparece no --dry-run (#65).
+	f = arq(t, t.TempDir(), "s.yaml", strings.Replace(com, api+"/v1", "https://u:s3gr3d0@api.example.com/v1", 1))
+	out, err := run(t, "call", f, "sem", "--dry-run")
+	if err == nil || !strings.Contains(err.Error(), "user or password") || strings.Contains(err.Error()+out, "s3gr3d0") {
+		t.Errorf("senha no servers da raiz: %q %v", out, err)
 	}
 }
 
