@@ -14,8 +14,7 @@ Transforma qualquer spec OpenAPI ou Swagger em comandos do `gh` e em tools MCP, 
 
 Extensão do [GitHub CLI](https://cli.github.com), escrita em Go com
 [go-gh](https://github.com/cli/go-gh). Lê Swagger 2.0, OpenAPI 3.0 e 3.1
-(arquivo ou URL, JSON ou YAML). Os GIFs foram gravados com o
-[VHS](https://github.com/charmbracelet/vhs) ([fontes](docs/demo/)).
+(arquivo ou URL, JSON ou YAML).
 
 ## Instalação
 

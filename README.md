@@ -14,8 +14,7 @@ Turn any OpenAPI or Swagger spec into `gh` commands and MCP tools, with no code 
 
 An extension for the [GitHub CLI](https://cli.github.com), written in Go with
 [go-gh](https://github.com/cli/go-gh). It reads Swagger 2.0, OpenAPI 3.0 and
-3.1 (file or URL, JSON or YAML). The GIFs were recorded with
-[VHS](https://github.com/charmbracelet/vhs) ([sources](docs/demo/)).
+3.1 (file or URL, JSON or YAML).
 
 ## Installation
 
