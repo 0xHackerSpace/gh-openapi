@@ -529,6 +529,37 @@ func TestRefreshCorrigeRotuloDeHostSemEsquema(t *testing.T) {
 	}
 }
 
+// Issue #65: servers da raiz que não é http(s) não vira a origem calada. O
+// add falha nomeando o item; o refresh de API já registrada falha igual, sem
+// mexer no registro nem na credencial.
+func TestServersRaizSemHTTP(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	f := newFakeAPI(t, apiSpec("1", "localhost:8080/api", 1))
+	out, err := run(t, "api", "add", "loja", f.spec())
+	if err == nil || !strings.Contains(out+err.Error(), "localhost:8080/api") || !strings.Contains(err.Error(), "--server") {
+		t.Fatalf("add: %q %v", out, err)
+	}
+	if _, err := registry.Get("loja"); err == nil {
+		t.Fatal("add com falha gravou")
+	}
+	f.set(apiSpec("1", "/v1", 1), 0)
+	mustRun(t, "api", "add", "loja", f.spec())
+	entrada(t, sentLogin)
+	mustRun(t, "api", "login", "loja")
+	before := regFile(t, "loja")
+	f.set(apiSpec("2", "ftp://x.example/api", 1), 0)
+	if out, err := run(t, "api", "refresh", "loja", "--yes"); err == nil || !strings.Contains(err.Error(), "ftp://x.example/api") {
+		t.Errorf("refresh: %q %v", out, err)
+	}
+	if string(regFile(t, "loja")) != string(before) {
+		t.Error("refresh com falha alterou o registro")
+	}
+	if c, _ := keystore.Load("loja"); c == nil || c.Value != sentLogin {
+		t.Error("refresh com falha apagou a credencial")
+	}
+}
+
 // SPEC-001-34, 42: servers de caminho e de operação decidem o mesmo antes e
 // depois do instantâneo, também com $ref externo e path item por $ref.
 func TestServersNoInstantaneo(t *testing.T) {

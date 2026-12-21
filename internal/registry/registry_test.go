@@ -296,6 +296,8 @@ func TestResolve(t *testing.T) {
 
 func TestPrepareBaseRelativaAposRedirecionamento(t *testing.T) {
 	isolate(t)
+	// Relativo sem "/" (v2) deixou de servir de base (#65): antes resolvia
+	// contra a pasta final (/docs/v2); agora é recusado, sem gravar.
 	body := strings.Replace(specOK, "paths:", "servers: [{url: v2}]\npaths:", 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/openapi.json" {
@@ -306,8 +308,11 @@ func TestPrepareBaseRelativaAposRedirecionamento(t *testing.T) {
 	}))
 	defer srv.Close()
 	e, _, _, err := Prepare("a", srv.URL+"/openapi.json", "")
-	if err != nil || e.Base != srv.URL+"/docs/v2" || e.Source != srv.URL+"/openapi.json" {
-		t.Fatalf("base %q origem %q %v", e.Base, e.Source, err)
+	if err == nil || !strings.Contains(err.Error(), "v2") || !strings.Contains(err.Error(), "--server") {
+		t.Fatalf("esperava recusa de v2: %+v %v", e, err)
+	}
+	if _, err := Get("a"); err == nil {
+		t.Error("recusa gravou registro")
 	}
 }
 

@@ -236,9 +236,11 @@ func CheckServer(server string) error {
 // primeiro servers absoluto; senão, com origem URL, o primeiro servers
 // relativo resolvido contra ela ("" vale "/", "//host" ganha o esquema da
 // origem) ou o esquema+host da origem. Variáveis de servers são trocadas
-// pelo default. Um item que não expande (variável sem default) ou não vira
-// URL válida é pulado; se nenhum servir, o erro é o do primeiro que falhou,
-// nunca a origem calada (SPEC-007-44, 45). Origem em arquivo sem base
+// pelo default. Um item que não expande (variável sem default), não vira
+// URL válida ou que spec.Unusable recusa (outro esquema, relativo sem "/",
+// query; #65) é pulado; se nenhum servir, o erro é o do primeiro que falhou,
+// nunca a origem calada (SPEC-007-44, 45). Usuário e senha em item http(s)
+// absoluto param com erro. Origem em arquivo sem base
 // absoluta é erro. Swagger 2.0 só com schemes ws/wss não tem base
 // (SPEC-007-09). source é o endereço final de onde a spec foi lida. O segundo
 // valor diz de onde veio o host: "//host" conta como servers (#61).
@@ -256,19 +258,24 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	var failed error
 	for _, s := range doc.Servers {
 		raw, u, err := spec.ServerURL(s)
+		if err == nil && isURL(raw) && u.User != nil {
+			return "", "", checkURL("spec servers", raw)
+		}
+		if err == nil {
+			if why := spec.Unusable(raw, u); why != "" {
+				err = fmt.Errorf("spec servers: %s cannot be used (%s)", spec.Line(spec.NoUser(s.URL)), why)
+			}
+		}
 		if err != nil {
 			if failed == nil {
 				failed = fmt.Errorf("%w; provide --server", err)
 			}
 			continue
 		}
-		if isURL(raw) {
-			if err := checkURL("spec servers", raw); err != nil {
-				return "", "", err
-			}
+		if u.Scheme != "" {
 			return strings.TrimRight(raw, "/"), BaseServers, nil
 		}
-		if relative == nil && u.Scheme == "" {
+		if relative == nil {
 			relative = u
 		}
 	}
