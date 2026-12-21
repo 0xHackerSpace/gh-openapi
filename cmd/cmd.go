@@ -104,6 +104,13 @@ also in --dry-run, in generated commands and in call; validation cannot be
 skipped. DELETE asks for confirmation in the terminal; --yes sends without
 asking and, without a terminal, is required.
 
+Address of the call: --server; otherwise the servers of the operation;
+otherwise those of its path; otherwise the base URL. The servers of the
+operation or path only count in the same origin (scheme, host and port) as
+the base URL; in another origin the call is refused before sending, and
+--server with that address is how to call it (without the API credential).
+show, --help and --dry-run show the address or the refusal.
+
 MCP server: gh openapi mcp <api> serves the registered API as MCP tools over
 standard input and output (one API per process). Each operation is a tool
 named after the command with "_" (recipes list -> recipes_list; above 64
@@ -122,7 +129,8 @@ call:
   -f, --field key=value    set a JSON body field (repeatable; JSON value or text)
       --input file         read the request body from a file ('-' = stdin)
   -H, --header K:V         add a header (repeatable)
-      --server URL         override the server (from the spec or the registration) for this call only
+      --server URL         override the server (from the spec or the registration) for this call only;
+                           it also wins over the servers of the operation or path
       --dry-run            show the request without sending it
       --yes                send DELETE without asking
       --paginate           follow the pages indicated by the API (pageable

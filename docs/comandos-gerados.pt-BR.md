@@ -107,7 +107,20 @@ O endereço base é o `--server` informado; senão o primeiro `servers`
 absoluto da spec; senão o derivado da URL de origem. Item de `servers` com
 variável sem default, ou que não vira URL válida (ex.: porta `abc`), é
 pulado; se nenhum servir, o erro nomeia o item. No uso direto por URL, a
-base é a mesma que o registro pela mesma URL daria. Um nome registrado vence
+base é a mesma que o registro pela mesma URL daria.
+
+O endereço da chamada é o `--server`; senão o `servers` da operação; senão o
+do caminho; senão o endereço base. O `servers` declarado substitui a base
+inteira, inclusive o prefixo, mas só na mesma origem (esquema, host e porta):
+com base `https://api.example.com/v1` e `/v2` declarado, a chamada vai para
+`https://api.example.com/v2`. Em outra origem a chamada é recusada antes de
+qualquer envio, e `--server` com esse endereço é o jeito de chamar, sem a
+credencial da API. Numa lista, vale o primeiro item na origem da base. São
+pulados: variável sem default, endereço relativo sem `/` inicial, esquema
+diferente de `http` e `https`, usuário ou senha, query ou fragmento. `show`,
+`--help` e `--dry-run` mostram o endereço ou a recusa.
+
+Um nome registrado vence
 um arquivo de mesmo nome (`./nome` usa o arquivo). Referências `$ref`
 externas só são seguidas dentro da origem da spec (mesmo esquema, host e
 porta, ou arquivos sob a pasta da spec), também no uso direto por caminho ou

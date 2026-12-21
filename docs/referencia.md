@@ -30,7 +30,7 @@
 | `-f, --field key=value` | JSON body field; `field=@PATH` uploads a file |
 | `--input file` | whole body (`-` reads from standard input) |
 | `-H, --header K:V` | header (repeatable) |
-| `--server URL` | overrides the spec's server |
+| `--server URL` | overrides the spec's server, also the `servers` of the operation or path |
 | `--dry-run` | shows the request without sending it |
 | `--yes` | sends DELETE without asking |
 | `--paginate`, `--max-pages`, `--max-items` | [pagination](paginacao.md) |
@@ -62,7 +62,8 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 
 The operation is given by its `operationId` or by `"METHOD /path"`. Path,
 query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
-(repeatable) or `--input file`. `--server URL` overrides the spec's server.
+(repeatable) or `--input file`. `--server URL` overrides the spec's server,
+also the `servers` of the operation or path.
 `show` and the `--help` of generated commands list each parameter and field
 with its constraints (format, pattern, limits, default...) and the first line
 of its description; `component:schemas` lists the schemas of

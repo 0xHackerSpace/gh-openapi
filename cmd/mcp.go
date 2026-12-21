@@ -37,6 +37,12 @@ not. The tool validates the values like the generated command and sends
 DELETE without asking: the only safeguard is the client honoring the
 destructive annotation.
 
+The servers of the operation, or of its path, replace the base URL only in the
+same origin (scheme, host and port). In another origin, the tool still exists,
+says so in its description and refuses the call. The tool has no input for the
+address: run the command with --server, or register the API under another name
+with that address in --server.
+
 The credential comes from api login or from the variable
 GH_OPENAPI_TOKEN_<NAME>, with the same rules as the commands; it is never a
 tool input. Login and logout take effect on the next call, without a

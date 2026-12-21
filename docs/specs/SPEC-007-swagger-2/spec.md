@@ -81,7 +81,7 @@ em toda URL chamada. `schemes` declarado numa operação não muda a URL
 só muda por `api add`, `api add --force` ou `api refresh` confirmado
 (SPEC-001-22 e 23); mudança de `host` ou de esquema conta como mudança de
 origem, inclusive para apagar a credencial (SPEC-003).
-_Emenda (issue #6, aprovada em 2026-12-21, ainda não implementada): a
+_Emenda (issue #6, aprovada em 2026-12-21): a
 comparação com `servers` de operação deixa de valer, porque na 3.x ele passa
 a mudar a URL na mesma origem (SPEC-001-34 a 54). Para o 2.0 nada muda:
 `schemes` de operação segue sem efeito (critério 10)._

@@ -27,7 +27,7 @@ func call(args []string, out io.Writer) error {
 	fields := fs.StringArrayP("field", "f", nil, "set a body field as key=value")
 	inputFile := fs.String("input", "", "read the request body from a file ('-' = stdin)")
 	headers := fs.StringArrayP("header", "H", nil, "add a header as K:V")
-	server := fs.String("server", "", "override the spec's server")
+	server := fs.String("server", "", "override the spec's server, also the servers of the operation or path")
 	dry := fs.Bool("dry-run", false, "show the request without sending it")
 	yes := fs.Bool("yes", false, "send DELETE without asking")
 	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "total upload size limit per call, in MiB")
@@ -55,7 +55,7 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	base, err := invoke.Base(doc, regBase, *server)
+	base, _, err := invoke.Address(doc, op, regBase, *server)
 	if err != nil {
 		return err
 	}

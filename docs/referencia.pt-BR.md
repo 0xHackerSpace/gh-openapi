@@ -30,7 +30,7 @@
 | `-f, --field chave=valor` | campo do corpo JSON; `campo=@CAMINHO` envia arquivo |
 | `--input arquivo` | corpo inteiro (`-` lê da entrada padrão) |
 | `-H, --header K:V` | header (repetível) |
-| `--server URL` | troca o servidor da spec |
+| `--server URL` | troca o servidor da spec, também o `servers` da operação ou do caminho |
 | `--dry-run` | mostra a requisição sem enviar |
 | `--yes` | envia DELETE sem perguntar |
 | `--paginate`, `--max-pages`, `--max-items` | [paginação](paginacao.pt-BR.md) |
@@ -62,7 +62,8 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 
 A operação é indicada pelo `operationId` ou por `"METHOD /path"`. Parâmetros
 de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
-(repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec.
+(repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec,
+também o `servers` da operação ou do caminho.
 `show` e o `--help` dos comandos gerados mostram cada parâmetro e campo com
 as restrições (format, pattern, limites, default...) e a primeira linha do
 description; `component:schemas` lista os schemas de `components.schemas` ou

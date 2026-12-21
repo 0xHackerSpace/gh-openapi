@@ -240,13 +240,18 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return fmt.Errorf("%v; %s", err, hint)
 	}
 	if *g.help {
-		commandHelp(out, api, doc, c, e, problems)
+		commandHelp(out, api, doc, reg.Base, c, e, problems)
 		return nil
 	}
 	if g.fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q; %s", g.fs.Arg(0), hint)
 	}
 	pg, err := pagingFlags(g.fs, g.paging, e.Op)
+	if err != nil {
+		return err
+	}
+	// Antes do corpo, da credencial e da pergunta do DELETE (SPEC-001-54).
+	base, _, err := invoke.Address(doc, e.Op, reg.Base, *g.server)
 	if err != nil {
 		return err
 	}
@@ -290,10 +295,6 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return err
 	}
 	extra, err := parseHeaders(*g.headers)
-	if err != nil {
-		return err
-	}
-	base, err := invoke.Base(doc, reg.Base, *g.server)
 	if err != nil {
 		return err
 	}
@@ -568,7 +569,8 @@ const fixedFlagsHelp = `Fixed flags:
   -f, --field key=value    set a body field (repeatable; JSON value or text)
       --input file         read the body from a file ('-' = stdin); cannot be combined with fields
   -H, --header K:V         add a header (repeatable)
-      --server URL         override the base URL for this call only
+      --server URL         override the base URL for this call only; it also wins over
+                           the servers of the operation or path
       --dry-run            validate and show the request without sending it
       --yes                send DELETE without asking
   -h, --help               show this help
@@ -578,9 +580,11 @@ Boolean flag: --x sends true; --x=false sends false.
 Values are validated against the spec before sending; validation cannot be skipped.
 Each request times out after 30 s and reads at most 10 MiB of response;
 nothing is resent.
+The servers of the operation, or of its path, replace the base URL only in the
+same origin (scheme, host and port); in another origin the call is refused.
 `
 
-func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
+func commandHelp(out io.Writer, api string, doc *openapi3.T, base string, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
 	fmt.Fprintf(out, "%s [flags]\n\n%s %s\n", prog(api, e.Words), e.Op.Method, line(e.Op.Path))
 	if s := e.Op.Op.Summary; s != "" {
 		fmt.Fprintln(out, line(s))
@@ -590,6 +594,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, c *catalog.Catalog,
 	}
 	fmt.Fprintln(out, toolLine(e))
 	fmt.Fprintln(out, spec.PagingLine(e.Op))
+	serverLine(out, doc, e.Op, base)
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParameters:")

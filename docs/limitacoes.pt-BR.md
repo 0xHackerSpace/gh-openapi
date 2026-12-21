@@ -8,6 +8,9 @@
   são suportados. Swagger 1.x também não.
 - Parâmetro `in: cookie` não vai por flag nem `-p` (a chamada é recusada);
   use `-H "Cookie: nome=valor"`.
+- `servers` de operação ou de caminho em outra origem (esquema, host ou porta)
+  só com `--server`; não há como escolher o item da lista nem o valor de uma
+  variável.
 - Esquemas de segurança recusados no login: `apiKey` em query ou cookie,
   `http basic`, `mutualTLS`.
 - Tetos: 30 s por requisição, 10 MiB por resposta, 64 MiB por leitura remota

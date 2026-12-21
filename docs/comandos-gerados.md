@@ -109,8 +109,21 @@ The base URL is `--server` when given; otherwise the first absolute `servers`
 entry of the spec; otherwise the one derived from the source URL. A `servers`
 item with a variable without a default, or that does not become a valid URL
 (e.g. port `abc`), is skipped; if none is usable, the error names the item. In
-direct use by URL, the base is the same one registering that URL would give. A
-registered name wins over a file with the same name (`./name` uses the file).
+direct use by URL, the base is the same one registering that URL would give.
+
+The address of a call is `--server`; otherwise the `servers` of the operation;
+otherwise that of its path; otherwise the base URL. The declared `servers`
+replaces the whole base, prefix included, but only in the same origin (scheme,
+host and port): with base `https://api.example.com/v1` and `/v2` declared, the
+call goes to `https://api.example.com/v2`. In another origin the call is
+refused before anything is sent, and `--server` with that address is how to
+call it, without the API credential. In a list, the first item in the origin of
+the base wins. Skipped: a variable without a default, a relative address
+without a leading `/`, a scheme other than `http` and `https`, a user or
+password, a query or a fragment. `show`, `--help` and `--dry-run` tell the
+address or the refusal.
+
+A registered name wins over a file with the same name (`./name` uses the file).
 External `$ref` references are only followed inside the spec's origin (same
 scheme, host and port, or files under the spec's directory), also in direct use
 by path or URL; if redirected to another directory, it is refused (its relative

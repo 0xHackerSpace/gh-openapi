@@ -517,6 +517,7 @@ com specs servidas por `httptest`.
 | SPEC-001-52 | Auxiliar `Server:` com `own` | CLI: `show` e `--help` nos três casos (vale, recusa, sem `servers`), sem erro; `show` por arquivo sem base mostra declarado, motivo e `--server`; por nome e por spec, com bases iguais, a linha é a mesma |
 | SPEC-001-53 | Mesmo ponto de `--dry-run` e envio | CLI: URL final resolvida; na recusa, erro igual com e sem `--dry-run` |
 | SPEC-001-54 | Recusa antes de `effective` e `o.Auth()`; resto intacto | CLI e MCP: login vencido, e o provedor de teste não recebe pedido de renovação; upload com arquivo inexistente dá a recusa de endereço; DELETE em terminal de teste não pergunta. Na mesma origem: credencial chega em `/v2`, `--paginate` segue e para fora da origem, arquivo chega em `/v2` |
+| SPEC-001-55 | `Prepare` compara a origem da URL final com a da base (PR #52) | `internal/invoke/auth_test.go`: caminhos sem `/` inicial, também com `İ`. CLI e MCP: comando gerado, `call` e tool recusam antes de abrir o arquivo |
 
 ## Conformidade com o briefing
 

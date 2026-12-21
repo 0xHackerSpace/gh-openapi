@@ -8,6 +8,9 @@
   supported. Neither is Swagger 1.x.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
   use `-H "Cookie: name=value"`.
+- `servers` of an operation or path in another origin (scheme, host or port)
+  only with `--server`; there is no way to choose an item of the list or the
+  value of a variable.
 - Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
 - Limits: 30 s per request, 10 MiB per response, 64 MiB per remote spec

@@ -258,14 +258,14 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
 
 ## Tarefas
 
-- [ ] **T22** — `internal/spec/server.go` com `ServerURL` e `NoUser`, vindos de
+- [x] **T22** — `internal/spec/server.go` com `ServerURL` e `NoUser`, vindos de
   `expand` e `noUser` do `registry`; `baseFor` passa a usá-los e acrescenta a
   dica `; provide --server`. Verifica: `TestBaseFor` e
   `TestBaseForItensQueNaoServem` passam sem mudança; em `server_test.go`,
   variável com default, sem default e com default vazio, porta inválida, item
   vazio, item nulo sem pânico, e senha sentinela (também com `/`, `?` e `#`)
   fora de toda mensagem. · _(SPEC-001-46, SPEC-001-47, SPEC-001-49)_
-- [ ] **T23** — `internal/invoke/server.go` com `Address` e `ServerError`;
+- [x] **T23** — `internal/invoke/server.go` com `Address` e `ServerError`;
   comentário de `Prepare` atualizado. Verifica: tabela em `server_test.go` com
   os casos que o plano lista para cada critério; o caso `getOutro` de
   `auth_test.go` passa a chamar `Address`, espera a recusa e confere que o
@@ -273,7 +273,7 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
   SPEC-001-35, SPEC-001-36, SPEC-001-37, SPEC-001-38, SPEC-001-39,
   SPEC-001-43, SPEC-001-44, SPEC-001-45, SPEC-001-46, SPEC-001-47,
   SPEC-001-48, SPEC-001-49)_
-- [ ] **T24** — `call` e comando gerado usam `Address`; no gerado, antes de
+- [x] **T24** — `call` e comando gerado usam `Address`; no gerado, antes de
   `g.body`. Verifica, em `cmd/servers_test.go`: URL do `--dry-run` e do envio;
   mesma recusa com e sem `--dry-run`; recusa com login, sem login e com
   `security: []`, sem requisição em nenhum servidor; `--server` na mesma origem
@@ -283,18 +283,18 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
   na mesma origem, credencial, `--paginate` e upload chegam em `/v2`. Depende de
   T23. · _(SPEC-001-35, SPEC-001-37, SPEC-001-39, SPEC-001-40, SPEC-001-43,
   SPEC-001-53, SPEC-001-54)_
-- [ ] **T25** — Linha `Server:` em `show` e na ajuda do comando gerado, por um
+- [x] **T25** — Linha `Server:` em `show` e na ajuda do comando gerado, por um
   auxiliar só. Verifica: endereço que vale, recusa e operação sem `servers`
   (saída igual à de antes), sempre sem erro; `show` por arquivo sem base mostra
   o declarado, o motivo e `--server`; por nome e por spec com a mesma base, a
   mesma linha. Depende de T23. · _(SPEC-001-52)_
-- [ ] **T26** — `mcpserver.New` calcula o endereço por tool; descrição e handler
+- [x] **T26** — `mcpserver.New` calcula o endereço por tool; descrição e handler
   usam o resultado; dica própria do MCP. Verifica: mesma quantidade de tools;
   descrição só muda na tool recusável; erro com as duas saídas, sem chamar
   `Auth` nem abrir arquivo; outra tool responde em seguida; comando gerado,
   `call` e tool dão a mesma URL ou recusam os três, também sem `servers`
   próprio. Depende de T24. · _(SPEC-001-50, SPEC-001-51, SPEC-001-54)_
-- [ ] **T27** — Testes de registro e instantâneo, sem código novo esperado.
+- [x] **T27** — Testes de registro e instantâneo, sem código novo esperado.
   Verifica: `servers` de caminho e de operação iguais depois de `Read` e
   `LoadSnapshot` com `$ref` externo de schema, path item por `$ref` interno e
   externo e `servers` ao lado do `$ref`; API gravada antes da mudança, com a
@@ -302,7 +302,7 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
   base, não salva registro sem base e não faz `api refresh` perguntar nem
   apagar a credencial. Se algum caso falhar, a tarefa volta ao `arquiteto`.
   Depende de T24. · _(SPEC-001-34, SPEC-001-41, SPEC-001-42)_
-- [ ] **T28** — Textos: `usageText`, `fixedFlagsHelp`, `mcpHelp` e os seis
+- [x] **T28** — Textos: `usageText`, `fixedFlagsHelp`, `mcpHelp` e os seis
   pares de documentação listados no plano, em inglês e pt-BR. Verifica: teste
   de que `gh openapi help` e `gh openapi mcp --help` citam a regra; leitura dos
   pares lado a lado. Depende de T24 a T26. · _(SPEC-001-38, SPEC-001-39,

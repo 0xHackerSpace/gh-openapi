@@ -57,7 +57,9 @@ refused at login.
 The credential is tied to the **origin** (scheme, host and port) of the base
 URL at the time of login and is only sent in requests to that exact origin, on
 operations whose `security` names the scheme (`security: []` is sent without it).
-`--server` with another origin is sent without it, with a warning on stderr; a
+`--server` with another origin is sent without it, with a warning on stderr; an
+operation or path whose `servers` is in another origin is refused before
+sending, so the credential does not go there; a
 redirect to another origin or from `https` to `http` is not followed. Over
 `http`, it only goes to `localhost`, `127.0.0.0/8` or `::1`; for any other
 `http` host, the login asks for explicit confirmation. `api refresh` or

@@ -1,19 +1,25 @@
 ---
 id: SPEC-001
 titulo: Abrir OpenAPI 3.1 e registrar uma API por nome
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
 atualizado_em: 2026-12-21
 implementado_por:
   - internal/spec/spec.go
+  - internal/spec/server.go
   - internal/registry/registry.go
   - cmd/api.go
   - cmd/cmd.go
   - cmd/list.go
   - cmd/show.go
   - cmd/call.go
+  - cmd/generated.go
+  - cmd/mcp.go
+  - internal/invoke/invoke.go
+  - internal/invoke/server.go
+  - internal/mcpserver/server.go
   - e2e/mealie_test.go
   - testdata/openapi31.yaml
 ---
@@ -88,9 +94,9 @@ não muda nesta fatia e vale também para o endereço base de uma API
 registrada.
 
 **`servers` do caminho ou da operação (issue #6, aprovada pelo Ian em
-2026-12-21, ainda não implementada).** Hoje a extensão ignora `servers` declarado
-num caminho ou numa operação e chama sempre o endereço base, que pode ser o
-endereço errado. Com a mudança, o endereço da chamada segue a especificação:
+2026-12-21).** Antes, a extensão ignorava `servers` declarado
+num caminho ou numa operação e chamava sempre o endereço base, que podia ser o
+endereço errado. Agora o endereço da chamada segue a especificação:
 o da operação, senão o do caminho, senão a base. A spec, porém, não escolhe
 para qual host a chamada vai: o endereço declarado só vale na mesma
 **origem** (esquema, host e porta) da base. Em outra origem, a chamada é
@@ -157,7 +163,7 @@ declaração em silêncio.
 - **SPEC-001-14** — Com o nome do Mealie registrado, `call --dry-run` de
   uma operação mostra a URL formada pelo endereço base do registro mais o
   caminho da operação.
-  _Emenda (issue #6, aprovada em 2026-12-21, ainda não implementada):
+  _Emenda (issue #6, aprovada em 2026-12-21):
   operação ou caminho com `servers` próprio segue SPEC-001-34 a 54._
 - **SPEC-001-15** — Passar caminho de arquivo ou URL continua funcionando
   em `list`, `show` e `call`, sem exigir registro. A regra de `$ref`
@@ -225,7 +231,7 @@ declaração em silêncio.
 
 ### `servers` do caminho ou da operação (issue #6)
 
-Critérios aprovados pelo Ian em 2026-12-21, **ainda não implementados**.
+Critérios aprovados pelo Ian em 2026-12-21.
 "Base" é o endereço base da SPEC-001-28;
 "endereço declarado" é o `servers` da operação ou do caminho que vale para a
 chamada; "recusada" quer dizer: nenhuma requisição sai, e o comando termina
@@ -380,16 +386,17 @@ pelo Ian em 2026-12-21, todas como recomendado (opção A):
 
 ## Notas de estado
 
-**`servers` do caminho ou da operação (issue #6): aprovada pelo Ian em
-2026-12-21, não implementada.** SPEC-001-34 a 54 e as emendas em SPEC-001-14,
-SPEC-003 (Envio e critério 19) e SPEC-007 (Endereço base) ainda não têm
-código; por isso o `status` é `parcial` até a implementação. A regra fica
-nesta spec porque decide para onde a chamada vai, com ou sem credencial.
-Conferido pela sessão principal, não pelo `produto`: a issue #6 diz só
-"`servers` por path/operação é ignorado"; e uma spec real de AAP declara
-`servers` em `/tokens/` e `/tokens/{id}/`, na mesma origem da raiz e com outro
-prefixo (`/api/gateway/v1`), caso de SPEC-001-35. Não verificado: se o
-registro gravado preserva `servers` de caminho e de operação em toda spec.
+**`servers` do caminho ou da operação (issue #6): implementada em
+2026-12-21.** SPEC-001-34 a 54 têm teste automático, com servidores locais e
+endereços de exemplo; SPEC-001-55 (PR #52) ganhou teste no comando gerado, em
+`call` e na tool. A regra fica nesta spec porque decide para onde a chamada
+vai, com ou sem credencial. Item com query ou fragmento conta como não
+utilizável (decidido na aprovação do plano). Na mesma origem, a URL sai com o
+esquema, o host e a porta escritos como na base. Conferido: o registro gravado
+preserva `servers` de caminho e de operação, também com `$ref` externo e path
+item por `$ref`. Não exercitado: nenhuma API real com `servers` de caminho ou
+de operação foi chamada (uma spec real de AAP declara esse caso, na mesma
+origem e com outro prefixo), e o e2e não rodou localmente.
 
 O restante foi implementado em 2026-12-05 (ramo `docs/spec-fatia-1`). Os critérios 01 a 33
 têm teste automático (`go test ./...`), exceto o que segue.

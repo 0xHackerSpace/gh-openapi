@@ -1,0 +1,73 @@
+package spec
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// SPEC-001-46, 47: variáveis pelo default, vazio como "/", e o motivo de
+// cada item que não serve.
+func TestServerURL(t *testing.T) {
+	server := func(u string, vars ...string) *openapi3.Server {
+		s := &openapi3.Server{URL: u, Variables: map[string]*openapi3.ServerVariable{}}
+		for i := 0; i+1 < len(vars); i += 2 {
+			s.Variables[vars[i]] = &openapi3.ServerVariable{Default: vars[i+1]}
+		}
+		return s
+	}
+	for _, c := range []struct {
+		s         *openapi3.Server
+		want, err string
+	}{
+		{server("https://{h}.example.com/{v}", "h", "api", "v", "v2"), "https://api.example.com/v2", ""},
+		{server(""), "/", ""},
+		{server("{v}", "v", "/v2"), "/v2", ""},
+		{server("https://{h}.example.com"), "", "{h}"},
+		{server("https://api.example.com/{v}", "v", ""), "", "{v}"},
+		{server("https://api.example.com:{p}", "p", "abc"), "", "https://api.example.com:{p} does not resolve to a valid URL (invalid port"},
+		{nil, "", "null"},
+	} {
+		raw, u, err := ServerURL(c.s)
+		if c.err != "" {
+			if err == nil || !strings.Contains(err.Error(), c.err) || strings.Contains(err.Error(), "--server") {
+				t.Errorf("%+v: %v", c.s, err)
+			}
+			continue
+		}
+		if err != nil || raw != c.want || u.String() != c.want {
+			t.Errorf("%+v: %q %v %v", c.s, raw, u, err)
+		}
+	}
+}
+
+// SPEC-001-49: usuário e senha do item não aparecem em mensagem nenhuma,
+// também com "/", "?", "#", "@" ou quebra de linha na senha.
+func TestServerURLNaoMostraSenha(t *testing.T) {
+	const senha = "s3gr3d0"
+	for _, u := range []string{
+		"https://u53r:" + senha + "@h:x", "https://u53r:" + senha + "/a@h", "https://u53r:" + senha + "?a@h",
+		"https://u53r:" + senha + "#a@h", "https://u53r:a/" + senha + "@h", "https://u53r:" + senha + "@a@h:x",
+		"//u53r:" + senha + "@h:x", "https://u53r:a\n" + senha + "@h", "https:/u53r:" + senha + "@h",
+		"u53r:" + senha + "@h", "https://u53r:" + senha + "/a@{h}",
+	} {
+		if s := NoUser(u); strings.Contains(s, senha) || strings.Contains(s, "u53r") || !strings.Contains(s, "@") {
+			t.Errorf("NoUser(%q) = %q", u, s)
+		}
+		if _, _, err := ServerURL(&openapi3.Server{URL: u}); err != nil && (strings.Contains(err.Error(), senha) || strings.Contains(err.Error(), "u53r") || strings.Contains(err.Error(), "\n")) {
+			t.Errorf("%q: %v", u, err)
+		}
+	}
+	// A senha pode vir do default da variável.
+	s := &openapi3.Server{URL: "https://{c}h:x", Variables: map[string]*openapi3.ServerVariable{"c": {Default: "u53r:" + senha + "/@"}}}
+	if _, _, err := ServerURL(s); err == nil || strings.Contains(err.Error(), senha) {
+		t.Errorf("senha no default: %v", err)
+	}
+	if got := NoUser("https://u:p@api.example.com/v2"); got != "https://xxxxx@api.example.com/v2" {
+		t.Errorf("NoUser: %q", got)
+	}
+	if got := NoUser("https://api.example.com/v2"); got != "https://api.example.com/v2" {
+		t.Errorf("NoUser sem usuário: %q", got)
+	}
+}

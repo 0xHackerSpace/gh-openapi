@@ -7,8 +7,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
 )
 
 func show(args []string, out io.Writer) error {
@@ -19,7 +21,7 @@ func show(args []string, out io.Writer) error {
 	if len(args) != 2 {
 		return errors.New(usage)
 	}
-	doc, _, entry, err := registry.Resolve(args[0])
+	doc, base, entry, err := registry.Resolve(args[0])
 	if err != nil {
 		return err
 	}
@@ -32,6 +34,7 @@ func show(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%s\n", line(o.Op.Summary))
 	}
 	fmt.Fprintln(out, spec.PagingLine(o))
+	serverLine(out, doc, o, base)
 	if entry != nil {
 		if err := showCommand(out, entry.Name, o); err != nil {
 			return err
@@ -73,6 +76,18 @@ func show(args []string, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// serverLine mostra, para operação com servers próprio ou do caminho, o
+// endereço que a chamada usaria ou a recusa (SPEC-001-52).
+func serverLine(out io.Writer, doc *openapi3.T, o spec.Operation, base string) {
+	addr, own, err := invoke.Address(doc, o, base, "")
+	if err != nil {
+		addr = err.Error()
+	}
+	if own {
+		fmt.Fprintf(out, "Server: %s\n", line(addr))
+	}
 }
 
 // bodyFormatLine diz como o corpo é enviado e quais campos são arquivo
