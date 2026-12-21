@@ -590,3 +590,64 @@ paths:
 		t.Errorf("dry-run: %s", out)
 	}
 }
+
+// Lista declarada por allOf ou anyOf também acumula os -p repetidos do call,
+// como a flag do comando gerado (SPEC-007-20, #10).
+func TestCallListaPorComposicao(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /x:
+    get:
+      operationId: x
+      parameters:
+        - {name: X-All, in: header, schema: {allOf: [{$ref: "#/components/schemas/Tags"}]}}
+        - {name: X-Any, in: header, schema: {nullable: true, anyOf: [{$ref: "#/components/schemas/Tags"}]}}
+        - {name: X-One, in: header, schema: {allOf: [{type: string}]}}
+        - {name: tags, in: query, schema: {allOf: [{$ref: "#/components/schemas/Tags"}]}}
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Tags: {type: array, items: {type: string}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"call", f, "x", "--dry-run"}
+	for _, n := range []string{"X-All", "X-Any", "X-One", "tags"} {
+		args = append(args, "-p", n+"=a", "-p", n+"=b")
+	}
+	out := mustRun(t, args...)
+	contem(t, out, "GET https://h.example/x?tags=a&tags=b\n", "X-All: a,b\n", "X-Any: a,b\n", "X-One: b\n")
+}
+
+// Com explode: false a lista por composição vai num valor só, como a lista
+// direta, e todos os itens são validados.
+func TestListaPorComposicaoSemExplode(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /x:
+    get:
+      operationId: x
+      parameters:
+        - {name: all, in: query, explode: false, schema: {allOf: [{$ref: "#/components/schemas/Ids"}]}}
+        - {name: any, in: query, explode: false, schema: {anyOf: [{$ref: "#/components/schemas/Ids"}]}}
+        - {name: ref, in: query, explode: false, schema: {$ref: "#/components/schemas/Ids"}}
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Ids: {type: array, items: {type: integer}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"all", "any", "ref"} {
+		contem(t, mustRun(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=2"), "/x?"+n+"=1%2C2\n")
+		if out, err := run(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=foo"); err == nil {
+			t.Errorf("%s: item inválido aceito: %s", n, out)
+		}
+	}
+}
