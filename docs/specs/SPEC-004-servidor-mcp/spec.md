@@ -195,7 +195,8 @@ principal (o texto da issue não foi lido por este agente):
 - **SPEC-004-41** — Quando um valor ou nome do schema de entrada (`enum`,
   `default`, `const`, `pattern`, nome de propriedade...) tem caractere de
   controle (menos quebra de linha e tab) ou de formato (bidi, largura zero, tags), ele segue exato no schema,
-  e a descrição da tool o mostra com escapes `\u`. Uma chamada com o valor exato
+  e a descrição da tool o mostra com escapes `\u`, até 20 textos e 100 caracteres
+  de cada, e diz quantos ficaram de fora. Uma chamada com o valor exato
   passa na validação. (Autorizado pelo Ian em 2026-12-21; achado da revisão do
   PR #55.)
 - **SPEC-004-12** — O schema de entrada de cada tool declara cada parâmetro

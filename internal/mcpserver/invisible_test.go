@@ -1,6 +1,8 @@
 package mcpserver
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,5 +47,24 @@ func TestValorComCaractereInvisivel(t *testing.T) {
 	}
 	if n := len(a.pedidos()); n != 1 {
 		t.Errorf("%d pedidos", n)
+	}
+}
+
+// A nota tem teto de quantidade e de tamanho, e diz quantos ficaram de fora.
+func TestNotaDeInvisiveisTemTeto(t *testing.T) {
+	var vs []string
+	for i := range maxInvisible + 7 {
+		v := fmt.Sprintf("v%d\u200b", i)
+		vs = append(vs, v, v)
+	}
+	b, _ := json.Marshal(vs)
+	d := invisible(b)
+	if n := strings.Count(d, `\u200b`); n != maxInvisible || !strings.HasSuffix(d, "and 7 more not shown") {
+		t.Errorf("%d valores: %q", n, d)
+	}
+	// Valor longo: mostra o trecho a partir do primeiro invisível.
+	b, _ = json.Marshal([]string{strings.Repeat("a", 5000) + "\u202eFIM" + strings.Repeat("b", 5000)})
+	if d := invisible(b); !strings.Contains(d, `"\u202eFIMb`) || !strings.Contains(d, "(excerpt)") || len(d) > 500 {
+		t.Errorf("%d bytes: %.300q", len(d), d)
 	}
 }
