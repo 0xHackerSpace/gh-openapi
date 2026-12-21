@@ -3,10 +3,13 @@ package invoke
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -352,5 +355,41 @@ func TestCredencialNuncaComTokenDoGh(t *testing.T) {
 	chamar(t, auth, "getPublico", g.URL, Input{Auth: cred(auth, t, "bearerAuth", g.URL)})
 	if got, _ := g.got("/publico", "Authorization"); got != "" {
 		t.Errorf("security [] com gh: %q", got)
+	}
+}
+
+// Caminho da spec que emenda no host da base não leva a chamada a outra
+// origem (SPEC-001-55).
+func TestCaminhoNaoMudaAOrigem(t *testing.T) {
+	const base = "https://api.example.com"
+	doc := func(path string) *openapi3.T {
+		f := filepath.Join(t.TempDir(), "s.yaml")
+		s := fmt.Sprintf("openapi: 3.0.3\ninfo: {title: x, version: '1'}\npaths:\n  %q:\n    post:\n      operationId: op\n      requestBody: {content: {application/octet-stream: {schema: {type: string, format: binary}}}}\n      responses: {'200': {description: ok}}\n", path)
+		if err := os.WriteFile(f, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return loadFile(t, f)
+	}
+	for _, path := range []string{".outro.example/x", "@outro.example/x", ":pw@outro.example/x", "-x.example/x", ":8443/x"} {
+		d := doc(path)
+		op, err := spec.Find(d, "op")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Arquivo inexistente: a recusa vem antes de abrir.
+		_, _, err = Prepare(d, op, base, Input{Files: []File{{Path: "/nao/existe"}}})
+		if err == nil || !strings.Contains(err.Error(), "call refused") {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+	d := doc("/x")
+	op, err := spec.Find(d, "op")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []string{base, "https://API.example.com:443/v1/"} {
+		if req, _, err := Prepare(d, op, b, Input{}); err != nil || !strings.HasSuffix(req.URL.Path, "/x") {
+			t.Errorf("%s: %v", b, err)
+		}
 	}
 }
