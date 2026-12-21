@@ -107,7 +107,7 @@ func TestOrigin(t *testing.T) {
 		}
 	}
 	base := o("https://api.example.com")
-	for _, other := range []string{"https://x.api.example.com", "https://api.example.com:8443", "http://api.example.com", "https://example.com"} {
+	for _, other := range []string{"https://x.api.example.com", "https://api.example.com:8443", "http://api.example.com", "https://example.com", "https://apİ.example.com"} {
 		if o(other) == base {
 			t.Errorf("%s deveria ser outra origem", other)
 		}

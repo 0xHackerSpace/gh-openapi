@@ -87,6 +87,7 @@ func TestGhClientTokenSoNoHostCerto(t *testing.T) {
 		"https://evilgithub.com/x":          false,
 		"https://ghe.corp/api/v3":           false, // GH_ENTERPRISE_TOKEN, host desconhecido
 		"https://foo.ghe.com/x":             false,
+		"https://api.gİthub.com/x":          false, // o net/http conecta em xn--...
 	} {
 		got, _ := enviaToken(t, u, "")
 		if (got[u] == "token falso") != quer {
@@ -115,6 +116,17 @@ func TestGhClientHostConhecidoExato(t *testing.T) {
 		if err == nil || got[c.nao] != "" {
 			t.Errorf("%s -> %s: redirect deveria ser recusado (%v)", c.sim, c.nao, err)
 		}
+	}
+}
+
+// O go-gh recolocaria o token: compara o host com strings.ToLower, que troca
+// "İ" por "i".
+func TestGhClientRedirectUnicode(t *testing.T) {
+	ambienteGh(t, "")
+	t.Setenv("GH_TOKEN", "falso")
+	got, err := enviaToken(t, "https://api.github.com/x", "https://api.gİthub.com/y")
+	if err == nil || len(got) != 1 {
+		t.Errorf("redirect seguido: %d requisições, erro %v", len(got), err)
 	}
 }
 

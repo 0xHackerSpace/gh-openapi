@@ -232,6 +232,11 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	if err != nil {
 		return nil, nil, err
 	}
+	// Caminho da spec sem "/" inicial (".x.com/y", "@x.com/y") emendaria no
+	// host da base e mudaria o destino.
+	if to, want := credential.Origin(req.URL), credential.OriginOf(base); to != want {
+		return nil, nil, fmt.Errorf("call refused: the path %q in the spec leads to %s, outside the origin of the base URL (%s); nothing was sent", spec.Line(op.Path), spec.Line(to), spec.Line(want))
+	}
 	if len(body) > 0 {
 		if mt == "" {
 			mt = "application/json" // operação sem requestBody: como o call de antes

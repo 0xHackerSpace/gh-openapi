@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/auth"
 	"github.com/cli/go-gh/v2/pkg/config"
@@ -40,7 +41,7 @@ func client(u *url.URL) (*http.Client, error) {
 // ghToken diz se o gh mandaria o token para u, com a regra de client:
 // token vazio = não envia. key e hosts servem ao CheckRedirect.
 func ghToken(u *url.URL) (key string, hosts []string, token string) {
-	h := strings.ToLower(u.Hostname())
+	h := credential.Host(u)
 	key, hosts = h, []string{h}
 	if slices.Contains(githubHosts, h) {
 		key, hosts = "github.com", githubHosts
@@ -68,9 +69,9 @@ func semTokenFora(key string, hosts []string) func(*http.Request, []*http.Reques
 		if len(via) >= 10 {
 			return errors.New("stopped after 10 redirects")
 		}
-		h := strings.ToLower(req.URL.Hostname())
+		h := strings.ToLower(req.URL.Hostname()) // como o go-gh compara
 		recebe := h == key || strings.HasSuffix(h, "."+key) || strings.EqualFold(h, apiHost)
-		if recebe && (req.URL.Scheme != "https" || !slices.Contains(hosts, h)) {
+		if recebe && (req.URL.Scheme != "https" || !slices.Contains(hosts, credential.Host(req.URL))) {
 			return fmt.Errorf("redirect to %s not followed: it would carry the gh token", req.URL.Redacted())
 		}
 		return nil
