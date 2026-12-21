@@ -3,6 +3,8 @@ package mcpserver
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -203,5 +205,65 @@ func TestSchemaPalavrasDeSubschema31(t *testing.T) {
 	tags := body["properties"].(map[string]any)["tags"].(map[string]any)
 	if fmt.Sprint(tags["contains"], tags["minContains"], tags["maxContains"], tags["unevaluatedItems"]) != "map[const:ativo] 1 2 map[type:string]" {
 		t.Errorf("tags: %v", tags)
+	}
+}
+
+// nullable da 3.0 ao lado de allOf, anyOf, oneOf ou not: o schema da tool e a
+// validação aceitam null, e os dois o recusam sem nullable. Na 3.1 nullable
+// não é palavra do OpenAPI: a composição segue como está (SPEC-004-30, #51).
+func TestSchemaNullableComposicao(t *testing.T) {
+	const nulo = `{"type":"null"}]`
+	owner := `{"$ref":"#/$defs/Owner"}`
+	casos := []struct {
+		versao, schema, want string
+		aceita               bool
+	}{
+		{"3.0.3", `{nullable: true, description: Dono., allOf: [{$ref: "#/components/schemas/Owner"}]}`,
+			`{"anyOf":[{"allOf":[` + owner + `]},` + nulo + `,"description":"Dono."}`, true},
+		{"3.0.3", `{type: object, nullable: true, allOf: [{$ref: "#/components/schemas/Owner"}]}`,
+			`{"anyOf":[{"allOf":[` + owner + `],"type":"object"},` + nulo + `}`, true},
+		{"3.0.3", `{nullable: true, anyOf: [{$ref: "#/components/schemas/Owner"}]}`,
+			`{"anyOf":[{"anyOf":[` + owner + `]},` + nulo + `}`, true},
+		{"3.0.3", `{nullable: true, oneOf: [{$ref: "#/components/schemas/Owner"}]}`,
+			`{"anyOf":[{"oneOf":[` + owner + `]},` + nulo + `}`, true},
+		{"3.0.3", `{nullable: true, not: {$ref: "#/components/schemas/Owner"}}`,
+			`{"anyOf":[{"not":` + owner + `},` + nulo + `}`, true},
+		{"3.0.3", `{allOf: [{$ref: "#/components/schemas/Owner"}]}`, `{"allOf":[` + owner + `]}`, false},
+		{"3.0.3", `{oneOf: [{$ref: "#/components/schemas/Owner"}]}`, `{"oneOf":[` + owner + `]}`, false},
+		{"3.1.0", `{nullable: true, allOf: [{$ref: "#/components/schemas/Owner"}]}`, `{"allOf":[` + owner + `]}`, false},
+	}
+	for _, c := range casos {
+		t.Run(c.versao+" "+c.schema, func(t *testing.T) {
+			a := novaAPI(t)
+			f := filepath.Join(t.TempDir(), "s.yaml")
+			if err := os.WriteFile(f, []byte(`openapi: `+c.versao+`
+info: {title: x, version: "1"}
+paths:
+  /things:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                owner: `+c.schema+`
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Owner: {type: object, properties: {id: {type: integer}}}
+`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cs, _ := conectar(t, f, a.URL, nil, nil)
+			body := props(t, tools(t, cs)["things_create"])["body"].(map[string]any)["properties"].(map[string]any)
+			if got, _ := json.Marshal(body["owner"]); string(got) != c.want {
+				t.Errorf("schema: %s\nesperava %s", got, c.want)
+			}
+			txt, isErr := chamar(t, cs, "things_create", map[string]any{"body": map[string]any{"owner": nil}})
+			if isErr == c.aceita || (len(a.pedidos()) == 1) != c.aceita {
+				t.Errorf("null aceito = %v, esperava %v: %s", !isErr, c.aceita, txt)
+			}
+		})
 	}
 }
