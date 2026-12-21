@@ -185,7 +185,18 @@ func Origin(u *url.URL) string {
 			port = "80"
 		}
 	}
-	return scheme + "://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
+	return scheme + "://" + net.JoinHostPort(Host(u), port)
+}
+
+// Host é o host de u com minúsculas só em ASCII. strings.ToLower trocaria "İ"
+// por "i", igualando o host a outro, e o net/http conecta no nome IDNA.
+func Host(u *url.URL) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, u.Hostname())
 }
 
 // OriginOf é Origin de um endereço em texto; "" se não for URL.

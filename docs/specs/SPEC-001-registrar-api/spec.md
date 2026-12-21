@@ -204,7 +204,7 @@ registrada.
 - **SPEC-001-55** — O caminho escrito na spec não muda a origem (esquema,
   host e porta) da chamada: se a URL final cai fora da origem do endereço base
   ou do `--server` (ex.: caminho `.outro.example/x` ou `@outro.example/x`, sem
-  `/` inicial), a chamada é recusada antes do envio e de abrir arquivo, no
+  `/` inicial), a chamada é recusada antes do envio e de abrir arquivo de upload, no
   comando gerado, em `call` e na tool MCP. (Decisão do Ian em 2026-12-21; 34 a
   54 estão reservados à proposta de `servers` por operação, issue #6.)
 

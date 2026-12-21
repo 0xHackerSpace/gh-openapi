@@ -370,7 +370,7 @@ func TestCaminhoNaoMudaAOrigem(t *testing.T) {
 		}
 		return loadFile(t, f)
 	}
-	for _, path := range []string{".outro.example/x", "@outro.example/x", ":pw@outro.example/x", "-x.example/x", ":8443/x"} {
+	for _, path := range []string{".outro.example/x", "@outro.example/x", ":pw@outro.example/x", "-x.example/x", ":8443/x", "@api.example.com:80/x", "@apİ.example.com/x"} {
 		d := doc(path)
 		op, err := spec.Find(d, "op")
 		if err != nil {
