@@ -59,7 +59,7 @@ var (
 // e recusa os nomes dos comandos da extensão.
 func ValidName(name string) error {
 	if !nameRe.MatchString(name) {
-		return fmt.Errorf("invalid name %q: use lowercase letters, digits and hyphens, starting with a letter (e.g. mealie)", name)
+		return fmt.Errorf("invalid name %q: use lowercase letters, digits and hyphens, starting with a letter (e.g. mealie)", spec.NoUser(name))
 	}
 	if reserved[name] {
 		return fmt.Errorf("reserved name %q: list, show, call, help and api are extension commands", name)
@@ -293,6 +293,10 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 		return nil, nil, 0, err
 	}
 	if err := checkURL("source URL", source); err != nil {
+		return nil, nil, 0, err
+	}
+	// Antes do filepath.Abs, que faria da URL inválida um caminho.
+	if err := spec.CheckURL(source); err != nil {
 		return nil, nil, 0, err
 	}
 	if !isURL(source) {

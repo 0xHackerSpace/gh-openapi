@@ -15,8 +15,8 @@ var varRe = regexp.MustCompile(`\{([^}]*)\}`)
 // userRe vai até o último "@": a senha pode ter "/", "?" ou "#".
 var userRe = regexp.MustCompile(`(?s)^([^/]*//)?.*@`)
 
-// NoUser tira usuário e senha de um item de servers para a mensagem (o
-// item pode não ser URL válida, então não passa por url.Parse).
+// NoUser tira usuário e senha de um item de servers, ou de um argumento, para
+// a mensagem (pode não ser URL válida, então não passa por url.Parse).
 func NoUser(s string) string { return userRe.ReplaceAllString(s, "${1}xxxxx@") }
 
 // ServerURL lê um item de servers: troca as variáveis pelo default e trata

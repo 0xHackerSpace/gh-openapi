@@ -453,3 +453,54 @@ func TestCallPorNomeNaoEnviaTokenForaDaRegra(t *testing.T) {
 		})
 	}
 }
+
+// URL que não é válida dá erro sem a senha e nunca é lida como arquivo
+// (SPEC-001-56).
+func TestURLInvalidaNaoMostraSenha(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-x", petstore, "--server", d.URL)
+	for _, esquema := range []string{"https://", "HTTPS://", "http://"} {
+		ruim := esquema + "ana:metadeum/metadedois@host.invalid/x"
+		for _, args := range [][]string{
+			{"api", "add", "demo-y", ruim},
+			{"list", ruim},
+			{"show", ruim, "listPets"},
+			{"call", ruim, "listPets"},
+			{"component:schemas", ruim},
+			{"api", "add", "demo-y", petstore, "--server", ruim},
+			{"call", petstore, "listPets", "--server", ruim},
+			{"demo-x", "pets", "list", "--server", ruim},
+			// no lugar de um nome
+			{"api", "add", ruim, petstore},
+			{"api", "show", ruim},
+			{"api", "refresh", ruim},
+			{"api", ruim},
+			{"mcp", ruim},
+			{ruim},
+		} {
+			out, err := run(t, args...)
+			if err == nil {
+				t.Errorf("%q: esperava erro", args)
+				continue
+			}
+			for _, nao := range []string{"metadeum", "metadedois", "no such file"} {
+				if strings.Contains(out+err.Error(), nao) {
+					t.Errorf("%q: %q em %q", args, nao, out+err.Error())
+				}
+			}
+		}
+	}
+	// Sem host também não vira caminho de arquivo.
+	for _, args := range [][]string{{"api", "add", "demo-y", "https:///x"}, {"list", "https:///x"}} {
+		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "not a valid URL") {
+			t.Errorf("%q: %v", args, err)
+		}
+	}
+	// URL válida com senha, com o schema inexistente.
+	f := newFakeAPI(t, apiSpec("1.0", "", 1))
+	com := strings.Replace(f.spec(), "://", "://ana:metadeum@", 1)
+	if _, err := run(t, "component:schemas", com, "Nada"); err == nil || !strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "metadeum") {
+		t.Errorf("component:schemas: %v", err)
+	}
+}

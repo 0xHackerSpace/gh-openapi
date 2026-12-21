@@ -10,6 +10,7 @@ import (
 
 	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/spf13/pflag"
 )
 
@@ -50,7 +51,7 @@ func apiCmd(args []string, out io.Writer) error {
 	case "status":
 		return apiStatus(rest, out)
 	default:
-		return fmt.Errorf("unknown subcommand %q\n%s", args[0], apiUsage)
+		return fmt.Errorf("unknown subcommand %q\n%s", spec.NoUser(args[0]), apiUsage)
 	}
 }
 

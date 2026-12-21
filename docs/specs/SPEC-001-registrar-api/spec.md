@@ -228,6 +228,12 @@ declaração em silêncio.
   `/` inicial), a chamada é recusada antes do envio e de abrir arquivo de upload, no
   comando gerado, em `call` e na tool MCP. (Decisão do Ian em
   2026-12-21; já implementado, PR #52.)
+- **SPEC-001-56** — Origem que começa com `http://` ou `https://` (sem
+  diferenciar maiúsculas) e não é URL válida (ex.: senha com `/` sem escape) dá
+  erro de URL inválida e nunca é lida como arquivo. O erro não repete usuário,
+  senha nem parte deles, também quando a URL inválida vem em `--server` ou no
+  lugar de um nome ou comando. (Autorizado pelo Ian em 2026-12-21; achado da
+  revisão do PR #55.)
 
 ### `servers` do caminho ou da operação (issue #6)
 

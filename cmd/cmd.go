@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/spf13/pflag"
 )
 
@@ -238,6 +239,6 @@ func dispatch(args []string, out io.Writer) error {
 				return err
 			}
 		}
-		return fmt.Errorf("unknown command %q (use 'gh openapi help')", args[0])
+		return fmt.Errorf("unknown command %q (use 'gh openapi help')", spec.NoUser(args[0]))
 	}
 }

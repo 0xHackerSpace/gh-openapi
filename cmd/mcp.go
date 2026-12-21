@@ -17,6 +17,7 @@ import (
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/0xHackerSpace/gh-openapi/internal/mcpserver"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/pflag"
 )
@@ -102,7 +103,7 @@ func mcpCmd(args []string, out io.Writer) error {
 // podem ler arquivos de upload; nil: nenhuma (SPEC-006-13).
 func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, dirs *files.Dirs) error {
 	if registry.ValidName(api) != nil {
-		return fmt.Errorf("%q is not an API name: use the name of a registered API (gh openapi api list)", line(api))
+		return fmt.Errorf("%q is not an API name: use the name of a registered API (gh openapi api list)", line(spec.NoUser(api)))
 	}
 	if _, err := registry.Get(api); err != nil {
 		if errors.Is(err, registry.ErrNotRegistered) {
