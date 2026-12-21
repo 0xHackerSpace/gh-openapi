@@ -405,3 +405,30 @@ components:
 		t.Errorf("comando gerado: %q %v", out, err)
 	}
 }
+
+// Authorization por -p: o redirect para outra porta do host do gh não leva o
+// header da pessoa nem o token do gh (SPEC-003-42).
+func TestCallAuthorizationPorParametro(t *testing.T) {
+	ambienteGh(t, "127.0.0.1")
+	got := "x"
+	outro := servidor(&got, true)
+	defer outro.Close()
+	primeiro := ""
+	origem := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		primeiro = r.Header.Get("Authorization")
+		http.Redirect(w, r, outro.URL+"/x", http.StatusFound)
+	}))
+	defer origem.Close()
+	confiaEm(t, origem)
+	spec := filepath.Join(t.TempDir(), "s.json")
+	if err := os.WriteFile(spec, []byte(`{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/a":{"get":{"operationId":"a",
+	"parameters":[{"name":"authorization","in":"header","schema":{"type":"string"}}],"responses":{"200":{"description":"ok"}}}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, "call", spec, "a", "--server", origem.URL, "-p", "authorization=meu"); err != nil {
+		t.Fatal(err)
+	}
+	if primeiro != "meu" || got != "" {
+		t.Errorf("primeiro salto %q, segundo %q", primeiro, got)
+	}
+}

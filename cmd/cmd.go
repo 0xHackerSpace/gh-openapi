@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
@@ -186,7 +189,7 @@ it to them is not followed. For another API, use -H "Authorization: ...".
 func Run(args []string, out io.Writer) error {
 	// --help num FlagSet já imprimiu a ajuda: não é erro (#41).
 	if err := dispatch(args, out); !errors.Is(err, pflag.ErrHelp) {
-		return err
+		return hideUser(args, err)
 	}
 	return nil
 }
@@ -201,6 +204,42 @@ func helpFlag(args []string, out io.Writer, usage string) error {
 		return err
 	}
 	return pflag.ErrHelp
+}
+
+var (
+	urlRe = regexp.MustCompile(`(?i)https?:/`)
+	// O esquema pode ter uma barra só: filepath.Clean junta as duas.
+	urlUserRe = regexp.MustCompile(`(?is)https?:/+(.+@)`)
+	// Numa URL válida, o usuário vai só até o fim do host: "@" no caminho não
+	// é senha.
+	validUserRe = regexp.MustCompile(`(?i)https?://([^/?#]+@)`)
+)
+
+// hideUser tira do erro o usuário e a senha das URLs dos argumentos. Fica num
+// ponto só porque qualquer argumento pode voltar no erro, também nos do pflag
+// e do sistema (SPEC-001-56).
+func hideUser(args []string, err error) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	for _, a := range args {
+		re := urlUserRe
+		if i := urlRe.FindStringIndex(a); i != nil && spec.CheckURL(a[i[0]:]) == nil {
+			re = validUserRe
+		}
+		for _, m := range re.FindAllStringSubmatch(a, -1) {
+			for _, user := range []string{m[1], line(m[1])} {
+				quoted := strconv.Quote(user)
+				msg = strings.ReplaceAll(msg, user, "xxxxx@")
+				msg = strings.ReplaceAll(msg, quoted[1:len(quoted)-1], "xxxxx@")
+			}
+		}
+	}
+	if msg == err.Error() {
+		return err
+	}
+	return errors.New(msg)
 }
 
 func dispatch(args []string, out io.Writer) error {

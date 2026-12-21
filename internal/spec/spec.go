@@ -67,12 +67,13 @@ func Read(ref string) (*openapi3.T, []byte, string, error) {
 	return doc, data, final, nil
 }
 
-// CheckURL recusa a origem que começa com http:// ou https:// e não é URL
-// válida, que senão passaria por caminho de arquivo. O erro não repete nada
+// CheckURL recusa a origem que começa com http:/ ou https:/, também depois de
+// espaço ou caractere invisível, e não é URL válida, que senão passaria por
+// caminho de arquivo. O erro não repete nada
 // dela: pode ter a senha (SPEC-001-56).
 func CheckURL(ref string) error {
-	l := strings.ToLower(ref)
-	if !strings.HasPrefix(l, "http://") && !strings.HasPrefix(l, "https://") {
+	l := strings.ToLower(strings.TrimLeft(Line(ref), " "))
+	if !strings.HasPrefix(l, "http:/") && !strings.HasPrefix(l, "https:/") {
 		return nil
 	}
 	if u, err := url.Parse(ref); err != nil || u.Host == "" {

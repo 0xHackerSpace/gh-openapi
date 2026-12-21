@@ -229,10 +229,13 @@ declaração em silêncio.
   comando gerado, em `call` e na tool MCP. (Decisão do Ian em
   2026-12-21; já implementado, PR #52.)
 - **SPEC-001-56** — Origem que começa com `http://` ou `https://` (sem
-  diferenciar maiúsculas) e não é URL válida (ex.: senha com `/` sem escape) dá
-  erro de URL inválida e nunca é lida como arquivo. O erro não repete usuário,
-  senha nem parte deles, também quando a URL inválida vem em `--server` ou no
-  lugar de um nome ou comando. (Autorizado pelo Ian em 2026-12-21; achado da
+  diferenciar maiúsculas; também com uma barra só, ou depois de espaço ou
+  caractere invisível) e não é URL válida (ex.: senha com `/` sem escape) dá
+  erro de URL inválida e nunca é lida como arquivo. Nenhum erro da CLI repete
+  usuário, senha nem parte deles de uma URL inválida passada em qualquer
+  argumento. Limite: senha que é só dígitos até uma `/`, `?` ou `#`
+  (`user:2024/resto@host`) forma uma URL válida, com host `user` e porta
+  `2024`, e pode aparecer no erro. (Autorizado pelo Ian em 2026-12-21; achado da
   revisão do PR #55.)
 
 ### `servers` do caminho ou da operação (issue #6)
