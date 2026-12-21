@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-21
 implementado_por:
   - internal/credential/credential.go
   - internal/keystore/keystore.go
@@ -98,6 +98,9 @@ Redirect para outra origem, ou de `https` para `http`, numa requisição que
 levou a credencial, não é seguido: a extensão para e diz o destino (mesma
 política do token do `gh`). Redirect na mesma origem é seguido com a
 credencial.
+_Emenda (issue #6, aprovada em 2026-12-21, ainda não implementada):
+`servers` do caminho ou da operação em outra origem deixa de sair sem a
+credencial; a chamada é recusada antes do envio (SPEC-001-37)._
 
 **Relação com o `-H` e com o token do `gh`.** Por chamada vale uma
 credencial só, nesta ordem: o `-H` da pessoa com o mesmo header do esquema;
@@ -215,6 +218,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
 - **SPEC-003-19** — Endereço vindo de `servers` relativo ao protocolo
   (`//host`) ou de `servers` do caminho ou da operação só recebe a
   credencial se a origem resultante for a gravada.
+  _Emenda (issue #6, aprovada em 2026-12-21, ainda não implementada):
+  `servers` do caminho ou da operação fora da origem da base nem chega ao
+  envio; a chamada é recusada (SPEC-001-37 e 45)._
 - **SPEC-003-20** — Redirect (301, 302, 303, 307, 308) para outra origem, ou
   de `https` para `http`, numa requisição que levou a credencial da API, não
   é seguido; o erro nomeia o destino sem credencial na URL, e o código de
