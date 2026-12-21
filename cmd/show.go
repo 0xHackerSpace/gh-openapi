@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -11,8 +12,12 @@ import (
 )
 
 func show(args []string, out io.Writer) error {
+	const usage = `usage: gh openapi show <spec> <operationId | "METHOD /path">`
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	if len(args) != 2 {
-		return fmt.Errorf(`usage: gh openapi show <spec> <operationId | "METHOD /path">`)
+		return errors.New(usage)
 	}
 	doc, _, entry, err := registry.Resolve(args[0])
 	if err != nil {

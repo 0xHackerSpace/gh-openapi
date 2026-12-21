@@ -113,8 +113,12 @@ func apiAdd(args []string, out io.Writer) error {
 }
 
 func apiList(args []string, out io.Writer) error {
+	const usage = "usage: gh openapi api list"
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	if len(args) != 0 {
-		return errors.New("usage: gh openapi api list")
+		return errors.New(usage)
 	}
 	entries, err := registry.List()
 	if err != nil {
@@ -134,8 +138,12 @@ func apiList(args []string, out io.Writer) error {
 }
 
 func apiShow(args []string, out io.Writer) error {
+	const usage = "usage: gh openapi api show <name>"
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	if len(args) != 1 {
-		return errors.New("usage: gh openapi api show <name>")
+		return errors.New(usage)
 	}
 	e, err := registry.Get(args[0])
 	if err != nil {
@@ -149,8 +157,12 @@ func apiShow(args []string, out io.Writer) error {
 }
 
 func apiRemove(args []string, out io.Writer) error {
+	const usage = "usage: gh openapi api remove <name>"
+	if err := helpFlag(args, out, usage); err != nil {
+		return err
+	}
 	if len(args) != 1 {
-		return errors.New("usage: gh openapi api remove <name>")
+		return errors.New(usage)
 	}
 	aliases, err := registry.Aliases(args[0])
 	if err != nil {

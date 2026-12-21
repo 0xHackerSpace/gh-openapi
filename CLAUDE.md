@@ -28,7 +28,8 @@ Nomes, parâmetros, validação, autenticação e chamada HTTP ficam num só lug
 - `list`, `show` e `call` continuam existindo.
 - Parâmetros e corpo são validados contra o schema antes do envio.
 - Apagar: a CLI pede confirmação (`--yes` pula); no MCP fica a anotação.
-- O repo é privado. Documentação em português.
+- O repo é público. README e guias de `docs/` em inglês, com par `.pt-BR.md`;
+  specs, changelog e issues em português.
 
 ## Versão 1: fatias, nesta ordem
 

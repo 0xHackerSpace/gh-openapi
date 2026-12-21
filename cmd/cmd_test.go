@@ -317,6 +317,32 @@ func TestAjudaDosSubcomandosNaoEErro(t *testing.T) {
 	}
 }
 
+// --help e -h mostram o uso também depois do nome, e não executam nada (#47).
+func TestAjudaEmQualquerPosicao(t *testing.T) {
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	if _, err := run(t, "api", "add", "pets", petstore, "--server", "https://api.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"show", "api list", "api show", "api remove", "api status", "api logout"} {
+		for _, extra := range [][]string{{"--help"}, {"-h"}, {"pets", "--help"}, {"-h", "pets"}} {
+			out, err := run(t, append(strings.Fields(c), extra...)...)
+			if err != nil || !strings.HasPrefix(out, "usage: gh openapi "+c) || strings.Count(out, "\n") != 1 {
+				t.Errorf("%s %v: %q %v", c, extra, out, err)
+			}
+		}
+	}
+	for c, want := range map[string]string{"component:schemas": schemasUsage + "\n", "mcp": mcpHelp} {
+		for _, extra := range [][]string{{"--help"}, {"-h"}, {"pets", "--help"}, {"-h", "pets"}} {
+			if out, err := run(t, append([]string{c}, extra...)...); err != nil || out != want {
+				t.Errorf("%s %v: %q %v", c, extra, out, err)
+			}
+		}
+	}
+	if _, err := run(t, "api", "show", "pets"); err != nil {
+		t.Errorf("a ajuda alterou o registro: %v", err)
+	}
+}
+
 // As flags de paginação do call têm descrição na ajuda (#41).
 func TestFlagsDePaginacaoTemDescricao(t *testing.T) {
 	fs := pflag.NewFlagSet("call", pflag.ContinueOnError)
