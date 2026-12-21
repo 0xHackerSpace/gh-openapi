@@ -567,6 +567,7 @@ isolado); sem ela, `MockInit`. Nunca o chaveiro do desktop.
 | SPEC-008-41 | Caminho colado intacto | e2e (T13): job `e2e` verde (Mealie e Gitea); unit: suíte inteira, testes antigos sem mudança |
 | SPEC-008-42 | `#pending` com várias gens, `ErrLeftover` | Unit (T15): restos antigos, login trocado, falha ao desfazer, principal gravado com erro e logout, com falha injetada; mensagens da CLI |
 | SPEC-008-43 | `Update` ignora restos | Unit (T15): três renovações com restos presos gravam o par, e o login seguinte limpa tudo |
+| SPEC-008-44 | `put` e `remove` conferem relendo | Unit (T16): `set` e `del` que devolvem nil sem efeito, `get` que falha, principal que some, `#pending` adulterado |
 
 ### Lacunas conhecidas
 

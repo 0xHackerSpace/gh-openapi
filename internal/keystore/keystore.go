@@ -34,14 +34,48 @@ var (
 	del = keyring.Delete
 )
 
+// errIgnored: o chaveiro respondeu sucesso sem fazer. No Linux a go-keyring
+// devolve nil quando a pessoa cancela a confirmação.
+var errIgnored = errors.New("the system keychain did not apply the change (was its prompt canceled?)")
+
+// put grava e confere relendo. Toda gravação do pacote passa por aqui.
+func put(user, value string) error {
+	if err := set(service, user, value); err != nil {
+		return err
+	}
+	switch got, err := get(service, user); {
+	case err != nil && !errors.Is(err, keyring.ErrNotFound):
+		return err
+	case err != nil || got != value:
+		return errIgnored
+	}
+	return nil
+}
+
+// remove apaga e confere relendo; o que já não existia (ErrNotFound) não é
+// relido. Toda remoção do pacote passa por aqui.
+func remove(user string) error {
+	if err := del(service, user); err != nil {
+		return err
+	}
+	switch _, err := get(service, user); {
+	case errors.Is(err, keyring.ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	}
+	return errIgnored
+}
+
 // ErrUnavailable marca system keychain unavailable.
 var ErrUnavailable = errors.New("system keychain unavailable")
 
 // ErrTooBig marca credencial maior que um item do chaveiro aceita.
 var ErrTooBig = errors.New("credential too large for the system keychain")
 
-// ErrLeftover marca partes de um login que ficaram no chaveiro. A mensagem
-// que o envolve já diz o que vale, o que sobrou e o que fazer (SPEC-008-42).
+// ErrLeftover marca partes de um login que ficaram, ou podem ter ficado, no
+// chaveiro. A mensagem que o envolve já diz o que vale e o que fazer
+// (SPEC-008-42): quem a mostra não acrescenta "nothing was written".
 var ErrLeftover = errors.New("login items with secrets left in the system keychain")
 
 // unavailable tem texto fixo: o erro da biblioteca só fica como causa, para
@@ -57,6 +91,8 @@ func wrap(err error) error {
 		return nil
 	case errors.Is(err, keyring.ErrSetDataTooBig):
 		return ErrTooBig
+	case errors.Is(err, errIgnored):
+		return errIgnored
 	}
 	return &unavailable{cause: err}
 }
@@ -89,6 +125,7 @@ type head struct {
 	Gen string `json:"gen"`
 	N   int    `json:"n"`
 	Sum string `json:"sum"`
+	raw string // o item principal como lido, V 2 ou não; vazio se não há
 }
 
 type web struct {
@@ -188,19 +225,24 @@ func save(c credential.Credential) (left []string, err error) {
 		return wrap(err)
 	}
 	for i := 0; i < h.N; i++ {
-		if err := set(service, partUser(api, h.Gen, i), string(data[i*partSize:min(len(data), (i+1)*partSize)])); err != nil {
+		if err := put(partUser(api, h.Gen, i), string(data[i*partSize:min(len(data), (i+1)*partSize)])); err != nil {
 			return nil, undo(err)
 		}
 	}
-	if err := set(service, api, string(main)); err != nil {
-		// O chaveiro pode ter gravado e falhado ao responder: desfazer sem
-		// conferir apagaria as partes do login que vale.
+	if err := put(api, string(main)); err != nil {
+		// O chaveiro pode ter gravado e falhado ao responder, ou perdido o
+		// item: só desfaz se o principal ainda é o antigo. No resto nada é
+		// apagado, e #pending segue com a nova e a antiga.
 		now, gerr := get(service, api)
+		if errors.Is(gerr, keyring.ErrNotFound) {
+			now, gerr = "", nil
+		}
 		switch {
-		case gerr != nil && !errors.Is(gerr, keyring.ErrNotFound) && len(gens) > 0:
-			return nil, fmt.Errorf("%w: could not confirm which login of %s is stored, and there may be %w; check gh openapi api status %s and log in again", wrap(err), api, ErrLeftover, api)
-		case gerr != nil || now != string(main):
+		case gerr == nil && now == string(main):
+		case gerr == nil && now == old.raw:
 			return nil, undo(err)
+		default:
+			return nil, unsure(api, err)
 		}
 	}
 	// Daqui em diante a credencial nova já vale.
@@ -212,19 +254,33 @@ func save(c credential.Credential) (left []string, err error) {
 func state(api string) (h head, gens []string, err error) {
 	s, err := get(service, api)
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
-		return head{}, nil, wrap(err)
+		return head{}, nil, unreadable(api, api, err)
 	}
 	if json.Unmarshal([]byte(s), &h) != nil || h.V != 2 {
 		h = head{}
 	}
+	h.raw = s
 	p, err := get(service, pendingUser(api))
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
-		return head{}, nil, wrap(err)
+		return head{}, nil, unreadable(api, pendingUser(api), err)
 	}
 	for _, g := range strings.Split(p, ",") {
 		gens = add(gens, g)
 	}
 	return h, gens, nil
+}
+
+// unreadable nomeia o item que o chaveiro não lê e a saída manual: apagar só
+// ele perderia o rastro das partes.
+func unreadable(api, user string, err error) error {
+	return fmt.Errorf("%w: could not read the item %s; unlock the keychain and try again; if it persists, delete the items %s and every %s#... (service %s) in the system keychain manager and log in again",
+		wrap(err), user, api, api, service)
+}
+
+// unsure é o erro de quando não dá para saber que login ficou.
+func unsure(api string, err error) error {
+	return fmt.Errorf("%w: could not confirm which login of %s is stored, if any, and there may be %w; unlock the keychain, check gh openapi api status %s and log in again, or run gh openapi api logout %s",
+		wrap(err), api, ErrLeftover, api, api)
 }
 
 // add junta gen a gens, sem vazia nem repetida.
@@ -238,7 +294,7 @@ func add(gens []string, gen string) []string {
 // shortcut: a lista cabe num item do chaveiro (cerca de 150 gens no
 // Windows); dividir se a renovação acumular tantas sem o chaveiro apagar.
 func setPending(api string, gens []string) error {
-	return set(service, pendingUser(api), strings.Join(gens, ","))
+	return put(pendingUser(api), strings.Join(gens, ","))
 }
 
 // dropParts apaga as partes da gen (todas as posições possíveis) e diz se
@@ -246,7 +302,7 @@ func setPending(api string, gens []string) error {
 func dropParts(api, gen string) bool {
 	ok := true
 	for i := 0; i < maxParts; i++ {
-		if err := del(service, partUser(api, gen, i)); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+		if err := remove(partUser(api, gen, i)); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 			ok = false
 		}
 	}
@@ -265,7 +321,7 @@ func clean(api string, gens []string, keep string) (left []string) {
 	switch len(left) {
 	case len(gens): // nada mudou
 	case 0:
-		del(service, pendingUser(api))
+		remove(pendingUser(api))
 	default:
 		setPending(api, left)
 	}
@@ -277,7 +333,7 @@ func clean(api string, gens []string, keep string) (left []string) {
 func leftover(api, now, todo string, left []string) error {
 	var names []string
 	for _, g := range left {
-		names = append(names, partUser(api, g, 0)+" to #"+fmt.Sprint(maxParts-1))
+		names = append(names, fmt.Sprintf("%q to #%d", partUser(api, g, 0), maxParts-1))
 	}
 	return fmt.Errorf("%s; %w: %s; %s; if they remain, delete these items (service %s) in the system keychain manager",
 		now, ErrLeftover, strings.Join(names, ", "), todo, service)
@@ -354,14 +410,20 @@ func Delete(api string) (bool, error) {
 			return false, wrap(err)
 		}
 	}
-	err = del(service, api)
-	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
-		return false, wrap(err)
+	err = remove(api)
+	had := !errors.Is(err, keyring.ErrNotFound)
+	if err != nil && had {
+		// Pode ter apagado e falhado ao responder: só o que se lê vale.
+		if _, gerr := get(service, api); gerr == nil {
+			return false, wrap(err)
+		} else if !errors.Is(gerr, keyring.ErrNotFound) {
+			return false, unsure(api, err)
+		}
 	}
 	if left := clean(api, gens, ""); len(left) > 0 {
 		return true, leftover(api, "no login for "+api+" is in effect anymore, but it was not fully deleted", "unlock the keychain and run gh openapi api logout "+api, left)
 	}
-	return err == nil || len(gens) > 0, nil
+	return had || len(gens) > 0, nil
 }
 
 // Update relê a credencial da API sob a trava e passa a fn; o que fn

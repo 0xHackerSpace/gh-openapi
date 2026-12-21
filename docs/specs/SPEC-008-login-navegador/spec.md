@@ -253,6 +253,13 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   `api remove`, `api add` e `api refresh` avisam na saída, como já fazem
   sem chaveiro. (Decisão do Ian em 2026-12-21, issue #24.)
 
+- **SPEC-008-44** — Gravação ou remoção que o chaveiro diz ter feito e não
+  fez (no Linux, confirmação cancelada) conta como falha: a extensão confere
+  relendo o item. Item que o chaveiro não lê para o login e o logout sem
+  mudar nada, e o erro diz qual é. Quando não dá para saber o que ficou, o
+  erro diz isso, e nunca que nada mudou. (Revisão de `seguranca` no PR #56,
+  issue #24.)
+
 ### Envio e renovação
 
 - **SPEC-008-23** — O token de acesso vai em `Authorization: Bearer` com
@@ -525,7 +532,11 @@ no chaveiro do runner, critério 20, e o e2e do Mealie, critério 41).
 **Restos no chaveiro (2026-12-21, issue #24).** Os dois casos apontados
 acima estão corrigidos (critérios 42 e 43): `#pending` passou a listar
 todas as gens a apagar e é gravado antes de tudo. Testado só com o chaveiro
-simulado e falha injetada; não exercitado em chaveiro real.
+simulado e falha injetada; não exercitado em chaveiro real. Cada item
+gravado ou apagado custa uma leitura a mais (critério 44); posição que já
+não existia não é relida. Limites aceitos: `#pending` cabe cerca de 150
+gens no Windows, e um binário anterior ainda rodando lê a lista como uma
+gen só.
 
 **Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
 A. Na aprovação, esta spec emendou a SPEC-003 (notas nos critérios 06,

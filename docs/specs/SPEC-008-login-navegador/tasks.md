@@ -240,6 +240,12 @@ compartilhado entre processos); a trava entre processos, em T03.
   trocado, falha ao desfazer, logout e renovação; o comando seguinte limpa
   tudo. · _(SPEC-008-42, SPEC-008-43)_
 
+- [x] **T16** — `put` e `remove`, os únicos que gravam e apagam, conferem
+  relendo; erro que nomeia o item ilegível ou diz que não sabe o que ficou.
+  Verifica, no chaveiro simulado: gravação e remoção sem efeito, morte após
+  o principal, item que não lê, principal que some, `#pending` adulterado.
+  · _(SPEC-008-42, SPEC-008-44)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:
