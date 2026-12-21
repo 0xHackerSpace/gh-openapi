@@ -90,8 +90,8 @@ func propNames(ps []catalog.Param) []string {
 // buildInput monta a entrada da tool de uma entrada do catálogo: uma
 // propriedade por parâmetro (menos o de credencial, SPEC-003-36) e body
 // quando o corpo é JSON. Nada além do que a operação aceita (SPEC-004-14).
-func buildInput(e *catalog.Entry, comps openapi3.Schemas, v31 bool) input {
-	c := &converter{defs: map[string]any{}, comps: comps, v31: v31}
+func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
+	c := &converter{defs: map[string]any{}, comps: comps}
 	props := map[string]any{}
 	var required []string
 	in := input{params: map[string]catalog.Param{}}
@@ -227,7 +227,6 @@ const componentPrefix = "#/components/schemas/"
 type converter struct {
 	defs     map[string]any
 	comps    openapi3.Schemas // components.schemas da spec: fonte dos $defs
-	v31      bool             // 3.1 ou maior: a validação ignora nullable
 	visiting map[*openapi3.Schema]bool
 }
 
@@ -334,7 +333,7 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	m := map[string]any{}
 	// Com composição, null no type não basta: cada parte também teria de
 	// aceitá-lo. O schema inteiro vira uma das opções (SPEC-004-30, #51).
-	orNull := v.Nullable && !c.v31 && (len(v.AllOf)+len(v.AnyOf)+len(v.OneOf) > 0 || v.Not != nil)
+	orNull := v.Nullable && (len(v.AllOf)+len(v.AnyOf)+len(v.OneOf) > 0 || v.Not != nil)
 	nullable := v.Nullable && !orNull
 	types := v.Type.Slice()
 	if nullable && len(types) > 0 && !v.Type.Includes("null") {

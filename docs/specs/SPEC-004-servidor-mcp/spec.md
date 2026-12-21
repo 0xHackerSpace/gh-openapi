@@ -279,6 +279,12 @@ principal (o texto da issue não foi lido por este agente):
   _Emenda (issue #51, 2026-12-21): com `nullable: true` ao lado de `allOf`,
   `anyOf`, `oneOf` ou `not`, com ou sem `type`, o schema da tool também aceita
   `null`, como a validação; sem `nullable`, os dois o recusam._
+  _Emenda (issue #62, 2026-12-21): em spec 3.1, que não tem a palavra
+  `nullable`, ela não acrescenta `null` ao schema da tool, ao `show`, à ajuda
+  nem ao `component:schemas`, como a validação, que não muda; o campo mantém a
+  flag. O `null` declarado do jeito da 3.1 (`type: [string, "null"]`, `anyOf`
+  com `type: "null"`, `null` no `enum`) segue aparecendo. Spec 3.0 e Swagger
+  2.0 não mudam. (Autorizado pelo Ian em 2026-12-21, issue #62.)_
 - **SPEC-004-31** — Parâmetro de query do tipo `["array", "null"]` aceita
   valor válido no comando gerado, em `call` e na tool, e valor inválido
   segue recusado.
