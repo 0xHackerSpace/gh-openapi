@@ -237,6 +237,11 @@ de longa duração criado no próprio Mealie, como o CI já faz
   os saltos. Na mesma origem tudo segue. O token do `gh` mantém a regra
   própria. (Headers: decisão do Ian em 2026-12-21, issue #10; corpo: revisão de
   `seguranca` no PR #55.)
+- **SPEC-003-42** — A chamada em que a pessoa informou `Authorization` (`-H` ou
+  `-p`, também vazio) não leva o token do `gh` em nenhum salto nem página,
+  mesmo quando o redirect tira o header dela. Os outros headers que o cliente
+  do `gh` acrescenta seguem iguais. (Autorizado pelo Ian em 2026-12-21; achado da revisão
+  do PR #55.)
 - **SPEC-003-22** — `api refresh` ou substituição que muda a origem do
   endereço base, numa API com credencial no chaveiro, pede confirmação que
   diz, antes de gravar, que a credencial será apagada; confirmada, a

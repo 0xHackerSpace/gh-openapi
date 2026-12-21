@@ -26,16 +26,29 @@ var githubHosts = []string{"github.com", "api.github.com", "uploads.github.com",
 // https e o host é um de githubHosts (token de github.com) ou, exatamente, um
 // host que o gh conhece (configurado ou GH_HOST), sem normalizar subdomínio.
 // Para qualquer outro host não consulta o gh: com GH_ENTERPRISE_TOKEN o go-gh
-// devolveria esse token para qualquer host.
-func client(u *url.URL) (*http.Client, error) {
-	key, hosts, token := ghToken(u)
+// devolveria esse token para qualquer host. Com Authorization da pessoa o
+// cliente é o mesmo, sem o token (SPEC-003-42).
+func client(req *http.Request) (*http.Client, error) {
+	key, hosts, token := ghToken(req.URL)
 	if token == "" {
 		return &http.Client{Transport: Transport}, nil
+	}
+	if hasAuthorization(req) {
+		// Host que nenhuma URL tem e token falso: vazio, o go-gh buscaria o do
+		// gh, e o poria no redirect que perdeu o header da pessoa.
+		return api.NewHTTPClient(api.ClientOptions{Host: ".", AuthToken: "none", Transport: Transport})
 	}
 	return api.NewHTTPClient(api.ClientOptions{
 		Host: key, AuthToken: token, Transport: Transport,
 		CheckRedirect: semTokenFora(key, hosts),
 	})
+}
+
+// hasAuthorization diz se a pessoa informou Authorization (-H ou -p), também
+// vazio.
+func hasAuthorization(req *http.Request) bool {
+	_, ok := req.Header["Authorization"]
+	return ok
 }
 
 // ghToken diz se o gh mandaria o token para u, com a regra de client:
