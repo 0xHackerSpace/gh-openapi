@@ -46,14 +46,24 @@ type Input struct {
 }
 
 // Base escolhe o endereço base: server (--server), senão o do registro,
-// senão o primeiro servers da spec. Precisa ser absoluto.
+// senão o primeiro servers da spec, com a regra de spec.Unusable (usuário e
+// senha, query; #65). Precisa ser absoluto.
 func Base(doc *openapi3.T, regBase, server string) (string, error) {
 	base := server
 	if base == "" {
 		base = regBase
 	}
 	if base == "" && len(doc.Servers) > 0 && doc.Servers[0] != nil {
-		base = doc.Servers[0].URL
+		raw, u, err := spec.ServerURL(doc.Servers[0])
+		if err == nil {
+			if why := spec.Unusable(raw, u); why != "" {
+				err = fmt.Errorf("spec servers: %s cannot be used (%s)", spec.Line(spec.NoUser(doc.Servers[0].URL)), why)
+			}
+		}
+		if err != nil {
+			return "", fmt.Errorf("%w; provide --server", err)
+		}
+		base = raw
 	}
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 		return "", fmt.Errorf("the spec does not declare an absolute server; provide --server")

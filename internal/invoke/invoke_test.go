@@ -51,6 +51,22 @@ func TestBase(t *testing.T) {
 	if _, err := Base(rel, "", ""); err == nil || !strings.Contains(err.Error(), "--server") {
 		t.Errorf("relativo: %v", err)
 	}
+	// servers[0] passa por spec.Unusable: nem a senha vai, nem aparece (#65).
+	for raw, why := range map[string]string{
+		"https://u:segredo@api.example.com/v1": "user or password",
+		"https://api.example.com/v1?k=1":       "query or a fragment",
+		"https://api.example.com/v1#f":         "query or a fragment",
+	} {
+		d := &openapi3.T{Servers: openapi3.Servers{{URL: raw}}}
+		got, err := Base(d, "", "")
+		if err == nil || !strings.Contains(err.Error(), why) || !strings.Contains(err.Error(), "--server") || strings.Contains(err.Error(), "segredo") {
+			t.Errorf("%s: %q %v", raw, got, err)
+		}
+	}
+	vars := &openapi3.T{Servers: openapi3.Servers{{URL: "https://{host}/v1", Variables: map[string]*openapi3.ServerVariable{"host": {Default: "api.example.com"}}}}}
+	if got, err := Base(vars, "", ""); err != nil || got != "https://api.example.com/v1" {
+		t.Errorf("variável: %q %v", got, err)
+	}
 }
 
 func TestPrepareMonta(t *testing.T) {
