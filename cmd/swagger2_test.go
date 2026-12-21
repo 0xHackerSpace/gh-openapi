@@ -621,3 +621,33 @@ components:
 	out := mustRun(t, args...)
 	contem(t, out, "GET https://h.example/x?tags=a&tags=b\n", "X-All: a,b\n", "X-Any: a,b\n", "X-One: b\n")
 }
+
+// Com explode: false a lista por composição vai num valor só, como a lista
+// direta, e todos os itens são validados.
+func TestListaPorComposicaoSemExplode(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /x:
+    get:
+      operationId: x
+      parameters:
+        - {name: all, in: query, explode: false, schema: {allOf: [{$ref: "#/components/schemas/Ids"}]}}
+        - {name: any, in: query, explode: false, schema: {anyOf: [{$ref: "#/components/schemas/Ids"}]}}
+        - {name: ref, in: query, explode: false, schema: {$ref: "#/components/schemas/Ids"}}
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Ids: {type: array, items: {type: integer}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"all", "any", "ref"} {
+		contem(t, mustRun(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=2"), "/x?"+n+"=1%2C2\n")
+		if out, err := run(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=foo"); err == nil {
+			t.Errorf("%s: item inválido aceito: %s", n, out)
+		}
+	}
+}

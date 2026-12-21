@@ -433,7 +433,7 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool) *router
 // form sem explode (vírgula), spaceDelimited e pipeDelimited sem explode (o
 // padrão deles). "" = um valor por item (form com explode, o padrão).
 func querySep(p *openapi3.Parameter) string {
-	if p.Schema == nil || p.Schema.Value == nil || !p.Schema.Value.Type.Includes("array") {
+	if !strings.Contains(spec.TypeName(p.Schema), "array") { // também a lista declarada por composição
 		return ""
 	}
 	sm, err := p.SerializationMethod()
