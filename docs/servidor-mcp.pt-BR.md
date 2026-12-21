@@ -19,7 +19,8 @@ gh openapi mcp --help
   entrada para credencial, header livre, servidor, `--dry-run` ou `--yes`.
   O description e as restrições de cada parâmetro e campo vão inteiros ao
   schema de entrada, inclusive um description escrito ao lado de um `$ref`
-  (3.1).
+  (3.1). Valores e nomes de propriedade vão sem mudança; se um deles tem
+  caractere invisível, a descrição da tool o mostra com escapes `\u`.
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem
