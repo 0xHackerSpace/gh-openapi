@@ -354,7 +354,8 @@ func under(dir, p string) bool {
 // versionRe aceita qualquer 3.0.x e 3.1.x, inclusive patches que a
 // biblioteca ainda não lista.
 // shortcut: patch 3.1 que o kin-openapi não lista (a v0.154.0 vai até 3.1.2)
-// abre com as regras da 3.0; tratar todo 3.1.x como 3.1 se sair um patch novo.
+// carrega os $ref e valida a chamada com as regras da 3.0 (só os avisos da
+// spec usam a 3.1); tratar todo 3.1.x como 3.1 se sair um patch novo.
 var versionRe = regexp.MustCompile(`^3\.[01](\.\d+)?$`)
 
 // is31 diz se a versão é 3.1.x.

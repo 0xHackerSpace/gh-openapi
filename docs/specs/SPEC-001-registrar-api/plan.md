@@ -89,8 +89,7 @@ construído aqui.
   (`{region}`) são trocadas pelo `default`. Item com variável sem `default`
   (SPEC-007-44) ou que não vira URL válida (SPEC-007-45) é pulado quando há
   outro utilizável; sem nenhum, é erro que nomeia o primeiro item que falhou e
-  pede `--server`, nunca a origem em silêncio. Origem em arquivo sem base
-  absoluta e sem `--server`: erro.
+  pede `--server`. Origem em arquivo sem base absoluta e sem `--server`: erro.
 - **Origem.** URL com `User` (credencial embutida) é recusada antes de
   qualquer leitura. `http://` é aceito; a CLI mostra o aviso a partir de
   `source`, sem gravar nada a mais.
