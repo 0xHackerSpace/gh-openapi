@@ -40,7 +40,7 @@ func Address(doc *openapi3.T, op spec.Operation, regBase, server string) (addr s
 		return base, own, err
 	}
 	if err != nil {
-		return "", own, &ServerError{Why: fmt.Sprintf("the spec declares the server %s for this operation, but there is no absolute base URL to compare it with", declared(list[0]))}
+		return "", own, &ServerError{Why: fmt.Sprintf("the spec declares the server %s for this operation, but there is no absolute base URL to compare it with (%v)", declared(list[0]), err)}
 	}
 	b, err := url.Parse(base)
 	want := credential.OriginOf(base)

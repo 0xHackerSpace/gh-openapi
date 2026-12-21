@@ -56,6 +56,7 @@ func TestBase(t *testing.T) {
 		"https://u:segredo@api.example.com/v1": "user or password",
 		"https://api.example.com/v1?k=1":       "query or a fragment",
 		"https://api.example.com/v1#f":         "query or a fragment",
+		"https://u:segredo@{h}.example.com/v1": "without a default",
 	} {
 		d := &openapi3.T{Servers: openapi3.Servers{{URL: raw}}}
 		got, err := Base(d, "", "")
