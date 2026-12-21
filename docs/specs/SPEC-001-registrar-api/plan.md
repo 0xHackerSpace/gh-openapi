@@ -21,6 +21,7 @@ construído aqui.
   (288 operações, `openapi: 3.1.0`), e os testes atuais de `cmd` passam sem
   mudança de código. A v0.131.0 falha com
   `cannot unmarshal number into field Schema.exclusiveMinimum of type bool`.
+  (Versão da fatia; em 2026-12-21 o `go.mod` está na v0.154.0, PR #28.)
 - **Leitura com política de origem.** `Load` passa a usar um
   `Loader.ReadFromURIFunc` próprio, que decide o que pode ser lido:
   - origem remota: só URLs com o mesmo esquema, host e porta da origem;
@@ -83,9 +84,13 @@ construído aqui.
   `servers` absoluto; senão o `servers` relativo resolvido contra a URL
   final da origem (depois de redirecionamento na mesma origem), ou, sem
   `servers`, esquema+host+porta da origem. `url: ""` (NetBox) vale `/`;
-  `//host` ganha o esquema da origem. Variáveis (`{region}`) são trocadas
-  pelo `default`; variável sem `default` é erro que pede `--server`. Origem
-  em arquivo sem base absoluta e sem `--server`: erro.
+  `//host` ganha o esquema da origem, e o `base_from` dele é `servers`, porque
+  o host veio de lá (issue #61); relativo sem host fica `origem`. Variáveis
+  (`{region}`) são trocadas pelo `default`. Item com variável sem `default`
+  (SPEC-007-44) ou que não vira URL válida (SPEC-007-45) é pulado quando há
+  outro utilizável; sem nenhum, é erro que nomeia o primeiro item que falhou e
+  pede `--server`, nunca a origem em silêncio. Origem em arquivo sem base
+  absoluta e sem `--server`: erro.
 - **Origem.** URL com `User` (credencial embutida) é recusada antes de
   qualquer leitura. `http://` é aceito; a CLI mostra o aviso a partir de
   `source`, sem gravar nada a mais.
@@ -154,7 +159,7 @@ em `tasks.md`.
 
 | Critério | Como é satisfeito | Como é verificado |
 |---|---|---|
-| SPEC-001-01 | kin-openapi v0.153.0 | e2e: `list`, `show` e `call --dry-run` pela URL `$MEALIE_URL/openapi.json` **e** por cópia baixada para `t.TempDir()` (a cópia não tem `servers`: o `call` passa `--server`). Unit: os mesmos três comandos sobre `testdata/openapi31.yaml` |
+| SPEC-001-01 | kin-openapi v0.153.0 ou mais nova | e2e: `list`, `show` e `call --dry-run` pela URL `$MEALIE_URL/openapi.json` **e** por cópia baixada para `t.TempDir()` (a cópia não tem `servers`: o `call` passa `--server`). Unit: os mesmos três comandos sobre `testdata/openapi31.yaml` |
 | SPEC-001-02 | idem | e2e: `list` pela URL tem 288 linhas |
 | SPEC-001-03 | `spec.TypeName` em `show` | Unit: tabela de `TypeName` (tipo simples, lista `["string","null"]`, `anyOf`/`oneOf` com `null`, aninhado). e2e: `show` em cada uma das 288 operações sem erro, e `spec.TypeName` não vazio para todo parâmetro com schema (o pacote `e2e` importa `internal/spec`, mesmo módulo) |
 | SPEC-001-04 | Testes atuais; a política de `$ref` não afeta specs sem `$ref` externo | Unit: testes atuais de `cmd` sem mudança de asserção. API REST do GitHub: **manual** (`list` sobre a descrição 3.0 publicada, registrado no PR); não há teste automático, para não baixar 14 MB no CI |

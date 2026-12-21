@@ -503,6 +503,32 @@ func TestServersNaoMudaORegistro(t *testing.T) {
 	}
 }
 
+// Registro gravado com o rótulo antigo de //host (#61): o refresh corrige o
+// rótulo sem perguntar, sem mudar a base e sem apagar a credencial.
+func TestRefreshCorrigeRotuloDeHostSemEsquema(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	const base = "http://127.0.0.1:1/v1"
+	f := newFakeAPI(t, apiSpec("1", "//127.0.0.1:1/v1", 1))
+	mustRun(t, "api", "add", "loja", f.spec())
+	contem(t, mustRun(t, "api", "show", "loja"), base+" (servers)")
+	e, err := registry.Get("loja")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.BaseFrom = registry.BaseOrigem
+	if err := registry.Save(e); err != nil {
+		t.Fatal(err)
+	}
+	entrada(t, sentLogin)
+	mustRun(t, "api", "login", "loja")
+	contem(t, mustRun(t, "api", "refresh", "loja"), base+"  (unchanged)")
+	contem(t, mustRun(t, "api", "show", "loja"), base+" (servers)")
+	if c, _ := keystore.Load("loja"); c == nil || c.Value != sentLogin || c.Origin != credOrigin(base) {
+		t.Errorf("credencial: %v", c != nil)
+	}
+}
+
 // SPEC-001-34, 42: servers de caminho e de operação decidem o mesmo antes e
 // depois do instantâneo, também com $ref externo e path item por $ref.
 func TestServersNoInstantaneo(t *testing.T) {

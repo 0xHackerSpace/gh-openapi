@@ -240,7 +240,8 @@ func CheckServer(server string) error {
 // URL válida é pulado; se nenhum servir, o erro é o do primeiro que falhou,
 // nunca a origem calada (SPEC-007-44, 45). Origem em arquivo sem base
 // absoluta é erro. Swagger 2.0 só com schemes ws/wss não tem base
-// (SPEC-007-09). source é o endereço final de onde a spec foi lida.
+// (SPEC-007-09). source é o endereço final de onde a spec foi lida. O segundo
+// valor diz de onde veio o host: "//host" conta como servers (#61).
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
 		if err := CheckServer(server); err != nil {
@@ -283,7 +284,11 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	}
 	base := src.ResolveReference(relative)
 	base.User = nil
-	return strings.TrimRight(base.String(), "/"), BaseOrigem, nil
+	from := BaseOrigem
+	if relative.Host != "" {
+		from = BaseServers
+	}
+	return strings.TrimRight(base.String(), "/"), from, nil
 }
 
 // Prepare lê a origem e monta o registro sem gravar, para a CLI mostrar e
