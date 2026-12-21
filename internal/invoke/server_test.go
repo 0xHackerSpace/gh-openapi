@@ -98,7 +98,7 @@ func TestAddressVale(t *testing.T) {
 	}
 	// Com usuário e senha, não é base (spec.Unusable, #65): recusa sem a senha.
 	doc, op, _ = comServers(servers("https://u:s3gr3d0@api.example.com:443/v1"), nil, servers("/v2"))
-	if msg := recusa(t, doc, op, "", ""); strings.Contains(msg, "s3gr3d0") || !strings.Contains(msg, "--server") {
+	if msg := recusa(t, doc, op, "", ""); strings.Contains(msg, "s3gr3d0") || strings.Count(msg, "--server") != 1 || !strings.Contains(msg, "user or password") {
 		t.Errorf("base com usuário: %q", msg)
 	}
 }
