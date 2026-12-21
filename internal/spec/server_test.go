@@ -50,7 +50,7 @@ func TestServerURLNaoMostraSenha(t *testing.T) {
 		"https://u53r:" + senha + "@h:x", "https://u53r:" + senha + "/a@h", "https://u53r:" + senha + "?a@h",
 		"https://u53r:" + senha + "#a@h", "https://u53r:a/" + senha + "@h", "https://u53r:" + senha + "@a@h:x",
 		"//u53r:" + senha + "@h:x", "https://u53r:a\n" + senha + "@h", "https:/u53r:" + senha + "@h",
-		"u53r:" + senha + "@h", "https://u53r:" + senha + "/a@{h}",
+		"u53r:" + senha + "@h", "https://u53r:" + senha + "/a@{h}", "https://u53r:a{" + senha + "@h/{v}",
 	} {
 		if s := NoUser(u); strings.Contains(s, senha) || strings.Contains(s, "u53r") || !strings.Contains(s, "@") {
 			t.Errorf("NoUser(%q) = %q", u, s)

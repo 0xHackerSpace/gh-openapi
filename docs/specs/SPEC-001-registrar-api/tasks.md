@@ -307,7 +307,7 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
   de que `gh openapi help` e `gh openapi mcp --help` citam a regra; leitura dos
   pares lado a lado. Depende de T24 a T26. · _(SPEC-001-38, SPEC-001-39,
   SPEC-001-51, SPEC-001-52)_
-- [ ] **T29** — Fechamento: `make vet test build` limpos; revisão de `revisor`,
+- [x] **T29** — Fechamento: `make vet test build` limpos; revisão de `revisor`,
   `verificador`, `seguranca` e `especialista-openapi`; `spec.md` com `status`,
   `implementado_por` e Notas de estado; tirar "ainda não implementada" das
   emendas em SPEC-001-14, SPEC-003 e SPEC-007; índice. Verifica: CI verde e as
@@ -341,8 +341,8 @@ T22, porque a divisão em PRs acima cita T21, que não existe.
 
 ## Verificação final
 
-- [ ] Todo critério de SPEC-001-34 a 54 foi exercitado
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` inclui os arquivos novos
-- [ ] Notas de estado dizem o que foi e o que não foi exercitado
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Todo critério de SPEC-001-34 a 54 foi exercitado
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` inclui os arquivos novos
+- [x] Notas de estado dizem o que foi e o que não foi exercitado
+- [x] Índice de `docs/specs/README.md` atualizado

@@ -228,7 +228,7 @@ func TestServersRecusa(t *testing.T) {
 			contem(t, strings.Join(msgs, "\n"), "call refused:", "--server")
 			contem(t, text, "call refused:", "the command with --server", "another name")
 			if id != "nenhum" {
-				contem(t, strings.Join(msgs, "\n"), outro.URL+"/v2", origin, "credential does not go to another origin")
+				contem(t, strings.Join(msgs, "\n"), outro.URL+"/v2", origin, "request data goes there, the API credential does not")
 				contem(t, text, outro.URL+"/v2", origin)
 			}
 		}

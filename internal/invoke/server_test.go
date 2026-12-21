@@ -143,7 +143,7 @@ func TestAddressOutraOrigem(t *testing.T) {
 		// O caminho na mesma origem não salva a operação.
 		doc, op, _ := comServers(nil, servers("/v3"), c.list)
 		msg := recusa(t, doc, op, baseV1, c.addr)
-		for _, want := range []string{c.addr, origemV1, "--server", "credential does not go to another origin"} {
+		for _, want := range []string{c.addr, origemV1, "--server", "request data goes there, the API credential does not"} {
 			if !strings.Contains(msg, want) {
 				t.Errorf("%s: faltou %q em %q", c.addr, want, msg)
 			}

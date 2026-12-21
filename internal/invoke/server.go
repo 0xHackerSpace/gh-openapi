@@ -19,7 +19,7 @@ func (e *ServerError) Error() string {
 	if e.Addr == "" {
 		return "call refused: " + e.Why + "; provide --server"
 	}
-	return "call refused: " + e.Why + "; to call it, repeat with --server and that full address (the API credential does not go to another origin)"
+	return "call refused: " + e.Why + "; to call it, repeat with --server and that full address (check the address first: the request data goes there, the API credential does not)"
 }
 
 // Address é o endereço da chamada: server (--server), senão o servers da

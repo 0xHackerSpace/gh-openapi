@@ -144,15 +144,16 @@ func description(o Options, e *catalog.Entry, in input, refused error) string {
 // refusal é o texto da recusa pelo servers da operação. A tool não tem
 // --server: quem resolve é a pessoa (SPEC-001-51).
 func refusal(err error) string {
-	why, addr := err.Error(), "the right address"
+	why, addr, note := err.Error(), "the right address", ""
 	var se *invoke.ServerError
 	if errors.As(err, &se) {
 		why = "call refused: " + se.Why
 		if se.Addr != "" {
 			addr = "that address"
+			note = " (check the address first: the request data goes there, the API credential does not)"
 		}
 	}
-	return why + "; this tool cannot choose another address: the person can run the command with --server, or register the API under another name with " + addr + " in --server"
+	return why + "; this tool cannot choose another address: the person can run the command with --server, or register the API under another name with " + addr + " in --server" + note
 }
 
 // annotations segue a decisão 2 da spec: GET, HEAD e OPTIONS só leitura;
