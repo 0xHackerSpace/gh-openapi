@@ -40,6 +40,9 @@ campo, o tipo, `required`, as restrições em forma curta (`format`, `pattern`,
 --limit  query limit: integer, minimum 1, maximum 100, default 20. Itens por página
 ```
 
+Com `allOf`, aparecem as restrições de todas as partes, e do enum só os valores
+que todas aceitam.
+
 Campos `readOnly` do corpo não viram flag (o servidor preenche); continuam
 aceitos por `-f nome=valor`. As tools MCP recebem o description inteiro,
 inclusive o escrito ao lado de um `$ref` (OpenAPI 3.1).

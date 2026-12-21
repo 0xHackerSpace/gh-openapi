@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -127,5 +129,53 @@ func TestMCPDescriptionAoLadoDoRef(t *testing.T) {
 	}
 	if d := defs["Money"].(map[string]any)["description"]; d != "Valor em centavos." {
 		t.Errorf("Money: %v", d)
+	}
+}
+
+// SPEC-010-18: enum e restrições de parâmetro e campo por allOf no show, no
+// --help do comando gerado e no component:schemas (#6).
+func TestEnumERestricoesPorAllOf(t *testing.T) {
+	isolate(t)
+	f := filepath.Join(t.TempDir(), "allof.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
+info: {title: x, version: "1"}
+servers: [{url: "https://api.example.com"}]
+paths:
+  /pets:
+    post:
+      operationId: addPet
+      parameters:
+        - {name: sort, in: query, schema: {allOf: [{$ref: "#/components/schemas/Dir"}], default: asc}}
+        - {name: limit, in: query, schema: {allOf: [{$ref: "#/components/schemas/Limit"}]}}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Pet"}
+      responses: {"200": {description: ok}}
+  /owners:
+    get: {operationId: listOwners, responses: {"200": {description: ok}}}
+components:
+  schemas:
+    Dir: {type: string, enum: [asc, desc]}
+    Limit: {type: integer, minimum: 1, maximum: 100}
+    Status: {type: string, maxLength: 9, enum: [draft, live]}
+    Pet:
+      type: object
+      properties:
+        status: {nullable: true, allOf: [{$ref: "#/components/schemas/Status"}]}
+    Final: {allOf: [{$ref: "#/components/schemas/Status"}, {enum: [live]}]}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	contem(t, mustRun(t, "show", f, "addPet"), `string, default "asc" (values: asc, desc)`,
+		"integer, minimum 1, maximum 100", "- status: string|null, max length 9 (values: draft, live)")
+	contem(t, mustRun(t, "component:schemas", f, "Pet"), "status  all of: Status, max length 9 (values: draft, live)")
+	contem(t, mustRun(t, "component:schemas", f, "Final"), "Constraints: max length 9, values: live\n")
+	mustRun(t, "api", "add", "zoo", f)
+	contem(t, mustRun(t, "zoo", "pets", "create", "--help"), `query sort: string, default "asc" (values: asc, desc)`,
+		"query limit: integer, minimum 1, maximum 100", "field status: string|null, max length 9 (values: draft, live)")
+	// O erro de validação lista os valores.
+	if _, err := run(t, "zoo", "pets", "create", "--sort", "up", "--dry-run"); err == nil || !strings.Contains(err.Error(), "(allowed values: asc, desc)") {
+		t.Errorf("fora do enum: %v", err)
 	}
 }

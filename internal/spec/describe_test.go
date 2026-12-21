@@ -50,3 +50,19 @@ func TestConstraints(t *testing.T) {
 		t.Error("nil")
 	}
 }
+
+// Restrições das partes de allOf: as do schema direto primeiro, sem repetir,
+// com um default só, e ciclo (SPEC-010-18).
+func TestConstraintsAllOf(t *testing.T) {
+	ten, one := uint64(10), 1.0
+	part := openapi3.NewSchemaRef("", &openapi3.Schema{Pattern: "^a$", MaxLength: &ten, Default: "a"})
+	s := &openapi3.Schema{MaxLength: &ten, Default: "b"}
+	s.AllOf = openapi3.SchemaRefs{{Value: s}, part, nil,
+		{Value: &openapi3.Schema{AllOf: openapi3.SchemaRefs{part, {Value: &openapi3.Schema{Min: &one}}}}}}
+	if got := strings.Join(Constraints(openapi3.NewSchemaRef("", s)), ", "); got != `max length 10, default "b", pattern ^a$, minimum 1` {
+		t.Errorf("got %s", got)
+	}
+	if got := strings.Join(Constraints(&openapi3.SchemaRef{Value: &openapi3.Schema{AllOf: openapi3.SchemaRefs{part}}}), ", "); got != `pattern ^a$, max length 10, default "a"` {
+		t.Errorf("só a parte: %s", got)
+	}
+}

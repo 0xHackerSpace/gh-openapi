@@ -393,12 +393,21 @@ components:
         - {type: integer, enum: [1, 2]}
         - {type: "null"}
     Sem: {type: string}
+    AllOf: {allOf: [{$ref: '#/components/schemas/Dir'}]}
+    AllOfComum: {allOf: [{enum: [a, b, c]}, {type: string}, {enum: [c, b, d]}]}
+    AllOfComDireto: {enum: [a, b], allOf: [{enum: [b, c]}]}
+    AllOfSemComum: {allOf: [{enum: [a]}, {enum: [b]}]}
+    AllOfRepetido:
+      allOf:
+        - {$ref: '#/components/schemas/Dir'}
+        - anyOf: [{$ref: '#/components/schemas/Dir'}, {enum: [desc, random]}]
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{
 		"Direto": "[a b]", "PorRef": "[asc desc]", "AnyOf": "[asc desc]", "OneOf": "[1 2]", "Sem": "[]",
+		"AllOf": "[asc desc]", "AllOfComum": "[b c]", "AllOfComDireto": "[b]", "AllOfSemComum": "[a]", "AllOfRepetido": "[asc desc]",
 	} {
 		if got := fmt.Sprint(Enum(doc.Components.Schemas[name])); got != want {
 			t.Errorf("%s: %s, esperava %s", name, got, want)
@@ -411,6 +420,10 @@ components:
 	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Enum: []any{"x"}}}}
 	if got := fmt.Sprint(Enum(&openapi3.SchemaRef{Value: s})); got != "[x]" {
 		t.Errorf("ciclo: %s", got)
+	}
+	s.AnyOf, s.AllOf = nil, s.AnyOf
+	if got := fmt.Sprint(Enum(&openapi3.SchemaRef{Value: s})); got != "[x]" {
+		t.Errorf("ciclo por allOf: %s", got)
 	}
 }
 

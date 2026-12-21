@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -439,25 +440,58 @@ func Text(s string) string {
 }
 
 // Enum devolve os valores permitidos do schema: o enum direto (já com $ref
-// resolvido) ou, sem ele, os de anyOf/oneOf juntados; nil sem enum.
+// resolvido) ou, sem ele, os de anyOf/oneOf juntados; deles, só os que os
+// enums de allOf também aceitam; nil sem enum.
 func Enum(s *openapi3.SchemaRef) []any {
-	return enum(s, map[*openapi3.Schema]bool{})
+	return enum(s, map[*openapi3.Schema][]any{})
 }
 
-// enum guarda os schemas já visitados, como typeName.
-func enum(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) []any {
-	if s == nil || s.Value == nil || seen[s.Value] {
+// enum guarda em done os valores dos schemas já vistos, como typeName.
+func enum(s *openapi3.SchemaRef, done map[*openapi3.Schema][]any) []any {
+	if s == nil || s.Value == nil {
 		return nil
 	}
-	seen[s.Value] = true
-	if len(s.Value.Enum) > 0 {
-		return s.Value.Enum
+	if vals, ok := done[s.Value]; ok {
+		return vals
 	}
-	var vals []any
-	for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
-		vals = append(vals, enum(sub, seen)...)
+	done[s.Value] = nil
+	vals := s.Value.Enum
+	if len(vals) == 0 {
+		for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
+			for _, v := range enum(sub, done) {
+				if !hasValue(vals, v) {
+					vals = append(vals, v)
+				}
+			}
+		}
 	}
+	for _, sub := range s.Value.AllOf {
+		vals = bothEnums(vals, enum(sub, done))
+	}
+	done[s.Value] = vals
 	return vals
+}
+
+// bothEnums são os valores aceitos por a e por b; vazio não restringe. Sem
+// nenhum em comum (nenhum valor serve), fica a, como em bothTypes.
+func bothEnums(a, b []any) []any {
+	if len(a) == 0 {
+		return b
+	}
+	var out []any
+	for _, v := range a {
+		if hasValue(b, v) {
+			out = append(out, v)
+		}
+	}
+	if len(out) == 0 {
+		return a
+	}
+	return out
+}
+
+func hasValue(vals []any, v any) bool {
+	return slices.ContainsFunc(vals, func(x any) bool { return reflect.DeepEqual(x, v) })
 }
 
 // JSONMediaType escolhe o media type JSON de uma resposta:

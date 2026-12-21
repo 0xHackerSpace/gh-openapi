@@ -3,6 +3,7 @@ package spec
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,13 +33,34 @@ func Summary(s string) string {
 
 // Constraints são as restrições do schema em forma curta, na ordem em que
 // aparecem: format, pattern, limites, tamanho, itens, default, const e as
-// marcas readOnly, writeOnly e deprecated. Só o schema direto (com os
-// irmãos de um $ref da 3.1 já aplicados); enum fica com Enum.
+// marcas readOnly, writeOnly e deprecated. Primeiro as do schema direto (com
+// os irmãos de um $ref da 3.1 já aplicados), depois as das partes de allOf,
+// sem repetir; vale só o primeiro default. enum fica com Enum.
 func Constraints(s *openapi3.SchemaRef) []string {
-	if s == nil || s.Value == nil {
-		return nil
+	var out []string
+	seen := map[*openapi3.Schema]bool{}
+	var walk func(*openapi3.SchemaRef)
+	walk = func(s *openapi3.SchemaRef) {
+		if s == nil || s.Value == nil || seen[s.Value] {
+			return
+		}
+		seen[s.Value] = true
+		isDefault := func(c string) bool { return strings.HasPrefix(c, "default ") }
+		for _, c := range ownConstraints(s.Value) {
+			if !slices.Contains(out, c) && !(isDefault(c) && slices.ContainsFunc(out, isDefault)) {
+				out = append(out, c)
+			}
+		}
+		for _, sub := range s.Value.AllOf {
+			walk(sub)
+		}
 	}
-	v := s.Value
+	walk(s)
+	return out
+}
+
+// ownConstraints são as restrições só do próprio schema.
+func ownConstraints(v *openapi3.Schema) []string {
 	var out []string
 	add := func(format string, a ...any) { out = append(out, Line(fmt.Sprintf(format, a...))) }
 	if v.Format != "" {
