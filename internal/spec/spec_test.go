@@ -55,8 +55,15 @@ func TestLoadRecusaVersao(t *testing.T) {
 }
 
 func TestTypeName(t *testing.T) {
+	typed := func(ts ...string) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{Type: (*openapi3.Types)(&ts)}}
+	}
+	allOf := func(rs ...*openapi3.SchemaRef) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{AllOf: rs}}
+	}
 	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
 	null := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"null"}}}
+	two := typed("string", "integer")
 	cases := []struct {
 		name string
 		in   *openapi3.SchemaRef
@@ -70,6 +77,14 @@ func TestTypeName(t *testing.T) {
 		{"aninhado", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{
 			{Value: &openapi3.Schema{OneOf: openapi3.SchemaRefs{str}}}, null}}}, "string|null"},
 		{"sem tipo", &openapi3.SchemaRef{Value: &openapi3.Schema{}}, ""},
+		{"allOf", allOf(str), "string"},
+		{"allOf com parte sem tipo", allOf(&openapi3.SchemaRef{Value: &openapi3.Schema{Description: "x"}}, str), "string"},
+		{"allOf cruza os tipos", allOf(typed("string", "null"), typed("string", "integer")), "string"},
+		{"allOf integer e number", allOf(typed("number", "null"), typed("integer", "null")), "integer|null"},
+		{"allOf nullable", &openapi3.SchemaRef{Value: &openapi3.Schema{Nullable: true, AllOf: openapi3.SchemaRefs{str}}}, "string|null"},
+		{"schema repetido em anyOf e allOf", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{allOf(two, str), two}}}, "string|integer"},
+		{"allOf com parte repetida depois", allOf(&openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}, str), "string"},
+		{"allOf com parte repetida", allOf(str, &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}), "string"},
 	}
 	for _, c := range cases {
 		if got := TypeName(c.in); got != c.want {
@@ -284,6 +299,11 @@ func TestTypeNameCiclico(t *testing.T) {
 	s.OneOf = openapi3.SchemaRefs{{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{{Value: s}}}}}
 	if got := TypeName(&openapi3.SchemaRef{Value: s}); got != "string" {
 		t.Errorf("ciclo: %q", got)
+	}
+	a := &openapi3.Schema{}
+	a.AllOf = openapi3.SchemaRefs{{Value: a}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
+	if got := TypeName(&openapi3.SchemaRef{Value: a}); got != "string" {
+		t.Errorf("ciclo por allOf: %q", got)
 	}
 }
 

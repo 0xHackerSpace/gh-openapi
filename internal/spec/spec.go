@@ -329,22 +329,34 @@ func checkVersion(doc *openapi3.T) error {
 }
 
 // TypeName devolve o tipo do schema de forma legível: os tipos juntados por
-// "|" (ex.: "string|null"); sem tipo direto, os de anyOf/oneOf.
+// "|" (ex.: "string|null"); sem tipo direto, os de anyOf/oneOf;
+// sem eles, os que todas as partes de allOf aceitam.
 func TypeName(s *openapi3.SchemaRef) string {
-	return typeName(s, map[*openapi3.Schema]bool{})
+	return typeName(s, map[*openapi3.Schema]string{})
 }
 
-// typeName guarda os schemas já visitados: anyOf/oneOf pode ser cíclico.
-func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
-	if s == nil || s.Value == nil || seen[s.Value] {
+// typeName guarda em done o tipo dos schemas já vistos: um deles pode se
+// repetir na composição, ou ser cíclico (vazio enquanto não termina).
+func typeName(s *openapi3.SchemaRef, done map[*openapi3.Schema]string) string {
+	if s == nil || s.Value == nil {
 		return ""
 	}
-	seen[s.Value] = true
+	if t, ok := done[s.Value]; ok {
+		return t
+	}
+	done[s.Value] = ""
 	names := s.Value.Type.Slice()
 	if len(names) == 0 {
 		for _, sub := range append(append(openapi3.SchemaRefs{}, s.Value.AnyOf...), s.Value.OneOf...) {
-			if n := typeName(sub, seen); n != "" {
+			if n := typeName(sub, done); n != "" {
 				names = append(names, n)
+			}
+		}
+	}
+	if len(names) == 0 {
+		for _, sub := range s.Value.AllOf {
+			if n := typeName(sub, done); n != "" {
+				names = bothTypes(names, strings.Split(n, "|"))
 			}
 		}
 	}
@@ -360,7 +372,29 @@ func typeName(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) string {
 			out = append(out, n)
 		}
 	}
-	return strings.Join(out, "|")
+	done[s.Value] = strings.Join(out, "|")
+	return done[s.Value]
+}
+
+// bothTypes são os tipos aceitos por a e por b (integer é um number). Sem
+// nenhum em comum (nenhum valor serve), fica a.
+func bothTypes(a, b []string) []string {
+	if len(a) == 0 {
+		return b
+	}
+	var out []string
+	for _, t := range a {
+		switch {
+		case slices.Contains(b, t), t == "integer" && slices.Contains(b, "number"):
+			out = append(out, t)
+		case t == "number" && slices.Contains(b, "integer"):
+			out = append(out, "integer")
+		}
+	}
+	if len(out) == 0 {
+		return a
+	}
+	return out
 }
 
 // Line tira de um texto vindo da spec os caracteres de controle (inclusive
