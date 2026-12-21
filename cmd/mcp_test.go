@@ -582,6 +582,59 @@ func TestCLIItensDaIssue10(t *testing.T) {
 	}
 }
 
+// nullable da 3.0 vale nas flags de todo tipo escalar, direto ou por
+// anyOf/oneOf; sem nullable, null é recusado (SPEC-004-30, #10).
+func TestFlagsNullable30(t *testing.T) {
+	isolate(t)
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.0.3
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - {name: ids, in: query, schema: {type: array, nullable: true, items: {type: integer}}}
+        - {name: max, in: query, schema: {type: integer, nullable: true}}
+      responses: {"200": {description: ok}}
+    post:
+      operationId: addPet
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                int: {type: integer, nullable: true}
+                num: {type: number, nullable: true}
+                bool: {type: boolean, nullable: true}
+                enum: {type: string, nullable: true, enum: [a, null]}
+                one: {nullable: true, oneOf: [{$ref: "#/components/schemas/Size"}]}
+                any: {anyOf: [{type: integer, nullable: true}]}
+                all: {nullable: true, allOf: [{$ref: "#/components/schemas/Size"}]}
+                strict: {type: integer}
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Size: {type: integer}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "api", "add", "demo-nullable", f)
+	create := []string{"demo-nullable", "pets", "create", "--dry-run"}
+	for _, n := range []string{"int", "num", "bool", "enum", "one", "any"} {
+		contem(t, mustRun(t, append(create, "--"+n+"=null")...), `{"`+n+`":null}`)
+	}
+	contem(t, mustRun(t, append(create, "--int", "7", "--bool")...), `{"bool":true,"int":7}`)
+	// allOf não vira flag, com ou sem nullable (SPEC-002-47): vai por -f.
+	contem(t, mustRun(t, append(create, "-f", "all=null")...), `{"all":null}`)
+	if _, err := run(t, append(create, "--strict", "null")...); err == nil || !strings.Contains(err.Error(), "--strict") {
+		t.Errorf("null sem nullable: %v", err)
+	}
+	contem(t, mustRun(t, "demo-nullable", "pets", "get", "--ids", "1", "--ids", "2", "--max", "3", "--dry-run"), "/pets?ids=1&ids=2&max=3\n")
+}
+
 // T14: a ajuda geral e a do comando mostram como iniciar o servidor e como
 // configurá-lo num cliente MCP (SPEC-004-05).
 func TestMCPAjuda(t *testing.T) {

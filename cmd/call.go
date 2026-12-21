@@ -97,10 +97,11 @@ func call(args []string, out io.Writer) error {
 	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth,
 		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
 	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
-	// gerado (SPEC-007-20); escalar fica com o último, como antes.
+	// gerado (SPEC-007-20), também com a lista declarada por composição;
+	// escalar fica com o último, como antes.
 	list := map[string]bool{}
 	for _, p := range op.Params { // os do path item também (como no Prepare)
-		if p.Value != nil && p.Value.Schema != nil && p.Value.Schema.Value != nil && p.Value.Schema.Value.Type.Includes("array") {
+		if p.Value != nil && typeSet(p.Value.Schema)["array"] {
 			list[p.Value.Name] = true
 		}
 	}

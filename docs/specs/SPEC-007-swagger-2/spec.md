@@ -210,6 +210,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   `collectionFormat`: `csv` (também quando ausente) `a,b`; `ssv` `a b`;
   `tsv` com tabulação; `pipes` `a|b`; `multi` o parâmetro repetido (só em
   query). Comando gerado, `call` e tool enviam a mesma URL.
+  Na 3.x, `-p` repetido no `call` também leva todos os valores quando a
+  lista é declarada por `allOf`, `anyOf` ou `oneOf` (issue #10).
 - **SPEC-007-21** — Campo com `x-nullable: true` aceita `null`; sem ele,
   `null` é recusado na validação.
 - **SPEC-007-22** — A resposta é tratada pelo `produces` da operação,
