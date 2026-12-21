@@ -5,7 +5,7 @@ status: parcial
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-21
 implementado_por:
   - internal/mcpserver/server.go
   - internal/mcpserver/schema.go
@@ -269,6 +269,9 @@ principal (o texto da issue não foi lido por este agente):
   tem o mesmo resultado que o tipo com `null` em 3.1: flag e propriedade da
   tool quando o tipo base é escalar, `null` aceito no corpo e tipo legível
   (ex.: `string|null`) na ajuda, no `show` e no schema da tool.
+  _Emenda (issue #51, 2026-12-21): com `nullable: true` ao lado de `allOf`,
+  `anyOf`, `oneOf` ou `not`, com ou sem `type`, o schema da tool também aceita
+  `null`, como a validação; sem `nullable`, os dois o recusam._
 - **SPEC-004-31** — Parâmetro de query do tipo `["array", "null"]` aceita
   valor válido no comando gerado, em `call` e na tool, e valor inválido
   segue recusado.

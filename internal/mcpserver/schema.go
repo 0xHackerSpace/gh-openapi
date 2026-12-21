@@ -90,8 +90,8 @@ func propNames(ps []catalog.Param) []string {
 // buildInput monta a entrada da tool de uma entrada do catálogo: uma
 // propriedade por parâmetro (menos o de credencial, SPEC-003-36) e body
 // quando o corpo é JSON. Nada além do que a operação aceita (SPEC-004-14).
-func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
-	c := &converter{defs: map[string]any{}, comps: comps}
+func buildInput(e *catalog.Entry, comps openapi3.Schemas, v31 bool) input {
+	c := &converter{defs: map[string]any{}, comps: comps, v31: v31}
 	props := map[string]any{}
 	var required []string
 	in := input{params: map[string]catalog.Param{}}
@@ -227,6 +227,7 @@ const componentPrefix = "#/components/schemas/"
 type converter struct {
 	defs     map[string]any
 	comps    openapi3.Schemas // components.schemas da spec: fonte dos $defs
+	v31      bool             // 3.1 ou maior: a validação ignora nullable
 	visiting map[*openapi3.Schema]bool
 }
 
@@ -331,8 +332,12 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 		return map[string]any{"not": map[string]any{}}
 	}
 	m := map[string]any{}
+	// Com composição, null no type não basta: cada parte também teria de
+	// aceitá-lo. O schema inteiro vira uma das opções (SPEC-004-30, #51).
+	orNull := v.Nullable && !c.v31 && (len(v.AllOf)+len(v.AnyOf)+len(v.OneOf) > 0 || v.Not != nil)
+	nullable := v.Nullable && !orNull
 	types := v.Type.Slice()
-	if v.Nullable && len(types) > 0 && !v.Type.Includes("null") {
+	if nullable && len(types) > 0 && !v.Type.Includes("null") {
 		types = append(types[:len(types):len(types)], "null")
 	}
 	switch len(types) {
@@ -352,7 +357,7 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	set("format", v.Format, v.Format != "")
 	if len(v.Enum) > 0 {
 		enum := append([]any{}, v.Enum...)
-		if v.Nullable && !containsNil(enum) {
+		if nullable && !containsNil(enum) {
 			enum = append(enum, nil)
 		}
 		m["enum"] = enum
@@ -447,6 +452,17 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	set("oneOf", c.list(v.OneOf), len(v.OneOf) > 0)
 	if v.Not != nil {
 		m["not"] = c.convert(v.Not)
+	}
+	if orNull {
+		out := map[string]any{"anyOf": []any{m, map[string]any{"type": "null"}}}
+		// As anotações são do campo, não só da opção que não é null.
+		for _, k := range []string{"title", "description", "default", "readOnly", "writeOnly", "deprecated"} {
+			if x, ok := m[k]; ok {
+				out[k] = x
+				delete(m, k)
+			}
+		}
+		return out
 	}
 	return m
 }
