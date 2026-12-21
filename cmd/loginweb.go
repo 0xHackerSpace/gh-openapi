@@ -170,7 +170,7 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	c := credential.Credential{API: name, Value: tok.Access, Source: "login", Scheme: s, Origin: origin, AllowHTTP: allowHTTP,
 		OAuth: &credential.OAuth{ClientID: f.clientID, AuthURL: ep.Auth.String(), TokenURL: ep.Token.String(), Issuer: ep.Issuer,
 			Scopes: scopes, Granted: granted, Refresh: tok.Refresh, Expiry: tok.Expiry}}
-	if err := keystore.Save(c); err != nil {
+	if err := saveCredential(c); err != nil {
 		return fmt.Errorf("%v%s", err, suffix(err))
 	}
 	when := "expiry unknown"
@@ -187,9 +187,10 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	return nil
 }
 
-// suffix evita repetir "nada foi gravado" quando a mensagem já diz.
+// suffix evita repetir "nada foi gravado" quando a mensagem já diz o que
+// ficou gravado.
 func suffix(err error) string {
-	if strings.Contains(err.Error(), "nothing was written") {
+	if errors.Is(err, keystore.ErrLeftover) || strings.Contains(err.Error(), "nothing was written") {
 		return ""
 	}
 	return noneSaved

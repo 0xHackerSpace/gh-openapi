@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,6 +39,10 @@ var ErrUnavailable = errors.New("system keychain unavailable")
 
 // ErrTooBig marca credencial maior que um item do chaveiro aceita.
 var ErrTooBig = errors.New("credential too large for the system keychain")
+
+// ErrLeftover marca partes de um login que ficaram no chaveiro. A mensagem
+// que o envolve já diz o que vale, o que sobrou e o que fazer (SPEC-008-42).
+var ErrLeftover = errors.New("login items with secrets left in the system keychain")
 
 // unavailable tem texto fixo: o erro da biblioteca só fica como causa, para
 // nunca aparecer numa mensagem.
@@ -71,8 +76,9 @@ type item struct {
 // levam o JSON de web em pedaços de partSize bytes, que cabem no limite de
 // item do Windows (2560) e do macOS (comando de 4096). A gen nova é gravada
 // inteira antes do principal apontar para ela: a leitura nunca mistura dois
-// logins. <api>#pending guarda a gen em gravação, para os restos de uma
-// gravação interrompida serem achados (a go-keyring não lista itens).
+// logins. <api>#pending lista, separadas por vírgula, a gen em gravação e as
+// que ainda não foram apagadas, para os restos serem achados sem listar o
+// chaveiro; a gen do principal nunca é resto.
 const (
 	partSize = 2000
 	maxParts = 16
@@ -108,114 +114,173 @@ func illegible(api string) error {
 	return fmt.Errorf("keychain item unreadable; log in again (gh openapi api login %s)", api)
 }
 
-// Save grava (ou substitui) a credencial da API, sob a trava da API.
+// Save grava (ou substitui) a credencial da API, sob a trava da API. Com
+// restos que não saem, falha: antes de gravar, se são antigos; depois, com a
+// nova já valendo, se são do login que ela substituiu (ErrLeftover).
 func Save(c credential.Credential) error {
 	unlock, err := Lock(context.Background(), c.API)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	return save(c)
-}
-
-// save grava sem a trava; quem chama já a tem.
-func save(c credential.Credential) error {
-	old := readHead(c.API)
-	dropPending(c.API, old.Gen) // restos de uma gravação interrompida
-	if c.OAuth == nil {
-		data, err := json.Marshal(item{V: 1, Token: c.Value, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
-		if err != nil {
-			return err
-		}
-		if err := set(service, c.API, string(data)); err != nil {
-			return wrap(err)
-		}
-		retire(c.API, old) // login colado sobre o do navegador: nada sobra (SPEC-008-22)
-		return nil
-	}
-	o := c.OAuth
-	data, err := json.Marshal(web{Token: c.Value, Refresh: o.Refresh, Expiry: o.Expiry, ClientID: o.ClientID,
-		AuthURL: o.AuthURL, TokenURL: o.TokenURL, Issuer: o.Issuer, Scopes: o.Scopes, Granted: o.Granted,
-		Refused: o.Refused, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
+	old, gens, err := state(c.API)
 	if err != nil {
 		return err
 	}
-	if len(data) > partSize*maxParts {
-		return fmt.Errorf("%w: browser login credential too large for the keychain (%d bytes; limit %d); nothing was written", ErrTooBig, len(data), partSize*maxParts)
+	if left := clean(c.API, gens, old.Gen); len(left) > 0 {
+		return leftover(c.API, "nothing was written and the stored login, if any, did not change", "unlock the keychain and repeat the login", left)
 	}
-	var g [8]byte
-	if _, err := rand.Read(g[:]); err != nil {
-		return err
+	left, err := save(c)
+	if err == nil && len(left) > 0 {
+		return leftover(c.API, "the new login was saved and is in effect, but the previous one was not fully deleted", "unlock the keychain; the next login, refresh or logout deletes them", left)
 	}
-	h := head{V: 2, Gen: hex.EncodeToString(g[:]), N: (len(data) + partSize - 1) / partSize}
-	sum := sha256.Sum256(data)
-	h.Sum = hex.EncodeToString(sum[:])
-	if err := set(service, pendingUser(c.API), h.Gen); err != nil {
-		return wrap(err)
+	return err
+}
+
+// save grava sem a trava; quem chama já a tem. Com erro, a credencial nova
+// não vale; sem erro, vale, e left são as gens que não saíram (seguem em
+// #pending).
+func save(c credential.Credential) (left []string, err error) {
+	api := c.API
+	old, gens, err := state(api)
+	if err != nil {
+		return nil, err
 	}
-	fail := func(err error) error {
-		dropParts(c.API, h)
-		del(service, pendingUser(c.API))
+	var h head // vazio no token colado
+	var data, main []byte
+	if c.OAuth == nil {
+		main, err = json.Marshal(item{V: 1, Token: c.Value, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		o := c.OAuth
+		data, err = json.Marshal(web{Token: c.Value, Refresh: o.Refresh, Expiry: o.Expiry, ClientID: o.ClientID,
+			AuthURL: o.AuthURL, TokenURL: o.TokenURL, Issuer: o.Issuer, Scopes: o.Scopes, Granted: o.Granted,
+			Refused: o.Refused, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > partSize*maxParts {
+			return nil, fmt.Errorf("%w: browser login credential too large for the keychain (%d bytes; limit %d); nothing was written", ErrTooBig, len(data), partSize*maxParts)
+		}
+		var g [8]byte
+		if _, err := rand.Read(g[:]); err != nil {
+			return nil, err
+		}
+		h = head{V: 2, Gen: hex.EncodeToString(g[:]), N: (len(data) + partSize - 1) / partSize}
+		sum := sha256.Sum256(data)
+		h.Sum = hex.EncodeToString(sum[:])
+		main, _ = json.Marshal(h)
+	}
+	// A nova e a antiga entram em #pending antes de tudo: parando em qualquer
+	// ponto, a que o principal não apontar é achada depois.
+	gens = add(add(gens, old.Gen), h.Gen)
+	if len(gens) > 0 {
+		if err := setPending(api, gens); err != nil {
+			return nil, wrap(err)
+		}
+	}
+	undo := func(err error) error {
+		if left := clean(api, gens, old.Gen); len(left) > 0 {
+			return leftover(api, wrap(err).Error()+": the new login was not saved and the stored one, if any, did not change", "unlock the keychain and repeat the login", left)
+		}
 		return wrap(err)
 	}
 	for i := 0; i < h.N; i++ {
-		if err := set(service, partUser(c.API, h.Gen, i), string(data[i*partSize:min(len(data), (i+1)*partSize)])); err != nil {
-			return fail(err)
+		if err := set(service, partUser(api, h.Gen, i), string(data[i*partSize:min(len(data), (i+1)*partSize)])); err != nil {
+			return nil, undo(err)
 		}
 	}
-	hd, _ := json.Marshal(h)
-	if err := set(service, c.API, string(hd)); err != nil {
-		return fail(err)
+	if err := set(service, api, string(main)); err != nil {
+		// O chaveiro pode ter gravado e falhado ao responder: desfazer sem
+		// conferir apagaria as partes do login que vale.
+		now, gerr := get(service, api)
+		switch {
+		case gerr != nil && !errors.Is(gerr, keyring.ErrNotFound) && len(gens) > 0:
+			return nil, fmt.Errorf("%w: could not confirm which login of %s is stored, and there may be %w; check gh openapi api status %s and log in again", wrap(err), api, ErrLeftover, api)
+		case gerr != nil || now != string(main):
+			return nil, undo(err)
+		}
 	}
 	// Daqui em diante a credencial nova já vale.
-	retire(c.API, old)
-	return nil
+	return clean(api, gens, h.Gen), nil
 }
 
-// readHead lê o item principal como V 2; vazio se não for.
-func readHead(api string) head {
-	var h head
-	if s, err := get(service, api); err == nil && json.Unmarshal([]byte(s), &h) == nil && h.V == 2 {
-		return h
+// state lê o item principal como V 2 (vazio se não for) e as gens de
+// #pending. Erro do chaveiro não vira "sem restos": eles se perderiam.
+func state(api string) (h head, gens []string, err error) {
+	s, err := get(service, api)
+	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
+		return head{}, nil, wrap(err)
 	}
-	return head{}
+	if json.Unmarshal([]byte(s), &h) != nil || h.V != 2 {
+		h = head{}
+	}
+	p, err := get(service, pendingUser(api))
+	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
+		return head{}, nil, wrap(err)
+	}
+	for _, g := range strings.Split(p, ",") {
+		gens = add(gens, g)
+	}
+	return h, gens, nil
 }
 
-// dropParts apaga as partes da gen de h (todas as posições possíveis) e
-// diz se nenhuma ficou.
-func dropParts(api string, h head) bool {
+// add junta gen a gens, sem vazia nem repetida.
+func add(gens []string, gen string) []string {
+	if gen == "" || slices.Contains(gens, gen) {
+		return gens
+	}
+	return append(gens, gen)
+}
+
+// shortcut: a lista cabe num item do chaveiro (cerca de 150 gens no
+// Windows); dividir se a renovação acumular tantas sem o chaveiro apagar.
+func setPending(api string, gens []string) error {
+	return set(service, pendingUser(api), strings.Join(gens, ","))
+}
+
+// dropParts apaga as partes da gen (todas as posições possíveis) e diz se
+// nenhuma ficou.
+func dropParts(api, gen string) bool {
 	ok := true
-	for i := 0; h.Gen != "" && i < maxParts; i++ {
-		if err := del(service, partUser(api, h.Gen, i)); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+	for i := 0; i < maxParts; i++ {
+		if err := del(service, partUser(api, gen, i)); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 			ok = false
 		}
 	}
 	return ok
 }
 
-// retire apaga as partes do login anterior; #pending aponta para elas até
-// sumirem todas, para o resto sair na gravação seguinte, no logout ou no
-// api remove.
-func retire(api string, h head) {
-	if h.Gen != "" {
-		set(service, pendingUser(api), h.Gen)
-		if !dropParts(api, h) {
-			return
+// clean apaga as partes de gens, salvo keep (a do principal), e devolve as
+// gens que não saíram; #pending segue apontando para elas. Falha ao mexer
+// em #pending não perde nada: sobra uma lista maior que o necessário.
+func clean(api string, gens []string, keep string) (left []string) {
+	for _, g := range gens {
+		if g != keep && !dropParts(api, g) {
+			left = append(left, g)
 		}
 	}
-	del(service, pendingUser(api))
+	switch len(left) {
+	case len(gens): // nada mudou
+	case 0:
+		del(service, pendingUser(api))
+	default:
+		setPending(api, left)
+	}
+	return left
 }
 
-// dropPending apaga as partes da gen em #pending, salvo keep, e o #pending.
-func dropPending(api, keep string) {
-	gen, err := get(service, pendingUser(api))
-	if err != nil {
-		return
+// leftover diz o que vale, os itens que sobraram (nomes, nunca valores) e o
+// que fazer (todo).
+func leftover(api, now, todo string, left []string) error {
+	var names []string
+	for _, g := range left {
+		names = append(names, partUser(api, g, 0)+" to #"+fmt.Sprint(maxParts-1))
 	}
-	if gen != keep && !dropParts(api, head{Gen: gen}) {
-		return
-	}
-	del(service, pendingUser(api))
+	return fmt.Errorf("%s; %w: %s; %s; if they remain, delete these items (service %s) in the system keychain manager",
+		now, ErrLeftover, strings.Join(names, ", "), todo, service)
 }
 
 // Load lê a credencial gravada da API; nil, nil quando não há. O esquema
@@ -271,31 +336,40 @@ func loadWeb(api string, h head) (*credential.Credential, error) {
 
 // Delete apaga tudo o que o login gravou para a API (item principal,
 // partes e restos de gravação interrompida), sob a trava, e diz se havia
-// credencial.
+// credencial. As partes entram em #pending antes: as que não saírem dão
+// ErrLeftover e são achadas no logout seguinte.
 func Delete(api string) (bool, error) {
 	unlock, err := Lock(context.Background(), api)
 	if err != nil {
 		return false, err
 	}
 	defer unlock()
-	h := readHead(api)
-	err = del(service, api)
-	if errors.Is(err, keyring.ErrNotFound) {
-		dropPending(api, "")
-		return false, nil
-	}
+	h, gens, err := state(api)
 	if err != nil {
+		return false, err
+	}
+	if h.Gen != "" {
+		gens = add(gens, h.Gen)
+		if err := setPending(api, gens); err != nil {
+			return false, wrap(err)
+		}
+	}
+	err = del(service, api)
+	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return false, wrap(err)
 	}
-	dropParts(api, h)
-	dropPending(api, "")
-	return true, nil
+	if left := clean(api, gens, ""); len(left) > 0 {
+		return true, leftover(api, "no login for "+api+" is in effect anymore, but it was not fully deleted", "unlock the keychain and run gh openapi api logout "+api, left)
+	}
+	return err == nil || len(gens) > 0, nil
 }
 
 // Update relê a credencial da API sob a trava e passa a fn; o que fn
 // devolver (não nil) é gravado antes de Update voltar. Devolve a
 // credencial que ficou e o erro de fn. Serve à renovação: outro processo
-// pode ter renovado antes (SPEC-008-29).
+// pode ter renovado antes (SPEC-008-29). Restos que não saem não falham aqui:
+// o provedor já trocou o par, e recusar perderia o login. Eles seguem em
+// #pending até a próxima gravação, o logout ou o api remove (SPEC-008-43).
 func Update(ctx context.Context, api string, fn func(cur *credential.Credential) (*credential.Credential, error)) (*credential.Credential, error) {
 	unlock, err := Lock(ctx, api)
 	if err != nil {
@@ -308,7 +382,7 @@ func Update(ctx context.Context, api string, fn func(cur *credential.Credential)
 	}
 	next, ferr := fn(cur)
 	if next != nil {
-		if err := save(*next); err != nil {
+		if _, err := save(*next); err != nil {
 			return cur, err
 		}
 		cur = next

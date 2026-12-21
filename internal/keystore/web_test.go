@@ -98,6 +98,37 @@ func webCred(api, access, refresh string) credential.Credential {
 			Refresh: refresh, Expiry: time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)}}
 }
 
+func cabeca(t *testing.T, api string) head {
+	t.Helper()
+	h, _, err := state(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// semApagarPartes falha ao apagar as partes dos logins (não o #pending); só
+// as de gen, se dada.
+func semApagarPartes(gen string) func(op, user, pass string) bool {
+	return func(op, u, _ string) bool {
+		return op == "del" && strings.Contains(u, "#"+gen) && !strings.HasSuffix(u, "#pending")
+	}
+}
+
+// soDe exige que o chaveiro só tenha os itens do login atual da API.
+func (r *rastro) soDe(t *testing.T, api string) {
+	t.Helper()
+	h := cabeca(t, api)
+	want := []string{api}
+	for i := 0; i < h.N; i++ {
+		want = append(want, partUser(api, h.Gen, i))
+	}
+	sort.Strings(want)
+	if l := r.lista(); strings.Join(l, ",") != strings.Join(want, ",") {
+		t.Errorf("chaveiro com %v, esperava %v", l, want)
+	}
+}
+
 func grande(prefixo string, n int) string { return prefixo + strings.Repeat("x", n-len(prefixo)) }
 
 // mesmo compara a credencial lida com a gravada.
@@ -199,8 +230,8 @@ func TestWebGravacaoInterrompida(t *testing.T) {
 	r.setFalha(func(op, u, _ string) bool {
 		return op == "del" && strings.Contains(u, "#") && !strings.HasSuffix(u, "#pending")
 	})
-	if err := Save(b); err != nil {
-		t.Fatal(err)
+	if err := Save(b); !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "saved and is in effect") {
+		t.Fatalf("passo 4: %v", err)
 	}
 	if got, _ := Load("graph"); got == nil || got.Value != b.Value {
 		t.Error("passo 4: a nova não vale")
@@ -210,7 +241,7 @@ func TestWebGravacaoInterrompida(t *testing.T) {
 	if err := Save(c); err != nil {
 		t.Fatal(err)
 	}
-	h := readHead("graph")
+	h := cabeca(t, "graph")
 	want := []string{"graph", partUser("graph", h.Gen, 0)}
 	if l := r.lista(); strings.Join(l, ",") != strings.Join(want, ",") {
 		t.Errorf("resto não saiu na gravação seguinte: %v", l)
@@ -224,7 +255,7 @@ func TestWebMisturaIlegivel(t *testing.T) {
 	if err := Save(webCred("graph", grande("SENTINELA-A-", 5000), "ra")); err != nil {
 		t.Fatal(err)
 	}
-	h := readHead("graph")
+	h := cabeca(t, "graph")
 	keyring.Set(service, partUser("graph", h.Gen, 1), strings.Repeat("y", partSize))
 	if _, err := Load("graph"); err == nil || !strings.Contains(err.Error(), "unreadable; log in again") {
 		t.Errorf("parte trocada: %v", err)
@@ -256,7 +287,7 @@ func TestWebSubstituiEApaga(t *testing.T) {
 		}
 		want := []string{"graph", "outra"}
 		if c.OAuth != nil {
-			h := readHead("graph")
+			h := cabeca(t, "graph")
 			for j := 0; j < h.N; j++ {
 				want = append(want, partUser("graph", h.Gen, j))
 			}
@@ -300,4 +331,187 @@ func TestWebNenhumArquivoComToken(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// SPEC-008-42: restos que não saem recusam o login novo antes de gravar, colado
+// ou pelo navegador; a credencial anterior segue inteira e nada se perde.
+func TestLoginRecusadoComRestos(t *testing.T) {
+	r := rastrear(t)
+	a, b := webCred("graph", grande("SENTINELA-A-", 5000), "ra"), webCred("graph", grande("SENTINELA-B-", 5000), "rb")
+	if err := Save(a); err != nil {
+		t.Fatal(err)
+	}
+	genA := cabeca(t, "graph").Gen
+	r.setFalha(semApagarPartes(""))
+	err := Save(b)
+	if !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "graph#"+genA+"#0") || strings.Contains(err.Error(), "SENTINELA") {
+		t.Fatalf("restos do login trocado: %v", err)
+	}
+	antes := r.lista()
+	for _, c := range []credential.Credential{webCred("graph", "SENTINELA-C", "rc"), {API: "graph", Value: "SENTINELA-COLADO"}} {
+		err := Save(c)
+		if !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "nothing was written") || strings.Contains(err.Error(), "SENTINELA") {
+			t.Errorf("com restos: %v", err)
+		}
+		got, _ := Load("graph")
+		mesmo(t, got, b)
+		if l := r.lista(); strings.Join(l, ",") != strings.Join(antes, ",") {
+			t.Errorf("mudou o chaveiro: %v, antes %v", l, antes)
+		}
+	}
+	r.setFalha(nil)
+	if err := Save(webCred("graph", "SENTINELA-C", "rc")); err != nil {
+		t.Fatal(err)
+	}
+	r.soDe(t, "graph")
+}
+
+// SPEC-008-42: colado sobre o do navegador também avisa o que sobrou.
+func TestColadoSobreWebComRestos(t *testing.T) {
+	r := rastrear(t)
+	if err := Save(webCred("graph", grande("SENTINELA-A-", 5000), "ra")); err != nil {
+		t.Fatal(err)
+	}
+	r.setFalha(semApagarPartes(""))
+	if err := Save(credential.Credential{API: "graph", Value: "SENTINELA-COLADO"}); !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "saved and is in effect") {
+		t.Fatalf("colado: %v", err)
+	}
+	if got, _ := Load("graph"); got == nil || got.Value != "SENTINELA-COLADO" {
+		t.Error("o colado não vale")
+	}
+	r.setFalha(nil)
+	if had, err := Delete("graph"); !had || err != nil || len(r.lista()) != 0 {
+		t.Errorf("logout deixou %v (%v)", r.lista(), err)
+	}
+}
+
+// SPEC-008-42: gravar falha e desfazer também: a anterior segue inteira e a
+// parte nova que ficou é achada depois.
+func TestFalhaAoDesfazer(t *testing.T) {
+	r := rastrear(t)
+	a := webCred("graph", grande("SENTINELA-A-", 5000), "ra")
+	if err := Save(a); err != nil {
+		t.Fatal(err)
+	}
+	r.setFalha(func(op, u, p string) bool {
+		return semApagarPartes("")(op, u, p) || op == "set" && strings.HasSuffix(u, "#1")
+	})
+	err := Save(webCred("graph", grande("SENTINELA-B-", 5000), "rb"))
+	if !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "was not saved") || strings.Contains(err.Error(), "SENTINELA") {
+		t.Fatalf("desfazer: %v", err)
+	}
+	got, _ := Load("graph")
+	mesmo(t, got, a)
+	r.setFalha(nil)
+	if had, err := Delete("graph"); !had || err != nil || len(r.lista()) != 0 {
+		t.Errorf("logout deixou %v (%v)", r.lista(), err)
+	}
+}
+
+// SPEC-008-42: o chaveiro grava o principal e responde com erro: o login que
+// vale nunca perde as partes.
+func TestPrincipalGravadoComErro(t *testing.T) {
+	r := rastrear(t)
+	if err := Save(webCred("graph", "SENTINELA-A", "ra")); err != nil {
+		t.Fatal(err)
+	}
+	antes := set
+	set = func(s, u, p string) error {
+		err := antes(s, u, p)
+		if u == "graph" {
+			return errors.New("sem resposta")
+		}
+		return err
+	}
+	b := webCred("graph", "SENTINELA-B", "rb")
+	if err := Save(b); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := Load("graph")
+	mesmo(t, got, b)
+	r.soDe(t, "graph")
+
+	// Sem poder reler, nada é apagado, e a pessoa fica sabendo.
+	gravou := false
+	comErro := set
+	set = func(s, u, p string) error { gravou = gravou || u == "graph"; return comErro(s, u, p) }
+	get = func(s, u string) (string, error) {
+		if gravou {
+			return "", errors.New("sem resposta")
+		}
+		return keyring.Get(s, u)
+	}
+	c := webCred("graph", "SENTINELA-C", "rc")
+	if err := Save(c); !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "could not confirm") {
+		t.Errorf("sem reler: %v", err)
+	}
+	set, get = antes, keyring.Get
+	got, _ = Load("graph")
+	mesmo(t, got, c)
+	if had, err := Delete("graph"); !had || err != nil || len(r.lista()) != 0 {
+		t.Errorf("logout deixou %v (%v)", r.lista(), err)
+	}
+}
+
+// SPEC-008-42: logout que não apaga uma parte falha, deixa a API sem
+// credencial, e o logout seguinte limpa tudo.
+func TestDeleteComRestos(t *testing.T) {
+	r := rastrear(t)
+	if err := Save(webCred("graph", grande("SENTINELA-A-", 5000), "ra")); err != nil {
+		t.Fatal(err)
+	}
+	gen := cabeca(t, "graph").Gen
+	r.setFalha(func(op, u, _ string) bool { return op == "del" && u == partUser("graph", gen, 1) })
+	for range 2 {
+		had, err := Delete("graph")
+		if !had || !errors.Is(err, ErrLeftover) || !strings.Contains(err.Error(), "api logout graph") || strings.Contains(err.Error(), "SENTINELA") {
+			t.Fatalf("Delete: %v %v", had, err)
+		}
+		if got, err := Load("graph"); got != nil || err != nil {
+			t.Error("a credencial ainda vale")
+		}
+	}
+	r.setFalha(nil)
+	if had, err := Delete("graph"); !had || err != nil || len(r.lista()) != 0 {
+		t.Errorf("logout seguinte deixou %v (%v)", r.lista(), err)
+	}
+	// Sem poder ler ou registrar os restos, nada é apagado.
+	a := webCred("graph", "SENTINELA-A", "ra")
+	if err := Save(a); err != nil {
+		t.Fatal(err)
+	}
+	r.setFalha(func(op, u, _ string) bool { return op == "set" && u == pendingUser("graph") })
+	if _, err := Delete("graph"); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("sem registrar: %v", err)
+	}
+	got, _ := Load("graph")
+	mesmo(t, got, a)
+}
+
+// SPEC-008-43: a renovação grava o par novo mesmo com restos presos, várias
+// vezes, e nenhum resto se perde.
+func TestUpdateComRestos(t *testing.T) {
+	r := rastrear(t)
+	if err := Save(webCred("graph", grande("SENTINELA-0-", 5000), "r0")); err != nil {
+		t.Fatal(err)
+	}
+	r.setFalha(semApagarPartes(""))
+	for i := 1; i <= 3; i++ {
+		next := webCred("graph", grande(fmt.Sprintf("SENTINELA-%d-", i), 5000), fmt.Sprintf("r%d", i))
+		got, err := Update(t.Context(), "graph", func(*credential.Credential) (*credential.Credential, error) { return &next, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		mesmo(t, got, next)
+		got, _ = Load("graph")
+		mesmo(t, got, next)
+	}
+	if err := Save(webCred("graph", "SENTINELA-N", "rn")); !errors.Is(err, ErrLeftover) {
+		t.Errorf("login com restos da renovação: %v", err)
+	}
+	r.setFalha(nil)
+	if err := Save(webCred("graph", "SENTINELA-N", "rn")); err != nil {
+		t.Fatal(err)
+	}
+	r.soDe(t, "graph")
 }

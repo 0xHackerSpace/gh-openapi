@@ -232,6 +232,14 @@ compartilhado entre processos); a trava entre processos, em T03.
   testado, se o Entra trocou o token de renovação), sem `tenant`,
   `client_id` nem token. **Depende do Ian.** · _(SPEC-008-39)_
 
+### Restos no chaveiro (issue #24)
+
+- [x] **T15** — `#pending` com várias gens, gravado antes de tudo;
+  `ErrLeftover` em `Save` e `Delete`, renovação que segue, mensagens da CLI.
+  Verifica, com falha injetada no chaveiro simulado: restos antigos, login
+  trocado, falha ao desfazer, logout e renovação; o comando seguinte limpa
+  tudo. · _(SPEC-008-42, SPEC-008-43)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

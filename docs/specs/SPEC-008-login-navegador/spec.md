@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-16
+atualizado_em: 2026-12-21
 implementado_por:
   - internal/oauth/oauth.go
   - internal/oauth/loopback.go
@@ -241,6 +241,17 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   clara, sem deixar resto no chaveiro.
 - **SPEC-008-22** — Login de novo pelo navegador substitui a credencial
   anterior da API, colada ou pelo navegador, sem deixar resto dela.
+- **SPEC-008-42** — Nenhum login, colado ou pelo navegador, nem logout
+  termina com sucesso deixando no chaveiro partes de um login. Restos
+  antigos que não saem recusam o login novo antes de gravar, e a credencial
+  anterior segue como estava. Se as partes que não saem são as do login que
+  o novo acabou de substituir, o novo vale, inteiro, e o comando termina com
+  erro. O erro diz o que vale, os nomes dos itens que sobraram (nunca
+  valores) e o que fazer. Todo resto segue registrado no chaveiro até ser
+  apagado, também quando desfazer uma gravação falha ou o processo morre no
+  meio, e sai no login, na renovação, no logout ou no `api remove` seguinte.
+  `api remove`, `api add` e `api refresh` avisam na saída, como já fazem
+  sem chaveiro. (Decisão do Ian em 2026-12-21, issue #24.)
 
 ### Envio e renovação
 
@@ -266,6 +277,10 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
 - **SPEC-008-29** — Com provedor que troca o token de renovação a cada uso
   e invalida o anterior, dois processos que renovam a mesma API ao mesmo
   tempo deixam um login gravado que ainda renova.
+- **SPEC-008-43** — Restos que não saem do chaveiro não impedem a renovação:
+  o par novo é gravado, a chamada sai, e os restos seguem registrados
+  (SPEC-008-42). Recusar ali perderia o login, porque o provedor já pode ter
+  invalidado o token de renovação anterior. (Issue #24.)
 - **SPEC-008-30** — Com a variável `GH_OPENAPI_TOKEN_<NOME>` definida, vale
   a variável, sem renovação, e o estado diz isso (SPEC-003-10).
 
@@ -506,6 +521,11 @@ Não verificado nesta revisão: `LockFileEx` no Windows real, `security`
 no macOS real. O job `e2e` do CI de `010abd5` passou (`TestLoginWebChaveiro`
 no chaveiro do runner, critério 20, e o e2e do Mealie, critério 41).
 
+
+**Restos no chaveiro (2026-12-21, issue #24).** Os dois casos apontados
+acima estão corrigidos (critérios 42 e 43): `#pending` passou a listar
+todas as gens a apagar e é gravado antes de tudo. Testado só com o chaveiro
+simulado e falha injetada; não exercitado em chaveiro real.
 
 **Aprovação (2026-12-08).** Aprovada pelo Ian com as decisões 1 a 6 em
 A. Na aprovação, esta spec emendou a SPEC-003 (notas nos critérios 06,

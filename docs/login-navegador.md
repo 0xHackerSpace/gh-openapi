@@ -90,7 +90,11 @@ gh openapi api login graph --web --client-id <id> \
   origins, the granted scopes, the expiry, whether there is a refresh token and
   whether the last refresh was refused; never values. `api logout` and
   `api remove` delete everything; the tokens remain valid at the provider until
-  they expire (there is no revocation).
+  they expire (there is no revocation). If the keychain does not delete an item,
+  login and logout end with an error that says which login is in effect, names
+  the items left and what to do; `api remove` prints it as a warning. The next
+  login, refresh or logout tries to delete them again, but a new login is
+  refused while older leftovers remain.
 - **Remote machine:** the receiver's port appears in the `redirect_uri` of the
   URL printed on stderr; forward it (`ssh -L <port>:127.0.0.1:<port>
   <machine>`) and open the URL in the local browser.
