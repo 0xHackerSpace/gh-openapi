@@ -67,6 +67,8 @@ operation ([guide](docs/servidor-mcp.md)):
 claude mcp add petstore -- gh openapi mcp petstore
 ```
 
+<img alt="Claude Code creating and listing pets through the MCP tools" src="docs/demo/mcp.gif" width="800" />
+
 ## Documentation
 
 - [Per-feature guides](docs/README.md): registry, generated commands and
