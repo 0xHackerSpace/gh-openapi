@@ -55,6 +55,12 @@ func TestLoadRecusaVersao(t *testing.T) {
 }
 
 func TestTypeName(t *testing.T) {
+	typed := func(ts ...string) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{Type: (*openapi3.Types)(&ts)}}
+	}
+	allOf := func(rs ...*openapi3.SchemaRef) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{AllOf: rs}}
+	}
 	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
 	null := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"null"}}}
 	cases := []struct {
@@ -70,6 +76,12 @@ func TestTypeName(t *testing.T) {
 		{"aninhado", &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{
 			{Value: &openapi3.Schema{OneOf: openapi3.SchemaRefs{str}}}, null}}}, "string|null"},
 		{"sem tipo", &openapi3.SchemaRef{Value: &openapi3.Schema{}}, ""},
+		{"allOf", allOf(str), "string"},
+		{"allOf com parte sem tipo", allOf(&openapi3.SchemaRef{Value: &openapi3.Schema{Description: "x"}}, str), "string"},
+		{"allOf cruza os tipos", allOf(typed("string", "null"), typed("string", "integer")), "string"},
+		{"allOf integer e number", allOf(typed("number", "null"), typed("integer", "null")), "integer|null"},
+		{"allOf nullable", &openapi3.SchemaRef{Value: &openapi3.Schema{Nullable: true, AllOf: openapi3.SchemaRefs{str}}}, "string|null"},
+		{"allOf com parte repetida", allOf(str, &openapi3.SchemaRef{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{str, null}}}), "string"},
 	}
 	for _, c := range cases {
 		if got := TypeName(c.in); got != c.want {
@@ -282,6 +294,7 @@ func TestTypeNameCiclico(t *testing.T) {
 	s := &openapi3.Schema{}
 	s.AnyOf = openapi3.SchemaRefs{{Value: s}, {Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}}
 	s.OneOf = openapi3.SchemaRefs{{Value: &openapi3.Schema{AnyOf: openapi3.SchemaRefs{{Value: s}}}}}
+	s.AllOf = openapi3.SchemaRefs{{Value: s}}
 	if got := TypeName(&openapi3.SchemaRef{Value: s}); got != "string" {
 		t.Errorf("ciclo: %q", got)
 	}
