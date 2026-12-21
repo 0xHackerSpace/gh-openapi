@@ -193,13 +193,24 @@ func load(raw []byte, loc *url.URL, read readFunc) (*openapi3.T, []byte, error) 
 	if err := checkVersion(doc); err != nil {
 		return nil, nil, err
 	}
-	if !external {
-		return doc, raw, nil
+	data := raw
+	if external {
+		doc.InternalizeRefs(context.Background(), uniqueNames())
+		if data, err = json.Marshal(doc); err != nil {
+			return nil, nil, err
+		}
 	}
-	doc.InternalizeRefs(context.Background(), uniqueNames())
-	data, err := json.Marshal(doc)
-	if err != nil {
-		return nil, nil, err
+	// nullable é palavra da 3.0: na 3.1 a validação o ignora, e tirá-lo aqui
+	// faz a tool, o show e a ajuda dizerem o mesmo (SPEC-004-30, #62). Não é
+	// is31: um patch que a biblioteca não lista (3.1.9) é validado como 3.0,
+	// com nullable (#61).
+	if doc.IsOpenAPI31OrLater() {
+		if err := doc.WalkSchemas(func(_ string, s *openapi3.SchemaRef) error {
+			s.Value.Nullable = false
+			return nil
+		}); err != nil {
+			return nil, nil, err
+		}
 	}
 	return doc, data, nil
 }

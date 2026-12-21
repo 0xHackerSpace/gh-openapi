@@ -267,3 +267,75 @@ components:
 		})
 	}
 }
+
+// nullable só vale na 3.0: na 3.1 o schema da tool não o mostra, como a
+// validação, e o null declarado do jeito da 3.1 segue aparecendo
+// (SPEC-004-30, #62).
+func TestSchemaNullablePorVersao(t *testing.T) {
+	size := `{"$ref":"#/$defs/Size"}`
+	casos := []struct {
+		versao, schema, want string
+		aceita               bool
+	}{
+		{"3.0.3", `{type: string, nullable: true}`, `{"type":["string","null"]}`, true},
+		{"3.1.0", `{type: string, nullable: true}`, `{"type":"string"}`, false},
+		{"3.0.3", `{type: string, nullable: true, enum: [a, null]}`, `{"enum":["a",null],"type":["string","null"]}`, true},
+		{"3.1.0", `{type: string, nullable: true, enum: [a]}`, `{"enum":["a"],"type":"string"}`, false},
+		{"3.0.3", `{nullable: true, allOf: [{$ref: "#/components/schemas/Size"}]}`, `{"anyOf":[{"allOf":[` + size + `]},{"type":"null"}]}`, true},
+		{"3.1.0", `{nullable: true, allOf: [{$ref: "#/components/schemas/Size"}]}`, `{"allOf":[` + size + `]}`, false},
+		{"3.1.0", `{$ref: "#/components/schemas/Size", nullable: true}`, size, false},
+		{"3.1.0", `{$ref: "#/components/schemas/Velho"}`, `{"$ref":"#/$defs/Velho"}`, false},
+		{"3.1.0", `{type: [string, "null"]}`, `{"type":["string","null"]}`, true},
+		{"3.1.0", `{type: [string, "null"], enum: [a, null]}`, `{"enum":["a",null],"type":["string","null"]}`, true},
+		{"3.1.0", `{anyOf: [{type: string}, {type: "null"}]}`, `{"anyOf":[{"type":"string"},{"type":"null"}]}`, true},
+		// Patch que a biblioteca não lista: validado como 3.0, null segue aceito (#61).
+		{"3.1.9", `{type: string, nullable: true}`, `{"type":["string","null"]}`, true},
+	}
+	for _, c := range casos {
+		t.Run(c.versao+" "+c.schema, func(t *testing.T) {
+			a := novaAPI(t)
+			f := filepath.Join(t.TempDir(), "s.yaml")
+			if err := os.WriteFile(f, []byte(`openapi: `+c.versao+`
+info: {title: x, version: "1"}
+paths:
+  /things:
+    post:
+      parameters:
+        - {name: q, in: query, schema: `+c.schema+`}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                campo: `+c.schema+`
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Size: {type: string}
+    Velho: {type: string, nullable: true}
+`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cs, _ := conectar(t, f, a.URL, nil, nil)
+			tool := tools(t, cs)["things_create"]
+			ps := props(t, tool)
+			campo := ps["body"].(map[string]any)["properties"].(map[string]any)["campo"]
+			if got, _ := json.Marshal(campo); string(got) != c.want {
+				t.Errorf("campo: %s\nesperava %s", got, c.want)
+			}
+			q := ps["q"].(map[string]any)
+			delete(q, "description")
+			if got, _ := json.Marshal(q); string(got) != c.want {
+				t.Errorf("parâmetro: %s\nesperava %s", got, c.want)
+			}
+			if d, ok := schemaOf(t, tool)["$defs"].(map[string]any); ok && d["Velho"] != nil && fmt.Sprint(d["Velho"]) != "map[type:string]" {
+				t.Errorf("Velho: %v", d["Velho"])
+			}
+			txt, isErr := chamar(t, cs, "things_create", map[string]any{"body": map[string]any{"campo": nil}})
+			if isErr == c.aceita || (len(a.pedidos()) == 1) != c.aceita {
+				t.Errorf("null aceito = %v, esperava %v: %s", !isErr, c.aceita, txt)
+			}
+		})
+	}
+}

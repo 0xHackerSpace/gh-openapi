@@ -635,6 +635,77 @@ components:
 	contem(t, mustRun(t, "demo-nullable", "pets", "get", "--ids", "1", "--ids", "2", "--max", "3", "--dry-run"), "/pets?ids=1&ids=2&max=3\n")
 }
 
+// nullable não é palavra da 3.1: show, ajuda e component:schemas não mostram
+// null por causa dele, as flags continuam, e o null do jeito da 3.1 segue
+// aparecendo. A 3.0 não muda (SPEC-004-30, #62).
+func TestNullablePorVersao(t *testing.T) {
+	isolate(t)
+	for _, c := range []struct{ versao, api, nulo string }{{"3.0.3", "demo30", "|null"}, {"3.1.0", "demo31", ""}} {
+		novo := ""
+		if c.versao == "3.1.0" {
+			novo = `
+        novo: {type: [string, "null"]}
+        uniao: {anyOf: [{type: string}, {type: "null"}]}`
+		}
+		f := filepath.Join(t.TempDir(), "s.yaml")
+		if err := os.WriteFile(f, []byte(`openapi: `+c.versao+`
+info: {title: x, version: "1"}
+servers: [{url: "https://h.example"}]
+paths:
+  /pets:
+    post:
+      operationId: addPet
+      parameters:
+        - {name: max, in: query, schema: {type: integer, nullable: true}}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Pet"}
+      responses: {"200": {description: ok}}
+components:
+  schemas:
+    Size: {type: string}
+    Velho: {type: string, nullable: true}
+    Pet:
+      type: object
+      properties:
+        texto: {type: string, nullable: true}
+        num: {type: integer, nullable: true}
+        opcao: {type: string, nullable: true, enum: [a, b]}
+        todos: {nullable: true, allOf: [{$ref: "#/components/schemas/Size"}]}`+novo+`
+`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		mustRun(t, "api", "add", c.api, f)
+		n := c.nulo
+		show := mustRun(t, "show", c.api, "addPet")
+		contem(t, show, "integer"+n+"\n", "- texto: string"+n+"\n", "- num: integer"+n+"\n", "- opcao: string"+n+" (values: a, b)\n", "- todos: string"+n+"\n")
+		help := mustRun(t, c.api, "pets", "create", "--help")
+		contem(t, help, "--max", "query max: integer"+n+"\n", "--texto", "field texto: string"+n+"\n", "--num", "field num: integer"+n+"\n",
+			"--opcao", "field opcao: string"+n+" (values: a, b)\n", "field todos: string"+n+";")
+		pet := mustRun(t, "component:schemas", c.api, "Pet")
+		contem(t, pet, "  texto  string"+n+"\n", "  num    integer"+n+"\n")
+		contem(t, mustRun(t, "component:schemas", c.api, "Velho"), "Type: string"+n+"\n")
+		create := []string{c.api, "pets", "create", "--dry-run"}
+		if c.versao == "3.0.3" {
+			contem(t, mustRun(t, append(create, "--texto", "null", "--num", "null")...), `{"num":null,"texto":null}`)
+			continue
+		}
+		contem(t, show, "- novo: string|null\n", "- uniao: string|null\n")
+		contem(t, help, "field novo: string|null\n", "field uniao: string|null\n")
+		contem(t, pet, "  novo   string|null\n")
+		contem(t, mustRun(t, append(create, "--novo", "null", "--uniao", "null")...), `{"novo":null,"uniao":null}`)
+		// O campo só aceita texto: null na flag é o texto "null".
+		contem(t, mustRun(t, append(create, "--texto", "null")...), `{"texto":"null"}`)
+		if _, err := run(t, append(create, "--num", "null")...); err == nil || !strings.Contains(err.Error(), "is not of type integer") {
+			t.Errorf("--num null: %v", err)
+		}
+		if _, err := run(t, append(create, "-f", "texto=null")...); err == nil || !strings.Contains(err.Error(), "--texto") {
+			t.Errorf("-f texto=null: %v", err)
+		}
+	}
+}
+
 // T14: a ajuda geral e a do comando mostram como iniciar o servidor e como
 // configurá-lo num cliente MCP (SPEC-004-05).
 func TestMCPAjuda(t *testing.T) {

@@ -59,7 +59,7 @@ func New(o Options) *mcp.Server {
 		comps = o.Doc.Components.Schemas
 	}
 	for _, e := range o.Catalog.Entries {
-		in := buildInput(e, comps, o.Doc != nil && o.Doc.IsOpenAPI31OrLater())
+		in := buildInput(e, comps)
 		base, _, refused := invoke.Address(o.Doc, e.Op, o.Base, "")
 		schema, err := json.Marshal(in.schema)
 		if err != nil {
