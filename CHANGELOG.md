@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.3.2] - 2026-12-21
+
+
+### Correções
+
+- **Segurança:** no uso direto, sem registro nem `--server`, usuário e senha embutidos no primeiro `servers` da spec podiam ir para o servidor como Basic auth, quando a chamada não levava outro `Authorization`. Agora a chamada é recusada antes do envio, sem repetir a senha na mensagem. Atualize, sobretudo se você usa specs de terceiros. **Muda em relação à v1.3.1:** esse item também é recusado se tiver query, fragmento, variável sem `default` ou não for um endereço `http(s)` válido; informe `--server`. Variável com `default` passa a ser trocada por ele (#65, #67)
+- `api add` e `api refresh` não trocam mais, sem avisar, um `servers` que não serve de endereço pela origem da spec, nem aceitam na base um com query ou fragmento. Não serve o item com esquema diferente de `http` e `https` (`ftp://…`, `localhost:8080/api`), relativo sem `/` inicial, com query ou fragmento, ou `//usuário:senha@host`. Ele é pulado quando há outro que serve. **Muda em relação à v1.3.1:** sem nenhum, o comando termina com erro e pede `--server`; uma API já registrada assim continua funcionando, mas o `api refresh` falha até você registrar de novo com `api add --force --server` (#65)
+- Swagger 2.0 sem `host`: `basePath` sem `/` inicial (`api/v1`) vale a partir da raiz (`/api/v1`), e não mais da pasta da spec (#65)
+- `api show` diz que a base veio de `servers`, e não da origem da spec, quando o host veio de um `servers` do tipo `//host`. O endereço usado não muda; numa API já registrada, o `api refresh` corrige o texto (#61)
+- Spec 3.1: `nullable`, que a 3.1 não tem, não faz mais o `null` aparecer no schema da tool MCP, no `show`, na ajuda nem no `component:schemas`, já que a chamada o recusava. **Muda em relação à v1.3.1:** em campo `string` marcado assim, `--campo null` envia o texto `"null"`. O `null` declarado do jeito da 3.1 e as specs 3.0 e Swagger 2.0 não mudam (#62)
+
 ## [1.3.1] - 2026-12-21
 
 
