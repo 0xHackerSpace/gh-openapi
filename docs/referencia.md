@@ -30,7 +30,7 @@
 | `-f, --field key=value` | JSON body field; `field=@PATH` uploads a file |
 | `--input file` | whole body (`-` reads from standard input) |
 | `-H, --header K:V` | header (repeatable) |
-| `--server URL` | overrides the spec's server, also the `servers` of the operation or path |
+| `--server URL` | overrides the spec's server, also the `servers` of the operation or path; absolute http(s) URL without user, password, query or fragment |
 | `--dry-run` | shows the request without sending it |
 | `--yes` | sends DELETE without asking |
 | `--paginate`, `--max-pages`, `--max-items` | [pagination](paginacao.md) |

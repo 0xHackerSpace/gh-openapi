@@ -20,7 +20,8 @@ gh openapi api remove mealie
 - `api refresh` mostra o que mudou antes de gravar. Mudança de esquema, host
   ou porta do endereço base pede confirmação (`--yes` pula) e apaga a
   credencial. `api add --force` sobrescreve um registro existente.
-- Endereço base: o `--server` informado; senão o primeiro `servers` absoluto
+- Endereço base: o `--server` informado (URL `http` ou `https` absoluta, sem
+  usuário, senha, query nem fragmento); senão o primeiro `servers` absoluto
   da spec; senão o derivado da URL de origem. Item que não serve para a chamada
   (esquema que não é `http` nem `https`, caminho relativo sem `/` inicial,
   query ou fragmento) é pulado; se nenhum servir, o `api add` pede `--server`,

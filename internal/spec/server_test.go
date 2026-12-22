@@ -71,3 +71,21 @@ func TestServerURLNaoMostraSenha(t *testing.T) {
 		t.Errorf("NoUser sem usuário: %q", got)
 	}
 }
+
+// #68: a regra de todo --server; a mensagem não repete a URL.
+func TestCheckServer(t *testing.T) {
+	for _, s := range []string{"https://api.example.com", "http://api.example.com:8080/v1/"} {
+		if err := CheckServer(s); err != nil {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+	for _, s := range []string{
+		"https://u:s3nh4@api.example.com", "https://u:s3nh4@", "https://api.example.com?k=s3nh4",
+		"https://api.example.com/#s3nh4", "ftp://api.example.com", "api.example.com", "/v1", "%zz",
+	} {
+		err := CheckServer(s)
+		if err == nil || strings.Contains(err.Error(), "s3nh4") || !strings.Contains(err.Error(), "--server") {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+}

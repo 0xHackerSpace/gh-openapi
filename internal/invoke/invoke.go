@@ -45,10 +45,15 @@ type Input struct {
 	LimitNote string
 }
 
-// Base escolhe o endereço base: server (--server), senão o do registro,
-// senão o primeiro servers da spec, com a regra de spec.Unusable (usuário e
-// senha, query; #65). Precisa ser absoluto.
+// Base escolhe o endereço base: server (--server, com spec.CheckServer; #68),
+// senão o do registro, senão o primeiro servers da spec, com a regra de
+// spec.Unusable (usuário e senha, query; #65). Precisa ser absoluto.
 func Base(doc *openapi3.T, regBase, server string) (string, error) {
+	if server != "" {
+		if err := spec.CheckServer(server); err != nil {
+			return "", err
+		}
+	}
 	base := server
 	if base == "" {
 		base = regBase

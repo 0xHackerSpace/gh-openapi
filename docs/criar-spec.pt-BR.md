@@ -15,9 +15,9 @@ gh openapi api add pedidos ./openapi.yaml         # registre, quando quiser
 
 - Arquivo padrão: `openapi.yaml`; só YAML. A pasta do arquivo precisa existir.
 - `--title` (padrão `My API`) e `--server` (padrão `https://api.example.com`,
-  URL http(s) absoluta sem credencial, a mesma regra do `api add --server`). O
-  título é escapado pela biblioteca de YAML, então aspas e dois-pontos são
-  seguros.
+  URL http(s) absoluta sem credencial, query nem fragmento, a mesma regra do
+  `api add --server`). O título é escapado pela biblioteca de YAML, então
+  aspas e dois-pontos são seguros.
 - Um arquivo existente nunca é sobrescrito; o comando falha com erro, a menos
   que você passe `--force`. A escrita é atômica, com permissão 0644.
 - O `init` não registra a API: só grava o arquivo e imprime o próximo passo.

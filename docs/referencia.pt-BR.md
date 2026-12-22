@@ -30,7 +30,7 @@
 | `-f, --field chave=valor` | campo do corpo JSON; `campo=@CAMINHO` envia arquivo |
 | `--input arquivo` | corpo inteiro (`-` lê da entrada padrão) |
 | `-H, --header K:V` | header (repetível) |
-| `--server URL` | troca o servidor da spec, também o `servers` da operação ou do caminho |
+| `--server URL` | troca o servidor da spec, também o `servers` da operação ou do caminho; URL http(s) absoluta sem usuário, senha, query nem fragmento |
 | `--dry-run` | mostra a requisição sem enviar |
 | `--yes` | envia DELETE sem perguntar |
 | `--paginate`, `--max-pages`, `--max-items` | [paginação](paginacao.pt-BR.md) |

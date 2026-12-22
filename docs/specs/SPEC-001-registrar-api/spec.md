@@ -275,6 +275,15 @@ Escolha do endereço:
   caminho e a base, na mesma origem ou em outra: a URL é o valor de
   `--server` mais o caminho da operação, sem o prefixo do endereço declarado.
   O registro não muda (SPEC-001-30).
+  _Emenda (issue #68, 2026-12-22): todo `--server` (`api add`, `init`,
+  `call` e comandos gerados, também com `--dry-run`) passa pela mesma regra:
+  URL `http` ou `https` absoluta, com host, sem usuário e senha, query nem
+  fragmento. Fora disso, o comando é recusado antes de qualquer envio, sem
+  repetir o endereço. Na chamada, o `--server` recusado não cai na base nem
+  no `servers` da spec. Antes, `api add` e `init` (SPEC-009-08) aceitavam
+  query e fragmento: uma API registrada assim continua chamando pelo nome,
+  mas o `api refresh` falha até `api add --force --server`. (Autorizado pelo
+  Ian em 2026-12-22, issue #68.)_
 - **SPEC-001-40** — Numa API registrada com `--server`, a origem de
   comparação é a do endereço informado no registro: `servers` da operação ou
   do caminho na mesma origem vale; em outra, a chamada é recusada.

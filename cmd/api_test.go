@@ -529,6 +529,41 @@ func TestURLInvalidaNaoMostraSenha(t *testing.T) {
 	}
 }
 
+// #68: todo --server (call, comando gerado, api add e init) segue a mesma
+// regra, também com --dry-run, sem repetir a senha nem enviar nada.
+func TestServerRecusadoEmCall(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-x", petstore, "--server", d.URL)
+	for ruim, want := range map[string]string{
+		"http://ana:s3nh4@" + strings.TrimPrefix(d.URL, "http://"): "embedded credential",
+		d.URL + "/v1?key=s3nh4":                   "query or a fragment",
+		d.URL + "/v1#s3nh4":                       "query or a fragment",
+		"ftp" + strings.TrimPrefix(d.URL, "http"): "must be an absolute http(s) URL",
+	} {
+		for _, args := range [][]string{
+			{"call", petstore, "listPets", "--server", ruim},
+			{"call", "demo-x", "listPets", "--server", ruim, "--dry-run"},
+			{"demo-x", "pets", "list", "--server", ruim},
+			{"demo-x", "pets", "list", "--server=" + ruim, "--dry-run"},
+			{"api", "add", "demo-y", petstore, "--server", ruim},
+			{"init", "--server", ruim, filepath.Join(t.TempDir(), "z.yaml")},
+		} {
+			out, err := run(t, args...)
+			if err == nil || !strings.Contains(err.Error(), "--server") || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: esperava recusa do --server: %v\n%s", args, err, out)
+				continue
+			}
+			if strings.Contains(err.Error()+out, "s3nh4") || strings.Contains(err.Error()+out, "ana") {
+				t.Errorf("%q: saída repete a credencial: %v\n%s", args, err, out)
+			}
+		}
+	}
+	if len(d.reqs) != 0 {
+		t.Errorf("pedido enviado: %q", d.reqs)
+	}
+}
+
 // O "@" no caminho de uma URL válida não é senha: o erro mostra o host.
 func TestURLComArrobaNoCaminho(t *testing.T) {
 	isolate(t)
