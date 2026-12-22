@@ -196,6 +196,10 @@ func apiRefresh(args []string, out io.Writer) error {
 	server := ""
 	if old.BaseFrom == registry.BaseInformado {
 		server = old.Base
+		// Base gravada antes da regra do #68 (query ou fragmento).
+		if err := spec.CheckServer(server); err != nil {
+			return fmt.Errorf("the registered base no longer follows the --server rule (%w); register again with api add --force --server (the registration was not changed)", err)
+		}
 	}
 	e, warnings, total, err := registry.Prepare(old.Name, old.Source, server)
 	if err != nil {

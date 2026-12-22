@@ -81,7 +81,7 @@ func TestCheckServer(t *testing.T) {
 	}
 	for _, s := range []string{
 		"https://u:s3nh4@api.example.com", "https://u:s3nh4@", "https://api.example.com?k=s3nh4",
-		"https://api.example.com/#s3nh4", "ftp://api.example.com", "api.example.com", "/v1", "%zz",
+		"https://api.example.com/#s3nh4", "ftp://api.example.com", "HTTPS://api.example.com", "api.example.com", "/v1", "%zz",
 	} {
 		err := CheckServer(s)
 		if err == nil || strings.Contains(err.Error(), "s3nh4") || !strings.Contains(err.Error(), "--server") {

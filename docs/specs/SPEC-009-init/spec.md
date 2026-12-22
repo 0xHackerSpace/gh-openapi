@@ -81,6 +81,7 @@ Erros em inglês com o prefixo `error:`, como nos demais comandos.
 - **SPEC-009-06** — Um título com aspas, dois-pontos, `#`, quebra de linha ou valor que o YAML leria como outro tipo (`123`, `yes`) gera YAML válido, e o título lido de volta é igual ao dado.
 - **SPEC-009-07** — Título vazio ou só com espaços é recusado, sem gravar.
 - **SPEC-009-08** — `--server` que não é URL http(s) absoluta, ou que traz usuário e senha, é recusado com erro que cita `--server`, sem gravar.
+  _Emenda (issue #68, 2026-12-22): a regra passa a ser a de `spec.CheckServer`, comum a todo `--server` (SPEC-001-39): também recusa query, fragmento e esquema em maiúsculas. (Autorizado pelo Ian em 2026-12-22, issue #68.)_
 - **SPEC-009-09** — Com o arquivo já existente e sem `--force`, `init` recusa com erro que cita o arquivo e `--force`, e o conteúdo original fica intacto.
 - **SPEC-009-10** — Com `--force`, o arquivo existente é sobrescrito.
 - **SPEC-009-11** — A escrita é atômica (temporário na mesma pasta e rename), não deixa temporário para trás, e o arquivo fica com permissão 0644.

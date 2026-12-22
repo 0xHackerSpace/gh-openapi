@@ -84,7 +84,8 @@ func Unusable(raw string, u *url.URL) string {
 // repete a URL, para não imprimir a senha.
 func CheckServer(server string) error {
 	u, err := url.Parse(server)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	// O texto cru também: url.Parse aceita HTTPS://, que a base não reconhece.
+	if err != nil || (!strings.HasPrefix(server, "http://") && !strings.HasPrefix(server, "https://")) || u.Host == "" {
 		return errors.New("--server must be an absolute http(s) URL")
 	}
 	if u.User != nil {

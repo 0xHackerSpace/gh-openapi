@@ -573,3 +573,30 @@ func TestURLComArrobaNoCaminho(t *testing.T) {
 		t.Errorf("erro sem a URL: %v", err)
 	}
 }
+
+// #68: base informada gravada antes da regra nova (com query) faz o refresh
+// falhar com a dica de api add --force --server, sem mudar o registro.
+func TestRefreshBaseInformadaForaDaRegra(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-r", petstore, "--server", d.URL)
+	f := filepath.Join(os.Getenv("GH_CONFIG_DIR"), "openapi", "apis", "demo-r.json")
+	b, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	velho := strings.Replace(string(b), `"`+d.URL+`"`, `"`+d.URL+`?k=1"`, 1)
+	if velho == string(b) {
+		t.Fatal("base não encontrada no registro")
+	}
+	if err := os.WriteFile(f, []byte(velho), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = run(t, "api", "refresh", "demo-r", "--yes")
+	if err == nil || !strings.Contains(err.Error(), "api add --force --server") || !strings.Contains(err.Error(), "query or a fragment") {
+		t.Errorf("refresh: %v", err)
+	}
+	if b2, _ := os.ReadFile(f); string(b2) != velho {
+		t.Error("registro mudou")
+	}
+}
