@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
 	"github.com/spf13/pflag"
 	"go.yaml.in/yaml/v3"
 )
@@ -171,7 +171,7 @@ func initCmd(args []string, out io.Writer) error {
 	if strings.TrimSpace(*title) == "" {
 		return errors.New("--title must not be empty")
 	}
-	if err := registry.CheckServer(*server); err != nil {
+	if err := spec.CheckServer(*server); err != nil {
 		return err
 	}
 	names, err := initComponentNames(*components)

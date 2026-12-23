@@ -529,6 +529,41 @@ func TestURLInvalidaNaoMostraSenha(t *testing.T) {
 	}
 }
 
+// #68: todo --server (call, comando gerado, api add e init) segue a mesma
+// regra, também com --dry-run, sem repetir a senha nem enviar nada.
+func TestServerRecusadoEmCall(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-x", petstore, "--server", d.URL)
+	for ruim, want := range map[string]string{
+		"http://ana:s3nh4@" + strings.TrimPrefix(d.URL, "http://"): "embedded credential",
+		d.URL + "/v1?key=s3nh4":                   "query or a fragment",
+		d.URL + "/v1#s3nh4":                       "query or a fragment",
+		"ftp" + strings.TrimPrefix(d.URL, "http"): "must be an absolute http(s) URL",
+	} {
+		for _, args := range [][]string{
+			{"call", petstore, "listPets", "--server", ruim},
+			{"call", "demo-x", "listPets", "--server", ruim, "--dry-run"},
+			{"demo-x", "pets", "list", "--server", ruim},
+			{"demo-x", "pets", "list", "--server=" + ruim, "--dry-run"},
+			{"api", "add", "demo-y", petstore, "--server", ruim},
+			{"init", "--server", ruim, filepath.Join(t.TempDir(), "z.yaml")},
+		} {
+			out, err := run(t, args...)
+			if err == nil || !strings.Contains(err.Error(), "--server") || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: esperava recusa do --server: %v\n%s", args, err, out)
+				continue
+			}
+			if strings.Contains(err.Error()+out, "s3nh4") || strings.Contains(err.Error()+out, "ana") {
+				t.Errorf("%q: saída repete a credencial: %v\n%s", args, err, out)
+			}
+		}
+	}
+	if len(d.reqs) != 0 {
+		t.Errorf("pedido enviado: %q", d.reqs)
+	}
+}
+
 // O "@" no caminho de uma URL válida não é senha: o erro mostra o host.
 func TestURLComArrobaNoCaminho(t *testing.T) {
 	isolate(t)
@@ -536,5 +571,32 @@ func TestURLComArrobaNoCaminho(t *testing.T) {
 	f.set("", 404)
 	if _, err := run(t, "list", f.URL+"/@org/x.json"); err == nil || !strings.Contains(err.Error(), f.URL+"/@org/x.json") {
 		t.Errorf("erro sem a URL: %v", err)
+	}
+}
+
+// #68: base informada gravada antes da regra nova (com query) faz o refresh
+// falhar com a dica de api add --force --server, sem mudar o registro.
+func TestRefreshBaseInformadaForaDaRegra(t *testing.T) {
+	isolate(t)
+	d := novoAlvo(t, 200)
+	mustRun(t, "api", "add", "demo-r", petstore, "--server", d.URL)
+	f := filepath.Join(os.Getenv("GH_CONFIG_DIR"), "openapi", "apis", "demo-r.json")
+	b, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	velho := strings.Replace(string(b), `"`+d.URL+`"`, `"`+d.URL+`?k=1"`, 1)
+	if velho == string(b) {
+		t.Fatal("base não encontrada no registro")
+	}
+	if err := os.WriteFile(f, []byte(velho), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = run(t, "api", "refresh", "demo-r", "--yes")
+	if err == nil || !strings.Contains(err.Error(), "api add --force --server") || !strings.Contains(err.Error(), "query or a fragment") {
+		t.Errorf("refresh: %v", err)
+	}
+	if b2, _ := os.ReadFile(f); string(b2) != velho {
+		t.Error("registro mudou")
 	}
 }

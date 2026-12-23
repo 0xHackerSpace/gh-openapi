@@ -104,10 +104,14 @@ nome gerado. `api refresh` e `api add --force` mantêm o arquivo e avisam as
 entradas que deixaram de valer; `api remove` apaga o arquivo.
 
 O endereço base é o `--server` informado; senão o primeiro `servers`
-absoluto da spec; senão o derivado da URL de origem. Item de `servers` com
-variável sem default, ou que não vira URL válida (ex.: porta `abc`), é
-pulado; se nenhum servir, o erro nomeia o item. No uso direto por URL, a
-base é a mesma que o registro pela mesma URL daria.
+absoluto da spec; senão o derivado da URL de origem. O `--server` precisa ser
+URL `http` ou `https` absoluta, sem usuário, senha, query nem fragmento;
+senão o comando é recusado antes de qualquer envio. No registro, item de
+`servers` com variável sem default, ou que não vira URL válida (ex.: porta
+`abc`), é pulado; se nenhum servir, o erro nomeia o item. No uso direto por
+URL, a base é a mesma que o registro pela mesma URL daria. No uso direto por
+arquivo, só o primeiro item de `servers` conta: se ele não servir, a chamada
+é recusada e pede `--server`.
 
 O endereço da chamada é o `--server`; senão o `servers` da operação; senão o
 do caminho; senão o endereço base. O `servers` declarado substitui a base

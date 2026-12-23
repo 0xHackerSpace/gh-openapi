@@ -215,6 +215,36 @@ func TestAddressComServer(t *testing.T) {
 	}
 }
 
+// #68: --server segue a regra do api add em call e nos comandos gerados
+// (os dois passam por Address), com e sem servers próprio, sem repetir a senha.
+func TestAddressServerRecusado(t *testing.T) {
+	semServers, get, _ := comServers(nil, nil, nil)
+	comProprio, getProprio, _ := comServers(nil, nil, servers("/v2"))
+	casos := map[string]string{
+		"https://usuario:s3nh4-sentinela@api.example.com/v1": "embedded credential",
+		"https://api.example.com/v1?key=x":                   "query or a fragment",
+		"https://api.example.com/v1#frag":                    "query or a fragment",
+		"ftp://api.example.com/v1":                           "absolute http(s)",
+		"//api.example.com/v1":                               "absolute http(s)",
+		"/v1":                                                "absolute http(s)",
+	}
+	for s, want := range casos {
+		for _, c := range []struct {
+			doc *openapi3.T
+			op  spec.Operation
+		}{{semServers, get}, {comProprio, getProprio}} {
+			addr, _, err := Address(c.doc, c.op, baseV1, s)
+			if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--server") {
+				t.Errorf("%s: %q %v", s, addr, err)
+				continue
+			}
+			if strings.Contains(err.Error(), "s3nh4") || strings.Contains(err.Error(), "usuario") {
+				t.Errorf("%s: mensagem repete a credencial: %v", s, err)
+			}
+		}
+	}
+}
+
 // SPEC-001-43: a base do uso direto, sem base e com base que não é URL.
 func TestAddressUsoDireto(t *testing.T) {
 	doc, op, _ := comServers(servers(baseV1), nil, servers("/v2"))

@@ -223,15 +223,6 @@ func Insecure(source string) bool {
 	return err == nil && u.Scheme == "http"
 }
 
-// CheckServer vale para o --server: URL http(s) absoluta, sem credencial
-// embutida. É a mesma regra do registro (api add) e do init.
-func CheckServer(server string) error {
-	if !isURL(server) {
-		return fmt.Errorf("--server must be an absolute http(s) URL")
-	}
-	return checkURL("--server", server)
-}
-
 // baseFor escolhe o endereço base (SPEC-001-28): o informado; senão o
 // primeiro servers absoluto; senão, com origem URL, o primeiro servers
 // relativo resolvido contra ela ("" vale "/", "//host" ganha o esquema da
@@ -246,7 +237,7 @@ func CheckServer(server string) error {
 // valor diz de onde veio o host: "//host" conta como servers (#61).
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	if server != "" {
-		if err := CheckServer(server); err != nil {
+		if err := spec.CheckServer(server); err != nil {
 			return "", "", err
 		}
 		return strings.TrimRight(server, "/"), BaseInformado, nil

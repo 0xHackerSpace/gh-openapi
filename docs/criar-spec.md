@@ -15,9 +15,9 @@ gh openapi api add orders ./openapi.yaml          # register it, when you want
 
 - Default file: `openapi.yaml`; YAML only. The directory of the file must exist.
 - `--title` (default `My API`) and `--server` (default
-  `https://api.example.com`, an absolute http(s) URL without credentials, the
-  same rule as `api add --server`). The title is escaped by the YAML library,
-  so quotes and colons are safe.
+  `https://api.example.com`, an absolute http(s) URL without credentials, query
+  or fragment, the same rule as `api add --server`). The title is escaped by
+  the YAML library, so quotes and colons are safe.
 - An existing file is never overwritten; the command fails with an error unless
   you pass `--force`. The file is written atomically, with mode 0644.
 - `init` does not register the API: it only writes the file and prints the next

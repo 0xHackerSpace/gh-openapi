@@ -78,3 +78,21 @@ func Unusable(raw string, u *url.URL) string {
 	}
 	return ""
 }
+
+// CheckServer vale para todo --server (api add, init, call e comandos
+// gerados; #68): URL http(s) absoluta que Unusable aceita. A mensagem não
+// repete a URL, para não imprimir a senha.
+func CheckServer(server string) error {
+	u, err := url.Parse(server)
+	// O texto cru também: url.Parse aceita HTTPS://, que a base não reconhece.
+	if err != nil || (!strings.HasPrefix(server, "http://") && !strings.HasPrefix(server, "https://")) || u.Host == "" {
+		return errors.New("--server must be an absolute http(s) URL")
+	}
+	if u.User != nil {
+		return errors.New("--server with embedded credential (user:password@) is refused")
+	}
+	if why := Unusable(server, u); why != "" {
+		return fmt.Errorf("--server cannot be used: %s", why)
+	}
+	return nil
+}

@@ -106,10 +106,15 @@ keep the file and warn about the entries that stopped applying; `api remove`
 deletes the file.
 
 The base URL is `--server` when given; otherwise the first absolute `servers`
-entry of the spec; otherwise the one derived from the source URL. A `servers`
-item with a variable without a default, or that does not become a valid URL
-(e.g. port `abc`), is skipped; if none is usable, the error names the item. In
-direct use by URL, the base is the same one registering that URL would give.
+entry of the spec; otherwise the one derived from the source URL. `--server`
+must be an absolute `http` or `https` URL without a user, password, query or
+fragment; otherwise the command is refused before anything is sent. When
+registering, a `servers` item with a variable without a default, or that does
+not become a valid URL (e.g. port `abc`), is skipped; if none is usable, the
+error names the item. In direct use by URL, the base is the same one
+registering that URL would give. In direct use by file, only the first
+`servers` item counts: if it cannot be used, the call is refused and asks for
+`--server`.
 
 The address of a call is `--server`; otherwise the `servers` of the operation;
 otherwise that of its path; otherwise the base URL. The declared `servers`

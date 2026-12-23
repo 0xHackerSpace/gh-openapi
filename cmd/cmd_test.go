@@ -275,9 +275,10 @@ func TestCallRedirectNaoLevaToken(t *testing.T) {
 	}
 }
 
+// #68: --server com senha é recusado, também no --dry-run, sem repeti-la.
 func TestCallDryRunNaoMostraSenhaDaURL(t *testing.T) {
 	out, err := run(t, "call", petstore, "listPets", "--server", "https://u:s3nha@api.example.com", "--dry-run")
-	if err != nil || strings.Contains(out, "s3nha") || !strings.Contains(out, "@api.example.com/") {
+	if err == nil || strings.Contains(out+err.Error(), "s3nha") || !strings.Contains(err.Error(), "embedded credential") {
 		t.Fatalf("dry-run: %q %v", out, err)
 	}
 }
