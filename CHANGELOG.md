@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.3.3] - 2026-12-23
+
+
+### Correções
+
+- `--server` de `call` e dos comandos gerados passa pela mesma regra do registro, também com `--dry-run` e antes de qualquer chamada à API: precisa ser um endereço `http://` ou `https://` absoluto, com host, sem usuário e senha (`usuário:senha@`), query nem fragmento. Antes era aceito sem checagem. As mensagens de recusa não repetem o endereço. **Muda em relação à v1.3.2:** `api add --server` e `init --server` passam a recusar endereço com query (`?…`) ou fragmento (`#…`); `api refresh` de uma API registrada com uma base assim falha, sem mudar o registro, até você registrar de novo com `api add --force --server` (#68, #69)
+
 ## [1.3.2] - 2026-12-21
 
 
