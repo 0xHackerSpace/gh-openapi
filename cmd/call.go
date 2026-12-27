@@ -351,7 +351,7 @@ func readLine(r io.Reader) string {
 
 var errNoTerminal = errors.New("no terminal")
 
-// confirm pergunta msg com [s/N] e diz se a resposta foi sim. Sem terminal
+// confirm pergunta msg com [y/N] e diz se a resposta foi sim (y ou yes). Sem terminal
 // interativo não pergunta e devolve errNoTerminal.
 func confirm(out io.Writer, msg string) (bool, error) {
 	if !isTerminal() {
