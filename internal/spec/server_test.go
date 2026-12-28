@@ -22,6 +22,9 @@ func TestServerURL(t *testing.T) {
 		want, err string
 	}{
 		{server("https://{h}.example.com/{v}", "h", "api", "v", "v2"), "https://api.example.com/v2", ""},
+		{server("HTTP://api.example.com/V1"), "http://api.example.com/V1", ""},
+		{server("Https://api.example.com/V1%2fData"), "https://api.example.com/V1%2fData", ""},
+		{server("{scheme}://api.example.com/v2", "scheme", "HTTPS"), "https://api.example.com/v2", ""},
 		{server(""), "/", ""},
 		{server("{v}", "v", "/v2"), "/v2", ""},
 		{server("https://{h}.example.com"), "", "{h}"},

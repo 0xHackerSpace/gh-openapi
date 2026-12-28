@@ -600,3 +600,29 @@ func TestRefreshBaseInformadaForaDaRegra(t *testing.T) {
 		t.Error("registro mudou")
 	}
 }
+
+// #71: o esquema de servers não distingue maiúsculas de minúsculas.
+// O arquivo e a API registrada devem usar a mesma base normalizada.
+func TestServerEsquemaMaiusculo(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{"HTTP://api.example.com/V1", "http://api.example.com/V1"},
+		{"Https://api.example.com/V1", "https://api.example.com/V1"},
+	} {
+		t.Run(tc.raw, func(t *testing.T) {
+			isolate(t)
+			file := filepath.Join(t.TempDir(), "spec.yaml")
+			if err := os.WriteFile(file, []byte(apiSpec("1", tc.raw, 1)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			out := mustRun(t, "api", "add", "rec", file)
+			if !strings.Contains(out, tc.want+" (servers)") {
+				t.Errorf("base registrada: %q", out)
+			}
+			for _, source := range []string{file, "rec"} {
+				if out := mustRun(t, "call", source, "op0", "--dry-run"); !strings.HasPrefix(out, "GET "+tc.want+"/recipes0") {
+					t.Errorf("call %s: %q", source, out)
+				}
+			}
+		})
+	}
+}
