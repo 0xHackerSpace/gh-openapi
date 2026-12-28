@@ -266,3 +266,21 @@ func TestAddressUsoDireto(t *testing.T) {
 		t.Errorf("variável no host da base: %q", msg)
 	}
 }
+
+// #70: nenhuma recusa pelo servers repete a query ou o fragmento.
+func TestRecusaNaoRepeteQuery(t *testing.T) {
+	for _, u := range []string{"http://127.0.0.1:8001/api?token=s3nh4", "http://127.0.0.1:8001/api#s3nh4"} {
+		const want = "http://127.0.0.1:8001/api"
+		doc, op, _ := comServers(servers(u), nil, nil)
+		if _, err := Base(doc, "", ""); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "s3nh4") {
+			t.Errorf("Base(%q): %v", u, err)
+		}
+		// servers da operação, com e sem base para comparar.
+		doc, op, _ = comServers(nil, nil, servers(u))
+		for _, base := range []string{baseV1, ""} {
+			if _, _, err := Address(doc, op, base, ""); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "s3nh4") {
+				t.Errorf("Address(%q, base %q): %v", u, base, err)
+			}
+		}
+	}
+}

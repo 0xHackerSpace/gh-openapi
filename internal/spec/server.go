@@ -19,9 +19,26 @@ var userRe = regexp.MustCompile(`(?s)^([^/]*//)?.*@`)
 // a mensagem (pode não ser URL válida, então não passa por url.Parse).
 func NoUser(s string) string { return userRe.ReplaceAllString(s, "${1}xxxxx@") }
 
+var schemeRe = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*:)?//`)
+
+// Shown é o item de servers como pode ir para uma mensagem: sem usuário e
+// senha e sem query nem fragmento, onde pode haver um token (#70). Com "@"
+// depois do "?" ou "#" não dá para separar senha de query, então sobra só o
+// esquema.
+func Shown(s string) string {
+	i := strings.IndexAny(s, "?#")
+	if i < 0 {
+		return NoUser(s)
+	}
+	if strings.LastIndex(s, "@") > i {
+		return schemeRe.FindString(s) + "xxxxx"
+	}
+	return NoUser(s[:i])
+}
+
 // ServerURL lê um item de servers: troca as variáveis pelo default e trata
-// vazio (ex.: NetBox) como "/", a raiz da origem. O erro não repete usuário
-// nem senha.
+// vazio (ex.: NetBox) como "/", a raiz da origem. O erro não repete usuário,
+// senha, query nem fragmento.
 func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 	if s == nil {
 		return "", nil, errors.New("a spec server is null")
@@ -41,7 +58,7 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 		if strings.Contains(s.URL, "@") {
 			missing = "in its URL" // o nome pode conter parte da senha
 		}
-		return "", nil, fmt.Errorf("a spec server uses the variable %s without a default (%s)", Line(missing), Line(NoUser(s.URL)))
+		return "", nil, fmt.Errorf("a spec server uses the variable %s without a default (%s)", Line(missing), Line(Shown(s.URL)))
 	}
 	if raw == "" {
 		raw = "/"
@@ -54,7 +71,7 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 		if !strings.Contains(raw, "@") && errors.As(err, &ue) && ue.Err != nil {
 			why = ue.Err.Error() // sem a URL inteira
 		}
-		return "", nil, fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s)", Line(NoUser(s.URL)), Line(why))
+		return "", nil, fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s)", Line(Shown(s.URL)), Line(why))
 	}
 	// net/url normaliza o esquema, mas o registro e a chamada também
 	// usam o texto cru. Normalize só o esquema HTTP(S), preservando

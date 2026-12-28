@@ -254,7 +254,7 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 		}
 		if err == nil {
 			if why := spec.Unusable(raw, u); why != "" {
-				err = fmt.Errorf("spec servers: %s cannot be used (%s)", spec.Line(spec.NoUser(s.URL)), why)
+				err = fmt.Errorf("spec servers: %s cannot be used (%s)", spec.Line(spec.Shown(s.URL)), why)
 			}
 		}
 		if err != nil {

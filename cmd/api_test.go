@@ -626,3 +626,23 @@ func TestServerEsquemaMaiusculo(t *testing.T) {
 		})
 	}
 }
+
+// #70: api add e call recusam o servers da spec sem repetir query nem
+// fragmento.
+func TestServersComQueryNaoRepete(t *testing.T) {
+	isolate(t)
+	for _, u := range []string{"http://127.0.0.1:8001/api?token=s3nh4", "http://127.0.0.1:8001/api#s3nh4"} {
+		file := filepath.Join(t.TempDir(), "spec.yaml")
+		doc := "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\nservers: [{url: \"" + u + "\"}]\n" +
+			"paths:\n  /ping:\n    get:\n      operationId: ping\n      responses: {\"200\": {description: ok}}\n"
+		if err := os.WriteFile(file, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"api", "add", "t-query", file}, {"call", file, "ping"}} {
+			out, err := run(t, args...)
+			if err == nil || !strings.Contains(err.Error(), "spec servers: http://127.0.0.1:8001/api cannot be used") || strings.Contains(err.Error()+out, "s3nh4") {
+				t.Errorf("%q: %v\n%s", args, err, out)
+			}
+		}
+	}
+}

@@ -163,7 +163,7 @@ func TestBaseForItemRecusadoPorUsable(t *testing.T) {
 		{"https://x.example/api?v=1", "query or a fragment"},
 	} {
 		_, _, err := baseFor(doc(c.url), src, "")
-		if err == nil || !strings.Contains(err.Error(), c.url) || !strings.Contains(err.Error(), c.why) || !strings.Contains(err.Error(), "--server") {
+		if err == nil || !strings.Contains(err.Error(), strings.TrimSuffix(c.url, "?v=1")) || strings.Contains(err.Error(), "?v=1") || !strings.Contains(err.Error(), c.why) || !strings.Contains(err.Error(), "--server") {
 			t.Errorf("%s sozinho: %v", c.url, err)
 		}
 		if base, from, err := baseFor(doc(c.url, "/api"), src, ""); err != nil || base != "https://o.example/api" || from != BaseOrigem {
