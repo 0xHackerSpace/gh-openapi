@@ -113,6 +113,8 @@ func TestShown(t *testing.T) {
 	for _, s := range []*openapi3.Server{
 		{URL: "https://{h}.example.com/v1?token=s3nh4"},
 		{URL: "https://api.example.com:x/v1?token=s3nh4"},
+		{URL: "https://api.example.com/v1?token=a{s3nh4}b"},
+		{URL: "https://api.example.com/v1#{s3nh4}"},
 	} {
 		if _, _, err := ServerURL(s); err == nil || strings.Contains(err.Error(), "s3nh4") {
 			t.Errorf("%q: %v", s.URL, err)

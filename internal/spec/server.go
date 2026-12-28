@@ -55,8 +55,9 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 		return m
 	})
 	if missing != "" {
-		if strings.Contains(s.URL, "@") {
-			missing = "in its URL" // o nome pode conter parte da senha
+		// O nome pode conter parte da senha, ou do token da query (#70).
+		if i := strings.IndexAny(s.URL, "?#"); strings.Contains(s.URL, "@") || i >= 0 && strings.Index(s.URL, missing) > i {
+			missing = "in its URL"
 		}
 		return "", nil, fmt.Errorf("a spec server uses the variable %s without a default (%s)", Line(missing), Line(Shown(s.URL)))
 	}
