@@ -249,8 +249,9 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	var failed error
 	for _, s := range doc.Servers {
 		raw, u, err := spec.ServerURL(s)
+		// Recusa na hora, com a mesma frase da chamada direta (#72).
 		if err == nil && isURL(raw) && u.User != nil {
-			return "", "", checkURL("spec servers", raw)
+			return "", "", fmt.Errorf("spec servers: %s cannot be used (%s); provide --server", spec.Line(spec.Shown(s.URL)), spec.Unusable(raw, u))
 		}
 		if err == nil {
 			if why := spec.Unusable(raw, u); why != "" {

@@ -646,3 +646,26 @@ func TestServersComQueryNaoRepete(t *testing.T) {
 		}
 	}
 }
+
+// #72: api add e call recusam usuário em servers com a mesma frase; o "@"
+// vazio aparece como "@", e a senha nunca aparece.
+func TestServersComUsuarioMesmaFrase(t *testing.T) {
+	isolate(t)
+	for u, want := range map[string]string{
+		"http://@127.0.0.1:8001":          `spec servers: http://@127.0.0.1:8001 cannot be used (it has "@" with no user or password); provide --server`,
+		"http://ana:s3nh4@127.0.0.1:8001": "spec servers: http://xxxxx@127.0.0.1:8001 cannot be used (it has a user or password); provide --server",
+	} {
+		file := filepath.Join(t.TempDir(), "spec.yaml")
+		doc := "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\nservers: [{url: \"" + u + "\"}]\n" +
+			"paths:\n  /ping:\n    get:\n      operationId: ping\n      responses: {\"200\": {description: ok}}\n"
+		if err := os.WriteFile(file, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"api", "add", "t-user", file}, {"call", file, "ping"}} {
+			out, err := run(t, args...)
+			if err == nil || err.Error() != want || strings.Contains(err.Error()+out, "s3nh4") {
+				t.Errorf("%q: %v\n%s", args, err, out)
+			}
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -72,6 +73,29 @@ func TestServerURLNaoMostraSenha(t *testing.T) {
 	}
 	if got := NoUser("https://api.example.com/v2"); got != "https://api.example.com/v2" {
 		t.Errorf("NoUser sem usuário: %q", got)
+	}
+	// #72: "@" sem usuário não vira um usuário inventado.
+	for in, want := range map[string]string{
+		"http://@127.0.0.1:8001":  "http://@127.0.0.1:8001",
+		"http://:s3nh4@127.0.0.1": "http://xxxxx@127.0.0.1",
+		"http://u53r:@127.0.0.1":  "http://xxxxx@127.0.0.1",
+	} {
+		if got := NoUser(in); got != want {
+			t.Errorf("NoUser(%q) = %q, quero %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"http://@127.0.0.1:8001": `it has "@" with no user or password`,
+		"http://:s@127.0.0.1":    "it has a user or password",
+		"http://u@127.0.0.1":     "it has a user or password",
+	} {
+		u, err := url.Parse(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Unusable(in, u); got != want {
+			t.Errorf("Unusable(%q) = %q, quero %q", in, got, want)
+		}
 	}
 }
 
