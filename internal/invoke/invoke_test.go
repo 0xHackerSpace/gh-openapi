@@ -54,6 +54,7 @@ func TestBase(t *testing.T) {
 	// servers[0] passa por spec.Unusable: nem a senha vai, nem aparece (#65).
 	for raw, why := range map[string]string{
 		"https://u:segredo@api.example.com/v1": "user or password",
+		"HTTPS://u:segredo@api.example.com/v1": "user or password",
 		"https://api.example.com/v1?k=1":       "query or a fragment",
 		"https://api.example.com/v1#f":         "query or a fragment",
 		"https://u:segredo@{h}.example.com/v1": "without a default",

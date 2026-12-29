@@ -56,6 +56,12 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 		}
 		return "", nil, fmt.Errorf("spec servers: %s does not resolve to a valid URL (%s)", Line(NoUser(s.URL)), Line(why))
 	}
+	// net/url normaliza o esquema, mas o registro e a chamada também
+	// usam o texto cru. Normalize só o esquema HTTP(S), preservando
+	// o restante da URL (inclusive maiúsculas e escapes no caminho).
+	if u.Scheme == "http" || u.Scheme == "https" {
+		raw = u.Scheme + raw[len(u.Scheme):]
+	}
 	return raw, u, nil
 }
 
