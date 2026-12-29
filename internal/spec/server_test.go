@@ -121,3 +121,36 @@ func TestShown(t *testing.T) {
 		}
 	}
 }
+
+// #72: userinfo vazio continua recusado, sem aparentar uma credencial.
+func TestUserinfoVazio(t *testing.T) {
+	for _, raw := range []string{
+		"http://@api.example.com/v2", "https://@api.example.com", "//@api.example.com/v2",
+	} {
+		if got := NoUser(raw); got != raw {
+			t.Errorf("NoUser(%q) = %q", raw, got)
+		}
+		parsed, u, err := ServerURL(&openapi3.Server{URL: raw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Unusable(parsed, u); got != "it has empty userinfo" {
+			t.Errorf("Unusable(%q) = %q", raw, got)
+		}
+	}
+	// Um segundo @ continua ambíguo, e não se relaxa a máscara de
+	// credenciais reais, inclusive a senha sem usuário.
+	for raw, want := range map[string]string{
+		"//@@api.example.com":             "//xxxxx@api.example.com",
+		"http://@segredo@api.example.com": "http://xxxxx@api.example.com",
+		"http://:segredo@api.example.com": "http://xxxxx@api.example.com",
+		"http://ana@api.example.com":      "http://xxxxx@api.example.com",
+	} {
+		if got := NoUser(raw); got != want {
+			t.Errorf("NoUser(%q) = %q, esperava %q", raw, got, want)
+		}
+	}
+	if got := Shown("http://@api.example.com?token=s3nh4"); got != "http://@api.example.com" {
+		t.Errorf("Shown: %q", got)
+	}
+}

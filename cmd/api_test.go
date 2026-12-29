@@ -646,3 +646,31 @@ func TestServersComQueryNaoRepete(t *testing.T) {
 		}
 	}
 }
+
+// #72: o registro e a chamada direta recusam o mesmo server vazio com
+// a mesma mensagem, inclusive se houver outro server util, sem perder a
+// proteção de usuário/senha.
+func TestServersComUserinfoVazio(t *testing.T) {
+	isolate(t)
+	for _, tc := range []struct{ raw, shown string }{
+		{"http://@127.0.0.1:8001/api", "http://@127.0.0.1:8001/api"},
+		{"http://@127.0.0.1:8001/api?token=s3nh4", "http://@127.0.0.1:8001/api"},
+	} {
+		file := filepath.Join(t.TempDir(), "spec.yaml")
+		doc := "openapi: 3.0.3\ninfo: {title: t, version: \"1\"}\nservers: [{url: \"" + tc.raw + "\"}, {url: \"http://127.0.0.1:8002/api\"}]\n" +
+			"paths:\n  /ping:\n    get:\n      operationId: ping\n      responses: {\"200\": {description: ok}}\n"
+		if err := os.WriteFile(file, []byte(doc), 0600); err != nil {
+			t.Fatal(err)
+		}
+		want := "spec servers: " + tc.shown + " cannot be used (it has empty userinfo); provide --server"
+		for _, args := range [][]string{{"api", "add", "t-empty", file}, {"call", file, "ping", "--dry-run"}} {
+			out, err := run(t, args...)
+			if err == nil || err.Error() != want || strings.Contains(err.Error()+out, "s3nh4") {
+				t.Errorf("%q: %v\n%s", args, err, out)
+			}
+		}
+	}
+	if out := mustRun(t, "api", "list"); strings.Contains(out, "t-empty") {
+		t.Errorf("registro aceito: %s", out)
+	}
+}

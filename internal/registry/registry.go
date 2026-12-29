@@ -250,6 +250,9 @@ func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
 	for _, s := range doc.Servers {
 		raw, u, err := spec.ServerURL(s)
 		if err == nil && isURL(raw) && u.User != nil {
+			if u.User.String() == "" {
+				return "", "", fmt.Errorf("spec servers: %s cannot be used (%s); provide --server", spec.Line(spec.Shown(s.URL)), spec.Unusable(raw, u))
+			}
 			return "", "", checkURL("spec servers", raw)
 		}
 		if err == nil {

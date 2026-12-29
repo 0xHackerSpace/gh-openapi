@@ -17,7 +17,14 @@ var userRe = regexp.MustCompile(`(?s)^([^/]*//)?.*@`)
 
 // NoUser tira usuário e senha de um item de servers, ou de um argumento, para
 // a mensagem (pode não ser URL válida, então não passa por url.Parse).
-func NoUser(s string) string { return userRe.ReplaceAllString(s, "${1}xxxxx@") }
+func NoUser(s string) string {
+	// O único @ logo depois de // é userinfo vazio: não há credencial
+	// para mascarar. Se houver outro @, mantém a máscara conservadora.
+	if prefix := schemeRe.FindString(s); prefix != "" && strings.LastIndexByte(s, '@') == len(prefix) {
+		return s
+	}
+	return userRe.ReplaceAllString(s, "${1}xxxxx@")
+}
 
 var schemeRe = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*:)?//`)
 
@@ -89,6 +96,8 @@ func ServerURL(s *openapi3.Server) (string, *url.URL, error) {
 // fragmento também: o caminho da operação cairia dentro deles.
 func Unusable(raw string, u *url.URL) string {
 	switch {
+	case u.User != nil && u.User.String() == "":
+		return "it has empty userinfo"
 	case u.User != nil:
 		return "it has a user or password"
 	case strings.ContainsAny(raw, "?#"):
