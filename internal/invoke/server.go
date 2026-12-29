@@ -80,7 +80,7 @@ func declared(s *openapi3.Server) string {
 	if s == nil {
 		return "null"
 	}
-	return spec.Line(spec.NoUser(s.URL))
+	return spec.Line(spec.Shown(s.URL))
 }
 
 // usable recusa o item que não serve de endereço (SPEC-001-44, 47).

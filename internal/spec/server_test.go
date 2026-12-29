@@ -92,3 +92,32 @@ func TestCheckServer(t *testing.T) {
 		}
 	}
 }
+
+// #70: a mensagem não repete query nem fragmento do item, onde pode ir um
+// token, também quando há "@" depois do "?" ou "#".
+func TestShown(t *testing.T) {
+	for s, want := range map[string]string{
+		"http://127.0.0.1:8001/api?token=s3nh4":        "http://127.0.0.1:8001/api",
+		"https://api.example.com/v1#s3nh4":             "https://api.example.com/v1",
+		"/v2?k=s3nh4#s3nh4":                            "/v2",
+		"https://u:p@api.example.com/v2?k=s3nh4":       "https://xxxxx@api.example.com/v2",
+		"https://api.example.com/v2?e=a@b&token=s3nh4": "https://xxxxx",
+		"https://u53r:s3nh4?a@api.example.com":         "https://xxxxx",
+		"//api.example.com/#e=a@s3nh4":                 "//xxxxx",
+		"https://api.example.com/v2":                   "https://api.example.com/v2",
+	} {
+		if got := Shown(s); got != want {
+			t.Errorf("Shown(%q) = %q, esperava %q", s, got, want)
+		}
+	}
+	for _, s := range []*openapi3.Server{
+		{URL: "https://{h}.example.com/v1?token=s3nh4"},
+		{URL: "https://api.example.com:x/v1?token=s3nh4"},
+		{URL: "https://api.example.com/v1?token=a{s3nh4}b"},
+		{URL: "https://api.example.com/v1#{s3nh4}"},
+	} {
+		if _, _, err := ServerURL(s); err == nil || strings.Contains(err.Error(), "s3nh4") {
+			t.Errorf("%q: %v", s.URL, err)
+		}
+	}
+}
