@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes. Gerado por git-cliff a partir de Conventional Commits.
 
+## [1.3.4] - 2026-12-29
+
+
+### Correções
+
+- **Segurança:** a recusa de um `servers` da spec não repete mais a query nem o fragmento da URL, onde pode haver um token. O nome de uma variável sem `default` que fique na query também não aparece na mensagem (#70, #75)
+- `servers` com esquema em maiúsculas (`HTTP://…`, `Https://…`) é gravado normalizado no `api add`, e a chamada passa a reconhecê-lo (#71, #74)
+- `servers` com `@` sem usuário (`http://@host`) aparece como `@` na recusa, e não mais como `xxxxx@`. `api add` e a chamada direta por arquivo recusam usuário em `servers` com a mesma mensagem (#72, #77)
+
 ## [1.3.3] - 2026-12-23
 
 
