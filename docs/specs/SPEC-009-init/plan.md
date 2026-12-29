@@ -12,7 +12,7 @@ Um comando novo em `cmd/init.go`, registrado no `switch` de `Run`. O documento
 é montado em structs com tags `yaml` (a ordem dos campos fixa a ordem das
 chaves) e serializado por `go.yaml.in/yaml/v3`, a mesma biblioteca que o
 `kin-openapi` usa para ler; o escaping do título é dela. `--server` usa
-`registry.CheckServer`, extraída da regra que `baseFor` já aplicava ao
+`registry.CheckServer` (hoje `spec.CheckServer`, #68), extraída da regra que `baseFor` já aplicava ao
 `--server` do `api add`, para as duas entradas terem uma regra só. A escrita
 é um temporário na mesma pasta, `chmod 0644` e `rename`, no formato de
 `registry.Save`. Sem `--force`, um `Lstat` recusa caminho existente (arquivo,
@@ -44,7 +44,7 @@ unicidade compara em minúsculas, porque o path é minúsculo.
 | 05 | padrões das flags | `TestInitCaminhoPadrao`, `TestInitCaminhoInformadoPassaPeloRegistroEList` |
 | 06 | `yaml.Encoder` | `TestInitTituloComCaracteresEspeciais` |
 | 07 | `strings.TrimSpace` | `TestInitTituloComCaracteresEspeciais` |
-| 08 | `registry.CheckServer` antes de gravar | `TestInitServerInvalido` |
+| 08 | `registry.CheckServer` (hoje `spec.CheckServer`, #68) antes de gravar | `TestInitServerInvalido` |
 | 09 | `Lstat` sem `--force` | `TestInitNaoSobrescreveSemForce` |
 | 10 | `rename` sobre o existente | `TestInitNaoSobrescreveSemForce` |
 | 11 | `writeFileAtomic` | `TestInitNaoSobrescreveSemForce` (sem `.tmp`), `TestInitCaminhoInformado...` (0644) |

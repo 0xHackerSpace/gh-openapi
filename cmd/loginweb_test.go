@@ -419,6 +419,39 @@ func TestLoginWebNavegador(t *testing.T) {
 	w.semSegredo(t, out, errw.String(), errText(err))
 }
 
+// #73: --server inválido é recusado antes de renovar a credencial vencendo:
+// sem ida ao /token, sem escrita no chaveiro e sem chamada à API, em call e
+// nos comandos gerados (#68).
+func TestServerInvalidoNaoRenova(t *testing.T) {
+	w := novoWeb(t, "web", oauthFix)
+	w.p.Set(func(p *oauthtest.Provider) { p.ExpiresIn = 30 })
+	terminalLogin(t, "", "")
+	if _, err := w.login(t, "--scheme", "entra", "--auth-url", w.p.AuthURL(), "--token-url", w.p.TokenURL(), "--scope", "a"); err != nil {
+		t.Fatal(err)
+	}
+	antes, _ := keystore.Load(w.api)
+	tokens, chamadas := w.p.Count("/token"), len(w.a.vistos())
+	for _, ruim := range []string{"http://127.0.0.1:1/?x=1", "http://u:s3nh4@127.0.0.1:1", "ftp://127.0.0.1:1"} {
+		for _, args := range [][]string{
+			{"call", w.api, "listItens", "--server", ruim},
+			{w.api, "itens", "get", "--server", ruim},
+		} {
+			if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "--server") {
+				t.Errorf("%q: %v", args, err)
+			}
+			depois, _ := keystore.Load(w.api)
+			if w.p.Count("/token") != tokens || depois.Value != antes.Value || depois.OAuth.Refresh != antes.OAuth.Refresh || len(w.a.vistos()) != chamadas {
+				t.Fatalf("%q: renovou, gravou ou chamou a API antes de recusar o --server", args)
+			}
+		}
+	}
+	// Controle: com o --server válido do próprio registro, a mesma chamada renova.
+	mustRun(t, "call", w.api, "listItens")
+	if w.p.Count("/token") != tokens+1 {
+		t.Error("o controle não renovou: o teste não exercita a renovação")
+	}
+}
+
 // T07: chamada com o token vencendo renova antes do envio, grava o par novo
 // e a API recebe o token novo; --dry-run não renova; sem validade, nunca
 // renova; variável vale sem renovar; segredos só onde devem (SPEC-008-23 a

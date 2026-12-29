@@ -13,7 +13,7 @@ atualizado_em: 2026-12-20
 
 ## Tarefas
 
-- [x] **T01** — Extrair `registry.CheckServer` e reservar `init` em `ValidNewName` · _(SPEC-009-08, SPEC-009-15)_
+- [x] **T01** — Extrair `registry.CheckServer` (hoje `spec.CheckServer`, #68) e reservar `init` em `ValidNewName` · _(SPEC-009-08, SPEC-009-15)_
 - [x] **T02** — `cmd/init.go`: template, flags, recusa sem `--force`, escrita atômica · _(SPEC-009-01 a 12, 14)_
 - [x] **T03** — Despacho e ajuda geral em `cmd/cmd.go` · _(SPEC-009-13)_
 - [x] **T04** — Testes em `cmd/init_test.go` · _(SPEC-009-01 a 15)_
