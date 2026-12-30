@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info: {title: Estilos de path, version: "1"}
+servers:
+  - url: https://api.estilos.example
+# Fixture da SPEC-012: cada estilo (simple, label, matrix), explode e forma
+# (escalar, lista, objeto) de um parâmetro de path, casos de validação e
+# estilos que não valem para path.
+components:
+  schemas:
+    Cor: {type: string}
+    Cores: {type: array, items: {type: string}}
+    RGB:
+      type: object
+      properties:
+        R: {type: integer}
+        G: {type: integer}
+        B: {type: integer}
+paths:
+  /simple-n-scalar/{color}:
+    get:
+      operationId: simple-n-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /simple-n-list/{color}:
+    get:
+      operationId: simple-n-list
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /simple-n-object/{color}:
+    get:
+      operationId: simple-n-object
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /simple-e-scalar/{color}:
+    get:
+      operationId: simple-e-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: true, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /simple-e-list/{color}:
+    get:
+      operationId: simple-e-list
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /simple-e-object/{color}:
+    get:
+      operationId: simple-e-object
+      parameters:
+        - {name: color, in: path, required: true, style: simple, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /label-n-scalar/{color}:
+    get:
+      operationId: label-n-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /label-n-list/{color}:
+    get:
+      operationId: label-n-list
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /label-n-object/{color}:
+    get:
+      operationId: label-n-object
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /label-e-scalar/{color}:
+    get:
+      operationId: label-e-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: true, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /label-e-list/{color}:
+    get:
+      operationId: label-e-list
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /label-e-object/{color}:
+    get:
+      operationId: label-e-object
+      parameters:
+        - {name: color, in: path, required: true, style: label, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /matrix-n-scalar/{color}:
+    get:
+      operationId: matrix-n-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /matrix-n-list/{color}:
+    get:
+      operationId: matrix-n-list
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /matrix-n-object/{color}:
+    get:
+      operationId: matrix-n-object
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /matrix-e-scalar/{color}:
+    get:
+      operationId: matrix-e-scalar
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: true, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /matrix-e-list/{color}:
+    get:
+      operationId: matrix-e-list
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /matrix-e-object/{color}:
+    get:
+      operationId: matrix-e-object
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /bad-form/{color}:
+    get:
+      operationId: bad-form
+      parameters:
+        - {name: color, in: path, required: true, style: form, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-deepObject/{color}:
+    get:
+      operationId: bad-deepObject
+      parameters:
+        - {name: color, in: path, required: true, style: deepObject, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-spaceDelimited/{color}:
+    get:
+      operationId: bad-spaceDelimited
+      parameters:
+        - {name: color, in: path, required: true, style: spaceDelimited, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-weird/{color}:
+    get:
+      operationId: bad-weird
+      parameters:
+        - {name: color, in: path, required: true, style: weird, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /v-enum/{color}:
+    get:
+      operationId: v-enum
+      parameters:
+        - name: color
+          in: path
+          required: true
+          style: matrix
+          schema: {type: array, items: {type: string, enum: [blue, black, brown, "a,b"], maxLength: 5}}
+      responses: {"200": {description: ok}}
+  /v-int/{ids}:
+    get:
+      operationId: v-int
+      parameters:
+        - {name: ids, in: path, required: true, style: label, schema: {type: array, items: {type: integer, format: int64}}}
+      responses: {"200": {description: ok}}
+  /v-obj/{rgb}:
+    get:
+      operationId: v-obj
+      parameters:
+        - name: rgb
+          in: path
+          required: true
+          style: matrix
+          explode: true
+          schema:
+            type: object
+            properties:
+              R: {type: integer, format: int64}
+              N: {type: string, maxLength: 3, enum: [a, b, ""]}
+        - {name: q, in: query, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /v-min/{color}:
+    get:
+      operationId: v-min
+      parameters:
+        - {name: color, in: path, required: true, style: matrix, schema: {type: string, minLength: 1}}
+      responses: {"200": {description: ok}}
+  /v-num/{n}:
+    get:
+      operationId: v-num
+      parameters:
+        - {name: n, in: path, required: true, style: label, schema: {type: number}}
+      responses: {"200": {description: ok}}
+  /pi/{color}:
+    parameters:
+      - {name: color, in: path, required: true, style: label, explode: true, schema: {type: array, items: {type: string, maxLength: 5}}}
+    get:
+      operationId: pi
+      responses: {"200": {description: ok}}

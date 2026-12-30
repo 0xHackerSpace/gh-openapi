@@ -238,3 +238,56 @@ func TestPanicoSemSegredo(t *testing.T) {
 		t.Error("sentinela na lista de tools")
 	}
 }
+
+// SPEC-012-08, 09, 10, 21 e 22: lista e objeto em parâmetro de path, na
+// ordem informada (o objeto vai como json.RawMessage: um map seria
+// reordenado pelo cliente), com o mesmo caminho da CLI (cmd/estilos_test.go).
+func TestEstilosDePath(t *testing.T) {
+	a := novaAPI(t)
+	cs, _ := conectar(t, "../../testdata/estilos.yaml", a.URL, nil, nil)
+	ts := tools(t, cs)
+	for _, name := range []string{"bad_form_get", "bad_deep_object_get", "bad_space_delimited_get", "bad_weird_get"} {
+		if ts[name] == nil {
+			t.Errorf("a tool %s sumiu de tools/list", name)
+		}
+	}
+	for _, c := range []struct {
+		tool string
+		args string
+		want string
+	}{
+		{"matrix_e_list_get", `{"color":["brown","a,b","black"]}`, "/matrix-e-list/;color=brown;color=a%2Cb;color=black"},
+		{"label_n_list_get", `{"color":["z","a"]}`, "/label-n-list/.z,a"},
+		{"matrix_e_object_get", `{"color":{"R":100,"G":200,"B":150}}`, "/matrix-e-object/;R=100;G=200;B=150"},
+		{"simple_n_object_get", `{"color":{"B":1,"A":2}}`, "/simple-n-object/B,1,A,2"},
+		{"matrix_n_list_get", `{"color":[""]}`, "/matrix-n-list/;color"},
+		{"v_int_get", `{"ids":[9007199254740993,"9223372036854775807"]}`, "/v-int/.9007199254740993,9223372036854775807"},
+		{"v_obj_get", `{"rgb":{"R":9223372036854775807}}`, "/v-obj/;R=9223372036854775807"},
+	} {
+		if ts[c.tool] == nil {
+			t.Fatalf("sem a tool %s", c.tool)
+		}
+		n := len(a.pedidos())
+		text, isErr := chamar(t, cs, c.tool, json.RawMessage(c.args))
+		got := a.pedidos()
+		if isErr || len(got) != n+1 || got[n].URL != c.want {
+			t.Errorf("%s %s: %q %v, quer %q", c.tool, c.args, text, isErr, c.want)
+		}
+	}
+	n := len(a.pedidos())
+	for _, c := range []struct{ tool, args, want string }{
+		{"matrix_n_list_get", `{"color":[]}`, "required and missing"},
+		{"matrix_n_object_get", `{"color":{}}`, "required and missing"},
+		{"bad_form_get", `{"color":"x"}`, `style "form" is not valid for a path parameter`},
+		{"v_obj_get", `{"rgb":{"R":null}}`, `property "R" is null`},
+		{"v_obj_get", `{"rgb":{"R":1},"q":{"a":"b"}}`, "q: object is not accepted as a parameter"},
+	} {
+		text, isErr := chamar(t, cs, c.tool, json.RawMessage(c.args))
+		if !isErr || !strings.Contains(text, c.want) {
+			t.Errorf("%s %s: %q", c.tool, c.args, text)
+		}
+	}
+	if got := len(a.pedidos()); got != n {
+		t.Errorf("recusa enviou %d", got-n)
+	}
+}

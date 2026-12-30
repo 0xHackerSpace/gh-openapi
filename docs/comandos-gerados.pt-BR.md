@@ -77,6 +77,31 @@ com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
 comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
 opcional vão sem corpo quando nenhum é informado.
 
+### Estilos de parâmetro de path
+
+O parâmetro de path vai na URL no `style` (`simple`, o padrão; `label`;
+`matrix`) e no `explode` declarados, como na tabela "Style Examples" da
+OpenAPI. Lista é informada repetindo a flag (ou o `-p`), um item por vez;
+objeto, como objeto JSON no valor da flag ou do `-p`, com propriedades
+escalares, na ordem informada:
+
+```sh
+gh openapi loja items get --color blue --color black   # matrix: /items/;color=blue,black
+gh openapi loja items get --color '{"R":100,"G":200}'  # matrix, explode: /items/;R=100;G=200
+```
+
+O que é dado vai escapado (`;`, `,`, `/`, `?`, `#`, `%`, espaço, e `=` em
+objeto com `explode`); os delimitadores do estilo vão literais. Antes do envio
+(também em `--dry-run`), a chamada é recusada quando o estilo não é `simple`,
+`label` nem `matrix`, quando o objeto não é JSON, é aninhado, repete uma
+propriedade ou tem propriedade `null`, quando item, nome ou valor tem `.` em
+`label` com `explode`, e quando o valor não confere com o schema (cada item é
+validado como um item só). Lista ou objeto vazios contam como não informados.
+Em `matrix`, valor vazio vai como `;color`.
+
+**Mudança de comportamento:** o valor é sempre dado. Em `label`, `.blue` passa
+a ir como `..blue`; quem escrevia o prefixo à mão deve tirá-lo.
+
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o

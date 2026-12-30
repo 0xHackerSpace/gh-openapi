@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -421,7 +420,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	for _, flag := range changed {
 		f := g.fieldFlag[flag]
 		v, _ := g.fs.GetString(flag)
-		raw, err := fieldValue(f.Schema, v)
+		raw, err := invoke.FieldValue(f.Schema, v)
 		if err != nil {
 			return nil, nil, fmt.Errorf("--%s: %w", flag, err)
 		}
@@ -459,34 +458,6 @@ func multipartFiles(op spec.Operation) map[string]bool {
 		ff = map[string]bool{}
 	}
 	return ff
-}
-
-// fieldValue converte o texto de uma flag de campo em JSON pelo tipo do
-// schema: null literal se aceita null; texto se aceita string; senão
-// número ou booleano.
-func fieldValue(s *openapi3.SchemaRef, v string) (json.RawMessage, error) {
-	t := typeSet(s)
-	switch {
-	case v == "null" && t["null"]:
-		return json.RawMessage("null"), nil
-	case t["string"]:
-		return json.Marshal(v)
-	}
-	// json.Valid recusa "+5" e "007", que ParseInt aceitaria.
-	if t["integer"] && json.Valid([]byte(v)) {
-		if _, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return json.RawMessage(v), nil
-		}
-	}
-	if t["number"] && json.Valid([]byte(v)) {
-		if _, err := strconv.ParseFloat(v, 64); err == nil {
-			return json.RawMessage(v), nil
-		}
-	}
-	if t["boolean"] && (v == "true" || v == "false") {
-		return json.RawMessage(v), nil
-	}
-	return nil, fmt.Errorf("%q is not of type %s", v, spec.TypeName(s))
 }
 
 // genLabel nomeia no erro de validação a flag do comando gerado.
@@ -600,6 +571,18 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, base string, c *cat
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
 			d := describe(p.Schema, p.Required, p.Description, p.Enum)
+			if p.In == "path" { // SPEC-012-11
+				switch invoke.Shape(p.Schema) {
+				case invoke.ShapeList:
+					how := "the flag"
+					if p.Flag == "" {
+						how = "-p"
+					}
+					d += "; list: repeat " + how + " for each item"
+				case invoke.ShapeObject:
+					d += `; object: give a JSON object, e.g. '{"a":1}'`
+				}
+			}
 			switch {
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)

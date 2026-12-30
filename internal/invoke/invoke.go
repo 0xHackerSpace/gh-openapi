@@ -165,14 +165,17 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	query := url.Values{}
 	extra := http.Header{}
 	pathParams := map[string]string{}
-	used := map[string]bool{}
+	used := map[string]bool{}  // informados
+	known := map[string]bool{} // existem na operação, mesmo sem valor
 	// Lista de Swagger 2.0 vai pelo collectionFormat; a validação vê os
 	// itens juntados por vírgula (form/simple sem explode), a forma que o
-	// validador conhece (SPEC-007-20).
-	vfix := &fixes{query: url.Values{}, header: http.Header{}}
+	// validador conhece (SPEC-007-20). Lista e objeto de path da 3.x são
+	// validados pelo valor tipado (SPEC-012-12).
+	vfix := &fixes{query: url.Values{}, header: http.Header{}, path: map[string]any{}}
 	for _, p := range op.Params {
 		name, where := p.Value.Name, p.Value.In
 		vs, ok := in.Params[name]
+		known[name] = known[name] || ok
 		if !ok || len(vs) == 0 {
 			continue
 		}
@@ -188,6 +191,23 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			// Sem envio por parâmetro (limitação): recusar em vez de descartar calado.
 			return nil, nil, fmt.Errorf("parameter %q is a cookie and is not sent as a parameter; use -H \"Cookie: %s=...\"; nothing was sent", name, name)
 		case "path":
+			if sep == "" { // 3.x: style e explode (SPEC-012)
+				pv, err := buildPath(p.Value, vs)
+				if err != nil {
+					return nil, nil, err
+				}
+				if pv.empty {
+					delete(used, name) // lista ou objeto vazios: não informado (SPEC-012-21)
+					break
+				}
+				path = strings.ReplaceAll(path, "{"+name+"}", pv.seg)
+				if pv.typed != nil {
+					vfix.path[name] = pv.typed
+				} else {
+					pathParams[name] = pv.check
+				}
+				break
+			}
 			v := vs[len(vs)-1]
 			escaped := url.PathEscape(v)
 			if sep != "" {
@@ -232,7 +252,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		return nil, nil, err
 	}
 	for k := range in.Params {
-		if !used[k] {
+		if !known[k] {
 			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", k)
 		}
 	}
@@ -345,10 +365,13 @@ func Warnings(req *http.Request) []string {
 }
 
 // fixes são os valores de query e header que a cópia validada leva no
-// lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula).
+// lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula), e os
+// parâmetros de path lista ou objeto, validados pelo valor tipado e tirados
+// da rota (SPEC-012-12).
 type fixes struct {
 	query  url.Values
 	header http.Header
+	path   map[string]any
 }
 
 // validate confere a requisição contra o schema numa cópia dela: a
@@ -371,10 +394,42 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 			clone.Header[k] = vs
 		}
 	}
+	var typed map[string]any
+	if fix != nil {
+		typed = fix.path
+	}
+	var extra []Problem
+	for _, p := range op.Params {
+		v, ok := typed[p.Value.Name]
+		if !ok || p.Value.In != "path" || p.Value.Schema == nil || p.Value.Schema.Value == nil {
+			continue
+		}
+		// As opções de openapi3filter.ValidateParameter.
+		opts := []openapi3.SchemaValidationOption{openapi3.MultiErrors(), openapi3.SetSchemaRegexCompiler(lenientRegex)}
+		if doc.IsOpenAPI31OrLater() {
+			opts = append(opts, openapi3.EnableJSONSchema2020())
+		}
+		if err := p.Value.Schema.Value.VisitJSON(v, opts...); err != nil {
+			// O motivo diz o item (contado de 1) ou a propriedade.
+			var reasons []string
+			for _, sp := range schemaProblems(err) {
+				where, _, _ := strings.Cut(sp.Name, "/")
+				switch n, aerr := strconv.Atoi(where); {
+				case where == "":
+				case aerr == nil && Shape(p.Value.Schema) == ShapeList:
+					sp.Reason = fmt.Sprintf("item %d: %s", n+1, sp.Reason)
+				default:
+					sp.Reason = fmt.Sprintf("property %s: %s", spec.Line(where), sp.Reason)
+				}
+				reasons = append(reasons, sp.Reason)
+			}
+			extra = append(extra, Problem{In: "path", Name: p.Value.Name, Reason: strings.Join(reasons, "; ")})
+		}
+	}
 	input := &openapi3filter.RequestValidationInput{
 		Request:    clone,
 		PathParams: pathParams,
-		Route:      route(doc, op, informed),
+		Route:      route(doc, op, informed, typed),
 		Options: &openapi3filter.Options{
 			MultiError:          true,
 			SkipSettingDefaults: true,
@@ -385,13 +440,15 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		},
 	}
 	err := openapi3filter.ValidateRequest(context.Background(), input)
-	if err == nil {
+	if err == nil && len(extra) == 0 {
 		return nil
 	}
-	var keep []Problem
-	for _, p := range problems(err) {
-		if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
-			keep = append(keep, p)
+	keep := extra
+	if err != nil {
+		for _, p := range problems(err) {
+			if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
+				keep = append(keep, p)
+			}
 		}
 	}
 	if len(keep) == 0 {
@@ -405,12 +462,20 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 // "null", porque o decodificador de parâmetros da kin-openapi v0.153.0
 // recusa o tipo com "null" ("schema has non primitive type null"); em query
 // não há como mandar null. Rever ao atualizar a kin-openapi (SPEC-004-31).
-func route(doc *openapi3.T, op spec.Operation, informed map[string]bool) *routers.Route {
+// Os parâmetros de path em typed (lista e objeto informados) saem da rota: a
+// validação deles é feita à parte, e o filtro os daria como ausentes.
+func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[string]any) *routers.Route {
 	item, o := doc.Paths.Value(op.Path), op.Op
 	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
 		changed := false
 		for _, p := range ps {
+			if v := p.Value; v != nil && v.In == "path" {
+				if _, ok := typed[v.Name]; ok {
+					changed = true
+					continue
+				}
+			}
 			if v := p.Value; v != nil && v.In == "query" && informed[v.Name] && v.Schema != nil && v.Schema.Value != nil &&
 				v.Schema.Value.Type.Includes("array") && v.Schema.Value.Type.Includes("null") {
 				var types openapi3.Types
