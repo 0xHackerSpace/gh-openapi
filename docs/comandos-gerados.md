@@ -125,9 +125,12 @@ Separators of the style go as OpenAPI defines them (comma literal, space as
 `%20`, `|` as `%7C`); data is escaped (a comma in the data goes `%2C`, a space
 always `%20`), and so are the `deepObject` brackets (`%5B`, `%5D`). In
 `deepObject`, an object inside an object goes as `filter[a][b]=1`. From the
-command line, a value of a `form` list without `explode` is split at the comma
-(`--ids 1,2` is two items, as before); a comma inside an item only goes through
-the MCP tool, as an array item.
+command line, a value of a list without `explode` is split at the style
+separator (`--ids 1,2` in `form`, `-p "ids=1 2"` in `spaceDelimited`,
+`-p "ids=1|2"` in `pipeDelimited`: two items, as before); a separator inside an
+item only goes through the MCP tool, as an array item. In `deepObject`,
+`explode` defaults to `true`; an array given to an object parameter in the tool
+is refused.
 
 Before sending (also in `--dry-run`), the call is refused when the style is not
 one of the four (only when the parameter is given), when the combination is not

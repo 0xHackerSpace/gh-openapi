@@ -455,8 +455,8 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 				case where == "":
 				case aerr == nil && Shape(p.Value.Schema) == ShapeList:
 					sp.Reason = fmt.Sprintf("item %d: %s", n+1, sp.Reason)
-				default:
-					sp.Reason = fmt.Sprintf("property %s: %s", spec.Line(where), sp.Reason)
+				default: // o caminho inteiro: propriedade aninhada de deepObject (SPEC-018-15)
+					sp.Reason = fmt.Sprintf("property %s: %s", spec.Line(sp.Name), sp.Reason)
 				}
 				reasons = append(reasons, sp.Reason)
 			}

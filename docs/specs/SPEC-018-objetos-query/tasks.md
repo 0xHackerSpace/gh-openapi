@@ -177,6 +177,26 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   004, 005, 007 e 012, salvo os listados em Artefatos do plano. Conferir que
   `go.mod` e `go.sum` não mudaram · _(SPEC-018-36, 37)_
 
+## Retrabalho 1 (PR #114)
+
+- [x] **R1** — Decisão A: `splitLists` (`cmd/generated.go`) divide também
+  `spaceDelimited` e `pipeDelimited` pelo separador do estilo; SPEC-018-40
+  emendado (inclui Swagger 2.0) · _(SPEC-018-40)_
+- [x] **R2** — Decisão B: "Formas" e SPEC-018-07 emendados (`deepObject`
+  sem `explode` vale `true`) · _(SPEC-018-07)_
+- [x] **R3** — Compatibilidade: `-p ids=007`/`+5` em lista de inteiros sem
+  explode passa a ser recusado · _(SPEC-018-37)_
+- [x] **R4** — Tool: array em parâmetro objeto de query recusado com "the
+  parameter takes a JSON object, not a list" · _(SPEC-018-18)_
+- [x] **R5** — Erro de schema em propriedade aninhada de `deepObject`
+  nomeia o caminho (`a/b`) · _(SPEC-018-15)_
+- [x] **R6** — Testes: 10 (gerado, `call`, `--dry-run` e tool), 11 (`form`
+  e `pipe` sem explode pela CLI), 15 (`--dry-run`), 24 (aceito por
+  `Prepare`), 27 (outro parâmetro informado), 31 (reservados no nome; uma
+  chave só no servidor), 32 (espaço e `|` em lista), 36 (lista com explode e
+  espaço), 39 (mesma query com e sem `allowEmptyValue`, também sem
+  `minLength`) · _(SPEC-018-10, 11, 15, 24, 27, 31, 32, 36, 39)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

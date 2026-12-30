@@ -46,7 +46,8 @@ não pediu, sem aviso (mesma decisão de SPEC-012).
 
 **Formas.** O parâmetro de query segue o `style` (`form`, o padrão;
 `spaceDelimited`; `pipeDelimited`; `deepObject`) e o `explode` (padrão `true`
-para `form`, `false` para os demais) declarados, conforme a seção "Style
+para `form` e `deepObject`, `false` para `spaceDelimited` e `pipeDelimited`)
+declarados, conforme a seção "Style
 Examples" do Parameter Object da OpenAPI. Os delimitadores do estilo
 (`=`, `&` e o separador da lista: vírgula literal, espaço como `%20`, `|`
 como `%7C`) vão na forma da OpenAPI; o que é dado informado é escapado (a vírgula do dado vai `%2C`),
@@ -104,6 +105,9 @@ string que ele gera (sem `?`). Valores: escalar `blue`; lista `blue`,
   `explode: false`, e `spaceDelimited` ou `pipeDelimited` com objeto e
   `explode: true`, são recusados antes do envio, com mensagem que nomeia o
   parâmetro, o estilo e o motivo. Nunca são enviados em outra forma.
+  `deepObject` sem `explode` declarado vale `explode: true`, como na
+  `kin-openapi`; só o `false` declarado é recusado.
+  _Emenda (Retrabalho 1, decisão B do Ian, 2026-12-30)._
 - **SPEC-018-08** — Lista com `spaceDelimited` ou `pipeDelimited` e
   `explode: true` continua indo como hoje (parâmetro repetido).
 - **SPEC-018-09** — Parâmetro de query com `style` fora de `form`,
@@ -223,18 +227,16 @@ string que ele gera (sem `?`). Valores: escalar `blue`; lista `blue`,
 - **SPEC-018-39** — `allowEmptyValue` é ignorado em `spaceDelimited`,
   `pipeDelimited` e `deepObject` (OAS 3.1.1): não muda a URL nem a validação.
 - **SPEC-018-40** — Pela linha de comando (flag do comando gerado, `-p` e
-  `call -p`), o valor de lista em query da 3.x com `style: form` e
-  `explode: false` é dividido pela vírgula, como antes desta spec: `-p
-  csv=1,2` vale como dois itens, validados um a um, e vai `csv=1,2`. A
-  vírgula dentro de um item (SPEC-018-32) só vai pela tool, como item do
+  `call -p`), o valor de lista em query da 3.x sem explode é dividido pelo
+  separador do estilo, como antes desta spec: `-p csv=1,2` (`form`), `-p
+  "sp=1 2"` (`spaceDelimited`) e `-p "pp=1|2"` (`pipeDelimited`) valem como
+  dois itens, validados um a um. No Swagger 2.0, `csv`, `ssv`, `tsv` e
+  `pipes` são divididos pelo separador do `collectionFormat` (como antes). O
+  separador dentro de um item (SPEC-018-32) só vai pela tool, como item do
   array.
   _Emenda (decisão D5, Ian, 2026-12-30)._
-  [PRECISA ESCLARECER] `spaceDelimited` e `pipeDelimited`: antes, o
-  validador também dividia um valor já juntado pelo separador do estilo
-  (`-p "sp=1 2"` em lista de inteiro passava como dois itens); hoje esse
-  valor é um item só e é recusado (a URL não muda). D5 cobre só a vírgula
-  de `form`; dividir também pelo separador do estilo pela CLI depende do
-  Ian.
+  _Emenda (Retrabalho 1, decisão A do Ian, 2026-12-30): `spaceDelimited` e
+  `pipeDelimited` também são divididos, pelo separador do estilo._
 
 ### Swagger 2.0 e compatibilidade
 
@@ -297,10 +299,12 @@ string que ele gera (sem `?`). Valores: escalar `blue`; lista `blue`,
   query declarado é recusado (SPEC-018-27); antes, objeto não era enviado.
 - **Lista sem explode** (3.x) passa a ser validada item a item pelo valor
   informado, fora do decoder da `kin-openapi`. Pela CLI, `form` segue
-  dividida pela vírgula (SPEC-018-40); um valor já juntado em
-  `spaceDelimited` ou `pipeDelimited` (`-p "sp=1 2"`) passa a ser um item só
-  (a URL não muda; lista de inteiro passa a ser recusada). Pendente de
-  decisão do Ian (ver SPEC-018-40).
+  dividida pela vírgula, e `spaceDelimited` e `pipeDelimited` pelo separador
+  do estilo (SPEC-018-40), como antes.
+- Item de lista de inteiros sem explode com texto que não é JSON válido
+  (`-p ids=007`, `-p ids=+5`) era aceito pelo decoder da `kin-openapi` e
+  passa a ser recusado, como já acontece em path (SPEC-012). Não restaurado
+  (Retrabalho 1, achado do `revisor`).
 - Escalar em `spaceDelimited` ou `pipeDelimited` segue recusado pela
   validação, como antes ("invalid serialization method").
 
@@ -327,12 +331,8 @@ A fazer quando esta spec for aprovada:
 
 ## Questões em aberto
 
-- Pela CLI, valor já juntado de lista `spaceDelimited` ou `pipeDelimited`
-  sem explode (`-p "sp=1 2"`): dividir pelo separador do estilo, como o
-  validador fazia antes, ou manter um item só (hoje)? Ver SPEC-018-40.
-- `deepObject` sem `explode` declarado: a implementação segue a
-  `kin-openapi` (`explode: true`); o texto "Formas" diz `false` fora de
-  `form`, o que recusaria (SPEC-018-07). Confirmar.
+Nenhuma. As duas do Retrabalho 1 foram decididas pelo Ian em 2026-12-30
+(decisões A e B).
 
 ## Decisões do dono
 
@@ -390,10 +390,17 @@ de URL: `TestQueryListaPorStyle`, `TestSwagger2Equivalencia`,
 Não exercitado: SPEC-018-38 (PR da SPEC-019); `make e2e` contra o Mealie (só
 no CI); nenhuma API real com objeto em query (Stripe, NetBox) foi chamada.
 `deepObject` sem `explode` declarado segue o padrão da `kin-openapi`
-(`explode: true`), não o `false` literal da OAS; declarado `false`, é
-recusado (SPEC-018-07). Achado: a afirmação "mesma regra da SPEC-012 para
+(`explode: true`; decisão B). Achado: a afirmação "mesma regra da SPEC-012 para
 path" da decisão D5 não confere com o código: em path, `-p ids=1,2` é um
 item só (SPEC-012-12), então SPEC-018-40 não a cita.
+
+Retrabalho 1 (2026-12-30, achados do `revisor` no PR #114 e decisões A e B
+do Ian): a CLI divide também `spaceDelimited` e `pipeDelimited`; a tool
+recusa array em parâmetro objeto de query com "the parameter takes a JSON
+object, not a list"; erro de schema em propriedade aninhada de `deepObject`
+nomeia o caminho (`a/b`); testes de 10 (gerado, `call`, `--dry-run` e tool
+pela mesma API), 11, 15, 24, 27, 31 (uma chave só no servidor), 32, 36 e 39
+(também sem `minLength`).
 
 Histórico anterior:
 

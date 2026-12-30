@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,22 +24,26 @@ func registraObjetos(t *testing.T) *alvo {
 	return a
 }
 
-// SPEC-018-10 e 11: comando gerado (flag e -p), call e --dry-run levam à
-// mesma query, na rede e na linha do --dry-run, com as propriedades na
-// ordem informada. A vírgula dentro de um item de lista só vai pela tool
-// (SPEC-018-40), então as listas aqui não a têm.
+// SPEC-018-10 e 11: comando gerado (flag e -p), call, --dry-run e a tool
+// MCP levam à mesma query, na rede e na linha do --dry-run, com as
+// propriedades na ordem informada. O separador dentro de um item de lista só
+// vai pela tool (SPEC-018-40), então as listas aqui não o têm.
 func TestObjetosQueryMesmaURL(t *testing.T) {
 	a := registraObjetos(t)
+	cs, _ := servir(t, "oq")
 	for _, c := range []struct {
 		id    string
 		flag  []string
 		param []string
+		tool  string // argumentos da tool
 		want  string
 	}{
-		{"form-e-rgb", []string{"--color", `{"R":100,"G":200,"B":150}`}, []string{"-p", `color={"R":100,"G":200,"B":150}`}, "/form-e-rgb?R=100&G=200&B=150"},
-		{"deep-free", []string{"--color", `{"b":{"z":1,"a":"x y"}}`}, []string{"-p", `color={"b":{"z":1,"a":"x y"}}`}, "/deep-free?color%5Bb%5D%5Bz%5D=1&color%5Bb%5D%5Ba%5D=x%20y"},
-		{"form-n-cores", []string{"--color", "b", "--color", "a"}, []string{"-p", "color=b", "-p", "color=a"}, "/form-n-cores?color=b,a"},
-		{"space-n-rgb", []string{"--color", `{"B":1,"A":2}`}, []string{"-p", `color={"B":1,"A":2}`}, "/space-n-rgb?color=B%201%20A%202"},
+		{"form-e-rgb", []string{"--color", `{"R":100,"G":200,"B":150}`}, []string{"-p", `color={"R":100,"G":200,"B":150}`}, `{"color":{"R":100,"G":200,"B":150}}`, "/form-e-rgb?R=100&G=200&B=150"},
+		{"form-n-rgb", []string{"--color", `{"R":100,"G":200,"B":150}`}, []string{"-p", `color={"R":100,"G":200,"B":150}`}, `{"color":{"R":100,"G":200,"B":150}}`, "/form-n-rgb?color=R,100,G,200,B,150"},
+		{"pipe-n-rgb", []string{"--color", `{"B":1,"R":2}`}, []string{"-p", `color={"B":1,"R":2}`}, `{"color":{"B":1,"R":2}}`, "/pipe-n-rgb?color=B%7C1%7CR%7C2"},
+		{"space-n-rgb", []string{"--color", `{"B":1,"G":2}`}, []string{"-p", `color={"B":1,"G":2}`}, `{"color":{"B":1,"G":2}}`, "/space-n-rgb?color=B%201%20G%202"},
+		{"deep-free", []string{"--color", `{"b":{"z":1,"a":"x y"}}`}, []string{"-p", `color={"b":{"z":1,"a":"x y"}}`}, `{"color":{"b":{"z":1,"a":"x y"}}}`, "/deep-free?color%5Bb%5D%5Bz%5D=1&color%5Bb%5D%5Ba%5D=x%20y"},
+		{"form-n-cores", []string{"--color", "b", "--color", "a"}, []string{"-p", "color=b", "-p", "color=a"}, `{"color":["b","a"]}`, "/form-n-cores?color=b,a"},
 	} {
 		for _, args := range [][]string{
 			append([]string{"oq", c.id, "get"}, c.flag...),
@@ -50,6 +55,10 @@ func TestObjetosQueryMesmaURL(t *testing.T) {
 			if got := a.last(); got != "GET "+c.want+" " {
 				t.Errorf("%v: na rede %q, quer %q", args, got, c.want)
 			}
+		}
+		tool := strings.ReplaceAll(c.id, "-", "_") + "_get"
+		if text, isErr := chamarTool(t, cs, tool, json.RawMessage(c.tool)); isErr || a.last() != "GET "+c.want+" " {
+			t.Errorf("tool %s: %q, na rede %q", tool, text, a.last())
 		}
 	}
 }
@@ -72,6 +81,9 @@ func TestObjetosQueryAjudaERecusa(t *testing.T) {
 		{[]string{"oq", "bad-matrix", "get", "--color", "x"}, `style "matrix" is not valid for a query parameter`},
 		{[]string{"call", "oq", "bad-label", "-p", "color=x", "--dry-run"}, `style "label" is not valid for a query parameter`},
 		{[]string{"oq", "form-e-rgb", "get", "--color", "abc", "--dry-run"}, "JSON object"},
+		// SPEC-018-15 pelo --dry-run
+		{[]string{"oq", "valid", "get", "--color", `{"R":"100"}`, "--dry-run"}, "property R"},
+		{[]string{"call", "oq", "valid", "-p", `color={"R":1,"mode":"c"}`, "--dry-run"}, "property mode"},
 		{[]string{"oq", "paged", "list", "--filter", `{"page":2}`, "--paginate"}, `property "page" collides with the query parameter "page"`},
 		{[]string{"call", "oq", "paged", "-p", `filter={"page":2}`, "--paginate"}, `property "page" collides with the query parameter "page"`},
 	} {
@@ -85,8 +97,9 @@ func TestObjetosQueryAjudaERecusa(t *testing.T) {
 	}
 }
 
-// SPEC-018-40 (decisão D5): pela CLI, lista em query com form sem explode é
-// dividida pela vírgula, como antes: -p ids=1,2 são dois itens inteiros.
+// SPEC-018-40 (decisões D5 e A): pela CLI, lista em query sem explode é
+// dividida pelo separador do estilo, como antes: -p ids=1,2 e -p "sp=1 2"
+// são dois itens inteiros.
 func TestObjetosQueryListaJuntadaCLI(t *testing.T) {
 	isolate(t)
 	f := filepath.Join(t.TempDir(), "s.yaml")
@@ -99,6 +112,8 @@ paths:
       operationId: x
       parameters:
         - {name: ids, in: query, explode: false, schema: {type: array, maxItems: 3, items: {type: integer}}}
+        - {name: sp, in: query, style: spaceDelimited, schema: {type: array, items: {type: integer}}}
+        - {name: pp, in: query, style: pipeDelimited, schema: {type: array, items: {type: integer}}}
       responses: {"200": {description: ok}}
 `), 0o600); err != nil {
 		t.Fatal(err)
@@ -110,6 +125,14 @@ paths:
 		{"lj", "x", "get", "-p", "ids=1,2", "-p", "ids=3"},
 	} {
 		contem(t, mustRun(t, append(args, "--dry-run")...), "GET https://h.example/x?ids=1,2,3\n")
+	}
+	// spaceDelimited e pipeDelimited: divididos pelo separador do estilo
+	for _, args := range [][]string{
+		{"call", f, "x", "-p", "sp=1 2", "-p", "pp=3|4"},
+		{"lj", "x", "get", "--sp", "1 2", "--pp", "3|4"},
+		{"lj", "x", "get", "-p", "sp=1 2", "-p", "pp=3|4"},
+	} {
+		contem(t, mustRun(t, append(args, "--dry-run")...), "GET https://h.example/x?pp=3%7C4&sp=1%202\n")
 	}
 	// flag de lista com "" segue sem itens: não informado (SPEC-012-21)
 	contem(t, mustRun(t, "lj", "x", "get", "--ids", "", "--dry-run"), "GET https://h.example/x\n")

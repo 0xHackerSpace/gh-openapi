@@ -755,20 +755,25 @@ func queryObject(in string, s *openapi3.SchemaRef) bool {
 	return in == "query" && invoke.Shape(s) == invoke.ShapeObject
 }
 
-// splitLists divide pela vírgula os valores de lista em query da 3.x com
-// style form sem explode: pela CLI, -p csv=1,2 são dois itens, como antes
-// da SPEC-018 (SPEC-018-40). A tool recebe a lista como array e não passa
-// por aqui; a vírgula dentro de um item só vai pela tool.
+// splitLists divide pelo separador do estilo (vírgula, espaço, "|") os
+// valores de lista em query da 3.x sem explode: pela CLI, -p csv=1,2 e
+// -p "sp=1 2" são dois itens, como antes da SPEC-018 (SPEC-018-40). A tool
+// recebe a lista como array e não passa por aqui; o separador dentro de um
+// item só vai pela tool. O Swagger 2.0 é dividido no invoke.
 func splitLists(op spec.Operation, params map[string][]string) {
 	for _, p := range op.Params {
 		v := p.Value
 		if v == nil || v.In != "query" || spec.Collection(v) != "" || !typeSet(v.Schema)["array"] || len(params[v.Name]) == 0 {
 			continue
 		}
-		if sm, err := v.SerializationMethod(); err != nil || sm.Style != openapi3.SerializationForm || sm.Explode {
+		sm, err := v.SerializationMethod()
+		if err != nil || sm.Explode {
 			continue
 		}
-		params[v.Name] = strings.Split(strings.Join(params[v.Name], ","), ",")
+		sep := map[string]string{openapi3.SerializationForm: ",", openapi3.SerializationSpaceDelimited: " ", openapi3.SerializationPipeDelimited: "|"}[sm.Style]
+		if sep != "" {
+			params[v.Name] = strings.Split(strings.Join(params[v.Name], sep), sep)
+		}
 	}
 }
 

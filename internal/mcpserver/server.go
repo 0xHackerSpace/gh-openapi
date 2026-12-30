@@ -402,6 +402,9 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 			values[p.Name] = []string{string(v)}
 			continue
 		}
+		if p.In == "query" && len(v) > 0 && v[0] == '[' && invoke.Shape(p.Schema) == invoke.ShapeObject {
+			return nil, nil, up, false, fmt.Sprintf("%s: the parameter takes a JSON object, not a list", k)
+		}
 		vs, ok := scalars(v)
 		if !ok {
 			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", k)

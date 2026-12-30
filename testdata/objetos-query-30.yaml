@@ -191,6 +191,12 @@ paths:
       parameters:
         - {name: color, in: query, schema: {$ref: "#/components/schemas/Strict"}}
       responses: {"200": {description: ok}}
+  /form-n-free:
+    get:
+      operationId: form-n-free
+      parameters:
+        - {name: color, in: query, explode: false, schema: {type: object, additionalProperties: true}}
+      responses: {"200": {description: ok}}
   /free:
     get:
       operationId: free
@@ -252,6 +258,8 @@ paths:
         - {name: ppn, in: query, style: pipeDelimited, explode: true, schema: {type: array, items: {type: string, minLength: 1}}}
         - {name: dp, in: query, style: deepObject, explode: true, allowEmptyValue: true, schema: {type: object, properties: {a: {type: string, minLength: 1}}}}
         - {name: dpn, in: query, style: deepObject, explode: true, schema: {type: object, properties: {a: {type: string, minLength: 1}}}}
+        - {name: de, in: query, style: deepObject, explode: true, allowEmptyValue: true, schema: {type: object, properties: {a: {type: string}}}}
+        - {name: den, in: query, style: deepObject, explode: true, schema: {type: object, properties: {a: {type: string}}}}
       responses: {"200": {description: ok}}
   /hdr:
     get:

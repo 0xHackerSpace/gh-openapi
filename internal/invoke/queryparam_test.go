@@ -50,8 +50,23 @@ func TestQueryObjetoAceito(t *testing.T) {
 			{"bad-matrix", qp("q", "a b+c"), "q=a%20b%2Bc"},
 			// SPEC-018-09: estilo inválido não informado não bloqueia
 			{"bad-inventado", qp("q", "x"), "q=x"},
-			// SPEC-018-31
+			// SPEC-018-31, também com reservados no nome
 			{"free", qp("color", `{"a&b":"c=d e+f"}`), "a%26b=c%3Dd%20e%2Bf"},
+			{"free", qp("color", `{"a=b&c#d?e/f%g+h i":"1"}`), "a%3Db%26c%23d%3Fe%2Ff%25g%2Bh%20i=1"},
+			// SPEC-018-24: vazio aceito pelo schema
+			{"free", qp("color", `{"R":"","G":"200"}`), "R=&G=200"},
+			{"deep-free", qp("color", `{"R":""}`), "color%5BR%5D="},
+			{"form-n-free", qp("color", `{"R":"","G":200}`), "color=R,,G,200"},
+			// SPEC-018-32: espaço e | do dado em lista sem explode
+			{"space-n-cores", qp("color", "a b", "color", "c"), "color=a%20b%20c"},
+			{"pipe-n-cores", qp("color", "a|b", "color", "c"), "color=a%7Cb%7Cc"},
+			// SPEC-018-36: lista com explode e espaço (D1)
+			{"form-e-cores", qp("color", "a b", "color", "c"), "color=a%20b&color=c"},
+			{"space-e-cores", qp("color", "a b", "color", "c"), "color=a%20b&color=c"},
+			// SPEC-018-39: mesma query com e sem allowEmptyValue
+			{"aev", qp("sp", "a", "spn", "a", "pp", "b", "ppn", "b"), "pp=b&ppn=b&sp=a&spn=a"},
+			{"aev", qp("dp", `{"a":"x"}`, "dpn", `{"a":"x"}`), "dp%5Ba%5D=x&dpn%5Ba%5D=x"},
+			{"aev", qp("de", `{"a":""}`, "den", `{"a":""}`), "de%5Ba%5D=&den%5Ba%5D="},
 		} {
 			doc, o := op(t, f, c.id)
 			req, _, err := Prepare(doc, o, "http://x", c.in)
@@ -117,6 +132,7 @@ func TestQueryObjetoRecusado(t *testing.T) {
 			{"deep-free", qp("color", `{"a":{"b":null}}`), "color", []string{`property "a/b" is null`}},
 			// SPEC-018-27 e 28
 			{"collide", qp("color", `{"limit":1}`), "color", []string{`"limit"`, "collides"}},
+			{"collide", qp("color", `{"limit":1}`, "limit", "5"), "color", []string{`"limit"`, "collides"}},
 			{"collide", qp("color", `{"a":1}`, "other", `{"a":2}`), "other", []string{`"a"`, `"color"`}},
 			// SPEC-018-30
 			{"collide-deep", qp("color", `{"R":"x"}`), "color", []string{`"color[R]"`, "collides"}},
@@ -227,7 +243,7 @@ func TestObjetosQueryFixture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(spec.Operations(doc)); n != 37 {
+		if n := len(spec.Operations(doc)); n != 38 {
 			t.Errorf("%s: %d operações", f, n)
 		}
 	}
@@ -255,5 +271,23 @@ paths:
 		if err != nil || req.URL.RawQuery != "f%5Ba%5D=1&l=1,2" {
 			t.Errorf("%s: %v %v", v, req, err)
 		}
+	}
+}
+
+// SPEC-018-15: erro de schema em propriedade aninhada de deepObject nomeia o
+// caminho inteiro.
+func TestQueryDeepObjectAninhadoInvalido(t *testing.T) {
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /x:
+    get:
+      parameters:
+        - {name: f, in: query, style: deepObject, explode: true, schema: {type: object, properties: {a: {type: object, properties: {b: {type: integer}}}}}}
+      responses: {'200': {description: ok}}
+`)
+		_, _, err := Prepare(doc, spec.Operations(doc)[0], "http://x", qp("f", `{"a":{"b":"x"}}`))
+		problema(t, err, "query", "f", "property a/b")
 	}
 }

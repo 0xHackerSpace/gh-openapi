@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -86,6 +87,9 @@ func TestObjetosQueryTool(t *testing.T) {
 		{"bad_matrix_get", `{"q":"x"}`, "/bad-matrix?q=x"},
 		{"deep_free_get", `{"color":{"a":{"b":1}}}`, "/deep-free?color%5Ba%5D%5Bb%5D=1"},
 		{"form_n_cores_get", `{"color":["a,b","c"]}`, "/form-n-cores?color=a%2Cb,c"}, // SPEC-018-32
+		{"space_n_cores_get", `{"color":["a b","c"]}`, "/space-n-cores?color=a%20b%20c"},
+		{"pipe_n_cores_get", `{"color":["a|b","c"]}`, "/pipe-n-cores?color=a%7Cb%7Cc"},
+		{"form_e_cores_get", `{"color":["a b","c"]}`, "/form-e-cores?color=a%20b&color=c"}, // SPEC-018-36
 	} {
 		n := len(a.pedidos())
 		text, isErr := chamar(t, cs, c.tool, json.RawMessage(c.args))
@@ -105,6 +109,7 @@ func TestObjetosQueryTool(t *testing.T) {
 		// SPEC-018-29: a regra de 27 vale também com paginate
 		{"paged_list", `{"filter":{"page":2},"paginate":true}`, `property "page" collides with the query parameter "page"`},
 		{"free_get", `{"color":{"a":null}}`, `property "a" is null`},
+		{"form_e_rgb_get", `{"color":[{"R":1},{"G":2}]}`, "color: the parameter takes a JSON object, not a list"},
 	} {
 		text, isErr := chamar(t, cs, c.tool, json.RawMessage(c.args))
 		if !isErr || !strings.Contains(text, c.want) {
@@ -113,5 +118,26 @@ func TestObjetosQueryTool(t *testing.T) {
 	}
 	if got := len(a.pedidos()); got != n {
 		t.Errorf("recusa enviou %d", got-n)
+	}
+}
+
+// SPEC-018-31: reservados no nome e no valor chegam à API como uma chave só,
+// com o texto informado.
+func TestObjetosQueryUmaChave(t *testing.T) {
+	a := novaAPI(t)
+	cs, _ := conectar(t, objetosQuery[0], a.URL, nil, nil)
+	const name, val = "a=b&c#d?e/f%g+h i", "x&y=z#w+v %"
+	args, _ := json.Marshal(map[string]any{"color": map[string]string{name: val}})
+	if text, isErr := chamar(t, cs, "free_get", json.RawMessage(args)); isErr {
+		t.Fatal(text)
+	}
+	got := a.pedidos()
+	u, err := url.Parse(got[len(got)-1].URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || len(q) != 1 || len(q[name]) != 1 || q[name][0] != val {
+		t.Errorf("query %q: %v %v", u.RawQuery, q, err)
 	}
 }

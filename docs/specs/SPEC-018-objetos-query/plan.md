@@ -375,9 +375,8 @@ spec e da conferência do `especialista-openapi`.
   (`splitLists`, no comando gerado e no `call`), antes do `invoke`; a tool
   não passa por ali, então a vírgula dentro de um item (SPEC-018-32) só vai
   pela tool. `spaceDelimited` e `pipeDelimited` não são divididos: um valor
-  já juntado vira um item (mesma URL, validação de um item; antes, o
-  validador dividia pelo separador do estilo). Pendente de decisão do Ian.
-  Teste em `cmd/objetos_query_test.go`.
+  já juntado também é dividido, pelo separador do estilo (decisão A,
+  Retrabalho 1). Teste em `cmd/objetos_query_test.go`.
 - **Janela entre SPEC-018 e SPEC-019** (D3): `allowReserved` em objeto é
   ignorado até o merge da 019 (valor escapado como em 31). Não há release
   entre os dois merges.
@@ -411,6 +410,22 @@ principal.
    (SPEC-012-12); a SPEC-018-40 não repete essa comparação, e path não
    mudou.
 
+### Retrabalho 1 (PR #114)
+
+6. **A — Lista sem explode pela CLI.** `spaceDelimited` e `pipeDelimited`
+   também são divididos pelo separador do estilo (`-p "sp=1 2"`,
+   `-p "pp=1|2"`: dois itens), como antes; no Swagger 2.0 a divisão pelo
+   `collectionFormat` continua no `invoke`. SPEC-018-40 emendado. Decidido
+   pelo Ian em 2026-12-30.
+7. **B — `deepObject` sem `explode` declarado.** Vale `explode: true`, como
+   na `kin-openapi`; "Formas" e SPEC-018-07 emendados. Decidido pelo Ian em
+   2026-12-30.
+
+Achados do `revisor` tratados: `-p ids=007`/`+5` em lista de inteiros sem
+explode passa a ser recusado (registrado na Compatibilidade, não
+restaurado); array em parâmetro objeto de query na tool tem mensagem
+própria; erro de schema em propriedade aninhada nomeia o caminho inteiro.
+
 ## Notas da implementação
 
 - `Escaper.Data(s, sep)` não usa `sep` hoje (`url.QueryEscape` já escapa
@@ -421,7 +436,7 @@ principal.
 - `Serialize` também recusa `null` e estilo desconhecido com `StyleError`
   (quem chama tira o `null` antes, como a SPEC-017 fará).
 - `deepObject` sem `explode` declarado segue o padrão da `kin-openapi`
-  (`explode: true`).
+  (`explode: true`; decisão B).
 - Escalar em `spaceDelimited` e `pipeDelimited` continua recusado pela
   `kin-openapi` ("invalid serialization method"), como antes; a tabela de
   testes só confere lista e objeto nesses estilos.

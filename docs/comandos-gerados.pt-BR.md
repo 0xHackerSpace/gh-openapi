@@ -124,9 +124,11 @@ Os separadores do estilo vão como a OpenAPI define (vírgula literal, espaço
 como `%20`, `|` como `%7C`); o dado vai escapado (a vírgula do dado vai `%2C`,
 o espaço sempre `%20`), assim como os colchetes de `deepObject` (`%5B`, `%5D`).
 Em `deepObject`, objeto dentro de objeto vai como `filter[a][b]=1`. Pela linha
-de comando, o valor de lista `form` sem `explode` é dividido pela vírgula
-(`--ids 1,2` são dois itens, como antes); vírgula dentro de um item só vai pela
-tool MCP, como item do array.
+de comando, o valor de lista sem `explode` é dividido pelo separador do estilo
+(`--ids 1,2` em `form`, `-p "ids=1 2"` em `spaceDelimited`, `-p "ids=1|2"` em
+`pipeDelimited`: dois itens, como antes); separador dentro de um item só vai
+pela tool MCP, como item do array. Em `deepObject`, `explode` vale `true` por
+padrão; array informado na tool para parâmetro objeto é recusado.
 
 Antes do envio (também em `--dry-run`), a chamada é recusada quando o estilo
 não é um dos quatro (só quando o parâmetro é informado), quando a combinação
