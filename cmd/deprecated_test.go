@@ -2,14 +2,21 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
+	"github.com/0xHackerSpace/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/spf13/pflag"
 )
 
 const (
@@ -125,7 +132,7 @@ func TestDeprecatedAviso(t *testing.T) {
 	for _, status := range []int{200, 404} {
 		for _, fixture := range []string{depreciadas, depreciadasV2} {
 			a := novoAlvo(t, status)
-			fontes(t, fixture, a.URL)
+			url := fontes(t, fixture, a.URL)[1]
 			errw := capturaStderr(t)
 			chama := func(args ...string) (string, string, string) {
 				errw.Reset()
@@ -137,6 +144,7 @@ func TestDeprecatedAviso(t *testing.T) {
 				{"dep", "itens", "list"}, {"dep", "itens", "list", "--dry-run"},
 				{"call", "dep", "listItens"}, {"call", "dep", "listItens", "--dry-run"},
 				{"call", fixture, "listItens", "--server", a.URL},
+				{"call", url, "listItens", "--server", a.URL},
 			} {
 				out, err, w := chama(args...)
 				if w != aviso {
@@ -221,5 +229,99 @@ func paginadoDeprecated(t *testing.T, fixture string) {
 	out := mustRun(t, "dep", "itens", "list", "--paginate")
 	if n != 3 || strings.Count(errw.String(), "deprecated") != 1 {
 		t.Errorf("%d páginas: %q %q", n, out, errw)
+	}
+}
+
+// SPEC-014-02: a operação com a palavra no id, caminho ou resumo é achada.
+func TestDeprecatedFiltroAchaPalavra(t *testing.T) {
+	isolate(t)
+	ok := `"responses":{"200":{"description":"ok"}}`
+	p := arquivo(t, `{"openapi":"3.1.0","info":{"title":"t","version":"1"},"paths":{
+	 "/a":{"get":{"operationId":"listDeprecated",`+ok+`}},
+	 "/deprecated":{"get":{"operationId":"b",`+ok+`}},
+	 "/c":{"get":{"operationId":"c","summary":"Itens deprecated","deprecated":true,`+ok+`}},
+	 "/d":{"get":{"operationId":"marcada","deprecated":true,`+ok+`}}}}`)
+	out := mustRun(t, "list", p, "--filter", "deprecated")
+	contem(t, out, "listDeprecated", "/deprecated", "[deprecated] Itens deprecated")
+	if strings.Contains(out, "marcada") {
+		t.Errorf("achou só pela marca:\n%s", out)
+	}
+}
+
+// SPEC-014-10: a mesma spec com e sem a marca tem os mesmos comandos, tools e
+// flags.
+func TestDeprecatedMesmasFlags(t *testing.T) {
+	comandos := func(path string) []string {
+		doc, err := spec.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, _ := catalog.Build(doc, nil)
+		var out []string
+		for _, e := range c.Entries {
+			s := strings.Join(e.Words, " ") + " " + e.Tool + ":"
+			newFlags(e).fs.VisitAll(func(f *pflag.Flag) { s += " " + f.Name + "=" + f.Value.Type() })
+			out = append(out, s)
+		}
+		return out
+	}
+	for _, fixture := range []string{depreciadas, depreciadasV2} {
+		body, err := os.ReadFile(fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sem := regexp.MustCompile(`(?m)^ *deprecated: true\n|, deprecated: true`).ReplaceAllString(string(body), "")
+		if strings.Contains(sem, "deprecated: true") {
+			t.Fatalf("%s: sobrou marca", fixture)
+		}
+		if com, got := comandos(fixture), comandos(arquivo(t, sem)); !slices.Equal(com, got) {
+			t.Errorf("%s:\n%q\n%q", fixture, com, got)
+		}
+	}
+}
+
+// SPEC-014-25: spec sem deprecated nem externalDocs não ganha marca, bloco
+// nem aviso em list, show, ajuda, component:schemas, chamadas e tools.
+func TestSemCamposSaidaSemMarcas(t *testing.T) {
+	for _, fixture := range []string{nomes, "../testdata/paginacao.yaml", "../testdata/swagger2.yaml"} {
+		isolate(t)
+		a := novoAlvo(t, 200)
+		errw := capturaStderr(t)
+		mustRun(t, "api", "add", "x", fixture, "--server", a.URL)
+		doc, c := func() (*openapi3.T, *catalog.Catalog) {
+			doc, _, c, _, err := apiCatalog("x")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return doc, c
+		}()
+		all := mustRun(t, "list", "x") + mustRun(t, "x", "--help")
+		for _, o := range spec.Operations(doc) {
+			all += mustRun(t, "show", "x", o.Method+" "+o.Path)
+		}
+		for _, e := range c.Entries {
+			args := append([]string{"x"}, e.Words...)
+			all += mustRun(t, append(args, "--help")...)
+			// Sem os valores obrigatórios algumas são recusadas; importa a saída.
+			out, _ := run(t, append(args, "--dry-run")...)
+			all += out
+		}
+		if doc.Components != nil {
+			for n := range doc.Components.Schemas {
+				all += mustRun(t, "component:schemas", "x", n)
+			}
+		}
+		cs, mcpErr := servir(t, "x")
+		for name, tool := range nomesDasTools(t, cs) {
+			b, _ := json.Marshal(tool)
+			text, _ := chamarTool(t, cs, name, map[string]any{})
+			all += string(b) + text
+		}
+		all += errw.String() + mcpErr.String()
+		for _, nao := range []string{"deprecated", "Deprecated", "External docs"} {
+			if strings.Contains(all, nao) {
+				t.Errorf("%s: %q na saída", fixture, nao)
+			}
+		}
 	}
 }

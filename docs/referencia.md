@@ -78,10 +78,11 @@ with the operations that use it. See [Component schemas](schemas.md).
 
 Operations marked `deprecated` in the spec show `[deprecated]` at the start of
 the summary in `list` (`--filter` does not search the mark), and `show` says so;
-a deprecated parameter has `deprecated` on its line. Calling one (generated
-command or `call`, also with `--dry-run`) prints
-`warning: deprecated operation: METHOD /path` on stderr; output and exit code do
-not change, and there is no flag to silence it. `show` lists the `externalDocs`
+a deprecated parameter has `deprecated` on its line. Every call of one
+(generated command or `call`, also with `--dry-run`) that passes validation
+prints `warning: deprecated operation: METHOD /path` on stderr, also when a
+DELETE is then refused or canceled; output and exit code do not change, and
+there is no flag to silence it. `show` lists the `externalDocs`
 links of the operation, of its tags and of the API, and
 `component:schemas <spec> NAME` the one of the schema: only absolute `http` or
 `https` URLs, without user and password, and never fetched.

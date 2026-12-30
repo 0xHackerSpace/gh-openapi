@@ -107,8 +107,10 @@ tag e schema) existem no 2.0 e valem como na 3.x. `deprecated` de parâmetro
 - **SPEC-014-15** — O resultado de uma tool de operação deprecated cuja
   requisição foi enviada traz o mesmo aviso, em toda chamada, inclusive a
   segunda no mesmo servidor, com ou sem paginação e também em resposta
-  >= 400; o resultado não vira erro por causa dele. Chamada recusada antes do
-  envio (ex.: valor inválido), na CLI ou na tool, não traz o aviso.
+  >= 400; o resultado não vira erro por causa dele. Chamada recusada na
+  validação ou na montagem (ex.: valor inválido), na CLI ou na tool, não traz
+  o aviso. DELETE recusado na confirmação, ou sem terminal e sem `--yes`, já
+  passou pela validação e mostra o aviso (decidido pelo Ian em 2026-12-30).
 
 ### externalDocs
 

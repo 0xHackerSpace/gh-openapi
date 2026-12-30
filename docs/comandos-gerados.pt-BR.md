@@ -118,9 +118,10 @@ obrigatório sem terminal.
 
 **Operações deprecated** continuam sendo comandos. A listagem e a ajuda do
 comando as marcam (`[deprecated]` nas listagens), parâmetro deprecated tem
-`deprecated` na linha dele, e toda chamada escreve
+`deprecated` na linha dele, e toda chamada que passa pela validação escreve
 `warning: deprecated operation: METHOD /path` no stderr, antes da pergunta do
-DELETE. A chamada em si não muda.
+DELETE (portanto também no DELETE recusado ou cancelado). A chamada em si não
+muda.
 
 **Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
 dá outro nome a uma operação, e esse nome **substitui** o gerado:
