@@ -317,16 +317,23 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			schemas = append(schemas, p.Value.Schema)
 		}
 	}
+	var jsonBody *openapi3.SchemaRef // o schema do corpo JSON; nil no upload
 	if len(body) > 0 && mt != "" {
 		if rb := vop.Op.RequestBody; rb != nil && rb.Value != nil {
 			if c := rb.Value.Content[mt]; c != nil {
 				schemas = append(schemas, c.Schema)
+				if up == nil {
+					jsonBody = c.Schema
+				}
 			}
 		}
 	}
 	st := stateOf(req)
 	st.warnings = append(st.warnings, patternWarnings(schemas)...)
-	if err := validate(doc, vop, req, pathParams, body, informed, vfix); err != nil {
+	if jsonBody != nil {
+		st.warnings = append(st.warnings, discriminatorWarnings(jsonBody, components(doc))...)
+	}
+	if err := validate(doc, vop, req, pathParams, body, informed, vfix, jsonBody); err != nil {
 		var ve *ValidationError
 		if errors.As(err, &ve) {
 			ve.Warnings = append([]string(nil), st.warnings...)
@@ -375,8 +382,10 @@ type fixes struct {
 }
 
 // validate confere a requisição contra o schema numa cópia dela: a
-// validação lê o corpo, e o envio usa os bytes originais.
-func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool, fix *fixes) error {
+// validação lê o corpo, e o envio usa os bytes originais. jsonBody é o
+// schema do corpo JSON (nil no upload): com ele, o erro de união
+// discriminada é reescrito depois da decisão (SPEC-015).
+func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool, fix *fixes, jsonBody *openapi3.SchemaRef) error {
 	clone := req.Clone(context.Background())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
 	if len(body) == 0 {
@@ -412,7 +421,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		if err := p.Value.Schema.Value.VisitJSON(v, opts...); err != nil {
 			// O motivo diz o item (contado de 1) ou a propriedade.
 			var reasons []string
-			for _, sp := range schemaProblems(err) {
+			for _, sp := range schemaProblems(err, nil) {
 				where, _, _ := strings.Cut(sp.Name, "/")
 				switch n, aerr := strconv.Atoi(where); {
 				case where == "":
@@ -445,16 +454,31 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	}
 	keep := extra
 	if err != nil {
-		for _, p := range problems(err) {
-			if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
-				keep = append(keep, p)
-			}
-		}
+		keep = append(keep, filtered(op, problems(err, nil), informed)...)
 	}
 	if len(keep) == 0 {
 		return nil
 	}
+	// Só a mensagem: a decisão acima é a da biblioteca (SPEC-015-05).
+	if jsonBody != nil && err != nil {
+		if ex := newExplainer(doc, op, jsonBody, body); ex != nil {
+			if re := filtered(op, problems(err, ex), informed); len(re) > 0 {
+				keep = append(append([]Problem(nil), extra...), re...)
+			}
+		}
+	}
 	return &ValidationError{Problems: keep}
+}
+
+// filtered tira os problemas que não bloqueiam a chamada.
+func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Problem {
+	var out []Problem
+	for _, p := range ps {
+		if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // route é a rota da validação. shortcut: parâmetro de query informado com
@@ -590,12 +614,13 @@ func property(s *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool
 	return nil
 }
 
-// problems achata os erros da biblioteca em (in, nome, regra).
-func problems(err error) []Problem {
+// problems achata os erros da biblioteca em (in, nome, regra); ex, se não
+// for nil, explica as uniões discriminadas do corpo.
+func problems(err error, ex *explainer) []Problem {
 	if me, ok := err.(openapi3.MultiError); ok {
 		var out []Problem
 		for _, e := range me {
-			out = append(out, problems(e)...)
+			out = append(out, problems(e, ex)...)
 		}
 		return out
 	}
@@ -607,7 +632,7 @@ func problems(err error) []Problem {
 		if re.Err == nil {
 			return []Problem{{In: "body", Reason: clean(re.Reason)}}
 		}
-		out := schemaProblems(re.Err)
+		out := schemaProblems(re.Err, ex)
 		for i := range out {
 			out[i].In = "body"
 		}
@@ -623,7 +648,7 @@ func problems(err error) []Problem {
 		p.Reason = clean(re.Reason)
 	default:
 		var reasons []string
-		for _, sp := range schemaProblems(re.Err) {
+		for _, sp := range schemaProblems(re.Err, nil) {
 			reasons = append(reasons, sp.Reason)
 		}
 		p.Reason = strings.Join(reasons, "; ")
@@ -676,27 +701,32 @@ func joinAny(vs []any) string {
 
 // schemaProblems tira de um erro de schema o campo (Name) e a regra de cada
 // problema. O validador 2020-12 guarda os problemas num MultiError dentro
-// da origem; o antigo, em SchemaError com o ponteiro.
-func schemaProblems(err error) []Problem {
+// da origem; o antigo, em SchemaError com o ponteiro. Com ex, a subárvore
+// de uma união discriminada vira a explicação dela (SPEC-015) e os nomes
+// ganham o prefixo do valor validado.
+func schemaProblems(err error, ex *explainer) []Problem {
 	if me, ok := err.(openapi3.MultiError); ok {
 		var out []Problem
 		for _, e := range me {
-			out = append(out, schemaProblems(e)...)
+			out = append(out, schemaProblems(e, ex)...)
 		}
 		return out
 	}
 	if se, ok := err.(*openapi3.SchemaError); ok {
+		if out, ok := ex.explain(se); ok {
+			return out
+		}
 		var inner openapi3.MultiError
 		if se.Origin != nil && errors.As(se.Origin, &inner) {
-			return schemaProblems(inner)
+			return schemaProblems(inner, ex)
 		}
 		name := strings.Join(se.JSONPointer(), "/")
 		if name == "" {
-			return fromText(se.Reason)
+			return ex.atAll(fromText(se.Reason))
 		}
-		return []Problem{{Name: name, Reason: clean(se.Reason)}}
+		return []Problem{{Name: ex.at(name), Reason: clean(se.Reason)}}
 	}
-	return fromText(err.Error())
+	return ex.atAll(fromText(err.Error()))
 }
 
 // fromText tira o campo do texto do validador 2020-12: "at '/x'", e cada
@@ -950,44 +980,68 @@ func lenientRegex(expr string) (openapi3.RegexMatcher, error) {
 // aceita. Não depende do cache de patterns da kin-openapi: o aviso sai em
 // toda chamada que usa o pattern (SPEC-004-27).
 func patternWarnings(schemas []*openapi3.SchemaRef) []string {
+	var w warnings
+	walkSchemas(schemas, func(v *openapi3.Schema) []*openapi3.SchemaRef {
+		if v.Pattern != "" {
+			if _, err := regexpCompile(v.Pattern); err != nil {
+				w.add(fmt.Sprintf("pattern %q was not checked: Go regexp does not accept it (%v)", v.Pattern, err))
+			}
+		}
+		var next []*openapi3.SchemaRef
+		next = append(next, v.AllOf...)
+		next = append(next, v.AnyOf...)
+		next = append(next, v.OneOf...)
+		next = append(next, v.Not, v.Items, v.AdditionalProperties.Schema)
+		return append(next, sortedProps(v)...)
+	})
+	return w.out
+}
+
+// warnings junta avisos sem repetição, na ordem em que aparecem.
+type warnings struct {
+	said map[string]bool
+	out  []string
+}
+
+func (w *warnings) add(msg string) {
+	if w.said == nil {
+		w.said = map[string]bool{}
+	}
+	if !w.said[msg] {
+		w.said[msg] = true
+		w.out = append(w.out, msg)
+	}
+}
+
+// walkSchemas visita cada schema uma vez (guarda de ciclo), em
+// profundidade; visit devolve os subschemas a descer.
+func walkSchemas(roots []*openapi3.SchemaRef, visit func(*openapi3.Schema) []*openapi3.SchemaRef) {
 	seen := map[*openapi3.Schema]bool{}
-	said := map[string]bool{}
-	var out []string
 	var walk func(*openapi3.SchemaRef)
 	walk = func(s *openapi3.SchemaRef) {
 		if s == nil || s.Value == nil || seen[s.Value] {
 			return
 		}
-		v := s.Value
-		seen[v] = true
-		if v.Pattern != "" {
-			if _, err := regexpCompile(v.Pattern); err != nil {
-				msg := fmt.Sprintf("pattern %q was not checked: Go regexp does not accept it (%v)", v.Pattern, err)
-				if !said[msg] {
-					said[msg] = true
-					out = append(out, msg)
-				}
-			}
-		}
-		for _, subs := range []openapi3.SchemaRefs{v.AllOf, v.AnyOf, v.OneOf} {
-			for _, sub := range subs {
-				walk(sub)
-			}
-		}
-		walk(v.Not)
-		walk(v.Items)
-		walk(v.AdditionalProperties.Schema)
-		names := make([]string, 0, len(v.Properties))
-		for n := range v.Properties {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			walk(v.Properties[n])
+		seen[s.Value] = true
+		for _, sub := range visit(s.Value) {
+			walk(sub)
 		}
 	}
-	for _, s := range schemas {
+	for _, s := range roots {
 		walk(s)
+	}
+}
+
+// sortedProps são as propriedades do schema, por nome.
+func sortedProps(v *openapi3.Schema) []*openapi3.SchemaRef {
+	names := make([]string, 0, len(v.Properties))
+	for n := range v.Properties {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out := make([]*openapi3.SchemaRef, len(names))
+	for i, n := range names {
+		out[i] = v.Properties[n]
 	}
 	return out
 }

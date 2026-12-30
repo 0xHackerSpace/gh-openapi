@@ -1,0 +1,293 @@
+openapi: 3.1.0
+info: {title: Discriminator 2020, version: "1"}
+servers: [{url: "http://localhost/v1"}]
+# A mesma API em discriminator-31.yaml (3.1, validador embutido) e em
+# discriminator-31-2020.yaml (3.1 com const nas variantes: validador
+# 2020-12). Só mudam a versão, a variante null e o const (SPEC-015). O
+# pattern fora do RE2 fica só em Gecko: ele faz a 3.1 voltar ao embutido.
+paths:
+  /oneof:
+    post:
+      operationId: oneOf
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetOneOf'}}}}
+      responses: {"204": {description: ok}}
+  /anyof:
+    post:
+      operationId: anyOf
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetAnyOf'}}}}
+      responses: {"204": {description: ok}}
+  /partial:
+    post:
+      operationId: partial
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetPartial'}}}}
+      responses: {"204": {description: ok}}
+  /nomapping:
+    post:
+      operationId: noMapping
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetNoMapping'}}}}
+      responses: {"204": {description: ok}}
+  /swap:
+    post:
+      operationId: swap
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetSwap'}}}}
+      responses: {"204": {description: ok}}
+  /nullable:
+    post:
+      operationId: nullable
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetNullable'}}}}
+      responses: {"204": {description: ok}}
+  /invisible:
+    post:
+      operationId: invisible
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetInvisible'}}}}
+      responses: {"204": {description: ok}}
+  /bad-outside:
+    post:
+      operationId: badOutside
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetBadOutside'}}}}
+      responses: {"204": {description: ok}}
+  /bad-missing:
+    post:
+      operationId: badMissing
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetBadMissing'}}}}
+      responses: {"204": {description: ok}}
+  /bad-inline:
+    post:
+      operationId: badInline
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetBadInline'}}}}
+      responses: {"204": {description: ok}}
+  /pattern:
+    post:
+      operationId: pattern
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetPattern'}}}}
+      responses: {"204": {description: ok}}
+  /plain:
+    post:
+      operationId: plain
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PetPlain'}}}}
+      responses: {"204": {description: ok}}
+  /base:
+    post:
+      operationId: base
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Bird'}}}}
+      responses: {"204": {description: ok}}
+  /nested:
+    post:
+      operationId: nested
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pet: {$ref: '#/components/schemas/PetOneOf'}
+                pets: {type: array, items: {$ref: '#/components/schemas/PetOneOf'}}
+                note: {type: string, maxLength: 3}
+                described: {$ref: '#/components/schemas/PetNoMapping', description: Sibling text.}
+      responses: {"204": {description: ok}}
+  /inline:
+    post:
+      operationId: inline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: Inline pet.
+              oneOf:
+                - {$ref: '#/components/schemas/Cat'}
+                - {$ref: '#/components/schemas/Dog'}
+              discriminator: {propertyName: petType}
+      responses: {"204": {description: ok}}
+  /allof:
+    post:
+      operationId: allOf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/PetOneOf'}
+                - {type: object, properties: {tag: {type: string, maxLength: 3}}}
+      responses: {"204": {description: ok}}
+  /hidden:
+    post:
+      operationId: hidden
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                extra: {type: object, additionalProperties: {$ref: '#/components/schemas/PetBadOutside'}}
+                notPet: {not: {$ref: '#/components/schemas/PetBadMissing'}}
+                plain: {oneOf: [{$ref: '#/components/schemas/PetBadInline'}, {type: string}]}
+                wrapped: {oneOf: [{$ref: '#/components/schemas/PetOneOf'}, {type: string}]}
+      responses: {"204": {description: ok}}
+  /upload:
+    post:
+      operationId: upload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary}
+                pet: {$ref: '#/components/schemas/PetBadOutside'}
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    Cat:
+      type: object
+      required: [petType, name]
+      properties:
+        petType: {type: string}
+        name: {type: string, maxLength: 5}
+        indoor: {type: boolean}
+        legs: {const: 4}
+    Dog:
+      type: object
+      required: [petType, bark]
+      properties:
+        petType: {type: string}
+        bark: {type: string, maxLength: 3}
+        toy: {$ref: '#/components/schemas/Toy'}
+        legs: {const: 4}
+    Lizard:
+      type: object
+      required: [petType, id, scales]
+      properties:
+        petType: {type: string}
+        id: {type: string, readOnly: true}
+        scales: {type: string}
+        legs: {const: 4}
+    Gecko:
+      type: object
+      required: [petType, scales]
+      properties:
+        petType: {type: string}
+        scales: {type: string, pattern: '^(?!x).*$', maxLength: 4}
+    Ball:
+      type: object
+      required: [kind, size]
+      properties:
+        kind: {type: string}
+        size: {type: integer, maximum: 10}
+        round: {const: true}
+    Bone:
+      type: object
+      required: [kind, length]
+      properties:
+        kind: {type: string}
+        length: {type: integer}
+        round: {const: false}
+    Toy:
+      oneOf:
+        - {$ref: '#/components/schemas/Ball'}
+        - {$ref: '#/components/schemas/Bone'}
+      discriminator: {propertyName: kind}
+    PetOneOf:
+      description: A pet.
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+        - {$ref: '#/components/schemas/Lizard'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: '#/components/schemas/Cat'
+          dog: Dog
+          lizard: '#/components/schemas/Lizard'
+    PetAnyOf:
+      anyOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+        - {$ref: '#/components/schemas/Lizard'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: '#/components/schemas/Cat'
+          dog: Dog
+          lizard: '#/components/schemas/Lizard'
+    PetPartial:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          doggo: '#/components/schemas/Dog'
+    PetNoMapping:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator: {propertyName: petType}
+    PetSwap:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          Cat: '#/components/schemas/Dog'
+          kitty: '#/components/schemas/Cat'
+    PetNullable:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+        - {type: 'null'}
+      discriminator: {propertyName: petType}
+    PetInvisible:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          "ca\u200Bt": '#/components/schemas/Cat'
+          "do\u202Eg": '#/components/schemas/Dog'
+    PetBadOutside:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          liz: '#/components/schemas/Lizard'
+    PetBadMissing:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+      discriminator:
+        propertyName: petType
+        mapping:
+          ghost: '#/components/schemas/Nope'
+    PetBadInline:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {type: object, required: [petType], properties: {petType: {type: string}, wings: {type: integer}}}
+      discriminator: {propertyName: petType}
+    PetPattern:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Gecko'}
+      discriminator: {propertyName: petType}
+    PetPlain:
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+    Animal:
+      type: object
+      required: [petType]
+      properties:
+        petType: {type: string}
+      discriminator: {propertyName: petType}
+    Bird:
+      allOf:
+        - {$ref: '#/components/schemas/Animal'}
+        - {type: object, properties: {wings: {type: integer, maximum: 2}, legs: {const: 2}}}

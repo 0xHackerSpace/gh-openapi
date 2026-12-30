@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-29
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -284,6 +284,10 @@ recusados, até a fatia 6.
   mensagem que aponta o campo e a regra violada. Um `pattern` que o regexp
   do Go não compila não recusa valor e gera aviso (vale também para
   parâmetros, SPEC-002-28).
+  _Emenda (issue #99, 2026-12-30): em união discriminada do corpo JSON, o
+  erro aponta a variante indicada pelo valor da propriedade, ou lista os
+  valores reconhecidos (SPEC-015); vale também para `call` (SPEC-002-48).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-002-30** — A validação vale para o corpo vindo de flags, de `-f` e
   de `--input`, e também com `--dry-run`.
 - **SPEC-002-31** — Valores válidos não são alterados pela validação: a
@@ -431,6 +435,10 @@ Limites conhecidos (a lista da issue #10 não foi lida aqui: o
   `anyOf` ou `oneOf` o validador 2020-12 ainda o exige.
 - Mensagens de validação vêm da `kin-openapi` (frases em inglês, formato
   diferente entre 3.0 e 2020-12); os testes conferem campo e regra.
+  _Emenda (issue #99, 2026-12-30): exceção em união discriminada do corpo
+  JSON: a variante indicada e os valores reconhecidos vêm da extensão, e as
+  regras de cada campo seguem vindo da biblioteca (SPEC-015).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - "Página" é objeto com `items` array; APIs com `results` ou `data` dão
   `get` em vez de `list`.
 - Operações HEAD, OPTIONS e TRACE usam o método como verbo.

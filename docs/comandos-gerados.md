@@ -117,6 +117,22 @@ left unchecked, with a warning on stderr on every call that uses it. DELETE,
 in the generated command and in `call`, asks in the terminal showing the URL;
 `--yes` sends without asking and is required without a terminal.
 
+**Unions with `discriminator`:** when the JSON body (at the root, in a
+property, in a list item, in an `allOf` part or inside the chosen variant of
+another such union) is refused at a `oneOf` or `anyOf` that has a
+`discriminator`, the message uses the value of the discriminator property. A
+known value names the variant it indicates and only that variant's failing
+fields, e.g. `field bark (-f bark=...): maximum string length is 3
+("petType": "dog" indicates Dog)`. A missing property, a value that is not a string or an
+unknown value lists the recognized values: the `mapping` keys and the
+component name of each variant. The `discriminator` is only a hint: what is
+accepted or refused does not change, and a body the validator accepts is sent
+even if the indicated variant would reject it. A `discriminator` that cannot
+be used (a `mapping` pointing outside the variants or to a missing schema, or
+a variant that is not a `$ref` to `#/components/schemas`) is ignored, with a
+warning on stderr on every call that uses it. The rule texts of each field
+still come from the validator, and differ between 3.0 and 3.1.
+
 **Aliases:** the optional file `<gh config>/openapi/apis/<api>.aliases` gives
 an operation another name, and that name **replaces** the generated one:
 

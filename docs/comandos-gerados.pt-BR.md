@@ -116,6 +116,22 @@ fica sem conferência, com aviso no stderr a cada chamada que o usa. DELETE, no 
 `call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
 obrigatório sem terminal.
 
+**Uniões com `discriminator`:** quando o corpo JSON (na raiz, numa
+propriedade, num item de lista, numa parte de `allOf` ou dentro da variante
+escolhida de outra união assim) é recusado num `oneOf` ou `anyOf` com
+`discriminator`, a mensagem usa o valor da propriedade discriminadora. Um
+valor conhecido nomeia a variante que ele indica e só os campos dela que
+falharam, ex.: `field bark (-f bark=...): maximum string length is 3
+("petType": "dog" indicates Dog)`. Propriedade ausente, valor que não é string ou valor
+desconhecido lista os valores reconhecidos: as chaves do `mapping` e o nome
+de componente de cada variante. O `discriminator` é só uma dica: o que é
+aceito ou recusado não muda, e um corpo que o validador aceita é enviado
+mesmo que a variante indicada o recusasse. Um `discriminator` que não dá
+para usar (`mapping` apontando para fora das variantes ou para schema
+inexistente, ou variante que não é `$ref` para `#/components/schemas`) é
+ignorado, com aviso no stderr a cada chamada que o usa. Os textos das regras
+de cada campo continuam vindo do validador e mudam entre 3.0 e 3.1.
+
 **Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
 dá outro nome a uma operação, e esse nome **substitui** o gerado:
 
