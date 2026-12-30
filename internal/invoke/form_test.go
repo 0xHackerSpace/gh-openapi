@@ -548,10 +548,17 @@ func TestFormSenhaCurta(t *testing.T) {
 	if !errors.As(err, &ve) {
 		t.Fatal(err)
 	}
+	pin := false
 	for _, pr := range ve.Problems {
-		if pr.Name == "pin" && (strings.Contains(pr.Reason, "***") || !strings.HasPrefix(pr.Reason, "the value does not match the schema (password field, value hidden): string")) {
-			t.Errorf("motivo: %q", pr.Reason)
+		if pr.Name == "pin" {
+			pin = true
+			if strings.Contains(pr.Reason, "***") || !strings.HasPrefix(pr.Reason, "the value does not match the schema (password field, value hidden): string") {
+				t.Errorf("motivo: %q", pr.Reason)
+			}
 		}
+	}
+	if !pin {
+		t.Errorf("sem problema em pin: %v", ve.Problems)
 	}
 }
 

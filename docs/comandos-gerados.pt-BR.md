@@ -99,7 +99,7 @@ operação:
 | `style: form`, `explode: false` | `color=blue,black` / `color=R,100,G,200` |
 | `spaceDelimited` / `pipeDelimited` | `color=blue%20black` / `color=blue%7Cblack` |
 | `deepObject` | `color%5BR%5D=100` (objeto aninhado aceito) |
-| `contentType: application/json` | um par com o texto JSON |
+| `contentType` JSON (`application/json`, `+json` ou lista com vírgula que tenha um) | um par com o texto JSON |
 
 `allowReserved: true` deixa os caracteres reservados literais, como nos
 parâmetros de query (menos `&`, `#`, `+`, `[` e `]`). Aninhamento que a

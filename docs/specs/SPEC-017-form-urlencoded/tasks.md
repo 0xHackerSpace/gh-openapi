@@ -304,3 +304,16 @@ Revisões do PR #116: `seguranca` e `especialista-openapi` com ressalvas,
   `misto-json`), 40 (`call` e 2.0), 07 (comando gerado), GET com corpo
   urlencoded informado.
 - [x] Texto: "Nada implementado" da spec; itens de pronto; T15.
+
+## Retrabalho 2 (2026-12-30)
+
+`seguranca` e `revisor` aprovaram o Retrabalho 1 com ressalvas; CI verde.
+
+- [x] R-a: `dropProps` tira as chaves de senha de `example`, `examples`,
+  `default` e `enum` do objeto, com teste.
+- [x] R-b: `dropProps` guarda as cópias feitas; ciclo aponta para a cópia,
+  com teste (antes, `stack overflow`).
+- [x] `TestFormSenhaCurta` falha se não vier problema em `pin`.
+- [x] Docs: Notas de estado (revisões feitas), `implementado_por` com
+  `internal/invoke/token.go`, SPEC-017-29 e `docs/comandos-gerados` com a
+  lista de `contentType`.

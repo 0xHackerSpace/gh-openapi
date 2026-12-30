@@ -99,7 +99,7 @@ encoded, in field-name order, following the operation's `encoding`:
 | `style: form`, `explode: false` | `color=blue,black` / `color=R,100,G,200` |
 | `spaceDelimited` / `pipeDelimited` | `color=blue%20black` / `color=blue%7Cblack` |
 | `deepObject` | `color%5BR%5D=100` (nested objects allowed) |
-| `contentType: application/json` | one pair with the JSON text |
+| `contentType` JSON (`application/json`, `+json`, or a comma list with one) | one pair with the JSON text |
 
 `allowReserved: true` keeps reserved characters literal as in query
 parameters (except `&`, `#`, `+`, `[` and `]`). Nesting the table does not

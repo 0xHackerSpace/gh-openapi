@@ -2,6 +2,8 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -99,5 +101,62 @@ func TestFormToolChamada(t *testing.T) {
 	got := a.pedidos()
 	if isErr || len(got) != 1 || got[0].Body != "user=k&passwd=x&username=u+v" || got[0].Header.Get("Content-Type") != "application/x-www-form-urlencoded; charset=utf-8" {
 		t.Errorf("envio: %q %+v", text, got)
+	}
+}
+
+// Retrabalho 2: a senha de objeto explodido não volta ao schema da tool por
+// example, examples, default ou enum do objeto, e um ciclo (anyOf com $ref
+// ao próprio componente) não derruba o servidor.
+func TestFormSenhaAninhadaExemploECiclo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "api.yaml")
+	if err := os.WriteFile(path, []byte(`openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /a:
+    post:
+      operationId: a
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                creds:
+                  type: object
+                  properties: {password: {type: string}, user: {type: string}}
+                  example: {user: u, password: SEGREDO-EX}
+                  examples: [{user: u, password: SEGREDO-EXS}]
+                  default: {user: u, password: SEGREDO-DEF}
+                  enum: [{user: u, password: SEGREDO-ENUM}]
+                ciclo: {$ref: '#/components/schemas/Creds'}
+            encoding:
+              creds: {style: form, explode: true}
+              ciclo: {style: form, explode: true}
+      responses: {'200': {description: ok}}
+components:
+  schemas:
+    Creds:
+      type: object
+      properties: {password: {type: string}, user: {type: string}}
+      anyOf: [{$ref: '#/components/schemas/Creds'}, {type: object}]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cs, _ := conectar(t, path, "http://x", nil, nil)
+	tok := tools(t, cs)["a_create"]
+	if tok == nil {
+		t.Fatal("tool a_create ausente")
+	}
+	body, _ := props(t, tok)["body"].(map[string]any)
+	bp, _ := body["properties"].(map[string]any)
+	b, _ := json.Marshal(bp)
+	if strings.Contains(string(b), "SEGREDO") || strings.Contains(string(b), `"password"`) {
+		t.Errorf("senha no schema do body: %s", b)
+	}
+	if !strings.Contains(string(b), `"user"`) {
+		t.Errorf("user sumiu: %s", b)
+	}
+	if !strings.Contains(tok.Description, "ciclo/password") || !strings.Contains(tok.Description, "creds/password") {
+		t.Errorf("descrição: %s", tok.Description)
 	}
 }

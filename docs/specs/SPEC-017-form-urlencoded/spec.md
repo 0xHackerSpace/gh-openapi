@@ -13,6 +13,7 @@ implementado_por:
   - internal/invoke/form.go
   - internal/invoke/invoke.go
   - internal/invoke/auth.go
+  - internal/invoke/token.go
   - internal/mcpserver/schema.go
   - internal/mcpserver/server.go
   - cmd/generated.go
@@ -248,6 +249,9 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
   `allowReserved` vai como um par só, com o valor em texto JSON codificado
   (ex.: `meta=%7B%22a%22%3A1%7D`), qualquer que seja a forma do valor.
   `contentType` de outro tipo é ignorado e vale a serialização por `style`.
+  _Emenda (issue #80, 2026-12-30): `contentType` em lista separada por
+  vírgula que tenha um tipo JSON (ex.: `text/plain, application/json`)
+  também conta como JSON. (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 
 ### Codificação de caracteres
 
@@ -518,6 +522,13 @@ fixtures `testdata/form-31.yaml` (e a mesma em 3.0.3, gerada no teste) e
   de objeto explodido igual na tool e no envio
   (`TestFormExplodedIgualAoMode`); 38 com `-f` e `--input` em `misto-json`,
   40 por `call` e no 2.0, e 07 no comando gerado (`cmd/form_test.go`).
+- Retrabalho 2 (2026-12-30): a senha de objeto explodido não volta ao schema
+  da tool por `example`, `examples`, `default` ou `enum` do objeto, e um
+  ciclo (`anyOf` com `$ref` ao próprio componente) não derruba o servidor
+  (`TestFormSenhaAninhadaExemploECiclo`, conferido falhando sem a correção:
+  senha no `default` e `stack overflow`).
+- Revisões feitas no PR #116: `seguranca` (T15), `revisor`, `verificador` e
+  `especialista-openapi` (tabela de serialização).
 - 01, 03, 05, 06, 07, 09, 13, 21, 24, 25, 38, 40, 41, 44 a 46, 34 e 61 pelo
   comando gerado (flags e `-f`), `call` (`-f` e `--input`), `--dry-run` e a
   tool, em `cmd/form_test.go` (mesmos método, URL, `Content-Type`,
@@ -547,8 +558,6 @@ Não exercitado:
   `POST /api/auth/token` não foi lido, e o corpo inválido do critério 50 é
   escolhido pelo teste (obrigatório ausente, se houver; senão tipo errado).
   O log do job ainda precisa ser lido pelo `verificador` (51).
-- A revisão do `seguranca` (T15) e a do `especialista-openapi` sobre a
-  tabela de serialização.
 - Nenhuma API real além do Mealie no CI; NetBox e Stripe só em fixture;
   nenhum cliente MCP real.
 - Nome repetido dentro de um objeto de campo é recusado (`ReadJSON`), não
