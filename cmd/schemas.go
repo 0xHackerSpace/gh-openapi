@@ -83,6 +83,9 @@ func showSchema(out io.Writer, doc *openapi3.T, name string, s *openapi3.SchemaR
 	if v.Description != "" {
 		fmt.Fprintf(out, "\n%s\n", strings.TrimSpace(text(v.Description)))
 	}
+	if l := spec.DocLink(v.ExternalDocs); l != "" {
+		fmt.Fprintf(out, "\nExternal docs: %s\n", l)
+	}
 	fmt.Fprintln(out)
 	// Só composição, sem tipo próprio: as linhas de composição abaixo dizem.
 	switch t := listType(s); {

@@ -37,3 +37,4 @@ Números não são reutilizados.
 | [SPEC-011](./SPEC-011-variaveis-server/spec.md) | Variáveis de server: escolher valor e enum | implementada | automatizada |
 | [SPEC-012](./SPEC-012-estilos-path/spec.md) | Estilos de parâmetro de path (matrix, label e simple) | implementada | automatizada |
 | [SPEC-013](./SPEC-013-exemplos/spec.md) | Exemplos da spec no show e nas tools MCP | implementada | automatizada |
+| [SPEC-014](./SPEC-014-deprecated-externaldocs/spec.md) | deprecated e externalDocs na listagem, no show, na ajuda e no MCP | implementada | automatizada |

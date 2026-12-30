@@ -159,6 +159,9 @@ recusados, até a fatia 6.
   operação e cada flag com nome original, tipo, obrigatoriedade, `enum` e
   descrição da spec (desde a SPEC-010: restrições em forma curta e só a
   primeira linha da descrição, cortada em 80 caracteres).
+  _Emenda (issue #88, 2026-12-29): a ajuda do comando e a listagem do recurso
+  mostram a marca de deprecated (SPEC-014-04, 05). (Autorizado pelo Ian em
+  2026-12-29, issue #88.)_
 - **SPEC-002-04** — `show` de uma operação de API registrada mostra o nome do
   comando gerado (ou o apelido) dessa operação.
 - **SPEC-002-05** — Um comando ou recurso inexistente gera erro que nomeia o

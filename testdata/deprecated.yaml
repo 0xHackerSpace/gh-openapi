@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info: {title: Deprecated, version: "1"}
+# Fixture da SPEC-014: operações e parâmetros deprecated, com uma igual sem a
+# marca, e externalDocs na raiz, em tags, em operação e em schema.
+servers:
+  - url: http://dep.example.com
+externalDocs:
+  url: https://docs.example.com/api
+  description: "Guia da API\nsegunda linha"
+tags:
+  - name: itens
+    externalDocs: {url: "https://docs.example.com/tags/itens?v=1#topo"}
+  - name: antigos
+    externalDocs: {url: "https://docs.example.com/tags/antigos", description: Antigos}
+  - name: semlink
+components:
+  securitySchemes:
+    chave: {type: apiKey, in: header, name: X-Api-Key}
+  schemas:
+    Cor:
+      type: string
+      externalDocs: {url: "https://docs.example.com/cor", description: Cores}
+    Pagina:
+      type: object
+      properties:
+        next: {type: [string, "null"]}
+        items: {type: array, items: {type: integer}}
+paths:
+  /itens:
+    get: # itens list
+      operationId: listItens
+      summary: Lista itens
+      description: Descricao longa da lista.
+      deprecated: true
+      tags: [itens, antigos, itens, semlink]
+      externalDocs:
+        url: https://docs.example.com/list
+        description: Como listar
+      parameters:
+        - {name: q, in: query, deprecated: true, description: Busca, schema: {type: string}}
+        - {name: antigo, in: query, deprecated: true, schema: {type: string, deprecated: true}}
+        - {name: input, in: query, deprecated: true, schema: {type: string}}
+        - {name: X-Api-Key, in: header, deprecated: true, schema: {type: string}}
+        - {name: sess, in: cookie, deprecated: true, schema: {type: string}}
+        - name: filtro
+          in: query
+          deprecated: true
+          content: {application/json: {schema: {type: object}}}
+        - {name: cor, in: query, deprecated: true, schema: {$ref: "#/components/schemas/Cor"}}
+        - {name: cor2, in: query, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: &pagina
+        "200":
+          description: ok
+          content: {application/json: {schema: {$ref: "#/components/schemas/Pagina"}}}
+    post: # itens create
+      operationId: createItem
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {nome: {type: string}}}}}
+      responses: {"200": {description: ok}}
+  /itens/create/url:
+    post: # itens create url
+      operationId: createFromUrl
+      deprecated: true
+      responses: {"200": {description: ok}}
+  /itens/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete: # itens delete
+      operationId: deleteItem
+      deprecated: true
+      responses: {"200": {description: ok}}
+  /vivos:
+    get: # vivos list
+      operationId: listVivos
+      summary: Lista itens
+      parameters:
+        - {name: q, in: query, description: Busca, schema: {type: string}}
+      responses: *pagina
+  /vivos/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    delete: # vivos delete
+      operationId: deleteVivo
+      responses: {"200": {description: ok}}

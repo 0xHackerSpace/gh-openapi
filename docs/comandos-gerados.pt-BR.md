@@ -116,6 +116,12 @@ fica sem conferência, com aviso no stderr a cada chamada que o usa. DELETE, no 
 `call`, pergunta no terminal mostrando a URL; `--yes` envia sem perguntar e é
 obrigatório sem terminal.
 
+**Operações deprecated** continuam sendo comandos. A listagem e a ajuda do
+comando as marcam (`[deprecated]` nas listagens), parâmetro deprecated tem
+`deprecated` na linha dele, e toda chamada escreve
+`warning: deprecated operation: METHOD /path` no stderr, antes da pergunta do
+DELETE. A chamada em si não muda.
+
 **Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
 dá outro nome a uma operação, e esse nome **substitui** o gerado:
 

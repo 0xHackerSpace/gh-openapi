@@ -63,6 +63,9 @@ por flag (fica uma linha, que cabe em `grep`).
    _Emenda (issue #102, 2026-12-29): no `show`, a linha segue igual e ganha
    abaixo as linhas de exemplo da SPEC-013; `--help` e `component:schemas`
    não mostram exemplos. (Autorizado pelo Ian em 2026-12-29, issue #102.)_
+   _Emenda (issue #88, 2026-12-29): a linha do parâmetro inclui o `deprecated`
+   do parâmetro, uma vez só (SPEC-014-06, 07). (Autorizado pelo Ian em
+   2026-12-29, issue #88.)_
 4. **readOnly:** campo de primeiro nível do corpo com `readOnly` não vira
    flag; aparece como `-f nome=VALUE` com o motivo `read-only` (a validação
    não o recusa na requisição). O MCP não muda.
@@ -74,6 +77,8 @@ por flag (fica uma linha, que cabe em `grep`).
    `title` ou o resumo do description. Com `NOME`: title, description
    inteiro, tipo, restrições (decisão 2), composição, `$defs` locais
    (só os nomes), campos e onde é usado.
+   _Emenda (issue #88, 2026-12-29): o detalhe do schema mostra o `externalDocs`
+   dele (SPEC-014-19). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
 7. **Composição:** `oneOf`/`anyOf` aparecem como `One of: A | B` (nome do
    schema referenciado, senão o tipo com as restrições entre parênteses);
    `allOf` aparece como `All of: A | B (fields merged below)` e os campos das
@@ -113,17 +118,25 @@ components.schemas.`. Erros em inglês com o prefixo `error:`.
 - **SPEC-010-01** — O resumo é a primeira linha não vazia do description, sem caracteres de controle, com no máximo 80 caracteres e `…` quando cortado.
 - **SPEC-010-02** — As restrições saem na forma e na ordem da decisão 2, inclusive `exclusiveMinimum` booleano (3.0) e numérico (3.1).
 - **SPEC-010-03** — O `--help` de um comando gerado mostra, por parâmetro, tipo, restrições e resumo (ex.: `query q: string, pattern ^[a-z ]+$, length 2..80. Busca livre por nome.`), sem a segunda linha do description.
+  _Emenda (issue #88, 2026-12-29): a linha inclui o `deprecated` do parâmetro,
+  não só o do schema (SPEC-014-06). (Autorizado pelo Ian em 2026-12-29, issue
+  #88.)_
 - **SPEC-010-04** — O `--help` mostra, por campo do corpo, tipo, `required`, restrições, resumo e `(values: ...)`.
 - **SPEC-010-05** — Campo `readOnly` não vira flag: `--id` é recusado e a ajuda mostra `-f id=VALUE` com `no flag: read-only`.
 - **SPEC-010-06** — `show` mostra os parâmetros com a linha da decisão 3.
   _Emenda (issue #102, 2026-12-29): abaixo da linha, os exemplos do parâmetro
   (SPEC-013-09). (Autorizado pelo Ian em 2026-12-29, issue #102.)_
+  _Emenda (issue #88, 2026-12-29): a linha inclui o `deprecated` do parâmetro,
+  não só o do schema (SPEC-014-06). (Autorizado pelo Ian em 2026-12-29, issue
+  #88.)_
 - **SPEC-010-07** — `show` mostra cada campo do corpo com a linha da decisão 3.
   _Emenda (issue #102, 2026-12-29): abaixo da linha, os exemplos do campo e,
   abaixo do media type, os do corpo (SPEC-013-10 e 11). (Autorizado pelo Ian
   em 2026-12-29, issue #102.)_
 - **SPEC-010-08** — `component:schemas <spec>` lista os schemas em ordem alfabética com tipo e title, ou resumo do description.
 - **SPEC-010-09** — `component:schemas <spec> NOME` mostra title, description inteiro, tipo e campos com tipo, `required`, restrições e resumo.
+  _Emenda (issue #88, 2026-12-29): o detalhe mostra também o `externalDocs` do
+  schema (SPEC-014-19). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
 - **SPEC-010-10** — `allOf` aparece como `All of:` e os campos das partes são mesclados.
 - **SPEC-010-11** — `oneOf` aparece como `One of: A | B` e o discriminator com a propriedade e o mapeamento.
 - **SPEC-010-12** — O detalhe lista as operações que usam o schema, direto ou por outro schema, com `request body`, `response <código>` ou `parameter X`; sem uso, `no operation`.

@@ -117,6 +117,12 @@ left unchecked, with a warning on stderr on every call that uses it. DELETE,
 in the generated command and in `call`, asks in the terminal showing the URL;
 `--yes` sends without asking and is required without a terminal.
 
+**Deprecated operations** are still commands. The listing and the help of the
+command mark them (`[deprecated]` in listings), a deprecated parameter has
+`deprecated` on its line, and every call writes
+`warning: deprecated operation: METHOD /path` on stderr, before the DELETE
+question. The call itself does not change.
+
 **Aliases:** the optional file `<gh config>/openapi/apis/<api>.aliases` gives
 an operation another name, and that name **replaces** the generated one:
 

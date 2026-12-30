@@ -79,6 +79,12 @@ credencial não enviada) vêm no fim do resultado. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
 
+Operação deprecated continua sendo tool: a descrição traz `Deprecated` depois de
+`METHOD /path`, parâmetro deprecated tem `deprecated: true` no schema de
+entrada, e o resultado de toda requisição enviada termina com
+`warning: deprecated operation: METHOD /path` (isso não transforma o resultado
+em erro). Os links de `externalDocs` não vão para as tools.
+
 `mcp` é comando da extensão e não pode ser nome de API registrada; um
 registro antigo com esse nome segue em `list`, `show`, `call` e `api`, perde
 os comandos gerados (a extensão avisa para renomear) e pode ser servido com
