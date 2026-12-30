@@ -44,6 +44,8 @@ type Param struct {
 	// Credential: header no lugar da credencial de um esquema enviável da
 	// spec; sem flag e sem -p, vem do login, da variável ou de -H (SPEC-003-36).
 	Credential bool
+	// Spec é o parâmetro da spec: exemplos e content (SPEC-013).
+	Spec *openapi3.Parameter
 }
 
 // CredentialHint é o motivo de um parâmetro de credencial não ter flag.
@@ -224,7 +226,7 @@ func params(o spec.Operation, creds []string) []Param {
 		}
 		v := p.Value
 		out = append(out, Param{Name: v.Name, In: v.In, Required: v.Required, Description: v.Description,
-			Schema: v.Schema, Enum: spec.Enum(v.Schema), Flag: norm(v.Name)})
+			Schema: v.Schema, Enum: spec.Enum(v.Schema), Flag: norm(v.Name), Spec: v})
 		count[norm(v.Name)]++
 	}
 	for i := range out {

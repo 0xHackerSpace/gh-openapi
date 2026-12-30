@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
@@ -91,7 +92,13 @@ func propNames(ps []catalog.Param) []string {
 // propriedade por parâmetro (menos o de credencial, SPEC-003-36) e body
 // quando o corpo é JSON. Nada além do que a operação aceita (SPEC-004-14).
 func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
-	c := &converter{defs: map[string]any{}, comps: comps}
+	return build(e, comps, true)
+}
+
+// build é buildInput com ou sem os exemplos (SPEC-013); sem eles, só para
+// a nota de invisible.
+func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
+	c := &converter{defs: map[string]any{}, comps: comps, examples: examples}
 	props := map[string]any{}
 	var required []string
 	in := input{params: map[string]catalog.Param{}}
@@ -104,6 +111,11 @@ func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
 	for i, name := range propNames(ps) {
 		p := ps[i]
 		s := c.convert(p.Schema)
+		// Exemplo do parâmetro ou do content substitui o do schema; em
+		// parâmetro com content a propriedade é {} e leva qualquer nível.
+		if ex := spec.ParamExamples(p.Spec, comps); c.examples && (!ex.Schema || p.Schema == nil) {
+			setExamples(s, ex.Values)
+		}
 		desc := fmt.Sprintf("%s parameter %q.", strings.ToUpper(p.In[:1])+p.In[1:], p.Name)
 		if d := strings.TrimSpace(spec.Text(p.Description)); d != "" {
 			desc += " " + d
@@ -139,6 +151,11 @@ func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
 		props[bodyProp] = multipartBody(c, e, &in)
 	case e.Body.Kind == catalog.BodyJSON || e.Body.Kind == catalog.BodyMultipart:
 		s := c.convert(e.Body.Schema)
+		if c.examples {
+			if ex := spec.MediaExamples(e.Op.Op.RequestBody.Value.Content[e.Body.MediaType], comps); !ex.Schema {
+				setExamples(s, ex.Values)
+			}
+		}
 		desc := "JSON body (" + spec.Line(e.Body.MediaType) + ")."
 		if e.Body.Kind == catalog.BodyMultipart {
 			desc = "multipart/form-data body, text fields only."
@@ -165,6 +182,32 @@ func buildInput(e *catalog.Entry, comps openapi3.Schemas) input {
 		in.schema["$defs"] = c.defs
 	}
 	return in
+}
+
+// toolExamples aplica os tetos da tool: sem os de mais de MaxExampleLen
+// caracteres (nunca cortados), depois os MaxExamples primeiros (SPEC-013-20).
+func toolExamples(vs []any) []any {
+	var out []any
+	for _, v := range vs {
+		if len(out) < spec.MaxExamples && utf8.RuneCountInString(spec.ExampleJSON(v)) <= spec.MaxExampleLen {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// setExamples põe na propriedade os exemplos escolhidos acima do schema, ou
+// tira os do schema quando nenhum cabe: níveis não se misturam.
+func setExamples(s map[string]any, ex []spec.Example) {
+	vs := make([]any, len(ex))
+	for i, e := range ex {
+		vs[i] = e.Value
+	}
+	if xs := toolExamples(vs); len(xs) > 0 {
+		s["examples"] = xs
+	} else {
+		delete(s, "examples")
+	}
 }
 
 func hasFile(fs []catalog.Field) bool {
@@ -228,6 +271,7 @@ type converter struct {
 	defs     map[string]any
 	comps    openapi3.Schemas // components.schemas da spec: fonte dos $defs
 	visiting map[*openapi3.Schema]bool
+	examples bool // false: sem examples (nota de invisible)
 }
 
 func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
@@ -271,9 +315,14 @@ func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
 func (c *converter) siblings(out map[string]any, v, target *openapi3.Schema) {
 	got, base := c.value(v), c.value(target)
 	for k, x := range got {
-		if k != "allOf" && !reflect.DeepEqual(x, base[k]) {
+		if k != "allOf" && k != "examples" && !reflect.DeepEqual(x, base[k]) {
 			out[k] = x
 		}
+	}
+	// O example ao lado vale sobre o examples do componente, que a cópia
+	// também traz: a diferença genérica o perderia (SPEC-013-15).
+	if xs := toolExamples(spec.SiblingExamples(v, target)); c.examples && len(xs) > 0 {
+		out["examples"] = xs
 	}
 	if n := len(target.AllOf); len(v.AllOf) > n {
 		var rest []any
@@ -403,6 +452,9 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	set("readOnly", true, v.ReadOnly)
 	set("writeOnly", true, v.WriteOnly)
 	set("deprecated", true, v.Deprecated)
+	if xs := toolExamples(spec.SchemaValues(v)); c.examples && len(xs) > 0 {
+		m["examples"] = xs
+	}
 	if v.Items != nil {
 		m["items"] = c.convert(v.Items)
 	}
@@ -455,7 +507,7 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	if orNull {
 		out := map[string]any{"anyOf": []any{m, map[string]any{"type": "null"}}}
 		// As anotações são do campo, não só da opção que não é null.
-		for _, k := range []string{"title", "description", "default", "readOnly", "writeOnly", "deprecated"} {
+		for _, k := range []string{"title", "description", "default", "readOnly", "writeOnly", "deprecated", "examples"} {
 			if x, ok := m[k]; ok {
 				out[k] = x
 				delete(m, k)

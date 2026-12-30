@@ -27,6 +27,10 @@ gh openapi mealie recipes delete --slug bolo     # pergunta; --yes pula
   contra o schema da operação; se algo não confere, nada é enviado.
 - DELETE pergunta no terminal; `--yes` pula e é obrigatório sem terminal.
 - `show` de uma API registrada mostra o comando gerado.
+- O `show` lista os exemplos da spec abaixo de cada parâmetro, media type do
+  corpo e campo do corpo (os do próprio parâmetro ou media type valem sobre os
+  do schema); o `--help` não. Exemplos nunca são enviados nem mudam a
+  validação; não há flag para preencher o corpo a partir de um exemplo.
 
 ## Apelidos
 

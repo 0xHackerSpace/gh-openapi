@@ -1,0 +1,106 @@
+openapi: 3.1.0
+info: {title: Exemplos, version: "1"}
+servers: [{url: "https://exemplos.example/api"}]
+security: [{chave: []}]
+paths:
+  /receitas:
+    get:
+      operationId: listReceitas
+      parameters:
+        - {name: perPage, in: query, example: 10, schema: {type: integer, default: 50, example: 99}}
+        - name: filter
+          in: query
+          example: ignorado
+          examples:
+            byTag: {value: "tag=a"}
+            byName: {value: "name=soup&x<y", summary: RESUMO-SECRETO, description: DESCRICAO-SECRETA}
+          schema: {type: string, example: doschema}
+        - {name: flag, in: query, example: false, schema: {type: boolean}}
+        - {name: zero, in: query, schema: {type: integer, example: 0}}
+        - {name: vazio, in: query, schema: {type: string, examples: [""]}}
+        - {name: semExemplo, in: query, schema: {type: string, default: x, enum: [x, y]}}
+        - name: cinco
+          in: query
+          examples: {e: {value: e}, d: {value: d}, c: {value: c}, b: {value: b}, a: {value: a}}
+          schema: {type: string}
+        - name: ext
+          in: query
+          examples:
+            a: {externalValue: "https://usr:pw@ext.invalid/a.json?token=t#frag"}
+            b: {externalValue: "https://ext.invalid/b.json"}
+            c: {externalValue: "https://ext.invalid/c.json"}
+            d: {externalValue: "https://ext.invalid/d.json"}
+          schema: {type: string, example: veiodoschema}
+        - name: conteudo
+          in: query
+          content:
+            application/json:
+              schema: {type: object, example: {doschema: 1}}
+              example: {a: 1}
+        - name: conteudo2
+          in: query
+          content:
+            application/json:
+              schema: {type: object, example: {doschema: 2}}
+        - {name: inv, in: query, schema: {type: string, example: "a\u202eb\u200bc\U000E0041d\x7f"}}
+        - {name: X-Api-Key, in: header, example: chave-de-exemplo, schema: {type: string}}
+        - {name: id, in: query, schema: {$ref: "#/components/schemas/Id", example: irmao}}
+        - {name: idp, in: query, example: doparam, schema: {$ref: "#/components/schemas/Id"}}
+      responses: {"200": {description: ok}}
+    post:
+      operationId: createReceita
+      requestBody:
+        content:
+          application/json:
+            examples:
+              full: {value: {nome: sopa}}
+              ext: {externalValue: "https://ext.invalid/corpo.json"}
+            schema: {$ref: "#/components/schemas/Receita"}
+      responses: {"200": {description: ok}}
+  /fotos:
+    post:
+      operationId: uploadFoto
+      requestBody:
+        content:
+          multipart/form-data:
+            example: {arquivo: conteudo-do-corpo, titulo: y}
+            schema:
+              type: object
+              properties:
+                arquivo: {type: string, format: binary, example: conteudo-do-campo}
+                titulo: {type: string, example: titulo-ex}
+      responses: {"200": {description: ok}}
+  /bruto:
+    put:
+      operationId: putBruto
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary, example: bytes-ex}
+      responses: {"200": {description: ok}}
+  /sem:
+    get:
+      operationId: semExemplos
+      parameters:
+        - {name: q, in: query, schema: {type: string, default: z}}
+      responses: {"200": {description: ok}}
+components:
+  securitySchemes:
+    chave: {type: apiKey, in: header, name: X-Api-Key}
+  schemas:
+    Id: {type: string, examples: [comp1, comp2]}
+    Base:
+      type: object
+      properties:
+        id: {type: integer, example: 7}
+    Autor: {type: object, example: {n: a}}
+    Receita:
+      example: {nome: doschema}
+      allOf:
+        - {$ref: "#/components/schemas/Base"}
+        - type: object
+          required: [nome]
+          properties:
+            nome: {type: string, examples: [bolo, torta]}
+            tags: {type: array, items: {type: string, example: doce}}
+            autor: {$ref: "#/components/schemas/Autor"}

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
@@ -43,6 +44,11 @@ func show(args []string, out io.Writer) error {
 	if o.Op.Description != "" {
 		fmt.Fprintf(out, "\n%s\n", text(o.Op.Description))
 	}
+	var comps openapi3.Schemas
+	if doc.Components != nil {
+		comps = doc.Components.Schemas
+	}
+	creds := credential.Headers(doc)
 	if len(o.Params) > 0 {
 		fmt.Fprintln(out, "\nParameters:")
 		for _, p := range o.Params {
@@ -54,6 +60,10 @@ func show(args []string, out io.Writer) error {
 			}
 			d := describe(s, p.Value.Required, p.Value.Description, spec.Enum(s))
 			fmt.Fprintf(out, "  %-20s %-7s %s\n", line(p.Value.Name), line(p.Value.In), d)
+			// O header da credencial não mostra exemplo (SPEC-013-25).
+			if !(p.Value.In == "header" && credential.HasFold(creds, p.Value.Name)) {
+				showExamples(out, 6, spec.ParamExamples(p.Value, comps))
+			}
 		}
 	}
 	if rb := o.Op.RequestBody; rb != nil && rb.Value != nil {
@@ -65,10 +75,12 @@ func show(args []string, out io.Writer) error {
 		sort.Strings(types)
 		for _, t := range types {
 			fmt.Fprintf(out, "  %s\n", line(t))
+			showExamples(out, 6, spec.MediaExamples(rb.Value.Content[t], comps))
 			names, props, req := objectFields(rb.Value.Content[t].Schema)
 			for _, n := range names {
 				p := props[n]
 				fmt.Fprintf(out, "    - %s: %s\n", line(n), describe(p, req[n], "", spec.Enum(p)))
+				showExamples(out, 8, schemaExamples(p, comps))
 			}
 		}
 		if len(rb.Value.Content) > 0 {
@@ -76,6 +88,47 @@ func show(args []string, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// schemaExamples são os exemplos de um schema de campo, sem externos.
+func schemaExamples(r *openapi3.SchemaRef, comps openapi3.Schemas) spec.Examples {
+	var ex spec.Examples
+	for _, v := range spec.SchemaExamples(r, comps) {
+		ex.Values = append(ex.Values, spec.Example{Value: v})
+	}
+	return ex
+}
+
+// showExamples escreve os exemplos de um item, cada um numa linha com o
+// recuo dado: até MaxExamples valores em JSON compacto (escapado, cortado em
+// MaxExampleLen caracteres) e até MaxExamples externos, nunca buscados, cada
+// teto dizendo quantos ficaram de fora (SPEC-013-09 a 11, 18, 19, 22, 23).
+func showExamples(out io.Writer, indent int, ex spec.Examples) {
+	pad := strings.Repeat(" ", indent)
+	label := func(name string) string {
+		if name == "" {
+			return "example"
+		}
+		return "example " + line(name)
+	}
+	more := func(n int, what string) {
+		if n > 0 {
+			fmt.Fprintf(out, "%s(%d more %s%s not shown)\n", pad, n, what, map[bool]string{true: "s"}[n > 1])
+		}
+	}
+	for _, e := range ex.Values[:min(len(ex.Values), spec.MaxExamples)] {
+		j := []rune(spec.ExampleJSON(e.Value))
+		v := spec.Escape(string(j[:min(len(j), spec.MaxExampleLen)]))
+		if len(j) > spec.MaxExampleLen {
+			v += "… (truncated)"
+		}
+		fmt.Fprintf(out, "%s%s: %s\n", pad, label(e.Name), v)
+	}
+	more(len(ex.Values)-spec.MaxExamples, "example")
+	for _, e := range ex.External[:min(len(ex.External), spec.MaxExamples)] {
+		fmt.Fprintf(out, "%s%s: external value %s (not fetched)\n", pad, label(e.Name), line(spec.Shown(e.URL)))
+	}
+	more(len(ex.External)-spec.MaxExamples, "external example")
 }
 
 // serverLine mostra, para operação com servers próprio ou do caminho, o
