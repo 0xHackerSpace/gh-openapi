@@ -15,8 +15,8 @@ O que é próprio do 2.0:
   nenhum, JSON). A resposta segue o `produces`.
 - Listas em query, header, path e `formData` seguem o `collectionFormat`
   (`csv` quando ausente, `ssv`, `tsv`, `pipes`, `multi`).
-- `formData` com `type: file` é upload multipart; sem arquivo seria
-  `application/x-www-form-urlencoded` e é recusado.
+- `formData` com `type: file` é upload multipart; sem arquivo vai como
+  `application/x-www-form-urlencoded`.
 - Login: cada entrada de `securityDefinitions` é um esquema; `basic` e
   `apiKey` em query são recusados.
 - Fora: Swagger 1.x, extensões de fornecedor que mudam comportamento
@@ -61,8 +61,9 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
 - `formData` não herda um `consumes` global sem tipo de formulário (ex.:
   só `application/json`): segue a regra de quando não há `consumes`.
 - `formData` com `type: file` é upload multipart (também sem `consumes`);
-  `formData` sem arquivo seria `application/x-www-form-urlencoded` e é
-  recusado, como na 3.x. `in: body` binário com `consumes` não JSON é o
+  `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
+  pelo `collectionFormat`; texto vazio só com `allowEmptyValue: true`); com
+  `consumes` multipart e urlencoded, segue multipart. `in: body` binário com `consumes` não JSON é o
   corpo inteiro arquivo.
 - Login: cada entrada de `securityDefinitions` é um esquema (`api login
   --scheme <nome>`); `apiKey` em header leva o valor como digitado (ex.:

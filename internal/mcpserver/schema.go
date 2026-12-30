@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -156,6 +157,8 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 		in.wholeFile = true
 	case (e.Body.Kind == catalog.BodyMultipart || e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "") && hasFile(e.Fields):
 		props[bodyProp] = multipartBody(c, e, &in)
+	case e.Body.Kind == catalog.BodyForm:
+		props[bodyProp] = formBody(c, e)
 	case e.Body.Kind == catalog.BodyJSON || e.Body.Kind == catalog.BodyMultipart:
 		s := c.convert(e.Body.Schema)
 		if c.examples {
@@ -284,6 +287,102 @@ func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
 		s["required"] = req
 	}
 	return s
+}
+
+// formBody monta body do urlencoded campo a campo, sem os campos de senha
+// (SPEC-017-08, 47): converter o schema inteiro levaria o campo para $defs
+// quando o corpo é $ref. Os exemplos de corpo inteiro não entram (podem
+// trazer a senha); os de cada campo seguem pelo convert.
+func formBody(c *converter, e *catalog.Entry) map[string]any {
+	props := map[string]any{}
+	var req []string
+	for _, f := range e.Fields {
+		if f.Secret {
+			continue
+		}
+		props[f.Name] = c.convert(dropProps(f.Schema, f.SecretProps))
+		if f.Required && (f.Schema == nil || f.Schema.Value == nil || !f.Schema.Value.ReadOnly) {
+			req = append(req, f.Name)
+		}
+	}
+	s := map[string]any{"type": "object", "description": "Body " + spec.Line(e.Body.MediaType) + ": give the fields as an object; sent form-encoded."}
+	if len(props) > 0 {
+		s["properties"] = props
+	}
+	if len(req) > 0 {
+		sort.Strings(req)
+		s["required"] = req
+	}
+	return s
+}
+
+// dropProps é uma cópia de r sem as propriedades names (senha de objeto
+// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e nas chaves
+// de example, examples, default e enum. A cópia sai do $ref: o $defs do
+// componente segue inteiro para quem mais o usa.
+func dropProps(r *openapi3.SchemaRef, names []string) *openapi3.SchemaRef {
+	if len(names) == 0 {
+		return r
+	}
+	return dropPropsIn(r, names, map[*openapi3.Schema]*openapi3.SchemaRef{})
+}
+
+// dropPropsIn é dropProps com as cópias já feitas: um ciclo (anyOf com $ref
+// ao próprio schema) aponta para a cópia, sem descer de novo.
+func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schema]*openapi3.SchemaRef) *openapi3.SchemaRef {
+	if r == nil || r.Value == nil {
+		return r
+	}
+	if c, ok := done[r.Value]; ok {
+		return c
+	}
+	v := *r.Value
+	out := &openapi3.SchemaRef{Value: &v}
+	done[r.Value] = out
+	if len(v.Properties) > 0 {
+		v.Properties = openapi3.Schemas{}
+		for n, p := range r.Value.Properties {
+			if !slices.Contains(names, n) {
+				v.Properties[n] = p
+			}
+		}
+		v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
+	}
+	// Um exemplo ou default de objeto com a chave de senha a poria de volta na tool.
+	strip := func(x any) any {
+		m, ok := x.(map[string]any)
+		if !ok {
+			return x
+		}
+		c := map[string]any{}
+		for k, val := range m {
+			if !slices.Contains(names, k) {
+				c[k] = val
+			}
+		}
+		return c
+	}
+	stripAll := func(xs []any) []any {
+		if xs == nil {
+			return nil
+		}
+		out := make([]any, len(xs))
+		for i, x := range xs {
+			out[i] = strip(x)
+		}
+		return out
+	}
+	v.Example, v.Default = strip(v.Example), strip(v.Default)
+	v.Examples, v.Enum = stripAll(v.Examples), stripAll(v.Enum)
+	branches := func(rs openapi3.SchemaRefs) openapi3.SchemaRefs {
+		var out openapi3.SchemaRefs
+		for _, b := range rs {
+			out = append(out, dropPropsIn(b, names, done))
+		}
+		return out
+	}
+	v.AnyOf, v.OneOf = branches(v.AnyOf), branches(v.OneOf)
+	return out
 }
 
 const componentPrefix = "#/components/schemas/"

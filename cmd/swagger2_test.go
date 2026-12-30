@@ -279,26 +279,30 @@ func TestSwagger2UploadERecusas(t *testing.T) {
 	a.redir = ""
 	a.mu.Unlock()
 
-	// formData sem arquivo: urlencoded, recusado
+	// formData sem arquivo: urlencoded, enviado (SPEC-017-34)
 	n = a.n()
 	for _, args := range [][]string{
 		{"loja", "formulario", "create", "-f", "nome=x"},
 		{"call", "loja", "enviarFormulario", "-f", "nome=x"},
 	} {
-		if _, err := run(t, args...); err == nil || !strings.Contains(err.Error(), "application/x-www-form-urlencoded") {
+		if _, err := run(t, args...); err != nil {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
 	cs, _ := servir(t, "loja")
-	if text, isErr := chamarTool(t, cs, "formulario_create", map[string]any{}); !isErr || !strings.Contains(text, "application/x-www-form-urlencoded") {
+	if text, isErr := chamarTool(t, cs, "formulario_create", map[string]any{"body": map[string]any{"nome": "x"}}); isErr {
 		t.Errorf("tool: %s", text)
 	}
-	contem(t, nomesDasTools(t, cs)["formulario_create"].Description, "Body application/x-www-form-urlencoded: unsupported format")
-	if a.n() != n {
-		t.Error("urlencoded enviado")
+	desc := nomesDasTools(t, cs)["formulario_create"].Description
+	contem(t, desc, "Body application/x-www-form-urlencoded: give the fields as an object")
+	if strings.Contains(desc, "unsupported format") {
+		t.Errorf("descrição: %s", desc)
 	}
-	contem(t, mustRun(t, "loja", "formulario", "create", "--help"), "application/x-www-form-urlencoded: unsupported format")
-	contem(t, mustRun(t, "show", "loja", "enviarFormulario"), "unsupported format (application/x-www-form-urlencoded)")
+	if a.n() != n+3 {
+		t.Errorf("urlencoded: %d envios, esperava 3", a.n()-n)
+	}
+	contem(t, mustRun(t, "loja", "formulario", "create", "--help"), "Body (application/x-www-form-urlencoded")
+	contem(t, mustRun(t, "show", "loja", "enviarFormulario"), "form-urlencoded (application/x-www-form-urlencoded)")
 }
 
 // SPEC-007-29 a 32: login por securityDefinitions, envio pelo security e

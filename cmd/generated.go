@@ -443,6 +443,10 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 		f := g.fieldFlag[flag]
 		v, _ := g.fs.GetString(flag)
 		raw, err := invoke.FieldValue(f.Schema, v)
+		if err != nil && f.Secret {
+			// O erro de FieldValue repete o valor: a senha não sai (SPEC-017-46).
+			return nil, nil, fmt.Errorf("--%s: not of type %s (password field, value hidden)", flag, spec.TypeName(f.Schema))
+		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("--%s: %w", flag, err)
 		}
@@ -651,9 +655,14 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	}
 	switch e.Body.Kind {
 	case catalog.BodyUnsupported:
-		if invoke.OptionalNonJSON(e.Op) {
+		switch {
+		case e.Body.Reason != "" && invoke.OptionalNonJSON(e.Op):
+			fmt.Fprintf(w, "\nBody: %s; optional: the operation is sent without a body if none is given; refused with -f/--input.\n", line(e.Body.Reason))
+		case e.Body.Reason != "":
+			fmt.Fprintf(w, "\nBody: %s; the command refuses to send.\n", line(e.Body.Reason))
+		case invoke.OptionalNonJSON(e.Op):
 			fmt.Fprintf(w, "\nBody %s (optional): unsupported format; the operation is sent without a body if none is given; refused with -f/--input.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
-		} else {
+		default:
 			fmt.Fprintf(w, "\nBody %s: unsupported format; the command refuses to send.\n", line(strings.Join(e.Body.MediaTypes, ", ")))
 		}
 	case catalog.BodyFile:
@@ -665,7 +674,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 		if strings.Contains(strings.Join(e.Body.Format.FileTypes, ","), "*") {
 			fmt.Fprintln(w, "  The type comes from the file extension and must fit the declared one; or give -H \"Content-Type: <type>\".")
 		}
-	case catalog.BodyJSON, catalog.BodyMultipart:
+	case catalog.BodyJSON, catalog.BodyMultipart, catalog.BodyForm:
 		req := ""
 		if e.Body.Required {
 			req = ", required"
@@ -673,6 +682,12 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 		fmt.Fprintf(w, "\nBody (%s%s):\n", line(e.Body.MediaType), req)
 		if e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "" {
 			fmt.Fprintln(w, "  With a file given, the request is multipart/form-data with all fields; without a file, JSON.")
+		}
+		if e.Body.Kind != catalog.BodyForm && e.Body.Format.Form != "" && e.Body.Format.JSON != "" {
+			fmt.Fprintf(w, "  Also accepts %s; JSON is sent.\n", line(e.Body.Format.Form)) // SPEC-017-38
+		}
+		if e.Body.Kind == catalog.BodyForm {
+			fmt.Fprintln(w, "  The fields are sent form-encoded (give lists and objects with -f as JSON, or the whole body with --input as a JSON object).")
 		}
 		if len(e.Fields) == 0 {
 			fmt.Fprintf(w, "  %s: use --input (or -f when it is an object)\n", spec.TypeName(e.Body.Schema))
@@ -692,7 +707,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 				}
 				fmt.Fprintf(w, "  --%s PATH\tfield %s: %s\n", f.Flag, line(f.Name), d)
 			case f.Flag != "":
-				fmt.Fprintf(w, "  --%s\tfield %s: %s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum))
+				fmt.Fprintf(w, "  --%s\tfield %s: %s%s\n", flagForm(f.Flag, f.Schema), line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum), secretMark(f))
 			}
 		}
 		for _, f := range e.Fields {
@@ -701,7 +716,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 				if f.File {
 					v = "@PATH"
 				}
-				fmt.Fprintf(w, "  -f %s=%s\tfield %s: %s; no flag: %s\n", line(f.Name), v, line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum), line(f.NoFlag))
+				fmt.Fprintf(w, "  -f %s=%s\tfield %s: %s%s; no flag: %s\n", line(f.Name), v, line(f.Name), describe(f.Schema, f.Required, f.Description, f.Enum), secretMark(f), line(f.NoFlag))
 			}
 		}
 	}
@@ -743,6 +758,14 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	if len(problems) > 0 {
 		fmt.Fprintln(out)
 	}
+}
+
+// secretMark é a marca do campo de senha do urlencoded na ajuda (SPEC-017-46, 47).
+func secretMark(f catalog.Field) string {
+	if !f.Secret {
+		return ""
+	}
+	return "; password: masked in --dry-run; not a tool input (prefer --input - to keep it off the command line)"
 }
 
 // line e text limpam texto vindo da spec (mesma regra do servidor MCP).

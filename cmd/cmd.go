@@ -38,8 +38,8 @@ Swagger 2.0: the base comes from host, basePath and schemes (https if
 listed, otherwise http; without schemes, the scheme the spec was read from;
 without host, its source); ws and wss do not count. A list in query, header,
 path and formData is serialized per collectionFormat (csv when absent). formData with a
-file is a multipart upload; formData without a file would be urlencoded and
-is refused.
+file is a multipart upload; formData without a file is sent as
+application/x-www-form-urlencoded.
 
 init (writes a minimal OpenAPI 3.1 YAML template; default file openapi.yaml,
 default --title "My API", default --server https://api.example.com; refuses
@@ -170,7 +170,14 @@ In generated commands, each file field is a flag that takes the path
 progress; the response must arrive within 30 s after the upload
 finishes; the whole call, 10 min. Upload never follows a redirect, not even to the same origin, and nothing is
 resent. --dry-run shows the parts (path, name, size and type), never the
-content. application/x-www-form-urlencoded remains refused.
+content.
+
+Form body (application/x-www-form-urlencoded): give the fields like a JSON
+body (field flags, -f, or --input with a JSON object); they are validated
+and then sent form-encoded per the spec's encoding. A password field
+(format password, or named password, or the OAuth2 client secret field) is masked in
+--dry-run and errors and is not an MCP tool input; prefer --input - to keep
+it off the command line.
 
 Each request times out after 30 s and reads at most 10 MiB of response;
 nothing is resent. With --paginate, each page goes to the API's origin

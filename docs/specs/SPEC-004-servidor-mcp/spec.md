@@ -254,9 +254,14 @@ principal (o texto da issue não foi lido por este agente):
   schema de entrada informa a propriedade discriminadora e a variante que
   cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
   (Autorizado pelo Ian em 2026-12-30, issue #99.)_
+  _Emenda (issue #80, 2026-12-30): o corpo urlencoded é recebido como objeto
+  estruturado, sem os campos de senha (SPEC-017-08, 62). (Autorizado pelo Ian
+  em 2026-12-30, issue #80.)_
 - **SPEC-004-14** — Nenhuma tool tem entrada para credencial, header livre,
   endereço do servidor, simulação (`--dry-run`), confirmação (`--yes`) ou
   para pular a validação.
+  _Emenda (issue #80, 2026-12-30): nem campo de senha do corpo urlencoded
+  (SPEC-017-47). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - **SPEC-004-15** — Tools de GET, HEAD e OPTIONS têm `readOnlyHint`
   verdadeiro e `destructiveHint` falso; tools de DELETE (`delete`,
   `bulk-delete`) têm `readOnlyHint` falso e `destructiveHint` verdadeiro;
@@ -271,6 +276,10 @@ principal (o texto da issue não foi lido por este agente):
   caminhos dos arquivos e só lê dentro da pasta autorizada ao iniciar o
   servidor (SPEC-006-10 a 16). A recusa continua para os outros formatos
   não JSON, como `application/x-www-form-urlencoded`._
+  _Emenda (issue #80, 2026-12-30): a tool de operação urlencoded deixa de ser
+  recusada por formato; a descrição diz o formato e que a senha só vai pela
+  CLI; com senha obrigatória, a chamada é recusada (SPEC-017-48). (Autorizado
+  pelo Ian em 2026-12-30, issue #80.)_
 
 ### Chamada
 

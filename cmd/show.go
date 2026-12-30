@@ -319,18 +319,27 @@ func bodyFormatLine(o spec.Operation) string {
 		ff = append(ff, d)
 	}
 	sort.Strings(ff)
+	also := ""
+	if f.Form != "" {
+		also = "; also accepts " + line(f.Form)
+	}
 	switch {
 	case f.Multipart != "" && f.JSON != "":
-		return fmt.Sprintf("JSON (%s); with a file given, multipart/form-data; files: %s", line(f.JSON), strings.Join(ff, ", "))
+		return fmt.Sprintf("JSON (%s); with a file given, multipart/form-data; files: %s%s", line(f.JSON), strings.Join(ff, ", "), also)
 	case f.Multipart != "":
 		if len(ff) == 0 {
-			return "multipart/form-data, text fields only"
+			return "multipart/form-data, text fields only" + also
 		}
-		return "multipart/form-data; files: " + strings.Join(ff, ", ")
+		return "multipart/form-data; files: " + strings.Join(ff, ", ") + also
 	case f.JSON != "":
-		return "JSON (" + line(f.JSON) + ")"
+		return "JSON (" + line(f.JSON) + ")" + also
 	case f.File != "":
-		return "whole file (" + line(strings.Join(f.FileTypes, ", ")) + "), via --input PATH"
+		return "whole file (" + line(strings.Join(f.FileTypes, ", ")) + "), via --input PATH" + also
+	case f.Form != "":
+		if ok, typ := spec.FormObject(o.Op.RequestBody.Value.Content[f.Form].Schema); !ok {
+			return "unsupported format (" + line(strings.Join(f.All, ", ")) + "): " + spec.FormNotObject(f.Form, typ)
+		}
+		return "form-urlencoded (" + line(f.Form) + ")"
 	}
 	return "unsupported format (" + line(strings.Join(f.All, ", ")) + ")"
 }

@@ -78,9 +78,45 @@ command help says which. The fixed flags are those of `call` (`-p`, `-f`,
 `--input`, `-H`, `--server`, `--dry-run`) plus `--yes` and `--help`. Boolean
 flag: `--x` sends `true` and `--x=false` sends `false`. `show` for a
 registered API also shows the generated command (`Command: gh openapi <api> ...`).
-Operations with a `multipart/form-data` or `application/x-www-form-urlencoded`
-body have a command and help, but refuse to send; GET and DELETE where that
-body is optional are sent without a body when none is given.
+`multipart/form-data` bodies are uploads (see the [upload guide](upload.md)).
+Operations with another body format have a command and help, but refuse to
+send; GET and DELETE where that body is optional are sent without a body when
+none is given.
+
+### Form body (`application/x-www-form-urlencoded`)
+
+A form body is given like a JSON body: top-level scalar fields are flags, the
+rest goes through `-f key=value` (JSON when valid, otherwise text) or the
+whole body through `--input` as a JSON object (`a=1&b=2` is refused). The
+object is validated against the schema like a JSON body and only then
+encoded, in field-name order, following the operation's `encoding`:
+
+| Field | Sent as |
+|---|---|
+| scalar | `color=blue` (a space is `+`) |
+| list, no `encoding` | `color=blue&color=black` |
+| object, no `encoding` | 3.0: `R=100&G=200`; 3.1: one pair with the JSON text |
+| `style: form`, `explode: false` | `color=blue,black` / `color=R,100,G,200` |
+| `spaceDelimited` / `pipeDelimited` | `color=blue%20black` / `color=blue%7Cblack` |
+| `deepObject` | `color%5BR%5D=100` (nested objects allowed) |
+| `contentType` JSON (`application/json`, `+json`, or a comma list with one) | one pair with the JSON text |
+
+`allowReserved: true` keeps reserved characters literal as in query
+parameters (except `&`, `#`, `+`, `[` and `]`). Nesting the table does not
+define, `null` inside a list or object, an invalid `style` and a name sent by
+two fields are refused before sending. A `null` field counts as not given;
+an empty list or object too. In Swagger 2.0, `formData` without a file is a
+form body: lists follow `collectionFormat`, and an empty string needs
+`allowEmptyValue: true`. The header is the declared media type (with
+`charset`, when declared). When the operation also accepts JSON, JSON is
+sent; with multipart, multipart.
+
+A password field (`format: password`, or named `password` or `client_secret`,
+any case) is sent by the CLI but shown as `***` in `--dry-run` and never
+appears in errors; with a form body, `GH_DEBUG` does not log the request. To keep it off the command line and the shell history,
+pass the body on standard input: `--input -`. The MCP tool never takes it
+(see the [MCP server guide](servidor-mcp.md)). `api login` does not change:
+it still takes a token you already have.
 
 ### Path parameter styles
 

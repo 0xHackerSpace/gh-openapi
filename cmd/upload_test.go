@@ -314,7 +314,7 @@ func TestUploadCallEShow(t *testing.T) {
 	}
 	contem(t, mustRun(t, "show", upFixture, "uploadSplash"), "sent as: whole file (image/*), via --input PATH")
 	contem(t, mustRun(t, "show", up30Fixture, "createDeviceType"), "sent as: JSON (application/json); with a file given, multipart/form-data; files: front_image (path), rear_image (path)")
-	contem(t, mustRun(t, "show", upFixture, "getToken"), "sent as: unsupported format (application/x-www-form-urlencoded)")
+	contem(t, mustRun(t, "show", upFixture, "getToken"), "sent as: form-urlencoded (application/x-www-form-urlencoded)") // SPEC-017-03
 	contem(t, mustRun(t), "--max-upload N", "-f field=@PATH", "--upload-dir")
 }
 

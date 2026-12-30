@@ -172,15 +172,14 @@ func TestSwagger2FormData(t *testing.T) {
 	if err != nil || strings.Join(p["multi"], "&") != "a&b" {
 		t.Errorf("multi: %v %q", err, p["multi"])
 	}
-	// SPEC-007-27: formData sem arquivo (urlencoded) recusado sem enviar;
+	// SPEC-007-27 com a SPEC-017-34: formData sem arquivo vai urlencoded;
 	// com consumes multipart, multipart de texto
 	n = s.count()
-	var ue *UnsupportedBodyError
-	if _, err := enviar(t, sw2, "enviarFormulario", Input{Body: []byte(`{"nome":"x"}`)}, s.URL); !errors.As(err, &ue) || !strings.Contains(err.Error(), "application/x-www-form-urlencoded") {
+	if _, err := enviar(t, sw2, "enviarFormulario", Input{Body: []byte(`{"nome":"x"}`)}, s.URL); err != nil {
 		t.Errorf("urlencoded: %v", err)
 	}
-	if s.count() != n {
-		t.Error("urlencoded enviado")
+	if s.count() != n+1 {
+		t.Error("urlencoded não enviado")
 	}
 	if _, err := enviar(t, sw2, "enviarFormularioMultipart", Input{Body: []byte(`{"nome":"x"}`)}, s.URL); err != nil || partes()["nome"][0] != "x" {
 		t.Errorf("multipart de texto: %v", err)

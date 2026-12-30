@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/0xHackerSpace/gh-openapi/cmd"
@@ -48,16 +49,37 @@ func runCmd(t *testing.T, args ...string) string {
 	return out.String()
 }
 
-// redact tira os tokens de teste (Mealie e Gitea) de mensagens que vão
-// para o log (make e2e roda com -v; os argumentos podem ter -H
-// "Authorization: Bearer ...").
+// redact tira os tokens e a senha de teste (Mealie e Gitea) e os valores
+// guardados por hide de mensagens que vão para o log (make e2e roda com -v;
+// os argumentos podem ter -H "Authorization: Bearer ...").
 func redact(s string) string {
-	for _, env := range []string{"MEALIE_TOKEN", "GITEA_TOKEN"} {
+	for _, env := range []string{"MEALIE_TOKEN", "GITEA_TOKEN", "MEALIE_PASSWORD"} {
 		if tok := os.Getenv(env); tok != "" {
 			s = strings.ReplaceAll(s, tok, "***")
 		}
 	}
+	hidden.Lock()
+	defer hidden.Unlock()
+	for _, v := range hidden.vs {
+		s = strings.ReplaceAll(s, v, "***")
+	}
 	return s
+}
+
+// hidden são os segredos obtidos durante o teste (ex.: o token de sessão
+// do Mealie, SPEC-017-51), guardados por hide logo que lidos.
+var hidden struct {
+	sync.Mutex
+	vs []string
+}
+
+func hide(v string) {
+	if v == "" {
+		return
+	}
+	hidden.Lock()
+	defer hidden.Unlock()
+	hidden.vs = append(hidden.vs, v)
 }
 
 // TestRegistroDoMealie confere SPEC-001-01, 02, 03, 13, 14 e 27 contra a

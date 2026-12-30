@@ -187,6 +187,10 @@ schema é `string` binário (decisão 5).
 - **SPEC-006-04** — Operação de upload deixa de ser recusada por formato
   (muda SPEC-002-32 e SPEC-004-16 para essas operações); a recusa continua
   para os outros formatos não JSON (decisão 6).
+  _Emenda (issue #80, 2026-12-30): urlencoded passa a ser enviado pela
+  SPEC-017; na tool, o motivo da decisão 6 segue valendo para campo de senha
+  (decisões 1 e 7 da SPEC-017). (Autorizado pelo Ian em 2026-12-30, issue
+  #80.)_
 
 ### Indicar o arquivo
 
@@ -323,6 +327,10 @@ schema é `string` binário (decisão 5).
   005, e os testes existentes passam, salvo os que conferem a recusa de
   multipart (SPEC-002-32, SPEC-004-16), ajustados ao novo comportamento.
   `text/json` e curingas (33 a 35) são a única outra mudança sem pedido.
+  _Emenda (issue #80, 2026-12-30): urlencoded passa a ser enviado pela
+  SPEC-017; na tool, o motivo da decisão 6 segue valendo para campo de senha
+  (decisões 1 e 7 da SPEC-017). (Autorizado pelo Ian em 2026-12-30, issue
+  #80.)_
 - **SPEC-006-40** — Nenhuma dependência nova (o envio multipart usa o que
   já existe no projeto ou a biblioteca padrão).
 
@@ -330,6 +338,10 @@ schema é `string` binário (decisão 5).
 
 - `application/x-www-form-urlencoded` (Mealie `POST /api/auth/token`,
   Stripe inteiro): segue recusado (decisão 6).
+  _Emenda (issue #80, 2026-12-30): urlencoded passa a ser enviado pela
+  SPEC-017; na tool, o motivo da decisão 6 segue valendo para campo de senha
+  (decisões 1 e 7 da SPEC-017). (Autorizado pelo Ian em 2026-12-30, issue
+  #80.)_
 - Download: resposta binária (imagem, zip) salva em arquivo. Segue como
   hoje, sujeita ao teto de 10 MiB.
 - Conteúdo de arquivo inline na tool (texto ou base64) (decisão 1).
@@ -367,6 +379,10 @@ cada uma):
 6. **`application/x-www-form-urlencoded` (A).** Fora desta fatia: no
    Mealie só serve ao login com usuário e senha, e na tool a senha
    viraria entrada (iria ao histórico do agente).
+   _Emenda (issue #80, 2026-12-30): urlencoded passa a ser enviado pela
+   SPEC-017; na tool, o motivo desta decisão segue valendo para campo de senha
+   (decisões 1 e 7 da SPEC-017). (Autorizado pelo Ian em 2026-12-30, issue
+   #80.)_
 7. **Redirect em upload (A).** Requisição com arquivo nunca segue
    redirect, nem na mesma origem: erro com o destino, e o arquivo não é
    enviado de novo.

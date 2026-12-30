@@ -221,7 +221,7 @@ func TestUploadRecusas(t *testing.T) {
 		{"corpo inteiro com campo", upload31, "uploadRaw", Input{Files: []File{{"x", "a"}}}, "field x", 0},
 		{"corpo inteiro com -f", upload31, "uploadRaw", Input{Body: []byte(`{"a":1}`), Files: []File{{"", "a"}}}, "only the file path", 0},
 		{"corpo inteiro ausente", upload31, "uploadRaw", Input{}, "required: provide the file path", 0},
-		{"urlencoded", upload31, "getToken", Input{Files: []File{{"username", "a"}}}, "x-www-form-urlencoded", 0},
+		{"urlencoded", upload31, "getToken", Input{Files: []File{{"username", "a"}}}, "does not take a file", 0}, // SPEC-017: urlencoded não leva arquivo
 		{"image/* sem tipo", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}}, `the extension ".bin" does not indicate a type`, 1},
 		{"-H que não cabe", upload31, "uploadSplash", Input{Files: []File{{"", "x.bin"}}, Header: http.Header{"Content-Type": {"text/plain"}}}, "does not fit", 1},
 		{"application/* com png", upload31, "uploadAppFile", Input{Files: []File{{"", "x.png"}}}, "does not indicate a type", 1},

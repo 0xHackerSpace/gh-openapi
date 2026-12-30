@@ -26,6 +26,14 @@ gh openapi mcp --help
   "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat, "dog" = Dog.`: the
   `mapping` keys and the component names); nothing else in the schema
   changes.
+- Form body (`application/x-www-form-urlencoded`): `body` is an object with
+  the fields, encoded by the server like the CLI does. A password field
+  (`format: password`, or named `password` or `client_secret`, any case) is
+  not an input and is refused if sent; the description says so. The same
+  goes for a password property of an object field sent exploded (as
+  `creds/password`). If it is
+  required, the tool exists but every call is refused with the CLI command
+  to run instead.
 - Examples: the spec's examples go into the input schema as the JSON Schema
   `examples` keyword (never `example`), only the values: at most 3 per place,
   and an example above 2,000 characters is left out, never cut. A parameter's

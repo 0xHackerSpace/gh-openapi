@@ -17,8 +17,8 @@ What is specific to 2.0:
   the global one; with neither, JSON). The response follows `produces`.
 - Lists in query, header, path and `formData` follow `collectionFormat` (`csv`
   when absent, `ssv`, `tsv`, `pipes`, `multi`).
-- `formData` with `type: file` is a multipart upload; without a file it would be
-  `application/x-www-form-urlencoded` and is refused.
+- `formData` with `type: file` is a multipart upload; without a file it is
+  sent as `application/x-www-form-urlencoded`.
 - Login: each entry of `securityDefinitions` is a scheme; `basic` and `apiKey`
   in query are refused.
 - Not supported: Swagger 1.x, vendor extensions that change behavior
@@ -65,8 +65,10 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   only `application/json`): it follows the rule for when there is no
   `consumes`.
 - `formData` with `type: file` is a multipart upload (also without
-  `consumes`); `formData` without a file would be
-  `application/x-www-form-urlencoded` and is refused, as in 3.x. A binary
+  `consumes`); `formData` without a file is sent as
+  `application/x-www-form-urlencoded` (lists by `collectionFormat`; an empty
+  string only with `allowEmptyValue: true`); with `consumes` multipart and
+  urlencoded, it stays multipart. A binary
   `in: body` with a non-JSON `consumes` is the whole body as a file.
 - Login: each `securityDefinitions` entry is a scheme (`api login --scheme
   <name>`); `apiKey` in a header takes the value as typed (e.g. `token abc` in

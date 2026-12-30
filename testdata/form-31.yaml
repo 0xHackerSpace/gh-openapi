@@ -1,0 +1,206 @@
+openapi: 3.1.0
+# SPEC-017: corpo application/x-www-form-urlencoded. Os testes geram a mesma
+# API em 3.0.3 trocando só a linha openapi (o conteúdo vale nas duas).
+info: {title: form, version: '1'}
+servers: [{url: http://api.example}]
+security: [{bearer: []}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    Token:
+      type: object
+      required: [username]
+      properties:
+        username: {type: string}
+        password: {type: string}
+        client_secret: {type: string, maxLength: 64}
+        Password: {type: string, enum: [a, b]}
+        hint: {type: string, pattern: '^[a-z]+$'}
+        passwd: {type: string}
+        scope: {type: string, enum: [read, write]}
+        creds:
+          type: object
+          properties:
+            password: {type: string}
+            user: {type: string}
+paths:
+  /cores:
+    post:
+      operationId: cores
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                color: {description: sem encoding}
+                fe: {}
+                fn: {}
+                sd: {}
+                sde: {}
+                pd: {}
+                pde: {}
+                deep: {}
+                deepn: {}
+                mx: {}
+                lb: {}
+                bad: {}
+                meta: {}
+                extra: {}
+                ar: {}
+                arn: {}
+                name: {}
+                outro: {}
+                sp: {}
+                mj: {}
+                ml: {}
+            encoding:
+              fe: {style: form, explode: true}
+              fn: {style: form, explode: false}
+              sd: {style: spaceDelimited}
+              sde: {style: spaceDelimited, explode: true}
+              pd: {style: pipeDelimited}
+              pde: {style: pipeDelimited, explode: true}
+              deep: {style: deepObject, explode: true}
+              deepn: {style: deepObject, explode: false}
+              mx: {style: matrix}
+              lb: {style: label}
+              bad: {style: inexistente}
+              meta: {contentType: application/json}
+              extra: {contentType: text/plain}
+              ar: {allowReserved: true}
+              arn: {style: form, explode: false, allowReserved: true}
+              orfao: {style: pipeDelimited}
+              sp: {style: simple}
+              mj: {contentType: application/vnd.x+json}
+              ml: {contentType: 'text/plain, application/json'}
+      responses: {'200': {description: ok}}
+  /token:
+    post:
+      operationId: getToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded; charset=utf-8:
+            schema: {$ref: '#/components/schemas/Token'}
+            encoding:
+              creds: {style: form, explode: true}
+      responses: {'200': {description: ok}}
+  /login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user, pin]
+              properties:
+                user: {type: string}
+                pin: {type: string, format: password, pattern: '^[0-9]+$'}
+                otp: {type: integer, format: password}
+      responses: {'200': {description: ok}}
+  /validar:
+    post:
+      operationId: validar
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: &validar
+              type: object
+              required: [n, ro]
+              properties:
+                qtd: {type: string}
+                n: {type: integer}
+                cor: {type: string, enum: [azul, verde]}
+                nome: {type: string, maxLength: 3}
+                mail: {type: string, format: email}
+                ro: {type: string, readOnly: true}
+                big: {type: integer}
+                tags: {type: array, items: {type: string}}
+      responses: {'200': {description: ok}}
+  /validar-json:
+    post:
+      operationId: validarJSON
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *validar
+      responses: {'200': {description: ok}}
+  /misto-json:
+    post:
+      operationId: mistoJSON
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {a: {type: string}}}
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {a: {type: string}}}
+      responses: {'200': {description: ok}}
+  /misto-multipart:
+    post:
+      operationId: mistoMultipart
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: {type: object, properties: {a: {type: string}, f: {type: string, format: binary}}}
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {a: {type: string}}}
+      responses: {'200': {description: ok}}
+  /xml:
+    post:
+      operationId: xml
+      requestBody:
+        content:
+          application/xml:
+            schema: {type: object, properties: {a: {type: string}}}
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {a: {type: string}}}
+      responses: {'200': {description: ok}}
+  /texto:
+    post:
+      operationId: texto
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: string}
+      responses: {'200': {description: ok}}
+  /semschema:
+    post:
+      operationId: semSchema
+      requestBody:
+        content:
+          application/x-www-form-urlencoded: {}
+      responses: {'200': {description: ok}}
+  /sessao:
+    post:
+      operationId: sessao
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [auth]
+              properties:
+                auth:
+                  type: object
+                  required: [pin]
+                  properties:
+                    pin: {type: string, format: password}
+                    user: {type: string}
+            encoding:
+              auth: {style: form, explode: true}
+      responses: {'200': {description: ok}}
+  /busca:
+    get:
+      operationId: busca
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {q: {type: string}}}
+      responses: {'200': {description: ok}}

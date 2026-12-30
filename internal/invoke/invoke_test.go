@@ -100,13 +100,27 @@ func TestPrepareMonta(t *testing.T) {
 }
 
 func TestPrepareRecusaCorpoNaoJSON(t *testing.T) {
-	// SPEC-006-04: multipart deixou de ser recusado por formato; urlencoded segue.
-	for id, mt := range map[string]string{"getToken": "application/x-www-form-urlencoded"} {
-		req, _, err := prepare(t, nomes, id, Input{Params: map[string][]string{"slug": {"x"}}, Body: []byte(`{}`)})
-		var ue *UnsupportedBodyError
-		if req != nil || !errors.As(err, &ue) || !strings.Contains(err.Error(), mt) {
-			t.Errorf("%s: %v %v", id, req, err)
-		}
+	// SPEC-006-04: multipart deixou de ser recusado por formato; urlencoded
+	// também (SPEC-017-01). A recusa por formato segue para application/xml.
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /x:
+    post:
+      requestBody: {required: true, content: {application/xml: {schema: {type: object}}}}
+      responses: {'200': {description: ok}}
+`)
+	o, err := spec.Find(doc, "POST /x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{}`)})
+	var ue *UnsupportedBodyError
+	if req != nil || !errors.As(err, &ue) || !strings.Contains(err.Error(), "application/xml") {
+		t.Errorf("xml: %v %v", req, err)
+	}
+	if req, _, err := prepare(t, nomes, "getToken", Input{Body: []byte(`{"username":"a"}`)}); err != nil || req.Header.Get("Content-Type") != "application/x-www-form-urlencoded" {
+		t.Errorf("urlencoded: %v", err)
 	}
 }
 
@@ -244,9 +258,9 @@ func TestInputSemPular(t *testing.T) {
 		got = append(got, ty.Field(i).Name)
 	}
 	// Auth: SPEC-003, e Set: SPEC-016, preenchidos pelo código, nunca por
-	// tool. Files, Open, MaxUpload e LimitNote: SPEC-006; nenhum pula a
-	// validação.
-	if strings.Join(got, ",") != "Params,Body,Header,Auth,Set,Files,Open,MaxUpload,LimitNote" {
+	// tool. Files, Open, MaxUpload e LimitNote: SPEC-006; NoSecrets
+	// (SPEC-017-47) só recusa mais; nenhum pula a validação.
+	if strings.Join(got, ",") != "Params,Body,Header,Auth,Set,Files,Open,MaxUpload,LimitNote,NoSecrets" {
 		t.Errorf("campos de Input mudaram: %v", got)
 	}
 }
@@ -400,7 +414,7 @@ paths:
       requestBody: {content: {multipart/form-data: {schema: {type: object}}}}
       responses: {'200': {description: ok}}
     post:
-      requestBody: {content: {application/x-www-form-urlencoded: {schema: {type: object}}}}
+      requestBody: {content: {application/xml: {schema: {type: object}}}}
       responses: {'200': {description: ok}}
   /req:
     get:

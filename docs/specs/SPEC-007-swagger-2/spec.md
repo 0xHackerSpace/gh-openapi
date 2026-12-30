@@ -206,6 +206,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   senão do global; sem nenhum, o corpo vai como `application/json`.
   `consumes` só com formatos não JSON e sem arquivo segue a regra de
   recusa da SPEC-002-32.
+  _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
+  (SPEC-017-34 a 36, 61). SPEC-007-24 não muda. (Autorizado pelo Ian em
+  2026-12-30, issue #80.)_
 - **SPEC-007-20** — Lista em query, header ou path vai pelo
   `collectionFormat`: `csv` (também quando ausente) `a,b`; `ssv` `a b`;
   `tsv` com tabulação; `pipes` `a|b`; `multi` o parâmetro repetido (só em
@@ -242,6 +245,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   parte só com os valores juntados pelo separador.
 - **SPEC-007-27** — Operação `formData` sem nenhum campo de arquivo segue a
   decisão 3.
+  _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
+  (SPEC-017-34 a 36, 61). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - **SPEC-007-28** — Corpo `in: body` com `consumes` não JSON (ex.:
   `application/octet-stream`) e schema `string` binário ou `type: file` é
   corpo inteiro arquivo, pela SPEC-006 (`--input`, tool, tetos).
@@ -338,6 +343,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - Resposta binária (`type: file` em resposta) salva em arquivo: segue como
   hoje, com o teto de 10 MiB (como na SPEC-006).
 - `application/x-www-form-urlencoded`, salvo o que a decisão 3 incluir.
+  _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
+  (SPEC-017-34 a 36, 61). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - Corpo XML (`consumes`/`produces` só `application/xml`): recusado como
   outro formato não JSON (SPEC-002-32).
 - Login pelo navegador (fatia 8).
@@ -366,6 +373,9 @@ cada uma):
    `application/x-www-form-urlencoded`, que segue recusado como na 3.x
    (decisão 6 da SPEC-006), com o comando e a ajuda dizendo o motivo.
    Descartadas: aceitar urlencoded só no 2.0 ou em toda versão.
+   _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
+   (SPEC-017-34 a 36, 61); a SPEC-017 muda esta decisão. (Autorizado pelo Ian
+   em 2026-12-30, issue #80.)_
 
 ## Notas de estado
 

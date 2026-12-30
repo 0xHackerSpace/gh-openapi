@@ -164,7 +164,7 @@ paths:
       responses:
         "200": {description: ok}
   /token:
-    post: # token create (urlencoded: segue recusado)
+    post: # token create (urlencoded: enviado pela SPEC-017)
       operationId: getToken
       requestBody:
         required: true

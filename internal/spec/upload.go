@@ -14,7 +14,11 @@ type BodyFormat struct {
 	Multipart string   // "multipart/form-data" (como declarado) quando aceito, ou ""
 	File      string   // media type de corpo inteiro arquivo (pode ser curinga), ou ""
 	FileTypes []string // todos os de corpo inteiro arquivo, em ordem alfabética (File é o primeiro)
-	All       []string // todos, em ordem alfabética
+	// Form é o primeiro application/x-www-form-urlencoded (alfabético), como
+	// declarado, com os parâmetros; preenchido qualquer que seja o schema e
+	// junto dos outros formatos (SPEC-017).
+	Form string
+	All  []string // todos, em ordem alfabética
 }
 
 // Upload diz se o corpo leva arquivo (multipart ou corpo inteiro).
@@ -28,7 +32,8 @@ func baseType(t string) string {
 
 // Format escolhe os formatos do corpo. JSON, nesta ordem: application/json,
 // o primeiro +json, text/json e, por último, */* ou application/* quando o
-// schema não é string binária. Multipart: multipart/form-data. Arquivo
+// schema não é string binária. Multipart: multipart/form-data. Form: o
+// urlencoded, sempre que declarado. Arquivo
 // inteiro, só sem JSON nem multipart: media type que não é JSON, multipart
 // nem urlencoded, com schema string binária ou ausente (*/* e application/*
 // só com schema binário).
@@ -67,6 +72,12 @@ func Format(content openapi3.Content) BodyFormat {
 	for _, t := range f.All {
 		if baseType(t) == "multipart/form-data" {
 			f.Multipart = t
+			break
+		}
+	}
+	for _, t := range f.All {
+		if baseType(t) == "application/x-www-form-urlencoded" {
+			f.Form = t
 			break
 		}
 	}

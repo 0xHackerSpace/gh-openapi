@@ -21,7 +21,7 @@ func TestCatalogoUpload(t *testing.T) {
 		"POST /textjson":            BodyJSON,
 		"POST /any-json":            BodyJSON,
 		"POST /any-file":            BodyFile,
-		"POST /token":               BodyUnsupported,
+		"POST /token":               BodyForm, // SPEC-017
 	} {
 		if e := entry(t, c, k); e.Body.Kind != kind {
 			t.Errorf("%s: %+v", k, e.Body)

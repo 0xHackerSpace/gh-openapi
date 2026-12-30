@@ -26,6 +26,13 @@ gh openapi mcp --help
   (`Discriminator: property "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat,
   "dog" = Dog.`: as chaves do `mapping` e os nomes de componente); nada mais
   muda no schema.
+- Corpo de formulário (`application/x-www-form-urlencoded`): `body` é um
+  objeto com os campos, codificado pelo servidor como a CLI faz. Campo de
+  senha (`format: password`, ou chamado `password` ou `client_secret`, sem
+  diferenciar maiúsculas) não é entrada e é recusado se enviado; a descrição
+  diz isso. O mesmo vale para a propriedade de senha de campo objeto enviado
+  explodido (como `creds/password`). Se for obrigatório, a tool existe, mas toda chamada é recusada
+  com o comando da CLI a rodar no lugar.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
   exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do

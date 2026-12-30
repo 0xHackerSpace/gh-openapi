@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -200,7 +201,16 @@ func description(o Options, e *catalog.Entry, in input, refused error) string {
 		}
 		parts = append(parts, line+" "+uploadRule(o))
 	}
-	if e.Body.Kind == catalog.BodyUnsupported {
+	if e.Body.Kind == catalog.BodyForm {
+		parts = append(parts, formLine(o, e))
+	}
+	if e.Body.Kind == catalog.BodyUnsupported && e.Body.Reason != "" {
+		if invoke.OptionalNonJSON(e.Op) {
+			parts = append(parts, spec.Line(e.Body.Reason)+"; optional: the tool sends without a body.")
+		} else {
+			parts = append(parts, spec.Line(e.Body.Reason)+"; the call is refused without sending.")
+		}
+	} else if e.Body.Kind == catalog.BodyUnsupported {
 		mts := spec.Line(strings.Join(e.Body.MediaTypes, ", "))
 		if invoke.OptionalNonJSON(e.Op) {
 			parts = append(parts, "Body "+mts+" (optional): unsupported format; the tool sends without a body.")
@@ -209,6 +219,52 @@ func description(o Options, e *catalog.Entry, in input, refused error) string {
 		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+// secretFields são os campos de senha do corpo urlencoded e os obrigatórios
+// entre eles (SPEC-017-62).
+func secretFields(e *catalog.Entry) (all, required []string) {
+	if e.Body.Kind != catalog.BodyForm {
+		return nil, nil
+	}
+	for _, f := range e.Fields {
+		if f.Secret {
+			all = append(all, spec.Line(f.Name))
+			if f.Required {
+				required = append(required, spec.Line(f.Name))
+			}
+		}
+		// Propriedade de senha de objeto explodido (D4): obrigatória só
+		// quando o campo também é.
+		for _, n := range f.SecretProps {
+			all = append(all, spec.Line(f.Name+"/"+n))
+			if f.Required && slices.Contains(f.SecretRequired, n) {
+				required = append(required, spec.Line(f.Name+"/"+n))
+			}
+		}
+	}
+	return all, required
+}
+
+// cliOnly é a recusa da tool cuja operação tem senha obrigatória: só roda
+// pela CLI (SPEC-017-48).
+func cliOnly(o Options, e *catalog.Entry, required []string) string {
+	return fmt.Sprintf("This operation only runs on the CLI: the password field %s is required and is not a tool input; the person can run gh openapi %s %s; nothing was sent",
+		strings.Join(required, ", "), spec.Line(o.API), spec.Line(e.Name()))
+}
+
+// formLine é a linha da descrição do corpo urlencoded, com os campos de
+// senha que ficam fora da tool (SPEC-017-47, 48).
+func formLine(o Options, e *catalog.Entry) string {
+	line := "Body " + spec.Line(e.Body.MediaType) + ": give the fields as an object; sent form-encoded."
+	all, required := secretFields(e)
+	switch {
+	case len(required) > 0:
+		line += " " + cliOnly(o, e, required) + "."
+	case len(all) > 0:
+		line += fmt.Sprintf(" Password field %s: it is not a tool input; only the CLI sends it (gh openapi %s %s).", strings.Join(all, ", "), spec.Line(o.API), spec.Line(e.Name()))
+	}
+	return line
 }
 
 // refusal é o texto da recusa pelo servers da operação. A tool não tem
@@ -266,6 +322,9 @@ func handler(o Options, e *catalog.Entry, in input, base string, refused error) 
 				res, err = errorResult("internal error calling the tool; nothing was sent or the send did not finish"), nil
 			}
 		}()
+		if _, required := secretFields(e); len(required) > 0 {
+			return errorResult(cliOnly(o, e, required)), nil // antes de ler os argumentos
+		}
 		values, body, upFiles, paginate, msg := arguments(req.Params.Arguments, in)
 		if len(upFiles) > 0 && o.Files == nil {
 			// Sem pasta, o que falta é autorizar: antes de qualquer outra validação.
@@ -278,7 +337,7 @@ func handler(o Options, e *catalog.Entry, in input, base string, refused error) 
 			return errorResult(msg + "; nothing was sent"), nil
 		}
 		// O teto e as pastas são do servidor, nunca da entrada da tool.
-		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed"}
+		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed", NoSecrets: true}
 		switch {
 		case o.Set != nil:
 			if call.Set, err = o.Set(); err != nil {
