@@ -210,7 +210,7 @@ func TestAllowReservedValidacaoTool(t *testing.T) {
 		for _, args := range []string{`{"req":"x","en":"a%2Fc"}`, `{"req":"x","ml":"a;bc"}`, `{"req":"x","ob":{"p":"a%2Fc"}}`} {
 			text, isErr := chamarTool(t, cs, "res_valid_get", json.RawMessage(args))
 			name := args[strings.Index(args, `","`)+3:]
-			name = name[:strings.Index(name, `"`)]
+			name = "  - " + name[:strings.Index(name, `"`)] + ": "
 			if !isErr || !strings.Contains(text, name) || a.n() != n {
 				t.Errorf("%s %s: %q", api, args, text)
 			}

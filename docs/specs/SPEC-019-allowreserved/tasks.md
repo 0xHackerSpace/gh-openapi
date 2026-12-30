@@ -92,6 +92,21 @@ Achados do `revisor` no PR #115 (2026-12-30):
 - [x] **R4** — `anyOf`/`oneOf` com valor não vazio que não decodifica: o
   motivo é "does not match the schema (...)" · _(SPEC-019-12)_
 
+## Retrabalho 2
+
+Achados do `revisor` no PR #115 (2026-12-30):
+
+- [x] **S1** — `sentNonEmpty` só em schema com `anyOf`/`oneOf`; testes de
+  `["1",""]` e `["",""]` em lista de inteiros (com e sem o campo), `csv` do
+  2.0 com dois vazios e `content` com `null` · _(SPEC-019-12, 22)_
+- [x] **S2** — Cenário `content` JSON `integer` com `allowEmptyValue` e
+  `-p c=` rodado na `main` (vai `c=`) e no ramo (era recusado): `route()`
+  restrito a parâmetro com `schema`; teste na suíte · _(SPEC-019-24)_
+- [x] **S3** — "Compatibilidade": `["",""]` só em item não texto; Swagger
+  2.0; mensagem de `anyOf`/`oneOf`; tool aceita `""` · _(SPEC-019-22, 25)_
+- [x] **S4** — Teste da tool confere `  - <nome>: ` na mensagem ·
+  _(SPEC-019-20)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

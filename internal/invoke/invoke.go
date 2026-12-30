@@ -550,7 +550,7 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed m
 				changed = true
 				continue
 			}
-			if v := p.Value; v != nil && v.AllowEmptyValue {
+			if v := p.Value; v != nil && v.AllowEmptyValue && v.Schema != nil { // com content, como antes da SPEC-019
 				pv := *v
 				pv.AllowEmptyValue = false
 				p = &openapi3.ParameterRef{Value: &pv}
@@ -719,10 +719,12 @@ func problems(err error, ex *explainer) []Problem {
 	return []Problem{p}
 }
 
-// sentNonEmpty diz se o parâmetro de query do erro foi enviado com algum
-// valor não vazio.
+// sentNonEmpty diz se o parâmetro de query do erro, de schema com anyOf ou
+// oneOf, foi enviado com algum valor não vazio.
 func sentNonEmpty(re *openapi3filter.RequestError) bool {
-	if re.Parameter.In != "query" || re.Input == nil || re.Input.Request == nil {
+	s := re.Parameter.Schema
+	if re.Parameter.In != "query" || s == nil || s.Value == nil || len(s.Value.AnyOf)+len(s.Value.OneOf) == 0 ||
+		re.Input == nil || re.Input.Request == nil {
 		return false
 	}
 	for _, v := range re.Input.Request.URL.Query()[re.Parameter.Name] {

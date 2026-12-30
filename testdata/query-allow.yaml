@@ -63,11 +63,18 @@ paths:
         - {name: ao, in: query, allowEmptyValue: true, schema: {anyOf: [{type: integer}, {type: boolean}]}}
         - {name: oo, in: query, allowEmptyValue: true, schema: {oneOf: [{type: integer}, {type: boolean}]}}
         - {name: ob, in: query, allowEmptyValue: true, schema: {type: object, properties: {a: {type: integer}}}}
+        - {name: l0, in: query, schema: {type: array, items: {type: integer}}}
         - {name: s0, in: query, schema: {type: string}}
         - {name: i0, in: query, schema: {type: integer}}
         - {name: b0, in: query, schema: {type: boolean}}
         - {name: input, in: query, allowEmptyValue: true, schema: {type: integer}}
         - {name: ex, in: query, allowEmptyValue: true, deprecated: true, example: 5, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /content:
+    get:
+      operationId: content
+      parameters:
+        - {name: c, in: query, allowEmptyValue: true, content: {application/json: {schema: {type: integer}}}}
       responses: {"200": {description: ok}}
   /empty-req:
     get:

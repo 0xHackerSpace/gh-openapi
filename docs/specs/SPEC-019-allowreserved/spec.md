@@ -183,22 +183,35 @@ Mudanças para quem usa a extensão hoje, conferidas contra a `main` em 26eebbb
   recusado ("required and missing"), como antes.
 - Lista de inteiros com `allowEmptyValue` e `["", "abc"]`: antes ia
   `l=&l=abc` sem conferir; agora recusada (SPEC-019-12).
-- Lista com `allowEmptyValue` e dois vazios (`["", ""]`): antes ia
-  `l=&l=`; agora recusada com "empty value is not allowed" (o vazio só vale
-  sozinho).
+- Lista de item não texto (ex.: inteiro) com `allowEmptyValue` e mais de um
+  valor com algum vazio (`["", ""]`, `["1", ""]`): antes ia `l=&l=`; agora
+  recusada com "empty value is not allowed" (o vazio só vale sozinho). Lista
+  de texto segue aceita (`ls=&ls=`).
 - Lista sem `explode` e objeto `form` com `allowEmptyValue`, informados
   vazios: antes recusados (item não inteiro; "the value must be a JSON
   object"); agora vão `nome=` (SPEC-019-10, decisão 2).
 - `anyOf`/`oneOf` (ex.: inteiro ou booleano) com `allowEmptyValue` e valor
   que não é nenhuma das opções (`abc`): antes ia sem conferir (a
   `kin-openapi` não decodificava o valor e o campo o deixava passar); agora é
-  recusado com "does not match the schema (integer|boolean)".
+  recusado com "does not match the schema (integer|boolean)". Essa mensagem
+  só vale em schema com `anyOf` ou `oneOf` e valor enviado não vazio; nos
+  demais casos (lista de inteiros com item vazio, `csv` do 2.0 com vazios) a
+  mensagem segue "empty value is not allowed".
 - Parâmetro de query declarado com `content` (sem `schema`) e
-  `allowEmptyValue`: `AllowsEmpty` exige `schema`, então ele não tem o atalho
-  do vazio. `route()` zera o campo na cópia validada, mas o resultado não
-  muda: antes e depois, o vazio é recusado ("error unmarshaling parameter")
-  e o JSON válido vai igual. Conferido com teste temporário nas duas
-  versões, não fixado na suíte (fora de escopo: parâmetro com `content`).
+  `allowEmptyValue`: sem mudança. `AllowsEmpty` exige `schema` (sem o atalho
+  do vazio) e `route()` só zera o campo em parâmetro com `schema`, então a
+  `kin-openapi` honra o campo como antes. Conferido rodando o cenário
+  (`content` JSON, schema `integer`, `-p c=`) na `main` 26eebbb e aqui: nos
+  dois, `c=` vai, `c=null` vai e `c=x` é recusado. Fixado em
+  `TestAllowEmptyValue` (operação `content`). _Corrigido no retrabalho 2:
+  o retrabalho 1 zerava o campo também aqui, e o vazio e o `null` passavam a
+  ser recusados._
+- Swagger 2.0, parâmetro `in: query` com `allowEmptyValue` informado vazio:
+  antes recusado em tipo não texto ("empty value is not allowed", porque a
+  conversão punha o campo só no schema); agora vai `nome=` (SPEC-019-22).
+- Tool MCP: a propriedade de parâmetro de query com `allowEmptyValue` passa a
+  ser `anyOf` com `{"const": ""}` (e `[""]` em lista), aceitando `""` mesmo
+  em tipo não texto (SPEC-019-25).
 
 ## Fora de escopo
 
@@ -288,6 +301,12 @@ para os critérios 11, 14, 16, 18 e 19 na rede; 20 pela tool; 23 com path
 vazio; seção "Compatibilidade"; o erro de `anyOf`/`oneOf` com valor não vazio
 diz "does not match the schema" em vez de "empty value is not allowed"
 (`sentNonEmpty` em `invoke.go`).
+
+Retrabalho 2 (2026-12-30, achados do `revisor` no PR #115): `sentNonEmpty`
+restrito a schema com `anyOf`/`oneOf`; `route()` só zera `allowEmptyValue` em
+parâmetro com `schema` (com `content`, como na `main`); testes de lista com
+item vazio com e sem o campo, `csv` do 2.0 com dois vazios e `content` (vazio,
+`null`, válido, inválido); "Compatibilidade" corrigida.
 
 Não exercitado: `make e2e` contra o Mealie (só no CI); nenhuma API real com
 `allowReserved` ou `allowEmptyValue` foi chamada; clientes MCP reais com

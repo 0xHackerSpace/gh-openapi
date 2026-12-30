@@ -181,6 +181,13 @@ func TestAllowEmptyValue(t *testing.T) {
 			{"empty", qp("l", "", "l", "abc"), "!l (query)"},
 			{"empty", qp("l", "1", "l", "2"), "l=1&l=2"},
 			{"empty", qp("l", "", "l", ""), "!l (query): empty value is not allowed"},
+			{"empty", qp("l", "1", "l", ""), "!l (query): empty value is not allowed"},
+			{"empty", qp("l0", "1", "l0", ""), "!l0 (query): empty value is not allowed"},
+			// content: como antes da SPEC-019 (allowEmptyValue da kin-openapi)
+			{"content", qp("c", ""), "c="},
+			{"content", qp("c", "null"), "c=null"},
+			{"content", qp("c", "5"), "c=5"},
+			{"content", qp("c", "x"), "!c (query)"},
 			// anyOf/oneOf com valor que não decodifica: o motivo real
 			{"empty", qp("ao", "abc"), "!ao (query): does not match the schema (integer|boolean)"},
 			{"empty", qp("oo", "abc"), "!oo (query): does not match the schema (integer|boolean)"},
@@ -258,6 +265,7 @@ func TestAllowEmptySwagger2(t *testing.T) {
 		{qp("i", "x"), "!i (query)"},
 		{qp("csv", "1", "csv", "2"), "csv=1,2"},
 		{qp("csv", "1", "csv", "x"), "!csv (query)"},
+		{qp("csv", "", "csv", ""), "!csv (query): empty value is not allowed"},
 	} {
 		got, err := rawQuery(t, f, "e", c.in)
 		if want, ok := strings.CutPrefix(c.want, "!"); ok {
