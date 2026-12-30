@@ -20,7 +20,12 @@ gh openapi mcp --help
   O description e as restrições de cada parâmetro e campo vão inteiros ao
   schema de entrada, inclusive um description escrito ao lado de um `$ref`
   (3.1). Valores e nomes de propriedade vão sem mudança; se um deles tem
-  caractere invisível, a descrição da tool o mostra com escapes `\u`.
+  caractere invisível, a descrição da tool o mostra com escapes `\u`. Um
+  `oneOf` ou `anyOf` com `discriminator` utilizável ganha, no fim da
+  descrição, a propriedade e a variante que cada valor reconhecido indica
+  (`Discriminator: property "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat,
+  "dog" = Dog.`: as chaves do `mapping` e os nomes de componente); nada mais
+  muda no schema.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
   exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do
@@ -31,7 +36,11 @@ gh openapi mcp --help
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem
-  na chamada seguinte; spec e apelidos são lidos ao iniciar.
+  na chamada seguinte; spec e apelidos são lidos ao iniciar. O erro numa
+  união com `discriminator` nomeia a variante indicada e os campos dela que
+  falharam, ou os valores reconhecidos; um `discriminator` que não dá para
+  usar é ignorado, com aviso no resultado (ver
+  [Comandos gerados](comandos-gerados.pt-BR.md)).
 - Operação com `servers` (dela ou do caminho) em outra origem continua sendo
   tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
   A tool não tem entrada para o endereço: use o comando com `--server` ou
@@ -74,7 +83,7 @@ a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
 destrutivos; POST não. A chamada passa pela mesma validação, credencial e
 envio do comando gerado, e DELETE vai sem perguntar (a proteção é a
 anotação no cliente). O resultado traz `HTTP <status>` e o corpo da
-resposta; status >= 400 vem como erro. Avisos (pattern não conferido,
+resposta; status >= 400 vem como erro. Avisos (pattern não conferido, discriminator ignorado,
 credencial não enviada) vêm no fim do resultado. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.

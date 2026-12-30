@@ -5,7 +5,7 @@ status: parcial
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-29
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/mcpserver/server.go
   - internal/mcpserver/schema.go
@@ -222,6 +222,10 @@ principal (o texto da issue não foi lido por este agente):
   cobrir esses valores, sem mudar de texto._
   _Emenda (issue #88, 2026-12-29): o schema de entrada declara `deprecated` do
   parâmetro (SPEC-014-09). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
+  _Emenda (issue #99, 2026-12-30): a descrição de cada união discriminada no
+  schema de entrada informa a propriedade discriminadora e a variante que
+  cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em
@@ -229,6 +233,10 @@ principal (o texto da issue não foi lido por este agente):
   _Emenda (issue #102, 2026-12-29): o schema do corpo e dos campos declara
   `examples` com os exemplos da spec, pelas regras da SPEC-013. (Autorizado
   pelo Ian em 2026-12-29, issue #102.)_
+  _Emenda (issue #99, 2026-12-30): a descrição de cada união discriminada no
+  schema de entrada informa a propriedade discriminadora e a variante que
+  cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-14** — Nenhuma tool tem entrada para credencial, header livre,
   endereço do servidor, simulação (`--dry-run`), confirmação (`--yes`) ou
   para pular a validação.
@@ -255,6 +263,10 @@ principal (o texto da issue não foi lido por este agente):
 - **SPEC-004-18** — Valor que não confere com o schema (obrigatório
   ausente, tipo, `enum`, outras restrições) é recusado antes de qualquer
   requisição, e o resultado de erro nomeia o parâmetro ou campo e a regra.
+  _Emenda (issue #99, 2026-12-30): o erro de união discriminada nomeia a
+  variante indicada e os campos dela que falharam, ou a propriedade e os
+  valores reconhecidos (SPEC-015-09 a 11).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-19** — Com resposta da API, o resultado traz o status HTTP e o
   corpo; status >= 400 vem marcado como erro, com status e corpo.
   _Emenda (issue #88, 2026-12-29): além de status e corpo, o resultado pode
