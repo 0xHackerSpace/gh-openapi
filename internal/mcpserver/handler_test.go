@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -140,10 +138,9 @@ func TestChamadaResultado(t *testing.T) {
 // T06: erro de rede e redirect recusado viram resultado de erro e o
 // servidor segue (SPEC-004-07).
 func TestChamadaRedeERedirect(t *testing.T) {
-	fechado := httptest.NewServer(http.NotFoundHandler())
-	base := fechado.URL
-	fechado.Close()
-	cs, _ := conectar(t, mcpFixture, base, nil, nil)
+	// Porta 1 é privilegiada: nenhum teste consegue escutar nela, ao contrário
+	// da porta de um servidor fechado, que outro teste pode reaproveitar (#108).
+	cs, _ := conectar(t, mcpFixture, "http://127.0.0.1:1", nil, nil)
 	if text, isErr := chamar(t, cs, "public_get", nil); !isErr || !strings.Contains(text, "connect") {
 		t.Errorf("rede: %q", text)
 	}
