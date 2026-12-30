@@ -9,6 +9,7 @@ components:
   schemas:
     Cor: {type: string}
     Cores: {type: array, items: {type: string}}
+    Ints: {type: array, items: {type: integer}}
     RGB:
       type: object
       properties:
@@ -197,4 +198,16 @@ paths:
       - {name: color, in: path, required: true, style: label, explode: true, schema: {type: array, items: {type: string, maxLength: 5}}}
     get:
       operationId: pi
+      responses: {"200": {description: ok}}
+  /v-anyof/{ids}:
+    get:
+      operationId: v-anyof
+      parameters:
+        - {name: ids, in: path, required: true, style: label, schema: {anyOf: [{type: array, items: {type: integer}}, {type: "null"}]}}
+      responses: {"200": {description: ok}}
+  /v-allof/{ids}:
+    get:
+      operationId: v-allof
+      parameters:
+        - {name: ids, in: path, required: true, schema: {allOf: [{$ref: "#/components/schemas/Ints"}]}}
       responses: {"200": {description: ok}}

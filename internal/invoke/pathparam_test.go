@@ -222,3 +222,18 @@ func TestPathStyleValidation30(t *testing.T) {
 		}
 	}
 }
+
+// Lista declarada por composição: os itens vêm do schema da composição
+// (anyOf com null, allOf com $ref), como na main.
+func TestPathStyleComposedList(t *testing.T) {
+	for _, c := range []struct{ id, want string }{
+		{"v-anyof", "/v-anyof/.1,2"},
+		{"v-allof", "/v-allof/1,2"},
+	} {
+		got, err := pathOf(t, c.id, map[string][]string{"ids": {"1", "2"}})
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q %v, quer %q", c.id, got, err, c.want)
+		}
+		refused(t, c.id, "ids", []string{"1", "x"}, "item 2:")
+	}
+}

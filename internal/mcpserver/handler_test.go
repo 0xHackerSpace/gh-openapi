@@ -263,6 +263,8 @@ func TestEstilosDePath(t *testing.T) {
 		{"matrix_n_list_get", `{"color":[""]}`, "/matrix-n-list/;color"},
 		{"v_int_get", `{"ids":[9007199254740993,"9223372036854775807"]}`, "/v-int/.9007199254740993,9223372036854775807"},
 		{"v_obj_get", `{"rgb":{"R":9223372036854775807}}`, "/v-obj/;R=9223372036854775807"},
+		{"v_anyof_get", `{"ids":[1,2]}`, "/v-anyof/.1,2"},
+		{"v_allof_get", `{"ids":[1,2]}`, "/v-allof/1,2"},
 	} {
 		if ts[c.tool] == nil {
 			t.Fatalf("sem a tool %s", c.tool)

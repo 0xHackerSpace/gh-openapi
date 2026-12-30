@@ -104,3 +104,27 @@ func TestEstilosAjudaERecusa(t *testing.T) {
 		t.Errorf("enviou %d", a.n())
 	}
 }
+
+// Lista de path declarada por composição (anyOf com null, allOf com $ref):
+// itens inteiros aceitos pela flag, por -p e por call, como na main.
+func TestEstilosListaPorComposicao(t *testing.T) {
+	a := registraEstilos(t)
+	for _, args := range [][]string{
+		{"es", "v-anyof", "get", "--ids", "1", "--ids", "2"},
+		{"es", "v-allof", "get", "--ids", "1", "--ids", "2"},
+		{"call", "es", "v-anyof", "-p", "ids=1", "-p", "ids=2"},
+		{"call", "es", "v-allof", "-p", "ids=1", "-p", "ids=2"},
+	} {
+		mustRun(t, args...)
+		if got := a.last(); got != "GET /v-anyof/.1,2 " && got != "GET /v-allof/1,2 " {
+			t.Errorf("%v: %q", args, got)
+		}
+	}
+}
+
+// Flag de lista de query com "" chega sem itens: omitida, não "does not exist".
+func TestListaQueryVazia(t *testing.T) {
+	a, _ := registra(t)
+	out := mustRun(t, "nm", "recipes", "list", "--tags", "", "--dry-run")
+	contem(t, out, "GET "+a.URL+"/api/recipes\n")
+}

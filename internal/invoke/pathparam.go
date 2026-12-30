@@ -76,7 +76,7 @@ func buildPath(p *openapi3.Parameter, vs []string) (pathValue, error) {
 			if dotted(v) {
 				return pathValue{}, refuse("item %q contains '.', the item separator of style label with explode", spec.Line(v))
 			}
-			typed[i] = itemValue(p.Schema.Value.Items, v)
+			typed[i] = itemValue(itemsOf(p.Schema, map[*openapi3.Schema]bool{}), v)
 			items[i] = esc(v)
 		}
 		var seg string
@@ -159,6 +159,27 @@ func matrix(name, v string) string {
 		return ";" + name
 	}
 	return ";" + name + "=" + v
+}
+
+// itemsOf acha o schema dos itens de uma lista, também declarada por
+// composição (anyOf, oneOf, allOf, o caminho de spec.TypeName); nil se não
+// houver, e o item fica como texto.
+func itemsOf(s *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) *openapi3.SchemaRef {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return nil
+	}
+	seen[s.Value] = true
+	if s.Value.Items != nil {
+		return s.Value.Items
+	}
+	for _, subs := range []openapi3.SchemaRefs{s.Value.AnyOf, s.Value.OneOf, s.Value.AllOf} {
+		for _, sub := range subs {
+			if it := itemsOf(sub, seen); it != nil {
+				return it
+			}
+		}
+	}
+	return nil
 }
 
 // itemValue converte o texto de um item de lista pelo schema de items; sem
