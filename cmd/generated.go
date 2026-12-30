@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -97,6 +98,16 @@ func writeProblems(w io.Writer, api string, problems []catalog.Problem) {
 	}
 }
 
+// summary é o resumo limpo da operação, com a marca de deprecated
+// (SPEC-014-01, 05).
+func summary(op *openapi3.Operation) string {
+	s := line(op.Summary)
+	if op.Deprecated {
+		s = strings.TrimSpace("[deprecated] " + s)
+	}
+	return s
+}
+
 func groupHelp(out io.Writer, api string, c *catalog.Catalog, prefix []string, problems []catalog.Problem) {
 	p := prog(api, prefix)
 	if len(prefix) == 0 {
@@ -108,9 +119,9 @@ func groupHelp(out io.Writer, api string, c *catalog.Catalog, prefix []string, p
 	for _, ch := range c.Children(prefix) {
 		switch {
 		case ch.Command != nil && ch.Group:
-			fmt.Fprintf(w, "  %s\t%s %s\t%s (also a command group)\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
+			fmt.Fprintf(w, "  %s\t%s %s\t%s (also a command group)\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), summary(ch.Command.Op.Op))
 		case ch.Command != nil:
-			fmt.Fprintf(w, "  %s\t%s %s\t%s\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), line(ch.Command.Op.Op.Summary))
+			fmt.Fprintf(w, "  %s\t%s %s\t%s\n", ch.Word, ch.Command.Op.Method, line(ch.Command.Op.Path), summary(ch.Command.Op.Op))
 		default:
 			fmt.Fprintf(w, "  %s\t(group)\t\n", ch.Word)
 		}
@@ -508,14 +519,25 @@ func parseHeaders(items []string) (http.Header, error) {
 
 // describe resume um parâmetro ou campo numa linha: tipo, obrigatório,
 // restrições curtas, a primeira linha do description (cortada) e os valores
-// do enum (SPEC-010). Sem description próprio, vale o do schema.
-func describe(s *openapi3.SchemaRef, required bool, desc string, enum []any) string {
-	return describeAs(spec.TypeName(s), s, required, desc, enum)
+// do enum (SPEC-010). Sem description próprio, vale o do schema. marks vão ao
+// fim das restrições, sem repetir as do schema (SPEC-014-07).
+func describe(s *openapi3.SchemaRef, required bool, desc string, enum []any, marks ...string) string {
+	return describeAs(spec.TypeName(s), s, required, desc, enum, marks...)
+}
+
+const deprecatedLine = "Deprecated: this operation is deprecated."
+
+// paramMarks são as marcas do parâmetro em si, não do schema (SPEC-014-06).
+func paramMarks(p *openapi3.Parameter) []string {
+	if p != nil && p.Deprecated {
+		return []string{"deprecated"}
+	}
+	return nil
 }
 
 // describeAs é describe com o texto do tipo dado (component:schemas mostra o
 // nome do schema referenciado no lugar do tipo).
-func describeAs(typ string, s *openapi3.SchemaRef, required bool, desc string, enum []any) string {
+func describeAs(typ string, s *openapi3.SchemaRef, required bool, desc string, enum []any, marks ...string) string {
 	var parts []string
 	if typ != "" {
 		parts = append(parts, typ)
@@ -524,6 +546,11 @@ func describeAs(typ string, s *openapi3.SchemaRef, required bool, desc string, e
 		parts = append(parts, "required")
 	}
 	parts = append(parts, spec.Constraints(s)...)
+	for _, m := range marks {
+		if !slices.Contains(parts, m) {
+			parts = append(parts, m)
+		}
+	}
 	out := line(strings.Join(parts, ", "))
 	if desc == "" && s != nil && s.Value != nil {
 		desc = s.Value.Description
@@ -571,6 +598,9 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	if s := e.Op.Op.Summary; s != "" {
 		fmt.Fprintln(out, line(s))
 	}
+	if e.Op.Op.Deprecated {
+		fmt.Fprintln(out, deprecatedLine)
+	}
 	if e.Alias {
 		fmt.Fprintf(out, "Alias (from %s); the generated name %q does not apply.\n", registry.AliasFile(api), strings.Join(e.Generated, " "))
 	}
@@ -581,7 +611,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
-			d := describe(p.Schema, p.Required, p.Description, p.Enum)
+			d := describe(p.Schema, p.Required, p.Description, p.Enum, paramMarks(p.Spec)...)
 			if p.In == "path" { // SPEC-012-11
 				switch invoke.Shape(p.Schema) {
 				case invoke.ShapeList:
@@ -675,7 +705,11 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	if subs := c.Children(e.Words); len(subs) > 0 {
 		fmt.Fprintln(out, "\nSubcommands:")
 		for _, s := range subs {
-			fmt.Fprintf(out, "  %s (see %s --help)\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)))
+			mark := ""
+			if s.Command != nil && s.Command.Op.Op.Deprecated {
+				mark = " [deprecated]"
+			}
+			fmt.Fprintf(out, "  %s (see %s --help)%s\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)), mark)
 		}
 	}
 	if s, ok := requiredScheme(doc, e.Op.Op); ok {

@@ -566,7 +566,13 @@ func Warnings(ctx context.Context, doc *openapi3.T) ([]string, int) {
 			}
 			return
 		}
-		all = append(all, strings.SplitN(err.Error(), "\n", 2)[0])
+		msg := strings.SplitN(err.Error(), "\n", 2)[0]
+		// Depois disto vem o erro do url.Parse, que repete a URL inteira,
+		// com a senha (SPEC-014-22).
+		if before, _, ok := strings.Cut(msg, "url is incorrect"); ok {
+			msg = before + "url is incorrect"
+		}
+		all = append(all, msg)
 	}
 	opts := []openapi3.ValidationOption{openapi3.EnableMultiError()}
 	if is31(doc) {

@@ -195,6 +195,9 @@ principal (o texto da issue não foi lido por este agente):
   nomes são os mesmos em toda execução sobre a mesma spec e apelidos.
 - **SPEC-004-11** — A descrição de cada tool traz `METHOD /path` e o resumo
   e a descrição da operação na spec, sem caracteres de controle.
+  _Emenda (issue #88, 2026-12-29): a descrição da tool de operação deprecated
+  traz `Deprecated` depois de `METHOD /path` (SPEC-014-08). (Autorizado pelo
+  Ian em 2026-12-29, issue #88.)_
 - **SPEC-004-41** — Quando um valor ou nome do schema de entrada (`enum`,
   `default`, `const`, `pattern`, nome de propriedade...) tem caractere de
   controle (menos quebra de linha e tab) ou de formato (bidi, largura zero, tags), ele segue exato no schema,
@@ -217,6 +220,8 @@ principal (o texto da issue não foi lido por este agente):
   parâmetro de path objeto aceita objeto JSON, conforme o schema (antes,
   objeto era recusado em qualquer parâmetro). SPEC-004-17 e 18 passam a
   cobrir esses valores, sem mudar de texto._
+  _Emenda (issue #88, 2026-12-29): o schema de entrada declara `deprecated` do
+  parâmetro (SPEC-014-09). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
 - **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em
@@ -252,6 +257,9 @@ principal (o texto da issue não foi lido por este agente):
   requisição, e o resultado de erro nomeia o parâmetro ou campo e a regra.
 - **SPEC-004-19** — Com resposta da API, o resultado traz o status HTTP e o
   corpo; status >= 400 vem marcado como erro, com status e corpo.
+  _Emenda (issue #88, 2026-12-29): além de status e corpo, o resultado pode
+  trazer o aviso de operação deprecated (SPEC-014-15). (Autorizado pelo Ian em
+  2026-12-29, issue #88.)_
 - **SPEC-004-20** — A tool de DELETE envia sem pedir confirmação.
 - **SPEC-004-21** — Chamadas simultâneas a tools do mesmo servidor
   devolvem cada uma o próprio resultado e os próprios avisos.
