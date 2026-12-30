@@ -524,6 +524,23 @@ de topo. Pela tool isso passaria, e no `--dry-run` sairia sem máscara.
   recusada na tool. Dentro de JSON num par e de `deepObject`, segue comum.
 - As escolhas abaixo foram aprovadas como estão.
 
+### Decidido pelo Ian em 2026-12-30 (Retrabalho 1, revisões do PR #116)
+
+- **R1:** a propriedade de senha de objeto explodido (D4, ex.:
+  `creds.password`) sai do schema da tool e entra na descrição (frase da
+  senha, com o caminho `creds/password`); obrigatória num campo obrigatório,
+  a tool só roda pela CLI (SPEC-017-48). A escolha de "objeto explodido" é
+  uma só (`spec.FormExploded`), usada pelo catálogo e pelo envio.
+- **R2:** com corpo urlencoded, o cliente do go-gh sobe com `LogIgnoreEnv`:
+  `GH_DEBUG=api` não mostra o corpo (com a senha) no stderr.
+- **R3:** a correção de texto do critério 13 e da "Compatibilidade" da
+  SPEC-019 fica como emenda "Autorizado pelo Ian em 2026-12-30, issue #80".
+- Achados corrigidos no mesmo retrabalho: `-H Content-Type` só é recusado
+  com corpo informado; o motivo fixo do campo de senha não passa pelo
+  `scrub`; `contentType` em lista com JSON vale como JSON (SPEC-017-29).
+- Fora deste PR (issue própria): `formData` do Swagger 2.0 com `consumes`
+  JSON.
+
 ## Escolhas do plano (sem texto na spec; o Ian pode trocar ao aprovar)
 
 - **Nome repetido no objeto de topo:** vale o último, como no JSON (seção 4).

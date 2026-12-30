@@ -131,6 +131,7 @@ func TestFormSerializacao(t *testing.T) {
 		{`{"mx":` + s + `}`, `!mx (body): style "matrix" is not valid for a form-urlencoded field`, ""},
 		{`{"lb":` + s + `}`, `!lb (body): style "label" is not valid`, ""},
 		{`{"bad":` + s + `}`, `!bad (body): style "inexistente" is not valid`, ""},
+		{`{"sp":` + s + `}`, `!sp (body): style "simple" is not valid`, ""},
 		// 22: encoding órfão (orfao não é campo)
 		{`{"orfao":["a","b"]}`, "orfao=a&orfao=b", ""},
 		// 29: contentType JSON; text/plain cai no estilo
@@ -139,6 +140,8 @@ func TestFormSerializacao(t *testing.T) {
 		{`{"meta":"x"}`, "meta=%22x%22", ""},
 		{`{"meta":[{"a":null}]}`, "meta=%5B%7B%22a%22%3Anull%7D%5D", ""},
 		{`{"extra":{"a":1}}`, "a=1", ""},
+		{`{"mj":{"a":1}}`, "mj=%7B%22a%22%3A1%7D", ""},
+		{`{"ml":{"a":1}}`, "ml=%7B%22a%22%3A1%7D", ""}, // lista com um JSON vale como JSON
 		// 12: inteiro acima de 2^53 em campo, item e propriedade
 		{`{"color":9007199254740993}`, "color=9007199254740993", ""},
 		{`{"color":[9007199254740993]}`, "color=9007199254740993", ""},
@@ -504,6 +507,71 @@ func TestFormMultipartComArquivo(t *testing.T) {
 		}
 		if _, _, _, err := Send(req, sent); err != nil || !strings.HasPrefix(s.ctype, "multipart/form-data") || len(s.partes) != 1 || s.partes[0].name != c.field {
 			t.Errorf("%s: %v %q %+v", c.id, err, s.ctype, s.partes)
+		}
+	}
+}
+
+// Retrabalho 1: -H Content-Type só é recusado com corpo informado; GET com
+// corpo urlencoded opcional envia o corpo informado e, sem ele, vai sem corpo
+// e com o header da pessoa (como antes da SPEC-017).
+func TestFormGetEHeader(t *testing.T) {
+	a := novoFormAlvo(t)
+	doc := formDocs(t)["3.1"]
+	o := mustFind(t, doc, "busca")
+	req, sent, err := Prepare(doc, o, a.URL, Input{Header: http.Header{"Content-Type": {"text/plain"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := Send(req, sent); err != nil {
+		t.Fatal(err)
+	}
+	if _, got, ctype := a.last(); got != "" || ctype != "text/plain" {
+		t.Errorf("GET sem corpo: %q %q", got, ctype)
+	}
+	if err := formEnvia(t, doc, "busca", a.URL, `{"q":"a b"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, got, ctype := a.last(); got != "q=a+b" || ctype != "application/x-www-form-urlencoded" {
+		t.Errorf("GET com corpo: %q %q", got, ctype)
+	}
+	if _, _, err := Prepare(doc, o, a.URL, Input{Body: []byte(`{"q":"x"}`), Header: http.Header{"Content-Type": {"text/plain"}}}); err == nil || !strings.Contains(err.Error(), "-H Content-Type does not apply") {
+		t.Errorf("com corpo e -H: %v", err)
+	}
+}
+
+// Retrabalho 1: senha curta não estraga o motivo fixo do campo de senha
+// (o scrub não passa por ele) nem indica o valor.
+func TestFormSenhaCurta(t *testing.T) {
+	doc := formDocs(t)["3.1"]
+	_, _, err := Prepare(doc, mustFind(t, doc, "login"), "http://x", Input{Body: []byte(`{"user":"u","pin":"a"}`)})
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatal(err)
+	}
+	for _, pr := range ve.Problems {
+		if pr.Name == "pin" && (strings.Contains(pr.Reason, "***") || !strings.HasPrefix(pr.Reason, "the value does not match the schema (password field, value hidden): string")) {
+			t.Errorf("motivo: %q", pr.Reason)
+		}
+	}
+}
+
+// spec.FormExploded (catálogo e tool) e o mode da serialização escolhem o
+// mesmo para objeto, em 3.0 e 3.1.
+func TestFormExplodedIgualAoMode(t *testing.T) {
+	for ver, doc := range formDocs(t) {
+		for _, id := range []string{"cores", "getToken"} {
+			o := mustFind(t, doc, id)
+			mt := o.Op.RequestBody.Value.Content
+			for _, m := range mt {
+				p := &formPlan{v31: doc.IsOpenAPI31OrLater(), enc: m.Encoding, schema: m.Schema}
+				for k := range m.Schema.Value.Properties {
+					md := p.mode(k, KindObject)
+					want := !md.json && md.style == openapi3.SerializationForm && md.explode
+					if got := spec.FormExploded(doc, p.encOf(k)); got != want {
+						t.Errorf("%s %s.%s: FormExploded %v, mode %v", ver, id, k, got, want)
+					}
+				}
+			}
 		}
 	}
 }

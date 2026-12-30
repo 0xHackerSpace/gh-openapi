@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -231,6 +232,14 @@ func secretFields(e *catalog.Entry) (all, required []string) {
 			all = append(all, spec.Line(f.Name))
 			if f.Required {
 				required = append(required, spec.Line(f.Name))
+			}
+		}
+		// Propriedade de senha de objeto explodido (D4): obrigatória só
+		// quando o campo também é.
+		for _, n := range f.SecretProps {
+			all = append(all, spec.Line(f.Name+"/"+n))
+			if f.Required && slices.Contains(f.SecretRequired, n) {
+				required = append(required, spec.Line(f.Name+"/"+n))
 			}
 		}
 	}

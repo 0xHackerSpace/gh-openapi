@@ -117,6 +117,7 @@ func TestFormRecusas(t *testing.T) {
 		{[]string{"fm", "token", "create", "--input", in}, "", "pass the fields as a JSON object"},
 		{[]string{"call", "fm", "getToken", "--input", in}, "", "pass the fields as a JSON object"},
 		{[]string{"call", "fm", "getToken", "--input", in, "-f", "x=1"}, "", "not both"},
+		{[]string{"fm", "token", "create", "--input", arquivo(t, `{"username":"u"}`), "-f", "x=1"}, "", "not both"},
 		{[]string{"fm", "token", "create", "--username", "u", "-H", "Content-Type: application/json"}, "", "-H Content-Type does not apply to application/x-www-form-urlencoded"},
 		{[]string{"fm", "cores", "create", "-f", "mx=a"}, `{"body":{"mx":"a"}}`, `style "matrix" is not valid for a form-urlencoded field`},
 		{[]string{"call", "fm", "cores", "-f", "bad=a"}, `{"body":{"bad":"a"}}`, `style "inexistente" is not valid`},
@@ -236,7 +237,12 @@ func TestFormMaisDeUmFormato(t *testing.T) {
 		ctype string
 	}{
 		{[]string{"fm", "misto-json", "create", "--a", "b"}, "misto_json_create", "application/json"},
+		{[]string{"fm", "misto-json", "create", "-f", "a=b"}, "misto_json_create", "application/json"},
+		{[]string{"fm", "misto-json", "create", "--input", arquivo(t, `{"a":"b"}`)}, "misto_json_create", "application/json"},
+		{[]string{"call", "fm", "mistoJSON", "-f", "a=b"}, "misto_json_create", "application/json"},
+		{[]string{"call", "fm", "mistoJSON", "--input", arquivo(t, `{"a":"b"}`)}, "misto_json_create", "application/json"},
 		{[]string{"fm", "misto-multipart", "create", "--a", "b"}, "misto_multipart_create", "multipart/form-data"},
+		{[]string{"call", "fm", "mistoMultipart", "-f", "a=b"}, "misto_multipart_create", "multipart/form-data"},
 		{[]string{"fm", "xml", "create", "--a", "b"}, "xml_create", "application/x-www-form-urlencoded"},
 	} {
 		mustRun(t, c.args...)
@@ -284,5 +290,12 @@ func TestFormSwagger2CLI(t *testing.T) {
 	mustRun(t, "f2", "misto", "create", "--nome", "x")
 	if !strings.HasPrefix(d.last().CType, "multipart/form-data") {
 		t.Errorf("misto sem arquivo: %+v", d.last())
+	}
+	mustRun(t, "call", "f2", "misto", "-f", "nome=x")
+	if !strings.HasPrefix(d.last().CType, "multipart/form-data") {
+		t.Errorf("call misto sem arquivo: %+v", d.last())
+	}
+	if text, isErr := chamarTool(t, cs, "misto_create", map[string]any{"body": map[string]any{"nome": "x"}}); isErr || !strings.HasPrefix(d.last().CType, "multipart/form-data") {
+		t.Errorf("tool misto sem arquivo: %q %+v", text, d.last())
 	}
 }

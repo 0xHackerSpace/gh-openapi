@@ -239,7 +239,7 @@ Ian para D1 a D4 do plano. Nenhum teste toca o chaveiro do sistema
     emenda no merge, só conferir.
 
   · _(SPEC-017-34, SPEC-017-52, SPEC-017-53)_
-- [ ] **T15** — **Revisão do `seguranca`** (obrigatória): nenhum caminho
+- [x] **T15** — **Revisão do `seguranca`** (obrigatória): nenhum caminho
   leva o valor de senha a erro, aviso, `--dry-run` ou resultado de tool
   (`FieldValue`, `problems`, explicação da SPEC-015, `--dry-run`); motivo
   fixo do campo de senha e `scrub` em todo erro do caminho urlencoded;
@@ -250,6 +250,8 @@ Ian para D1 a D4 do plano. Nenhum teste toca o chaveiro do sistema
   máximo 2 vezes.
   · _(SPEC-017-43, SPEC-017-46, SPEC-017-47, SPEC-017-48, SPEC-017-51,
   SPEC-017-54)_
+  _Revisado pelo `seguranca` no PR #116 (com ressalvas); as ressalvas
+  entraram no Retrabalho 1._
 - [ ] **T16** — **Fechamento.** `make vet test build` e `make e2e` no CI; o
   `verificador` lê o log do job do e2e atrás da senha e dos tokens.
   Atualizar `status`, `verificacao` e `implementado_por` da spec; Notas de
@@ -274,9 +276,31 @@ Ian para D1 a D4 do plano. Nenhum teste toca o chaveiro do sistema
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [ ] Todo critério de aceitação da spec foi exercitado
-- [ ] `status` e `verificacao` da spec atualizados para o valor real
-- [ ] `implementado_por` lista os arquivos que de fato a realizam
-- [ ] Seção "Notas de estado" da spec preenchida com o que foi e o que
+- [~] Todo critério de aceitação da spec foi exercitado (menos 04 e 49 a
+      51, só no e2e do CI; ver "Notas de estado")
+- [x] `status` e `verificacao` da spec atualizados para o valor real
+- [x] `implementado_por` lista os arquivos que de fato a realizam
+- [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado
-- [ ] Índice de `docs/specs/README.md` atualizado
+- [x] Índice de `docs/specs/README.md` atualizado
+
+## Retrabalho 1 (2026-12-30)
+
+Revisões do PR #116: `seguranca` e `especialista-openapi` com ressalvas,
+`revisor` e `verificador` aprovaram. Decisões R1 a R3 do Ian no `plan.md`.
+
+- [x] R1: senha de objeto explodido fora do schema da tool, na descrição, e
+  obrigatória só pela CLI (`spec.FormExploded`, `spec.FormSecretProps`,
+  `catalog.Field.SecretProps`, `mcpserver`).
+- [x] R2: `LogIgnoreEnv` no cliente do go-gh com corpo urlencoded
+  (`internal/invoke/token.go`), com teste.
+- [x] R3: emenda no critério 13 e na "Compatibilidade" da SPEC-019.
+- [x] `-H Content-Type` recusado só com corpo informado; GET sem corpo e
+  com o header segue enviado.
+- [x] Motivo fixo do campo de senha fora do `scrub` (senha de 1 caractere).
+- [x] `contentType` em lista com JSON vale como JSON.
+- [x] Notas de estado: `catalog.fields` só lê `properties` do topo.
+- [x] Testes: 21 (`simple`), 29 (`+json` e lista), 38 (`-f`/`--input` em
+  `misto-json`), 40 (`call` e 2.0), 07 (comando gerado), GET com corpo
+  urlencoded informado.
+- [x] Texto: "Nada implementado" da spec; itens de pronto; T15.

@@ -113,7 +113,7 @@ sent; with multipart, multipart.
 
 A password field (`format: password`, or named `password` or `client_secret`,
 any case) is sent by the CLI but shown as `***` in `--dry-run` and never
-appears in errors. To keep it off the command line and the shell history,
+appears in errors; with a form body, `GH_DEBUG` does not log the request. To keep it off the command line and the shell history,
 pass the body on standard input: `--input -`. The MCP tool never takes it
 (see the [MCP server guide](servidor-mcp.md)). `api login` does not change:
 it still takes a token you already have.

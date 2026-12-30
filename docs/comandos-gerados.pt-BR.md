@@ -113,7 +113,8 @@ com multipart, multipart.
 
 Campo de senha (`format: password`, ou chamado `password` ou `client_secret`,
 sem diferenciar maiúsculas) é enviado pela CLI, mas sai como `***` no
-`--dry-run` e nunca aparece em erro. Para não deixá-lo na linha de comando
+`--dry-run` e nunca aparece em erro; com corpo de formulário, o `GH_DEBUG`
+não registra a requisição. Para não deixá-lo na linha de comando
 nem no histórico do shell, passe o corpo pela entrada padrão: `--input -`. A
 tool MCP nunca o recebe (ver o [guia do servidor MCP](servidor-mcp.pt-BR.md)).
 `api login` não muda: continua recebendo um token já obtido.

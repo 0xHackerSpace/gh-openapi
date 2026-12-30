@@ -52,6 +52,9 @@ paths:
                 arn: {}
                 name: {}
                 outro: {}
+                sp: {}
+                mj: {}
+                ml: {}
             encoding:
               fe: {style: form, explode: true}
               fn: {style: form, explode: false}
@@ -69,6 +72,9 @@ paths:
               ar: {allowReserved: true}
               arn: {style: form, explode: false, allowReserved: true}
               orfao: {style: pipeDelimited}
+              sp: {style: simple}
+              mj: {contentType: application/vnd.x+json}
+              ml: {contentType: 'text/plain, application/json'}
       responses: {'200': {description: ok}}
   /token:
     post:
@@ -169,4 +175,32 @@ paths:
       requestBody:
         content:
           application/x-www-form-urlencoded: {}
+      responses: {'200': {description: ok}}
+  /sessao:
+    post:
+      operationId: sessao
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [auth]
+              properties:
+                auth:
+                  type: object
+                  required: [pin]
+                  properties:
+                    pin: {type: string, format: password}
+                    user: {type: string}
+            encoding:
+              auth: {style: form, explode: true}
+      responses: {'200': {description: ok}}
+  /busca:
+    get:
+      operationId: busca
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {q: {type: string}}}
       responses: {'200': {description: ok}}

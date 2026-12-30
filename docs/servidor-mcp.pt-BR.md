@@ -30,7 +30,8 @@ gh openapi mcp --help
   objeto com os campos, codificado pelo servidor como a CLI faz. Campo de
   senha (`format: password`, ou chamado `password` ou `client_secret`, sem
   diferenciar maiúsculas) não é entrada e é recusado se enviado; a descrição
-  diz isso. Se for obrigatório, a tool existe, mas toda chamada é recusada
+  diz isso. O mesmo vale para a propriedade de senha de campo objeto enviado
+  explodido (como `creds/password`). Se for obrigatório, a tool existe, mas toda chamada é recusada
   com o comando da CLI a rodar no lugar.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um

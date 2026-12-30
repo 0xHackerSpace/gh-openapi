@@ -29,6 +29,12 @@ func TestFormToolSchema(t *testing.T) {
 	if b, _ := json.Marshal(schemaOf(t, tok)); strings.Contains(string(b), `"client_secret"`) || strings.Contains(string(b), `"Password"`) {
 		t.Errorf("senha no schema (inclusive $defs): %s", b)
 	}
+	// Senha de objeto explodido também fica fora, sem mexer no resto do objeto.
+	creds, _ := bp["creds"].(map[string]any)
+	cp, _ := creds["properties"].(map[string]any)
+	if _, ok := cp["password"]; ok || cp["user"] == nil {
+		t.Errorf("creds na tool: %v", creds)
+	}
 	if req, _ := body["required"].([]any); len(req) != 1 || req[0] != "username" {
 		t.Errorf("required do body: %v", body["required"])
 	}
@@ -36,7 +42,7 @@ func TestFormToolSchema(t *testing.T) {
 		t.Errorf("body obrigatório: %v", req)
 	}
 	for _, w := range []string{"Body application/x-www-form-urlencoded; charset=utf-8: give the fields as an object; sent form-encoded.",
-		"Password field Password, client_secret, password: it is not a tool input; only the CLI sends it (gh openapi teste token create)."} {
+		"Password field Password, client_secret, creds/password, password: it is not a tool input; only the CLI sends it (gh openapi teste token create)."} {
 		if !strings.Contains(tok.Description, w) {
 			t.Errorf("descrição sem %q: %s", w, tok.Description)
 		}
@@ -48,6 +54,14 @@ func TestFormToolSchema(t *testing.T) {
 	}
 	if d := ts["texto_create"].Description; !strings.Contains(d, "schema is not an object (string)") {
 		t.Errorf("texto: %s", d)
+	}
+	// Senha aninhada obrigatória (em campo obrigatório) só roda pela CLI.
+	if d := ts["sessao_create"].Description; !strings.Contains(d, "the password field auth/pin is required") {
+		t.Errorf("sessao: %s", d)
+	}
+	sb, _ := props(t, ts["sessao_create"])["body"].(map[string]any)
+	if b, _ := json.Marshal(sb); strings.Contains(string(b), `"pin"`) {
+		t.Errorf("pin na tool: %s", b)
 	}
 	if d := ts["login_create"].Description; !strings.Contains(d, "This operation only runs on the CLI") || !strings.Contains(d, "gh openapi teste login create") {
 		t.Errorf("login: %s", d)
@@ -69,6 +83,7 @@ func TestFormToolChamada(t *testing.T) {
 		{"token_create", `{"body":{"username":"u","creds":{"password":"` + sentinela + `"}}}`, "body/creds/password: password fields are not tool inputs"},
 		{"login_create", `{"body":{"user":"u"}}`, "This operation only runs on the CLI"},
 		{"login_create", `{}`, "gh openapi teste login create"},
+		{"sessao_create", `{"body":{"auth":{"user":"u"}}}`, "the password field auth/pin is required"},
 		{"texto_create", `{}`, "schema is not an object"},
 		{"cores_create", `{"body":{"mx":"a"}}`, `style "matrix" is not valid`},
 	} {

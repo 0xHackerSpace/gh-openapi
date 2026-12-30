@@ -130,11 +130,11 @@ SPEC-017 foi aplicada na implementação dela, issue #80):
   validado como sem ele.
 - **SPEC-019-13** — Sem `allowEmptyValue`, informar o vazio dá o mesmo
   resultado de antes desta spec (a mesma query ou a mesma recusa), fixado por
-  teste para parâmetro de texto, inteiro e booleano. A mensagem de
-  `anyOf`/`oneOf` com valor não vazio que nenhuma opção decodifica ("does not
-  match the schema", ver "Compatibilidade") vale também sem
-  `allowEmptyValue`. _Correção de texto (notas do `revisor` no PR #115,
-  2026-12-30)._
+  teste para parâmetro de texto, inteiro e booleano.
+  _Emenda (issue #80, 2026-12-30): a mensagem de `anyOf`/`oneOf` com valor
+  não vazio que nenhuma opção decodifica ("does not match the schema", ver
+  "Compatibilidade") vale também sem `allowEmptyValue` (notas do `revisor`
+  no PR #115). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - **SPEC-019-14** — Parâmetro opcional não informado, ou `null` no MCP, não
   aparece na query, com ou sem `allowEmptyValue`.
 - **SPEC-019-15** — Em parâmetro de lista com `allowEmptyValue`, o vazio dá
@@ -201,11 +201,12 @@ Mudanças para quem usa a extensão hoje, conferidas contra a `main` em 26eebbb
   recusado com "does not match the schema (integer|boolean)". Essa mensagem
   só vale em schema com `anyOf` ou `oneOf` e valor enviado não vazio; nos
   demais casos (lista de inteiros com item vazio, `csv` do 2.0 com vazios) a
-  mensagem segue "empty value is not allowed". Ela vale também sem
-  `allowEmptyValue`: o mesmo valor já era recusado, mas com "empty value is
-  not allowed", e agora diz "does not match the schema" (fixado em
-  `TestAllowEmptyListaDeTextoEAnyOf`). _Correção de texto (notas do
-  `revisor` no PR #115, 2026-12-30)._
+  mensagem segue "empty value is not allowed".
+  _Emenda (issue #80, 2026-12-30): ela vale também sem `allowEmptyValue`: o
+  mesmo valor já era recusado, mas com "empty value is not allowed", e agora
+  diz "does not match the schema" (fixado em
+  `TestAllowEmptyListaDeTextoEAnyOf`; notas do `revisor` no PR #115).
+  (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - Parâmetro de query declarado com `content` (sem `schema`) e
   `allowEmptyValue`: sem mudança. `AllowsEmpty` exige `schema` (sem o atalho
   do vazio) e `route()` só zera o campo em parâmetro com `schema`, então a

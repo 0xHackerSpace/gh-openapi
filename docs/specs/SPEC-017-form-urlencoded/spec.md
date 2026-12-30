@@ -336,10 +336,19 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
   informado (flag ou `-f`) e enviado como os demais; no `--dry-run`, o valor
   dele sai mascarado, e ele nunca aparece em erro ou aviso produzidos pela
   extensão, inclusive em erro de validação desse campo.
+  _Emenda (issue #80, 2026-12-30): com corpo urlencoded, o log do go-gh
+  por `GH_DEBUG` fica desligado (`LogIgnoreEnv`), porque `GH_DEBUG=api`
+  mostraria o corpo, com a senha, no stderr; sem esse corpo, segue como
+  antes. (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - **SPEC-017-47** — O schema de entrada da tool não tem campo de senha
   (SPEC-017-62) do corpo urlencoded, e a descrição da tool diz que esse campo só
   é informado pela CLI. Valor enviado na chamada com o nome desse campo é
   recusado sem requisição.
+  _Emenda (issue #80, 2026-12-30): vale também para a propriedade de
+  senha de objeto explodido em `form` (D4, ex.: `creds/password`): sai do
+  schema da tool, é citada na descrição com o caminho, e, obrigatória num
+  campo obrigatório, faz valer SPEC-017-48. (Autorizado pelo Ian em
+  2026-12-30, issue #80.)_
 - **SPEC-017-48** — Se o campo de senha é obrigatório, a tool existe e
   aparece em `tools/list`, mas toda chamada é recusada sem requisição, com
   erro que diz que a operação só roda pela CLI e mostra o comando gerado
@@ -498,6 +507,17 @@ fixtures `testdata/form-31.yaml` (e a mesma em 3.0.3, gerada no teste) e
   redirect 307 (`TestFormRedirect307`); 34 a 36 e 61 (`TestFormSwagger2`);
   21, 27, 46 e 47 com corpo em `allOf` (`TestFormAllOfENulo`); 37 e 39 com
   arquivo indicado (`TestFormMultipartComArquivo`).
+- Retrabalho 1 (2026-12-30): senha de objeto explodido fora do schema da
+  tool e na descrição, e senha aninhada obrigatória só pela CLI
+  (`internal/mcpserver/form_test.go`, operação `/sessao`); `GH_DEBUG=api`
+  sem o corpo urlencoded (`TestGhDebugSemCorpoUrlencoded`); `-H
+  Content-Type` só recusado com corpo, e GET com corpo urlencoded informado
+  e sem ele (`TestFormGetEHeader`); senha de 1 caractere com o motivo fixo
+  intacto (`TestFormSenhaCurta`); 21 com `simple`, 29 com `+json` e com
+  lista `text/plain, application/json` (`TestFormSerializacao`); a decisão
+  de objeto explodido igual na tool e no envio
+  (`TestFormExplodedIgualAoMode`); 38 com `-f` e `--input` em `misto-json`,
+  40 por `call` e no 2.0, e 07 no comando gerado (`cmd/form_test.go`).
 - 01, 03, 05, 06, 07, 09, 13, 21, 24, 25, 38, 40, 41, 44 a 46, 34 e 61 pelo
   comando gerado (flags e `-f`), `call` (`-f` e `--input`), `--dry-run` e a
   tool, em `cmd/form_test.go` (mesmos método, URL, `Content-Type`,
@@ -535,17 +555,21 @@ Não exercitado:
   "vale o último" como no topo.
 - 43 só com 307: `--server` de outra origem, prazo e teto de resposta
   passam pelo `send` sem mudança e não têm teste próprio com urlencoded.
-- O schema da tool ainda mostra a propriedade de senha dentro de objeto
-  explodido (ex.: `creds.password`, D4); a chamada que a traz é recusada
-  (`TestFormNoSecrets`), mas o schema não a esconde.
+- `catalog.fields` só lê `properties` do topo do schema do corpo: corpo
+  urlencoded todo em `allOf` deixa a tool sem campos (e o comando sem flags).
+  Falha fechado: a senha de dentro do `allOf` não vai ao schema da tool e é
+  recusada na chamada (`TestFormAllOfENulo`).
+- A propriedade de senha de objeto explodido sai do schema da tool só quando
+  está em `properties` do campo (ou num ramo `anyOf`/`oneOf` dele); dentro de
+  `allOf` do campo, segue no schema, mas a chamada que a traz é recusada.
 
 Rascunho e aprovação:
 
 Rascunho de 2026-12-30 (`produto`); aprovada pelo Ian no mesmo dia (ver
 "Decisões do dono"). Ajustada no mesmo dia após a conferência OAS do
 `especialista-openapi` (decisões 5 a 9; critérios 57 a 62 novos, mudados 14,
-15, 18, 20, 23, 25, 28, 31, 33, 35, 46 a 48 e 50). Nada implementado nem
-executado.
+15, 18, 20, 23, 25, 28, 31, 33, 35, 46 a 48 e 50). Implementada depois, no
+mesmo dia (ver o início desta seção).
 
 Lido: `CLAUDE.md`, `docs/specs/README.md`, o modelo, SPEC-002 (flags, corpo
 não JSON, validação), SPEC-003 (decisão 1), SPEC-004 (critérios 12 a 18),

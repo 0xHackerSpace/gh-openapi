@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -299,7 +300,7 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 		if f.Secret {
 			continue
 		}
-		props[f.Name] = c.convert(f.Schema)
+		props[f.Name] = c.convert(dropProps(f.Schema, f.SecretProps))
 		if f.Required && (f.Schema == nil || f.Schema.Value == nil || !f.Schema.Value.ReadOnly) {
 			req = append(req, f.Name)
 		}
@@ -313,6 +314,34 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 		s["required"] = req
 	}
 	return s
+}
+
+// dropProps é uma cópia de r sem as propriedades names (senha de objeto
+// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null"). A cópia sai
+// do $ref: o $defs do componente segue inteiro para quem mais o usa.
+func dropProps(r *openapi3.SchemaRef, names []string) *openapi3.SchemaRef {
+	if len(names) == 0 || r == nil || r.Value == nil {
+		return r
+	}
+	v := *r.Value
+	if len(v.Properties) > 0 {
+		v.Properties = openapi3.Schemas{}
+		for n, p := range r.Value.Properties {
+			if !slices.Contains(names, n) {
+				v.Properties[n] = p
+			}
+		}
+		v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
+	}
+	branches := func(rs openapi3.SchemaRefs) openapi3.SchemaRefs {
+		var out openapi3.SchemaRefs
+		for _, b := range rs {
+			out = append(out, dropProps(b, names))
+		}
+		return out
+	}
+	v.AnyOf, v.OneOf = branches(v.AnyOf), branches(v.OneOf)
+	return &openapi3.SchemaRef{Value: &v}
 }
 
 const componentPrefix = "#/components/schemas/"

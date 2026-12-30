@@ -1,6 +1,7 @@
 package invoke
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"os"
@@ -226,5 +227,41 @@ func TestAuthorizationDaPessoaSemTokenDoGh(t *testing.T) {
 		if doGh != (len(c.header) == 0) {
 			t.Errorf("%s: AuthHeaders %v", c.nome, fontes)
 		}
+	}
+}
+
+// SPEC-017-46: com corpo urlencoded, GH_DEBUG=api não põe o corpo (com a
+// senha) no stderr; sem ele, o log do go-gh segue como antes.
+func TestGhDebugSemCorpoUrlencoded(t *testing.T) {
+	ambienteGh(t, "")
+	t.Setenv("GH_TOKEN", "falso")
+	t.Setenv("GH_DEBUG", "api")
+	Transport = &falsoGitHub{auth: map[string]string{}}
+	t.Cleanup(func() { Transport = nil })
+	log := func(form bool) string {
+		f, err := os.CreateTemp(t.TempDir(), "stderr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stderr
+		os.Stderr = f
+		defer func() { os.Stderr = old }()
+		req, _ := http.NewRequest("POST", "https://api.github.com/x", strings.NewReader("password=SEGREDO-9f3a"))
+		req = req.WithContext(context.WithValue(req.Context(), stateKey{}, &callState{form: form}))
+		c, err := client(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Do(req); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(f.Name())
+		return string(b)
+	}
+	if got := log(false); !strings.Contains(got, "SEGREDO-9f3a") {
+		t.Fatalf("sem urlencoded o log deveria seguir: %q", got)
+	}
+	if got := log(true); got != "" {
+		t.Errorf("log com urlencoded: %q", got)
 	}
 }

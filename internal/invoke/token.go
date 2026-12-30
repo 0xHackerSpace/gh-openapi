@@ -33,14 +33,18 @@ func client(req *http.Request) (*http.Client, error) {
 	if token == "" {
 		return &http.Client{Transport: Transport}, nil
 	}
+	// GH_DEBUG=api mostraria o corpo urlencoded, com a senha, no stderr:
+	// com esse corpo o log do go-gh fica desligado (SPEC-017-46).
+	st := stateOf(req)
+	noLog := st != nil && st.form
 	if hasAuthorization(req) {
 		// Host que nenhuma URL tem e token falso: vazio, o go-gh buscaria o do
 		// gh, e o poria no redirect que perdeu o header da pessoa.
-		return api.NewHTTPClient(api.ClientOptions{Host: ".", AuthToken: "none", Transport: Transport})
+		return api.NewHTTPClient(api.ClientOptions{Host: ".", AuthToken: "none", Transport: Transport, LogIgnoreEnv: noLog})
 	}
 	return api.NewHTTPClient(api.ClientOptions{
 		Host: key, AuthToken: token, Transport: Transport,
-		CheckRedirect: semTokenFora(key, hosts),
+		CheckRedirect: semTokenFora(key, hosts), LogIgnoreEnv: noLog,
 	})
 }
 

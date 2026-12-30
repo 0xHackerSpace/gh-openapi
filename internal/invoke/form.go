@@ -57,14 +57,14 @@ type formMode struct {
 func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (*formPlan, spec.Operation, []byte, error) {
 	rb := op.Op.RequestBody.Value
 	mt := rb.Content[f.Form]
-	if in.Header.Get("Content-Type") != "" {
-		return nil, op, nil, errors.New("-H Content-Type does not apply to application/x-www-form-urlencoded: the extension sends the declared media type; nothing was sent")
-	}
 	vop := bodyOnly(op, &openapi3.RequestBodyRef{Value: &openapi3.RequestBody{
 		Required: rb.Required, Content: openapi3.Content{"application/json": &openapi3.MediaType{Schema: mt.Schema}}}})
 	b := bytes.TrimSpace(in.Body)
 	if len(b) == 0 {
-		return nil, vop, nil, nil
+		return nil, vop, nil, nil // sem corpo, -H Content-Type segue como antes
+	}
+	if in.Header.Get("Content-Type") != "" {
+		return nil, op, nil, errors.New("-H Content-Type does not apply to application/x-www-form-urlencoded: the extension sends the declared media type; nothing was sent")
 	}
 	obj := map[string]json.RawMessage{} // nome repetido no topo: vale o último, como no JSON
 	if b[0] != '{' || json.Unmarshal(b, &obj) != nil {
@@ -86,7 +86,7 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 			p.secret[k] = true
 			p.addSecret(obj[k], v)
 		}
-		if m := p.mode(k, v.Kind); v.Kind == KindObject && !m.json && m.style == openapi3.SerializationForm && m.explode {
+		if v.Kind == KindObject && spec.FormExploded(doc, p.encOf(k)) {
 			// Propriedade de objeto explodido vai no fio como campo de topo (D4).
 			for _, pr := range v.Props {
 				if spec.Secret(pr.Name, subProp(p.prop(k), pr.Name)) {
@@ -118,6 +118,14 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 		return nil, op, nil, errFormInput
 	}
 	return p, vop, vbody, nil
+}
+
+// encOf é o encoding do campo k: só de propriedade do schema (SPEC-017-22).
+func (p *formPlan) encOf(k string) *openapi3.Encoding {
+	if p.prop(k) == nil {
+		return nil
+	}
+	return p.enc[k]
 }
 
 // prop é o schema do campo k do corpo, ou nil quando k não é campo.
@@ -187,7 +195,9 @@ func (p *formPlan) scrub(s string) string {
 func (p *formPlan) sanitize(ve *ValidationError) {
 	for i, pr := range ve.Problems {
 		if pr.In == "body" && p.secretPath(pr.Name) && !strings.Contains(pr.Reason, "missing propert") {
+			// Motivo fixo, sem valor: scrub aqui trocaria trechos do texto por *** (senha curta).
 			ve.Problems[i].Reason = "the value does not match the schema (password field, value hidden): " + rules(p.schemaAt(pr.Name))
+			continue
 		}
 		ve.Problems[i].Reason = p.scrub(ve.Problems[i].Reason)
 	}
@@ -225,19 +235,10 @@ func rules(s *openapi3.SchemaRef) string {
 	return strings.Join(append(out, spec.Constraints(s)...), ", ")
 }
 
-// jsonMedia diz se o contentType do encoding é JSON (application/json ou +json).
-func jsonMedia(t string) bool {
-	b := mediaBase(t)
-	return b == "application/json" || strings.HasSuffix(b, "+json")
-}
-
 // mode decide a forma do campo k pelo encoding (só de propriedade do
 // schema, SPEC-017-22), pela versão e pela forma do valor (plano, seção 5).
 func (p *formPlan) mode(k string, kind Kind) formMode {
-	var enc *openapi3.Encoding
-	if p.prop(k) != nil {
-		enc = p.enc[k]
-	}
+	enc := p.encOf(k)
 	m := formMode{style: openapi3.SerializationForm, explode: true}
 	// allowReserved false e ausente são iguais na kin-openapi (Lacunas do plano).
 	bare := enc == nil || enc.Style == "" && enc.Explode == nil && !enc.AllowReserved
@@ -245,7 +246,7 @@ func (p *formPlan) mode(k string, kind Kind) formMode {
 		m.reserved = enc.AllowReserved
 	}
 	switch {
-	case bare && enc != nil && jsonMedia(enc.ContentType):
+	case bare && enc != nil && spec.FormJSONMedia(enc.ContentType):
 		m.json = true
 		return m
 	case p.swagger2:

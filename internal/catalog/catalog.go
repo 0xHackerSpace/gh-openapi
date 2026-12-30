@@ -65,6 +65,10 @@ type Field struct {
 	File        bool   // campo de arquivo do multipart: recebe caminho
 	List        bool   // campo de arquivo que aceita vários
 	Secret      bool   // campo de senha do corpo urlencoded (SPEC-017-62)
+	// SecretProps e SecretRequired: propriedades de senha de objeto
+	// explodido do urlencoded, que vão como campos de topo (D4), e as
+	// obrigatórias delas.
+	SecretProps, SecretRequired []string
 }
 
 // Body descreve o corpo da operação. Operação que aceita JSON e multipart
@@ -117,6 +121,13 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 		e.Params = params(o, creds)
 		e.Body = body(o.Op)
 		e.Fields = fields(e.Body, spec.FileFields(o), e.Params)
+		if e.Body.Kind == BodyForm {
+			enc := o.Op.RequestBody.Value.Content[e.Body.MediaType].Encoding
+			for i := range e.Fields {
+				f := &e.Fields[i]
+				f.SecretProps, f.SecretRequired = spec.FormSecretProps(doc, enc[f.Name], f.Schema)
+			}
+		}
 		c.Entries = append(c.Entries, e)
 	}
 	problems := c.applyAliases(doc, aliases)
