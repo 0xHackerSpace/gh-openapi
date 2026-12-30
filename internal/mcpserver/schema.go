@@ -121,6 +121,9 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 			desc += " " + d
 		}
 		s["description"] = desc
+		if p.Spec != nil && p.Spec.Deprecated {
+			s["deprecated"] = true
+		}
 		props[name] = s
 		in.params[name] = p
 		if p.Required {

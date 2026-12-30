@@ -75,3 +75,14 @@ caracteres, sem partir um escape; um `externalValue` aparece como a URL e nunca 
 `component:schemas` lista os schemas de `components.schemas` ou
 mostra um, com as operações que o usam. Veja
 [Schemas de components](schemas.pt-BR.md).
+
+Operação marcada `deprecated` na spec mostra `[deprecated]` no começo do resumo
+no `list` (`--filter` não pesquisa a marca), e o `show` diz isso; parâmetro
+deprecated tem `deprecated` na linha dele. Toda chamada de uma delas (comando
+gerado ou `call`, também com `--dry-run`) que passa pela validação escreve
+`warning: deprecated operation: METHOD /path` no stderr, inclusive quando o
+DELETE é depois recusado ou cancelado; saída e código de saída não mudam, e não
+há flag para calar o aviso. O `show` lista os links de
+`externalDocs` da operação, das tags dela e da API, e
+`component:schemas <spec> NOME` o do schema: só URL `http` ou `https` absoluta,
+sem usuário e senha, e nunca buscada.

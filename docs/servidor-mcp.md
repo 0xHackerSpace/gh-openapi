@@ -90,6 +90,12 @@ result. The credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.
 
+A deprecated operation is still a tool: its description says `Deprecated` after
+`METHOD /path`, a deprecated parameter has `deprecated: true` in the input
+schema, and the result of every request sent ends with
+`warning: deprecated operation: METHOD /path` (it does not turn the result into
+an error). `externalDocs` links are not part of the tools.
+
 `mcp` is a command of the extension and cannot be the name of a registered
 API; an old registration with that name keeps working in `list`, `show`,
 `call` and `api`, loses its generated commands (the extension warns you to

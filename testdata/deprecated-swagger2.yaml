@@ -1,0 +1,54 @@
+swagger: "2.0"
+info: {title: Deprecated 2.0, version: "1"}
+# Fixture da SPEC-014 em Swagger 2.0: não há deprecated de parâmetro.
+host: dep.example.com
+schemes: [http]
+produces: [application/json]
+externalDocs:
+  url: https://docs.example.com/api
+  description: Guia da API
+tags:
+  - name: itens
+    externalDocs: {url: "https://docs.example.com/tags/itens?v=1#topo"}
+  - name: antigos
+    externalDocs: {url: "https://docs.example.com/tags/antigos", description: Antigos}
+  - name: semlink
+definitions:
+  Cor:
+    type: object
+    externalDocs: {url: "https://docs.example.com/cor", description: Cores}
+  Pagina:
+    type: object
+    properties:
+      next: {type: string}
+      items: {type: array, items: {type: integer}}
+paths:
+  /itens:
+    get: # itens list
+      operationId: listItens
+      summary: Lista itens
+      description: Descricao longa da lista.
+      deprecated: true
+      tags: [itens, antigos, itens, semlink]
+      externalDocs:
+        url: https://docs.example.com/list
+        description: Como listar
+      parameters:
+        - {name: q, in: query, type: string}
+      responses:
+        "200": {description: ok, schema: {$ref: "#/definitions/Pagina"}}
+  /itens/{id}:
+    parameters:
+      - {name: id, in: path, required: true, type: integer}
+    delete: # itens delete
+      operationId: deleteItem
+      deprecated: true
+      responses: {"200": {description: ok}}
+  /vivos:
+    get: # vivos list
+      operationId: listVivos
+      summary: Lista itens
+      parameters:
+        - {name: q, in: query, type: string}
+      responses:
+        "200": {description: ok, schema: {$ref: "#/definitions/Pagina"}}

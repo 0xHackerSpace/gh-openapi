@@ -340,6 +340,10 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		}
 		return nil, nil, err
 	}
+	// Depois da validação: chamada recusada não leva o aviso (SPEC-014-15).
+	if op.Op.Deprecated {
+		st.warnings = append(st.warnings, "deprecated operation: "+op.Method+" "+op.Path)
+	}
 	if up == nil {
 		return req, in.Body, nil
 	}

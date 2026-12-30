@@ -137,6 +137,13 @@ bloqueie (ex.: só um campo `readOnly` ausente), a mensagem mantém os
 problemas que o validador apontou, que podem ser campos de outras
 variantes, com o sufixo da variante indicada.
 
+**Operações deprecated** continuam sendo comandos. A listagem e a ajuda do
+comando as marcam (`[deprecated]` nas listagens), parâmetro deprecated tem
+`deprecated` na linha dele, e toda chamada que passa pela validação escreve
+`warning: deprecated operation: METHOD /path` no stderr, antes da pergunta do
+DELETE (portanto também no DELETE recusado ou cancelado). A chamada em si não
+muda.
+
 **Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
 dá outro nome a uma operação, e esse nome **substitui** o gerado:
 

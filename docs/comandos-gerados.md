@@ -138,6 +138,13 @@ JSON Schema 2020-12 keywords (e.g. `const`), the validator ignores the
 validator reported, which can be fields of other variants, with the
 indicated variant's suffix.
 
+**Deprecated operations** are still commands. The listing and the help of the
+command mark them (`[deprecated]` in listings), a deprecated parameter has
+`deprecated` on its line, and every call that passes validation writes
+`warning: deprecated operation: METHOD /path` on stderr, before the DELETE
+question (so also when the DELETE is refused or canceled). The call itself does
+not change.
+
 **Aliases:** the optional file `<gh config>/openapi/apis/<api>.aliases` gives
 an operation another name, and that name **replaces** the generated one:
 
