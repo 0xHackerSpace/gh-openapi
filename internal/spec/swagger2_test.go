@@ -695,3 +695,18 @@ paths:
 		t.Errorf("instantâneo não abre: %v", err)
 	}
 }
+
+// SPEC-019-22: o allowEmptyValue de in: query vai para o parâmetro
+// convertido (inline, $ref de #/parameters e path item), não só o schema.
+func TestSwagger2AllowEmptyValue(t *testing.T) {
+	doc, _ := mustRead(t, "../../testdata/query-allow-swagger2.yaml")
+	o := mustFind(t, doc, "e")
+	for _, p := range o.Params {
+		if want := p.Value.Name != "i0"; p.Value.AllowEmptyValue != want {
+			t.Errorf("%s: allowEmptyValue %v, quer %v", p.Value.Name, p.Value.AllowEmptyValue, want)
+		}
+	}
+	if len(o.Params) != 8 {
+		t.Errorf("parâmetros: %d", len(o.Params))
+	}
+}

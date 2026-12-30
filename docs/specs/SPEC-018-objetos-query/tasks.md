@@ -162,10 +162,10 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   - `swagger2`: URLs de `csv`, `ssv` e `tsv`.
 
   Destacar a mudança de URL na descrição do PR · _(SPEC-018-13, 35, 36)_
-- [!] **T10b** — SPEC-018-38 (`allowReserved` em valor de propriedade):
-  implementado e testado no PR da SPEC-019, sobre `Escaper` (contrato do
-  plano). Aqui, só o teste sem o campo (= 31, em T05). Desbloqueia: merge da
-  SPEC-019; até lá a SPEC-018 fica `parcial` · _(SPEC-018-38)_
+- [x] **T10b** — SPEC-018-38 (`allowReserved` em valor de propriedade):
+  implementado e testado no PR da SPEC-019, sobre `Escaper.Reserved`
+  (contrato do plano), em `internal/invoke/queryallow_test.go` ·
+  _(SPEC-018-38)_
 - [x] **T11** — Emendas listadas na spec: SPEC-002 ("Flags", SPEC-002-22 e
   "Limites conhecidos"), SPEC-004 ("Tools" e SPEC-004-12), SPEC-012 ("Fora
   de escopo") e SPEC-007-20. Se aprovadas, as emendas de D1 (SPEC-018-36 e
@@ -211,10 +211,10 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
 
 Executada após a última tarefa, antes de declarar a spec implementada:
 
-- [~] Todo critério de aceitação da spec foi exercitado (falta SPEC-018-38,
-      no PR da SPEC-019)
+- [x] Todo critério de aceitação da spec foi exercitado (SPEC-018-38 no PR
+      da SPEC-019)
 - [x] `status` e `verificacao` da spec atualizados para o valor real
-      (`parcial`, `automatizada`)
+      (`implementada`, `automatizada`)
 - [x] `implementado_por` lista os arquivos que de fato a realizam
 - [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado

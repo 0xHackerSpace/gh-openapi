@@ -470,8 +470,13 @@ func servers2(doc *openapi2.T, loc *url.URL, mark *swagger2Mark) openapi3.Server
 
 // markParam marca o collectionFormat de um parâmetro de lista de query,
 // header ou path (ausente = csv). Em query, a validação vê sempre a forma
-// form: o envio junta pelo separador e a cópia validada, por vírgula.
+// form: o envio junta pelo separador e a cópia validada, por vírgula. O
+// allowEmptyValue de query vai para o parâmetro, que é onde a 3.x o tem (a
+// conversão da biblioteca o põe só no schema) (SPEC-019-22).
 func markParam(v *openapi3.Parameter, p *openapi2.Parameter) {
+	if v != nil && p != nil && p.In == "query" && p.AllowEmptyValue {
+		v.AllowEmptyValue = true
+	}
 	if v == nil || p == nil || !p.Type.Is("array") {
 		return
 	}

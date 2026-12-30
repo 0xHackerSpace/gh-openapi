@@ -6,6 +6,7 @@ package invoke
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -26,6 +27,43 @@ type queryValue struct {
 	typed any      // objeto ou lista sem explode: validado com VisitJSON
 	empty bool     // objeto {}: não informado (SPEC-018-23)
 	keys  []string // nomes crus que o objeto põe na query (SPEC-018-27 a 30)
+	check []string // com allowReserved: os valores como o servidor os lê, validados pela kin (SPEC-019-20)
+}
+
+// AllowsEmpty diz se o parâmetro aceita ir vazio (nome=) sem conferir o
+// schema: query, com schema, allowEmptyValue e estilo form (ou ausente).
+// Em spaceDelimited, pipeDelimited e deepObject, e fora da query, o campo é
+// ignorado (SPEC-019-23 e 27, SPEC-018-39).
+func AllowsEmpty(p *openapi3.Parameter) bool {
+	return p != nil && p.In == "query" && p.Schema != nil && p.AllowEmptyValue &&
+		(p.Style == "" || p.Style == openapi3.SerializationForm)
+}
+
+// served é o dado como o servidor o lê depois do envio com e: com
+// allowReserved, o %XX válido já chega decodificado (SPEC-019-20).
+func served(e Escaper, x string) string {
+	if !e.Reserved {
+		return x
+	}
+	d, _ := url.QueryUnescape(e.Data(x, "")) // Data só produz escapes válidos
+	return d
+}
+
+// servedJSON aplica served às strings de um valor tipado, em qualquer nível.
+func servedJSON(e Escaper, v any) any {
+	switch t := v.(type) {
+	case string:
+		return served(e, t)
+	case map[string]any:
+		for k, x := range t {
+			t[k] = servedJSON(e, x)
+		}
+	case []any:
+		for i, x := range t {
+			t[i] = servedJSON(e, x)
+		}
+	}
+	return v
 }
 
 // typedQuery diz se o parâmetro de query da 3.x é validado pelo valor
@@ -59,6 +97,7 @@ func buildQuery(p *openapi3.Parameter, vs []string, sep string) (queryValue, err
 	}
 	style, explode := sm.Style, sm.Explode
 	deep := style == openapi3.SerializationDeepObject
+	e.Reserved = p.AllowReserved && p.Schema != nil // só na 3.x: o 2.0 não tem o campo
 
 	switch {
 	case Shape(p.Schema) == ShapeObject:
@@ -82,7 +121,7 @@ func buildQuery(p *openapi3.Parameter, vs []string, sep string) (queryValue, err
 		if err != nil {
 			return refuse("%v", err)
 		}
-		qv := queryValue{pairs: pairs, typed: typed}
+		qv := queryValue{pairs: pairs, typed: servedJSON(e, typed)}
 		switch {
 		case deep:
 			qv.keys = deepKeys(p.Name, v)
@@ -97,7 +136,7 @@ func buildQuery(p *openapi3.Parameter, vs []string, sep string) (queryValue, err
 		items := itemsOf(p.Schema, map[*openapi3.Schema]bool{})
 		for i, x := range vs {
 			list.Items = append(list.Items, Value{Text: x})
-			typed[i] = itemValue(items, x)
+			typed[i] = itemValue(items, served(e, x))
 		}
 		pairs, err := Serialize(p.Name, list, style, explode, e)
 		if err != nil {
@@ -106,6 +145,8 @@ func buildQuery(p *openapi3.Parameter, vs []string, sep string) (queryValue, err
 		qv := queryValue{pairs: pairs}
 		if !explode {
 			qv.typed = typed
+		} else if e.Reserved {
+			qv.check = servedAll(e, vs)
 		}
 		return qv, nil
 	}
@@ -117,7 +158,19 @@ func buildQuery(p *openapi3.Parameter, vs []string, sep string) (queryValue, err
 		}
 		pairs = append(pairs, ps...)
 	}
-	return queryValue{pairs: pairs}, nil
+	qv := queryValue{pairs: pairs}
+	if e.Reserved {
+		qv.check = servedAll(e, vs)
+	}
+	return qv, nil
+}
+
+func servedAll(e Escaper, vs []string) []string {
+	out := make([]string, len(vs))
+	for i, x := range vs {
+		out[i] = served(e, x)
+	}
+	return out
 }
 
 // queryPolicy recusa o que a query não leva, em qualquer nível: propriedade

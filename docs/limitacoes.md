@@ -14,6 +14,12 @@
   refused, and so are nested objects outside `deepObject`. `style` and
   `explode` of headers and cookies, and parameters declared with `content`,
   are not supported.
+- `allowReserved` sends `;` literal. A server written in Go (`net/url`)
+  drops the whole pair with a raw `;`, and others may take it as a separator:
+  the API answers as if the parameter was not sent. Give `%3B` instead, which
+  goes as given. `&` cannot be sent as a raw character. `allowReserved` and
+  `allowEmptyValue` only apply to query: in path, header and cookie they are
+  ignored.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
   use `-H "Cookie: name=value"`.
 - `servers` of an operation or path in another origin (scheme, host or port)

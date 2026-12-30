@@ -53,6 +53,11 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   (`-p tags=a -p tags=b`), em qualquer formato; um valor já juntado com o
   separador do formato também vale (`-p tags=a,b` em `csv`, `-p
   "tags=a b"` em `ssv`). Em parâmetro escalar vale o último `-p`.
+- `allowEmptyValue` de parâmetro `in: query` (inline, de `#/parameters` ou no
+  caminho) vale como na 3.x: `--flag=` ou `-p flag=` manda `flag=` sem conferir
+  o schema (veja
+  [`allowReserved` e `allowEmptyValue` em query](comandos-gerados.pt-BR.md#allowreserved-e-allowemptyvalue-em-query)).
+  O de `formData` ainda não é tratado.
 - `formData` não herda um `consumes` global sem tipo de formulário (ex.:
   só `application/json`): segue a regra de quando não há `consumes`.
 - `formData` com `type: file` é upload multipart (também sem `consumes`);

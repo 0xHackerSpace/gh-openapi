@@ -1,7 +1,7 @@
 ---
 id: SPEC-018
 titulo: "Parâmetros: objetos em query (deepObject e form com explode)"
-status: parcial
+status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-30
@@ -223,7 +223,7 @@ string que ele gera (sem `?`). Valores: escalar `blue`; lista `blue`,
   como veio; `%` solto vira `%25`. Os nomes de propriedade continuam
   escapados como em SPEC-018-31 e 33. Sem `allowReserved`, vale SPEC-018-31.
   _Emenda (decisão D3 do plano, Ian, 2026-12-30): implementado e testado no
-  PR da SPEC-019; até lá, esta spec fica `parcial`._
+  PR da SPEC-019 (`Escaper.Reserved`, `internal/invoke/queryallow_test.go`)._
 - **SPEC-018-39** — `allowEmptyValue` é ignorado em `spaceDelimited`,
   `pipeDelimited` e `deepObject` (OAS 3.1.1): não muda a URL nem a validação.
 - **SPEC-018-40** — Pela linha de comando (flag do comando gerado, `-p` e
@@ -373,8 +373,8 @@ item 2 onde ele diverge:
 ## Notas de estado
 
 Implementação em 2026-12-30 (`implementador`, ramo `feat/94-objetos-query`),
-com o plano aprovado e as decisões D1 a D5. Status `parcial` até o PR da
-SPEC-019 entregar SPEC-018-38 (decisão D3).
+com o plano aprovado e as decisões D1 a D5. SPEC-018-38 foi entregue no PR
+da SPEC-019 (decisão D3, ramo `feat/97-allowreserved`): status `implementada`.
 
 Exercitado (`go test ./...`, `go vet ./...`, `gofmt`): SPEC-018-01 a 37,
 39 e 40, nas fixtures `testdata/objetos-query.yaml` (3.1.0) e
@@ -387,7 +387,12 @@ de URL: `TestQueryListaPorStyle`, `TestSwagger2Equivalencia`,
 `TestListaPorComposicaoSemExplode` e o caso de objeto em query de
 `TestEstilosDePath` (agora aceito).
 
-Não exercitado: SPEC-018-38 (PR da SPEC-019); `make e2e` contra o Mealie (só
+Exercitado no PR da SPEC-019: SPEC-018-38 em
+`internal/invoke/queryallow_test.go` (`form` com e sem `explode` e
+`deepObject`, nas versões 3.0 e 3.1) e pela tool em
+`cmd/queryallow_test.go`.
+
+Não exercitado: `make e2e` contra o Mealie (só
 no CI); nenhuma API real com objeto em query (Stripe, NetBox) foi chamada.
 `deepObject` sem `explode` declarado segue o padrão da `kin-openapi`
 (`explode: true`; decisão B). Achado: a afirmação "mesma regra da SPEC-012 para

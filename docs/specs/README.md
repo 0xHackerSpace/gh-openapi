@@ -40,4 +40,5 @@ Números não são reutilizados.
 | [SPEC-014](./SPEC-014-deprecated-externaldocs/spec.md) | deprecated e externalDocs na listagem, no show, na ajuda e no MCP | implementada | automatizada |
 | [SPEC-015](./SPEC-015-discriminator/spec.md) | discriminator guiando o erro de validação e o MCP | implementada | automatizada |
 | [SPEC-016](./SPEC-016-seguranca-and/spec.md) | Segurança com vários esquemas juntos (AND) | implementada | automatizada |
-| [SPEC-018](./SPEC-018-objetos-query/spec.md) | Parâmetros: objetos em query (deepObject e form com explode) | parcial | automatizada |
+| [SPEC-018](./SPEC-018-objetos-query/spec.md) | Parâmetros: objetos em query (deepObject e form com explode) | implementada | automatizada |
+| [SPEC-019](./SPEC-019-allowreserved/spec.md) | Parâmetros de query com allowReserved e allowEmptyValue | implementada | automatizada |

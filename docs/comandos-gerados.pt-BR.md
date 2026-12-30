@@ -148,6 +148,38 @@ vírgula literal e o espaço como `%20` (`csv=1,2` em vez de `csv=1%2C2`;
 valor de query vai `%20` em vez de `+`. Servidores que decodificam a query leem
 o mesmo valor; quem compara a URL crua vê outra.
 
+### `allowReserved` e `allowEmptyValue` em query
+
+Com `allowReserved: true`, o valor de um parâmetro de query (cada item de
+lista e cada valor de propriedade de objeto) vai com os reservados
+`: / ? @ ! $ ' ( ) * , ;` e `=` literais: `--path a/b:c` vai como
+`?path=a/b:c`. `&`, `#`, `+`, `[` e `]` continuam escapados, então um valor
+nunca cria outro parâmetro nem fragmento; o espaço vai `%20`. `%` seguido de
+dois dígitos hexadecimais vai como veio (`a%2Fb` fica `a%2Fb`, e o servidor lê
+`a/b`); qualquer outro `%` vai `%25`. A vírgula que separa itens ou
+propriedades (`form` sem `explode`) vai literal, e a vírgula dentro do dado vai
+`%2C`. O nome do parâmetro é sempre escapado. A validação vê o valor como o
+servidor o lê: `a%2Fb` é validado como `a/b`.
+
+Com `allowEmptyValue: true` (query, estilo `form` ou ausente), o parâmetro pode
+ser informado vazio, e então vai como `nome=` sem conferir o schema (também em
+inteiro, booleano, lista, objeto ou parâmetro obrigatório):
+
+```sh
+gh openapi shop items list --flag=      # ?flag=
+gh openapi shop items list -p flag=     # o mesmo; também call -p flag=
+```
+
+Flag booleana só recebe o vazio como `--flag=` (ou `-p flag=`): `--flag ""` é
+recusado e `--flag` sozinho continua mandando `true`. Flag que não é booleana
+continua exigindo valor (`--flag` no fim da linha é erro; `--flag ""` também
+manda vazio). Não informar o parâmetro é diferente de informá-lo vazio: ele não
+vai. Valor não vazio é validado como sempre. O `--help` mostra
+`to send it empty: --flag=` nesses parâmetros. Sem `allowEmptyValue`, o vazio
+se comporta como antes (texto vai `flag=`; inteiro ou booleano é recusado). O
+campo é ignorado em `spaceDelimited`, `pipeDelimited` e `deepObject`, e em
+parâmetro de path, header e cookie.
+
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o

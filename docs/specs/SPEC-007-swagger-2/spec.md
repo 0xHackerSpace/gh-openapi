@@ -216,6 +216,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   _Emenda (SPEC-018, 2026-12-30): em query, a vírgula de `csv` vai literal e
   a do dado `%2C`; `ssv` usa `%20`, `tsv` `%09` e `pipes` `%7C` (como antes)
   (SPEC-018-35)._
+  _Emenda (SPEC-019, 2026-12-30): `allowEmptyValue` de parâmetro
+  `in: query` vale como na 3.x (SPEC-019-22); o de `formData` fica com a
+  SPEC-017._
 - **SPEC-007-21** — Campo com `x-nullable: true` aceita `null`; sem ele,
   `null` é recusado na validação.
 - **SPEC-007-22** — A resposta é tratada pelo `produces` da operação,

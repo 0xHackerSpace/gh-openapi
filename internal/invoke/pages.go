@@ -132,7 +132,8 @@ func query(raw string) string {
 	if err != nil {
 		return ""
 	}
-	q := u.Query()
+	// ParseQuery descarta o par com ";" cru (allowReserved, SPEC-019-24).
+	q, _ := url.ParseQuery(strings.ReplaceAll(u.RawQuery, ";", "%3B"))
 	keys := make([]string, 0, len(q))
 	for k := range q {
 		keys = append(keys, k)
