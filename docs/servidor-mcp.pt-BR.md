@@ -28,7 +28,11 @@ gh openapi mcp --help
 - Operação com `servers` (dela ou do caminho) em outra origem continua sendo
   tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
   A tool não tem entrada para o endereço: use o comando com `--server` ou
-  registre a API com outro nome e esse endereço em `--server`.
+  registre a API com outro nome e esse endereço em `--server`. O mesmo vale
+  para o item e os valores das variáveis de `servers`: as tools não têm
+  entrada para eles e usam a escolha gravada no registro; para outra região ou
+  ambiente, registre a API com outro nome e `--server-item`/`--server-var` e
+  sirva esse nome.
 - Upload: `--upload-dir PASTA` (repetível). Sem ele, as tools de upload
   recusam arquivo. Veja [Upload](upload.pt-BR.md).
 

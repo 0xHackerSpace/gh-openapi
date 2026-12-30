@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-21
+atualizado_em: 2026-12-29
 implementado_por:
   - internal/spec/swagger2.go
   - internal/spec/spec.go
@@ -297,6 +297,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-44** — Um item de `servers` com variável sem default não
   impede o uso de outro item utilizável; sem nenhum utilizável, a
   mensagem nomeia a variável.
+  _Emenda (issue #93, 2026-12-29): variável sem default é utilizável quando
+  recebe valor por `--server-var` (SPEC-011-05). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-007-45** — Item de `servers` que não vira URL válida depois das
   variáveis (ex.: `:{port}` com default `abc`) dá erro que nomeia o item
   quando é o único; nunca vira silenciosamente a origem.

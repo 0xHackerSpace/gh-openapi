@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -15,7 +16,7 @@ import (
 )
 
 const apiUsage = `usage: gh openapi api <add|list|show|remove|refresh|login|logout|status>
-  api add <name> <source> [--server URL] [--force] [--yes]
+  api add <name> <source> [--server URL | --server-item N --server-var name=value...] [--force] [--yes]
   api list
   api show <name>
   api remove <name>
@@ -60,17 +61,22 @@ func apiAdd(args []string, out io.Writer) error {
 	server := fs.String("server", "", "set the base URL for calls (default: spec servers or the source)")
 	force := fs.Bool("force", false, "replace an existing registration")
 	yes := fs.Bool("yes", false, "confirm deleting the login credential when the origin changes")
+	sf := addServerFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return errors.New("usage: gh openapi api add <name> <source> [--server URL] [--force] [--yes]")
+		return errors.New("usage: gh openapi api add <name> <source> [--server URL | --server-item N --server-var name=value...] [--force] [--yes]")
+	}
+	choice, err := sf.serverChoice(*server)
+	if err != nil {
+		return err
 	}
 	name := fs.Arg(0)
 	if err := registry.ValidNewName(name); err != nil {
 		return err
 	}
-	_, err := registry.Get(name)
+	_, err = registry.Get(name)
 	// Registro ilegível com --force é substituído, como antes; conta como
 	// existente para a credencial antiga passar pela mesma confirmação.
 	exists := err == nil || (*force && !errors.Is(err, registry.ErrNotRegistered))
@@ -80,7 +86,7 @@ func apiAdd(args []string, out io.Writer) error {
 	if exists && !*force {
 		return fmt.Errorf("API `%s` is already registered; use --force to replace it", name)
 	}
-	e, warnings, total, err := registry.Prepare(name, fs.Arg(1), *server)
+	e, warnings, total, err := registry.Prepare(name, fs.Arg(1), *server, choice)
 	if err != nil {
 		return err
 	}
@@ -201,8 +207,17 @@ func apiRefresh(args []string, out io.Writer) error {
 			return fmt.Errorf("the registered base no longer follows the --server rule (%w); register again with api add --force --server (the registration was not changed)", err)
 		}
 	}
-	e, warnings, total, err := registry.Prepare(old.Name, old.Source, server)
+	var choice spec.ServerChoice
+	if old.ServerChosen {
+		// Item e valores juntos, conferidos como no api add; nunca pula de
+		// item (SPEC-011-15, 16; decisão 2 do plano).
+		choice = old.Choice()
+	}
+	e, warnings, total, err := registry.Prepare(old.Name, old.Source, server, choice)
 	if err != nil {
+		if old.ServerChosen {
+			return fmt.Errorf("%w; the server choice of the registration no longer applies: register again with api add --force and the new --server-item/--server-var (the registration was not changed)", err)
+		}
 		return fmt.Errorf("%w (the registration was not changed)", err)
 	}
 
@@ -259,6 +274,20 @@ func printEntry(out io.Writer, e *registry.Entry) {
 	fmt.Fprintf(w, "API version:\t%s\n", line(e.APIVersion))
 	fmt.Fprintf(w, "Operations:\t%d\n", e.Operations)
 	fmt.Fprintf(w, "Base URL:\t%s (%s)\n", line(e.Base), baseFromLabel(e.BaseFrom))
+	if e.ServerChosen { // SPEC-011-13
+		fmt.Fprintf(w, "Server item:\t%d (--server-item)\n", e.ServerItem)
+		if len(e.ServerVars) > 0 {
+			names := make([]string, 0, len(e.ServerVars))
+			for k := range e.ServerVars {
+				names = append(names, k)
+			}
+			sort.Strings(names)
+			for i, k := range names {
+				names[i] = line(k) + "=" + line(e.ServerVars[k])
+			}
+			fmt.Fprintf(w, "Server variables:\t%s (--server-var)\n", strings.Join(names, ", "))
+		}
+	}
 	fmt.Fprintf(w, "Updated at:\t%s\n", e.UpdatedAt.Local().Format(time.DateTime))
 	w.Flush()
 	if registry.Insecure(e.Source) {

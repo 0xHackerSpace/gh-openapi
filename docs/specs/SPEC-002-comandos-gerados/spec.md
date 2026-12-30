@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-29
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -247,6 +247,8 @@ recusados, até a fatia 6.
   `--input`, `-f`, `--server`, `--dry-run`, `--yes`, `--help`); se um
   parâmetro ou campo tiver o mesmo nome, ele continua acessível de forma
   documentada na ajuda.
+  _Emenda (issue #93, 2026-12-29): `--server-var` e `--server-item` também são
+  flags fixas (SPEC-011-26). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-002-25** — Quando parâmetro e campo do corpo têm o mesmo nome (no
   Mealie, `slug` em `PUT` e `PATCH /api/recipes/{slug}`), a flag é do
   parâmetro e o campo é informável por `-f`; a ajuda diz isso.

@@ -28,6 +28,7 @@ func call(args []string, out io.Writer) error {
 	inputFile := fs.String("input", "", "read the request body from a file ('-' = stdin)")
 	headers := fs.StringArrayP("header", "H", nil, "add a header as K:V")
 	server := fs.String("server", "", "override the spec's server, also the servers of the operation or path")
+	sf := addServerFlags(fs)
 	dry := fs.Bool("dry-run", false, "show the request without sending it")
 	yes := fs.Bool("yes", false, "send DELETE without asking")
 	fs.Int("max-upload", int(invoke.CLIMaxUpload>>20), "total upload size limit per call, in MiB")
@@ -55,7 +56,11 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	base, _, err := invoke.Address(doc, op, regBase, *server)
+	choice, err := sf.serverChoice(*server)
+	if err != nil {
+		return err
+	}
+	base, _, err := invoke.Address(doc, op, regBase, *server, invoke.Choice{Stored: stored(reg), Flags: choice})
 	if err != nil {
 		return err
 	}
@@ -118,6 +123,14 @@ func call(args []string, out io.Writer) error {
 	}
 
 	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)
+}
+
+// stored é a escolha de servers gravada no registro; vazia no uso direto.
+func stored(reg *registry.Entry) spec.ServerChoice {
+	if reg == nil {
+		return spec.ServerChoice{}
+	}
+	return reg.Choice()
 }
 
 // wholeFile diz se o corpo da operação é o arquivo inteiro (SPEC-006).

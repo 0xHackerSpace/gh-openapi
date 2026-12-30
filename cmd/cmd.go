@@ -54,7 +54,11 @@ the description) and the operations that use it.
 
 api (registrations by name, kept in the gh configuration):
   api add <name> <source> [--server URL] [--force] [--yes]
-                           registers the spec and pins the base URL of calls
+          [--server-item N] [--server-var name=value]...
+                           registers the spec and pins the base URL of calls;
+                           --server-item and --server-var choose the item and
+                           the variable values of the spec servers (enum
+                           checked); api show and api refresh keep the choice
   api list                 lists the registered APIs
   api show <name>          shows the details of an API
   api remove <name>        removes the registration
@@ -114,6 +118,13 @@ operation or path only count in the same origin (scheme, host and port) as
 the base URL; in another origin the call is refused before sending, and
 --server with that address is how to call it (without the API credential).
 show, --help and --dry-run show the address or the refusal.
+--server-var name=value and --server-item N (call and generated commands)
+choose the item and the variable values of the servers list that applies,
+for this call only, and only in the origin of the base URL; another origin
+is refused before sending (use --server, or register the API under another
+name with that choice). show and --help number the items and list the
+variables (default, enum, description) when there are several items or any
+variable.
 
 MCP server: gh openapi mcp <api> serves the registered API as MCP tools over
 standard input and output (one API per process). Each operation is a tool
@@ -135,6 +146,9 @@ call:
   -H, --header K:V         add a header (repeatable)
       --server URL         override the server (from the spec or the registration) for this call only;
                            it also wins over the servers of the operation or path
+      --server-var name=value
+                           set a variable of the servers list that applies (repeatable)
+      --server-item N      use the item N (from 1) of the servers list that applies
       --dry-run            show the request without sending it
       --yes                send DELETE without asking
       --paginate           follow the pages indicated by the API (pageable

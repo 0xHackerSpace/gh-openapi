@@ -29,6 +29,7 @@ const (
 var fixedFlags = map[string]bool{
 	"header": true, "input": true, "field": true, "param": true,
 	"server": true, "dry-run": true, "yes": true, "help": true,
+	"server-var": true, "server-item": true, // SPEC-011-26
 }
 
 // Param é um parâmetro de path, query ou header.

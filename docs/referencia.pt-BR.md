@@ -14,7 +14,7 @@
 | `gh openapi component:schemas <spec> [NOME]` | lista os schemas de `components.schemas`, ou mostra um ([schemas](schemas.pt-BR.md)) |
 | `gh openapi call <spec> <op> [flags]` | chama a operação |
 | `gh openapi <api> <recurso...> <verbo> [flags]` | comando gerado (API registrada) |
-| `gh openapi api add <nome> <origem> [--server URL] [--force] [--yes]` | registra |
+| `gh openapi api add <nome> <origem> [--server URL \| --server-item N --server-var nome=valor...] [--force] [--yes]` | registra |
 | `gh openapi api list \| show <nome> \| remove <nome>` | consulta e remove |
 | `gh openapi api refresh <nome> [--yes]` | relê a origem |
 | `gh openapi api login <nome> [--scheme NOME]` | guarda o token no chaveiro |
@@ -31,6 +31,8 @@
 | `--input arquivo` | corpo inteiro (`-` lê da entrada padrão) |
 | `-H, --header K:V` | header (repetível) |
 | `--server URL` | troca o servidor da spec, também o `servers` da operação ou do caminho; URL http(s) absoluta sem usuário, senha, query nem fragmento |
+| `--server-var nome=valor` | valor de uma variável da lista de `servers` que vale (repetível); conferido contra o `enum` |
+| `--server-item N` | item `N` (a partir de 1, como o `show` numera) da lista de `servers` que vale |
 | `--dry-run` | mostra a requisição sem enviar |
 | `--yes` | envia DELETE sem perguntar |
 | `--paginate`, `--max-pages`, `--max-items` | [paginação](paginacao.pt-BR.md) |

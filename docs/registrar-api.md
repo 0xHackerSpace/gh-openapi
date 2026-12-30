@@ -30,6 +30,21 @@ gh openapi api remove mealie
   an operation or path does not change it: it only counts in calls to that
   operation, in the same origin (see
   [Generated commands](comandos-gerados.md)).
+- Server item and variables: `--server-item N` picks the item `N` (from 1,
+  as `show` numbers it) of the root `servers`, and `--server-var name=value`
+  (repeatable) sets a variable, checked against its `enum` (exact match). The
+  result is the base URL, and the choice is part of the registration: `api add`
+  and `api show` print the item and the values, calls and the MCP server use
+  them without the flags, and `api refresh` applies them again (if the item,
+  the variable or the `enum` value no longer exists, it fails and keeps the
+  registration; choose again with `api add --force`). A value outside the
+  `enum` is refused, naming the variable and the accepted values; the next item
+  is never tried in its place. `--server` cannot be combined with them.
+
+  ```bash
+  gh openapi api add acme-eu ./acme.yaml --server-var region=eu
+  gh openapi api add acme-us ./acme.yaml --server-var region=us
+  ```
 - A registered name wins over a file with the same name (`./name` uses the
   file).
 - `mcp` is an extension command and cannot be the name of a registered API.
