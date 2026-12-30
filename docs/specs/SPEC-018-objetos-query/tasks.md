@@ -197,6 +197,16 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   espaço), 39 (mesma query com e sem `allowEmptyValue`, também sem
   `minLength`) · _(SPEC-018-10, 11, 15, 24, 27, 31, 32, 36, 39)_
 
+## Retrabalho 2 (PR #114)
+
+- [x] **R7** — Fixture com `deepObject` sem `explode` declarado
+  (`/deep-default-rgb`, 3.0 e 3.1) e caso aceito em `TestQueryObjetoAceito`
+  (`color%5BR%5D=1&color%5BB%5D=2`) · _(SPEC-018-07, decisão B)_
+- [x] **R8** — Critério 11 pela CLI em `pipeDelimited` e `spaceDelimited`
+  com chaves fora da ordem alfabética (`{"R":2,"B":1}`) · _(SPEC-018-11)_
+- [x] **R9** — Mensagens da tool sobre objeto em parâmetro passam o nome por
+  `spec.Line` (`internal/mcpserver/server.go`) · _(SPEC-018-34)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

@@ -40,8 +40,8 @@ func TestObjetosQueryMesmaURL(t *testing.T) {
 	}{
 		{"form-e-rgb", []string{"--color", `{"R":100,"G":200,"B":150}`}, []string{"-p", `color={"R":100,"G":200,"B":150}`}, `{"color":{"R":100,"G":200,"B":150}}`, "/form-e-rgb?R=100&G=200&B=150"},
 		{"form-n-rgb", []string{"--color", `{"R":100,"G":200,"B":150}`}, []string{"-p", `color={"R":100,"G":200,"B":150}`}, `{"color":{"R":100,"G":200,"B":150}}`, "/form-n-rgb?color=R,100,G,200,B,150"},
-		{"pipe-n-rgb", []string{"--color", `{"B":1,"R":2}`}, []string{"-p", `color={"B":1,"R":2}`}, `{"color":{"B":1,"R":2}}`, "/pipe-n-rgb?color=B%7C1%7CR%7C2"},
-		{"space-n-rgb", []string{"--color", `{"B":1,"G":2}`}, []string{"-p", `color={"B":1,"G":2}`}, `{"color":{"B":1,"G":2}}`, "/space-n-rgb?color=B%201%20G%202"},
+		{"pipe-n-rgb", []string{"--color", `{"R":2,"B":1}`}, []string{"-p", `color={"R":2,"B":1}`}, `{"color":{"R":2,"B":1}}`, "/pipe-n-rgb?color=R%7C2%7CB%7C1"},
+		{"space-n-rgb", []string{"--color", `{"R":2,"B":1}`}, []string{"-p", `color={"R":2,"B":1}`}, `{"color":{"R":2,"B":1}}`, "/space-n-rgb?color=R%202%20B%201"},
 		{"deep-free", []string{"--color", `{"b":{"z":1,"a":"x y"}}`}, []string{"-p", `color={"b":{"z":1,"a":"x y"}}`}, `{"color":{"b":{"z":1,"a":"x y"}}}`, "/deep-free?color%5Bb%5D%5Bz%5D=1&color%5Bb%5D%5Ba%5D=x%20y"},
 		{"form-n-cores", []string{"--color", "b", "--color", "a"}, []string{"-p", "color=b", "-p", "color=a"}, `{"color":["b","a"]}`, "/form-n-cores?color=b,a"},
 	} {

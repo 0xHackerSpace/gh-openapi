@@ -402,6 +402,11 @@ nomeia o caminho (`a/b`); testes de 10 (gerado, `call`, `--dry-run` e tool
 pela mesma API), 11, 15, 24, 27, 31 (uma chave só no servidor), 32, 36 e 39
 (também sem `minLength`).
 
+Retrabalho 2 (2026-12-30): fixture com `deepObject` sem `explode`
+declarado (aceito como `explode: true`, SPEC-018-07), ordem fora da
+alfabética no critério 11 em `pipeDelimited` e `spaceDelimited`, e nome do
+parâmetro por `spec.Line` nas mensagens da tool.
+
 Histórico anterior:
 
 Rascunho em 2026-12-30 (`produto`); aprovada pelo Ian em 2026-12-30, com as

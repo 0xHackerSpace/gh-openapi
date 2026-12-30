@@ -191,6 +191,12 @@ paths:
       parameters:
         - {name: color, in: query, schema: {$ref: "#/components/schemas/Strict"}}
       responses: {"200": {description: ok}}
+  /deep-default-rgb:
+    get:
+      operationId: deep-default-rgb
+      parameters:
+        - {name: color, in: query, style: deepObject, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
   /form-n-free:
     get:
       operationId: form-n-free

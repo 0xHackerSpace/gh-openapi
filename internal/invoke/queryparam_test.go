@@ -31,6 +31,8 @@ func TestQueryObjetoAceito(t *testing.T) {
 			// SPEC-018-11: ordem informada, fora da alfabética
 			{"form-e-rgb", qp("color", `{"R":1,"G":2,"B":3}`), "R=1&G=2&B=3"},
 			{"deep-e-rgb", qp("color", `{"B":1,"A":2}`), "color%5BB%5D=1&color%5BA%5D=2"},
+			// SPEC-018-07, decisão B: deepObject sem explode declarado vale true
+			{"deep-default-rgb", qp("color", `{"R":1,"B":2}`), "color%5BR%5D=1&color%5BB%5D=2"},
 			// SPEC-018-16: chave não declarada aceita e validada pelo schema dela
 			{"free", qp("color", `{"z":"1","a":2}`), "z=1&a=2"},
 			{"extra-int", qp("color", `{"R":"a","x":1}`), "R=a&x=1"},
@@ -243,7 +245,7 @@ func TestObjetosQueryFixture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(spec.Operations(doc)); n != 38 {
+		if n := len(spec.Operations(doc)); n != 39 {
 			t.Errorf("%s: %d operações", f, n)
 		}
 	}
