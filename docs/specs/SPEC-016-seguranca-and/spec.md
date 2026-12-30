@@ -195,7 +195,25 @@ segundo esquema que vai junto dela num requisito não a apaga nem altera
 deixa as credenciais anteriores inteiras. API com uma credencial só, num
 esquema só, se comporta como hoje em todas as chamadas, mensagens e
 códigos de saída, exceto quando a operação exige outro esquema junto (aí
-vale "Requisito incompleto").
+vale "Requisito incompleto") e nas mensagens abaixo, que mudam também para
+quem tem uma credencial só, como manda o plano aprovado pelo Ian
+([`plan.md`](plan.md), seção 6):
+
+- `api logout`: `Credential for <api> deleted from the keychain (scheme
+  <s>).`, com o esquema no fim, e aviso de cada variável de esquema
+  definida.
+- Confirmação da mudança de origem (`api refresh`, `api add --force`): a
+  frase de hoje mais `(scheme <s>)` no fim. Credencial ilegível, que não
+  diz a origem, também passa por ela: `the base URL origin changes to
+  <origem>: the unreadable login credentials for <api> will be deleted
+  from the keychain` (ressalva 1 do `seguranca` no PR #112, não está no
+  plano).
+- Ajuda do comando gerado: a linha de hoje ganha a variável do esquema,
+  `(or GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>)`, depois da variável da API;
+  a de `api login` ganha a linha `Variables:`.
+- `api status`: um bloco por esquema (`Scheme:`, `Credential:`,
+  `Variable:`, `Pinned origin:`) e a lista `Requirements:`, no lugar do
+  bloco único de hoje; as frases de cada campo ficam as de hoje.
 
 ## Critérios de aceitação
 

@@ -280,7 +280,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		}
 		for _, p := range e.Params {
 			if p.Credential && strings.EqualFold(p.Name, k) {
-				return fmt.Errorf("-p %s refused: %s", line(k), authHint(api, p.Name))
+				return fmt.Errorf("-p %s refused: %s", line(k), headerHint(api, doc, p.Name))
 			}
 		}
 		for flag, p := range g.paramFlag {
@@ -598,7 +598,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
 			case p.Credential:
-				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(authHint(api, p.Name)))
+				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(headerHint(api, doc, p.Name)))
 			default:
 				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}

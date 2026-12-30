@@ -84,6 +84,11 @@ func afterLogin(out io.Writer, e *registry.Entry, doc *openapi3.T, s credential.
 		if !slices.Contains(req.Schemes, s.Name) {
 			continue
 		}
+		// Nunca é escolhido (SPEC-016-17): não sugerir completá-lo.
+		if sameHeader(r.Sources, req) {
+			fmt.Fprintf(out, "Requirement %s cannot be sent (two schemes in the same header).\n", line(req.Label()))
+			continue
+		}
 		for _, src := range r.Sources {
 			if n := src.Scheme.Name; n != s.Name && slices.Contains(req.Schemes, n) && !has[n] {
 				fmt.Fprintf(out, "Requirement %s still needs: %s (%s).\n", req.Label(), line(src.Scheme.Label()), credential.Hint(e.Name, src.Scheme, true, n == first))
@@ -131,6 +136,22 @@ func credentials(reg *registry.Entry, doc *openapi3.T, dry bool) (*credential.Se
 // pares; nunca o valor (SPEC-016-10).
 func clashWarning(s keystore.Source) string {
 	return fmt.Sprintf("the variable %s is read by more than one scheme (%s): it was not used", s.Var, line(strings.Join(s.Clash, ", ")))
+}
+
+// headerHint é authHint do esquema enviável cujo header é header: o
+// primeiro leva a variável da API, os outros --scheme e a variável própria
+// (SPEC-016-09).
+func headerHint(api string, doc *openapi3.T, header string) string {
+	sendable, _ := credential.Schemes(doc)
+	for i, s := range sendable {
+		if strings.EqualFold(s.Header, header) {
+			if i == 0 {
+				return authHint(api, header)
+			}
+			return credential.Hint(api, s, true, false)
+		}
+	}
+	return authHint(api, header)
 }
 
 // authHint diz de onde vem a credencial; header é o do -H de exemplo, só
@@ -629,13 +650,18 @@ func printSource(w io.Writer, api string, src keystore.Source, current string) {
 // staleCredential diz se a API tem credencial no chaveiro presa a origem
 // diferente da de newBase, com a frase da confirmação (SPEC-003-22).
 // Chaveiro indisponível conta como sem credencial: a gravada, se houver,
-// continua presa à origem antiga e não vai à nova.
-func staleCredential(name, newBase string) (string, bool) {
+// continua presa à origem antiga e não vai à nova. Credencial ilegível não
+// diz a origem: com oldBase de outra origem (ou desconhecido, ""), conta
+// como presa à antiga e é apagada com a mesma confirmação.
+func staleCredential(name, oldBase, newBase string) (string, bool) {
+	o := credential.OriginOf(newBase)
 	all, err := keystore.LoadAll(name)
+	if keystore.Illegible(err) && (oldBase == "" || credential.OriginOf(oldBase) != o) {
+		return fmt.Sprintf("the base URL origin changes to %s: the unreadable login credentials for %s will be deleted from the keychain", o, name), true
+	}
 	if err != nil || len(all) == 0 {
 		return "", false
 	}
-	o := credential.OriginOf(newBase)
 	var schemes []string
 	from := ""
 	for _, c := range all {

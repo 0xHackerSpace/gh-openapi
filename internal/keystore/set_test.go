@@ -2,11 +2,15 @@ package keystore
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
@@ -66,58 +70,87 @@ func porEsquema(t *testing.T, api string) map[string]credential.Credential {
 // SPEC-016-35, 36: v1 e v2 de antes são lidos como conjunto de um, sem
 // regravar; o login de um esquema que vai junto forma v3 com o antigo igual.
 func TestConjuntoMigracao(t *testing.T) {
-	for _, antigo := range []credential.Credential{colada("a", "api-key", "SENTINELA-V1"), webDe("a", "api-key", "SENTINELA-V2")} {
-		r := rastrear(t)
-		antigo.AllowHTTP = true
-		if err := Save(antigo); err != nil { // o formato de hoje: V 1 ou V 2
+	for _, bruto := range []bool{false, true} {
+		for _, antigo := range []credential.Credential{colada("a", "api-key", "SENTINELA-V1"), webDe("a", "api-key", "SENTINELA-V2")} {
+			r := rastrear(t)
+			antigo.AllowHTTP = true
+			if bruto {
+				gravaBruto(t, antigo) // os bytes que o binário anterior grava
+			} else if err := Save(antigo); err != nil { // o formato de hoje: V 1 ou V 2
+				t.Fatal(err)
+			}
+			antes := r.foto(t)
+			all, err := LoadAll("a")
+			if err != nil || len(all) != 1 {
+				t.Fatalf("LoadAll: %v %d", err, len(all))
+			}
+			igual(t, all[0], antigo)
+			if d := r.foto(t); !mapsEqual(d, antes) {
+				t.Error("LoadAll regravou o chaveiro")
+			}
+			b := colada("a", "bearer", "SENTINELA-B")
+			b.Origin = "https://outra.example:443" // origem e http próprios (SPEC-016-05)
+			dropped, err := Put(b, []string{"api-key"})
+			if err != nil || len(dropped) != 0 {
+				t.Fatalf("Put: %v %v", err, dropped)
+			}
+			h := cabeca(t, "a")
+			if h.V != 3 {
+				t.Fatalf("formato %d", h.V)
+			}
+			got := porEsquema(t, "a")
+			igual(t, got["api-key"], antigo)
+			igual(t, got["bearer"], b)
+			// Ressalva 6: a gen do principal V 3 fica em #pending.
+			if p, _ := keyring.Get(service, pendingUser("a")); !strings.Contains(p, h.Gen) {
+				t.Errorf("#pending sem a gen do V 3: %q", p)
+			}
+			// Ressalva 7: as funções de uma credencial dão erro com duas.
+			if _, err := Load("a"); err == nil || !strings.Contains(err.Error(), "more than one scheme") {
+				t.Errorf("Load: %v", err)
+			}
+			if _, err := Update(context.Background(), "a", func(c *credential.Credential) (*credential.Credential, error) { return c, nil }); err == nil {
+				t.Error("Update com duas não falhou")
+			}
+			if _, _, err := Effective(&registry.Entry{Name: "a", Base: "https://and.example"}, doc(t, "../../testdata/auth-and.yaml")); err == nil {
+				t.Error("Effective com duas não falhou")
+			}
+			raw, _ := keyring.Get(service, "a")
+			if strings.Contains(raw, "SENTINELA") {
+				t.Error("principal V 3 com segredo")
+			}
+			if _, err := Delete("a"); err != nil {
+				t.Fatal(err)
+			}
+			if l := r.lista(); len(l) != 0 {
+				t.Errorf("Delete do V 3 deixou %v", l)
+			}
+		}
+	}
+}
+
+// gravaBruto grava c como o binário anterior a SPEC-016 grava, com o JSON
+// escrito à mão (não passa por Save): V 1 para colada, V 2 com uma parte
+// para o navegador.
+func gravaBruto(t *testing.T, c credential.Credential) {
+	t.Helper()
+	if c.OAuth == nil {
+		v1 := fmt.Sprintf(`{"v":1,"token":%q,"scheme":%q,"origin":%q,"allow_http":%t}`, c.Value, c.Scheme.Name, c.Origin, c.AllowHTTP)
+		if err := set(service, c.API, v1); err != nil {
 			t.Fatal(err)
 		}
-		antes := r.foto(t)
-		all, err := LoadAll("a")
-		if err != nil || len(all) != 1 {
-			t.Fatalf("LoadAll: %v %d", err, len(all))
-		}
-		igual(t, all[0], antigo)
-		if d := r.foto(t); !mapsEqual(d, antes) {
-			t.Error("LoadAll regravou o chaveiro")
-		}
-		b := colada("a", "bearer", "SENTINELA-B")
-		b.Origin = "https://outra.example:443" // origem e http próprios (SPEC-016-05)
-		dropped, err := Put(b, []string{"api-key"})
-		if err != nil || len(dropped) != 0 {
-			t.Fatalf("Put: %v %v", err, dropped)
-		}
-		h := cabeca(t, "a")
-		if h.V != 3 {
-			t.Fatalf("formato %d", h.V)
-		}
-		got := porEsquema(t, "a")
-		igual(t, got["api-key"], antigo)
-		igual(t, got["bearer"], b)
-		// Ressalva 6: a gen do principal V 3 fica em #pending.
-		if p, _ := keyring.Get(service, pendingUser("a")); !strings.Contains(p, h.Gen) {
-			t.Errorf("#pending sem a gen do V 3: %q", p)
-		}
-		// Ressalva 7: as funções de uma credencial dão erro com duas.
-		if _, err := Load("a"); err == nil || !strings.Contains(err.Error(), "more than one scheme") {
-			t.Errorf("Load: %v", err)
-		}
-		if _, err := Update(context.Background(), "a", func(c *credential.Credential) (*credential.Credential, error) { return c, nil }); err == nil {
-			t.Error("Update com duas não falhou")
-		}
-		if _, _, err := Effective(&registry.Entry{Name: "a", Base: "https://and.example"}, doc(t, "../../testdata/auth-and.yaml")); err == nil {
-			t.Error("Effective com duas não falhou")
-		}
-		raw, _ := keyring.Get(service, "a")
-		if strings.Contains(raw, "SENTINELA") {
-			t.Error("principal V 3 com segredo")
-		}
-		if _, err := Delete("a"); err != nil {
-			t.Fatal(err)
-		}
-		if l := r.lista(); len(l) != 0 {
-			t.Errorf("Delete do V 3 deixou %v", l)
-		}
+		return
+	}
+	o := c.OAuth
+	q := func(ss []string) string { b, _ := json.Marshal(ss); return string(b) }
+	part := fmt.Sprintf(`{"token":%q,"refresh":%q,"expiry":%q,"client_id":%q,"auth_url":%q,"token_url":%q,"issuer":%q,"scopes":%s,"granted":%s,"scheme":%q,"origin":%q,"allow_http":%t}`,
+		c.Value, o.Refresh, o.Expiry.UTC().Format(time.RFC3339), o.ClientID, o.AuthURL, o.TokenURL, o.Issuer, q(o.Scopes), q(o.Granted), c.Scheme.Name, c.Origin, c.AllowHTTP)
+	sum := sha256.Sum256([]byte(part))
+	if err := set(service, c.API+"#g0#0", part); err != nil {
+		t.Fatal(err)
+	}
+	if err := set(service, c.API, fmt.Sprintf(`{"v":2,"gen":"g0","n":1,"sum":%q}`, hex.EncodeToString(sum[:]))); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -237,6 +270,44 @@ func TestConjuntoInterrompido(t *testing.T) {
 	}
 	if l := r.lista(); len(l) != 0 {
 		t.Errorf("Delete deixou %v", l)
+	}
+}
+
+// Ponto (a) do seguranca no PR #112: principal V 3 com soma ruim e login
+// que substitui (sem esquema que vá junto, Save): não sobra parte com
+// segredo do conjunto antigo.
+func TestConjuntoSomaRuimSubstituida(t *testing.T) {
+	r := rastrear(t)
+	if err := Save(colada("a", "api-key", "SENTINELA-A")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Put(colada("a", "bearer", "SENTINELA-B"), []string{"api-key"}); err != nil {
+		t.Fatal(err)
+	}
+	h := cabeca(t, "a")
+	if h.V != 3 {
+		t.Fatalf("formato %d", h.V)
+	}
+	ruim := fmt.Sprintf(`{"v":3,"gen":%q,"n":%d,"sum":"00"}`, h.Gen, h.N)
+	if err := set(service, "a", ruim); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadAll("a"); !Illegible(err) {
+		t.Fatalf("soma ruim devia ser ilegível: %v", err)
+	}
+	nova := colada("a", "dup1", "SENTINELA-NOVA")
+	if err := Save(nova); err != nil {
+		t.Fatal(err)
+	}
+	all, err := LoadAll("a")
+	if err != nil || len(all) != 1 {
+		t.Fatalf("LoadAll: %v %d", err, len(all))
+	}
+	igual(t, all[0], nova)
+	for u, v := range r.foto(t) {
+		if strings.Contains(v, "SENTINELA-A") || strings.Contains(v, "SENTINELA-B") || strings.Contains(u, h.Gen) {
+			t.Errorf("sobrou %s do conjunto antigo", u)
+		}
 	}
 }
 

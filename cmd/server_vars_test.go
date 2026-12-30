@@ -480,3 +480,50 @@ func TestServerVarRecusaSemRenovar(t *testing.T) {
 		t.Error("controle: não renovou")
 	}
 }
+
+// SPEC-016 com SPEC-011 (seguranca, PR #112): requisito com dois esquemas
+// juntos; --server-var e --server-item na mesma origem levam as duas
+// credenciais; fora dela (--server-var, --server-item) nada sai; --server
+// de outra origem sai sem nenhuma das duas.
+func TestServerVarAnd(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	t.Setenv("GH_OPENAPI_TOKEN_LOJA", "")
+	t.Setenv("GH_OPENAPI_TOKEN__LOJA__TOKEN", "")
+	t.Setenv("GH_OPENAPI_TOKEN__LOJA__CHAVE", "")
+	d, outro, terceiro := novoDestino(t), novoDestino(t), novoDestino(t)
+	s := strings.Replace(specDeVars(t, d, outro), "security: [{token: []}]", "security: [{token: [], chave: []}]", 1)
+	s = strings.Replace(s, "    token: {type: http, scheme: bearer}\n", "    token: {type: http, scheme: bearer}\n    chave: {type: apiKey, in: header, name: X-Chave}\n", 1)
+	mustRun(t, "api", "add", "loja", arq(t, t.TempDir(), "s.yaml", s))
+	entrada(t, sentLogin)
+	mustRun(t, "api", "login", "loja", "--scheme", "token")
+	entrada(t, sentEnv)
+	mustRun(t, "api", "login", "loja", "--scheme", "chave")
+	p, po := porta(t, d.URL), porta(t, outro.URL)
+	for _, args := range [][]string{{"--server-var", "v=v2"}, {"--server-item", "1", "--server-var", "port=" + p}} {
+		mustRun(t, append([]string{"call", "loja", "lista"}, args...)...)
+		if got := d.last(); got.Header.Get("Authorization") != "Bearer "+sentLogin || got.Header.Get("X-Chave") != sentEnv {
+			t.Errorf("%v: sem as duas credenciais", args)
+		}
+	}
+	for _, args := range [][]string{{"--server-var", "port=" + po}, {"--server-item", "2"}} {
+		if out, err := run(t, append([]string{"call", "loja", "lista"}, args...)...); err == nil || strings.Contains(out+err.Error(), sentLogin) || strings.Contains(out+err.Error(), sentEnv) {
+			t.Errorf("%v: %q %v", args, out, err)
+		}
+	}
+	if outro.n() != 0 {
+		t.Error("a outra origem recebeu a chamada")
+	}
+	errw := capturaStderr(t)
+	out, err := run(t, "call", "loja", "lista", "--server", terceiro.URL)
+	got := terceiro.last()
+	if terceiro.n() != 1 || got.Header.Get("Authorization") != "" || got.Header.Get("X-Chave") != "" {
+		t.Errorf("--server de outra origem: %d %v %v", terceiro.n(), err, got.Header)
+	}
+	semSentinela(t, "--server", out, errw.String())
+	for _, v := range []string{sentLogin, sentEnv} {
+		if strings.Contains(out+errw.String(), v) {
+			t.Error("valor de credencial na saída")
+		}
+	}
+}

@@ -18,8 +18,8 @@
   name with that choice.
 - Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
-- Schemes that go together: one login per scheme (no login of several schemes
-  in one command, no logout of a single scheme, one login per scheme); a
+- Schemes that go together: each scheme needs its own login (no login of
+  several schemes in one command, no logout of a single scheme); a
   requirement with two schemes in the same header is never sent.
 - Limits: 30 s per request, 10 MiB per response, 64 MiB per remote spec
   read (the spec and each external reference); pagination with 100 pages and

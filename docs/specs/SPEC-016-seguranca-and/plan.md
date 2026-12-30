@@ -494,7 +494,7 @@ Fixtures novas:
 | `cmd/and_test.go` | criar | CLI e MCP de ponta a ponta com o mock |
 | `testdata/auth-and.yaml`, `testdata/swagger2-and.yaml` | criar | Fixtures |
 | `docs/specs/SPEC-001…/spec.md`, `SPEC-002`, `SPEC-003`, `SPEC-004`, `SPEC-008` | alterar | Emendas (tarefa T15) |
-| `README.md`, `README.pt-BR.md`, `docs/login-token.md`/`.pt-BR.md`, `docs/login-navegador.md`/`.pt-BR.md`, `docs/referencia.md`/`.pt-BR.md`, `docs/servidor-mcp.md`/`.pt-BR.md` | alterar | Guias (inglês e pt-BR) |
+| `docs/login-token.md`/`.pt-BR.md`, `docs/login-navegador.md`/`.pt-BR.md`, `docs/referencia.md`/`.pt-BR.md`, `docs/servidor-mcp.md`/`.pt-BR.md`, `docs/limitacoes.md`/`.pt-BR.md` | alterar | Guias (inglês e pt-BR); o `README` só lista os guias e não descreve login nem credenciais, então fica como está |
 
 ## Cobertura dos critérios
 

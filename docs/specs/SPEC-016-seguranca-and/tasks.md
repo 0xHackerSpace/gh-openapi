@@ -205,10 +205,11 @@ distribuídas nas tarefas abaixo.
         autenticação; ela nasceu na SPEC-003-36: a nota cita as duas e diz
         que a linha nomeia todos os esquemas de cada requisito).
       - Atualizar `atualizado_em` de cada spec emendada.
-      - Guias (inglês e `.pt-BR.md`): `README`, `docs/login-token`,
-        `docs/login-navegador`, `docs/referencia`, `docs/servidor-mcp`
-        (variáveis por esquema, `--scheme` repetido, requisito incompleto,
-        `api show`/`api status`).
+      - Guias (inglês e `.pt-BR.md`): `docs/login-token`,
+        `docs/login-navegador`, `docs/referencia`, `docs/servidor-mcp`,
+        `docs/limitacoes` (variáveis por esquema, `--scheme` repetido,
+        requisito incompleto, `api show`/`api status`). O `README` só lista
+        os guias e não descreve login nem credenciais: fica como está.
 - [~] **T16** — Fechamento: `make vet test build`; `go test -race` nos
       pacotes tocados; `git diff main -- go.mod go.sum` vazio; `GOOS=windows`
       e `GOOS=darwin go build ./...`; job `e2e` do CI verde (Mealie) ·
@@ -216,6 +217,32 @@ distribuídas nas tarefas abaixo.
 - [ ] **T17** — Revisão do `seguranca` (credencial, chaveiro, migração,
       sigilo) e do `especialista-openapi` (requisitos, Swagger 2.0) sobre
       o PR · _(SPEC-016-06, 22, 34, 38)_
+
+### Retrabalho 1 (revisões do `revisor` e do `seguranca` no PR #112)
+
+- [x] Dica do parâmetro no header de credencial (`cmd/generated.go`) com
+      o esquema daquele header (`--scheme` e a variável própria)
+- [x] `testdata/auth-and.yaml` com `/param` (header `X-API-Key`): `-p` no
+      header de `api-key` completa o requisito (15); tool MCP sem o
+      parâmetro (26)
+- [x] Testes pela CLI: `--help` de `/e` (27), `api refresh` com troca de
+      origem (33), login em C com A–B/A–C (40)
+- [x] `afterLogin` não sugere completar requisito com dois esquemas no
+      mesmo header; diz que não pode ser enviado
+- [x] Guias `limitacoes` e `referencia` (en e pt-BR); `README` fora do
+      plano e da T15
+- [x] `TestConjuntoMigracao` também com V 1 e V 2 gravados em bytes, como
+      o binário anterior; seção "Compatibilidade" da spec lista as
+      mensagens que mudam para quem tem uma credencial só
+- [x] Testes do `seguranca`: AND com `--server`, `--server-var` e
+      `--server-item`; paginação com dois segredos; `Renew` que devolve
+      credencial sem `AllowHTTP` em http fora de loopback; pasta do registro
+      ilegível; corte de 200 no `Ensure`; principal V 3 com soma ruim
+      substituído pelo login sem sobrar parte
+- [x] Ressalva 1 do `seguranca`: credencial ilegível na troca de origem
+      conta como presa à antiga e é apagada com a mesma confirmação
+- [ ] Dependem do Ian: texto "give it with -p or -H" no resultado da tool
+      MCP (`choose.go`) e 408/429 como recusa definitiva (`ensure.go`)
 
 ## Verificação final
 

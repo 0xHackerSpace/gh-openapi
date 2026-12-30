@@ -150,6 +150,9 @@ func pendingUser(api string) string          { return api + "#pending" }
 // errIllegible marca o item que existe e não se lê (JSON, partes ou soma).
 var errIllegible = errors.New("keychain item unreadable")
 
+// Illegible diz se err é de item que existe no chaveiro e não se lê.
+func Illegible(err error) bool { return errors.Is(err, errIllegible) }
+
 func illegible(api string) error {
 	return fmt.Errorf("%w; log in again (gh openapi api login %s)", errIllegible, api)
 }

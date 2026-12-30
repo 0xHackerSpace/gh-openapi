@@ -43,7 +43,7 @@
 | Variável | Uso |
 |---|---|
 | `GH_OPENAPI_TOKEN_<NOME>` | token da API (nome em maiúsculas, `-` vira `_`), no lugar do chaveiro, para o primeiro esquema enviável |
-| `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` | token de um esquema (esquema em maiúsculas, todo caractere fora de `A-Z0-9` vira `_`); vem antes dos dois acima |
+| `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` | token de um esquema (esquema em maiúsculas, todo caractere fora de `A-Z0-9` vira `_`); vem antes de `GH_OPENAPI_TOKEN_<NOME>` e do chaveiro |
 | `GH_CONFIG_DIR` | pasta de configuração do `gh` onde fica o registro |
 | `GH_BROWSER`, `BROWSER` | navegador do login `--web` |
 

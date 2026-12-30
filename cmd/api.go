@@ -76,7 +76,7 @@ func apiAdd(args []string, out io.Writer) error {
 	if err := registry.ValidNewName(name); err != nil {
 		return err
 	}
-	_, err = registry.Get(name)
+	old, err := registry.Get(name)
 	// Registro ilegível com --force é substituído, como antes; conta como
 	// existente para a credencial antiga passar pela mesma confirmação.
 	exists := err == nil || (*force && !errors.Is(err, registry.ErrNotRegistered))
@@ -93,7 +93,7 @@ func apiAdd(args []string, out io.Writer) error {
 	stale := false
 	if exists {
 		var msg string
-		if msg, stale = staleCredential(name, e.Base); stale && !*yes {
+		if msg, stale = staleCredential(name, oldBase(old), e.Base); stale && !*yes {
 			ok, err := confirm(out, "Warning: "+msg+". Save?")
 			if err != nil {
 				return fmt.Errorf("%s: confirm with --yes (nothing was written)", msg)
@@ -259,7 +259,7 @@ func apiRefresh(args []string, out io.Writer) error {
 	if oldOrigin, newOrigin := credential.OriginOf(old.Base), credential.OriginOf(e.Base); oldOrigin != newOrigin {
 		msgs = append(msgs, fmt.Sprintf("the base URL origin changes from %s to %s", line(oldOrigin), line(newOrigin)))
 	}
-	credMsg, stale := staleCredential(old.Name, e.Base)
+	credMsg, stale := staleCredential(old.Name, old.Base, e.Base)
 	if stale {
 		msgs = append(msgs, credMsg)
 	}
@@ -377,4 +377,12 @@ func baseFromLabel(v string) string {
 		return "from source"
 	}
 	return v
+}
+
+// oldBase é a URL base do registro anterior; "" quando ele não se lê.
+func oldBase(old *registry.Entry) string {
+	if old == nil {
+		return ""
+	}
+	return old.Base
 }

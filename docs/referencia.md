@@ -43,7 +43,7 @@
 | Variable | Use |
 |---|---|
 | `GH_OPENAPI_TOKEN_<NAME>` | the API's token (name in uppercase, `-` becomes `_`), in place of the keychain, for the first supported scheme |
-| `GH_OPENAPI_TOKEN__<NAME>__<SCHEME>` | the token of one scheme (scheme in uppercase, every character outside `A-Z0-9` becomes `_`); comes before the two above |
+| `GH_OPENAPI_TOKEN__<NAME>__<SCHEME>` | the token of one scheme (scheme in uppercase, every character outside `A-Z0-9` becomes `_`); comes before `GH_OPENAPI_TOKEN_<NAME>` and the keychain |
 | `GH_CONFIG_DIR` | the `gh` configuration directory where the registry lives |
 | `GH_BROWSER`, `BROWSER` | browser for the `--web` login |
 

@@ -116,6 +116,7 @@ type escolha struct {
 	given    []string
 	renew    func(*Credential) (*Credential, error)
 	renovou  int
+	base     string // destino da chamada; vazio = https://and.example
 }
 
 func novaEscolha(t *testing.T) *escolha {
@@ -149,7 +150,11 @@ func (e *escolha) run(path, method string) Choice {
 			return e.renew(c)
 		}
 	}
-	u, _ := url.Parse("https://and.example" + path)
+	base := e.base
+	if base == "" {
+		base = "https://and.example"
+	}
+	u, _ := url.Parse(base + path)
 	op := e.doc.Paths.Find(path).GetOperation(method)
 	return Choose(OpRequirements(e.doc, op), e.sendable, set, u, func(h string) bool { return HasFold(e.given, h) })
 }
@@ -324,6 +329,30 @@ func TestChooseRenovacao(t *testing.T) {
 		if c.Value == "SENTINELA-NOVA" {
 			t.Error("a renovada de outra origem foi")
 		}
+	}
+	// Ressalva 1: em http fora de loopback, Renew que devolve a credencial
+	// sem AllowHTTP não vai; cai para bearer, que tem o http confirmado.
+	e.base = "http://and.example"
+	for _, c := range e.creds {
+		c.Origin, c.AllowHTTP = "http://and.example:80", true
+	}
+	e.renew = func(c *Credential) (*Credential, error) {
+		n := *c
+		n.Value, n.AllowHTTP = "SENTINELA-NOVA", false
+		return &n, nil
+	}
+	ch = e.run("/ou", "GET")
+	if ch.Err != nil || nomes(ch.Send) != "bearer" {
+		t.Errorf("http sem AllowHTTP na renovação: %+v", ch)
+	}
+	for _, c := range ch.Send {
+		if c.Value == "SENTINELA-NOVA" {
+			t.Error("a renovada sem AllowHTTP foi por http")
+		}
+	}
+	e.base = ""
+	for _, c := range e.creds {
+		c.Origin, c.AllowHTTP = "https://and.example:443", false
 	}
 	// --dry-run: sem Renew, a vencida conta e há aviso.
 	e.renew = nil

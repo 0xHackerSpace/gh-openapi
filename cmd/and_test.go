@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -116,6 +117,10 @@ func TestAndLogin(t *testing.T) {
 	if !strings.Contains(out, "Credential for scheme api-key deleted (it is never required together with dup1)") || !strings.Contains(out, "scheme bearer deleted") {
 		t.Errorf("decisão 5: %s", out)
 	}
+	// dup1 + dup2 no mesmo header nunca é escolhido: não sugerir completar.
+	if !strings.Contains(out, "Requirement dup1 + dup2 cannot be sent (two schemes in the same header).") || strings.Contains(out, "still needs: dup2") {
+		t.Errorf("mesmo header: %s", out)
+	}
 	if g := esquemasGravados(t, "a"); len(g) != 1 {
 		t.Errorf("sobrou %d", len(g))
 	}
@@ -142,6 +147,46 @@ func TestAndLoginSemAnd(t *testing.T) {
 	if g := esquemasGravados(t, "b"); len(g) != 1 || g["bearerAuth"] != sentBearer {
 		t.Error("não substituiu")
 	}
+}
+
+// SPEC-016-40 com A-B e A-C: login em C mantém A (vai junto de C) e apaga B
+// (nunca junto de C), dizendo qual saiu.
+func TestAndLoginTrocaParceiro(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	limparVars(t, "c", "ka", "kb", "kc")
+	spec := filepath.Join(t.TempDir(), "abc.yaml")
+	os.WriteFile(spec, []byte(`openapi: 3.1.0
+info: {title: abc, version: "1"}
+servers: [{url: "https://abc.example"}]
+components:
+  securitySchemes:
+    ka: {type: apiKey, in: header, name: X-A}
+    kb: {type: apiKey, in: header, name: X-B}
+    kc: {type: apiKey, in: header, name: X-C}
+paths:
+  /ab:
+    get:
+      operationId: getAB
+      security: [{ka: [], kb: []}]
+      responses: {"200": {description: ok}}
+  /ac:
+    get:
+      operationId: getAC
+      security: [{ka: [], kc: []}]
+      responses: {"200": {description: ok}}
+`), 0o600)
+	mustRun(t, "api", "add", "c", spec)
+	loginEsquema(t, "c", "ka", sentKey)
+	loginEsquema(t, "c", "kb", sentBearer)
+	out := loginEsquema(t, "c", "kc", sentVar)
+	if !strings.Contains(out, "Credential for scheme kb deleted (it is never required together with kc).") || strings.Contains(out, "scheme ka deleted") {
+		t.Errorf("40: %s", out)
+	}
+	if g := esquemasGravados(t, "c"); len(g) != 2 || g["ka"] != sentKey || g["kc"] != sentVar {
+		t.Errorf("gravadas: %d", len(g))
+	}
+	semAnd(t, "troca de parceiro", out)
 }
 
 // SPEC-016-36: credencial gravada por versão anterior (V 1) fica igual ao
@@ -201,6 +246,11 @@ func TestAndEnvio(t *testing.T) {
 	if srv.header("/e", "X-API-Key") != "da-pessoa" || srv.header("/e", "Authorization") != "Bearer "+sentBearer {
 		t.Error("15")
 	}
+	// -p no header de um esquema (parâmetro da operação) também vence (15).
+	mustRun(t, "call", "a", "getParam", "-p", "X-API-Key=da-pessoa-p")
+	if srv.header("/param", "X-API-Key") != "da-pessoa-p" || srv.header("/param", "Authorization") != "Bearer "+sentBearer {
+		t.Errorf("15 com -p: %q", srv.header("/param", "X-API-Key"))
+	}
 	// --dry-run com a fonte de cada (28), com a variável do esquema.
 	t.Setenv("GH_OPENAPI_TOKEN__A__BEARER", sentVar)
 	dry := mustRun(t, "call", "a", "getE", "--dry-run")
@@ -229,6 +279,32 @@ func TestAndEnvio(t *testing.T) {
 		t.Errorf("17: %v", err)
 	}
 	semAnd(t, "envio", errw.String(), dry)
+}
+
+// SPEC-016-15 com -p: só com bearer gravado, o -p no header de api-key
+// completa o requisito e vai o valor da pessoa. No comando gerado o -p no
+// header de credencial é recusado (SPEC-003-36), com a dica do esquema
+// daquele header.
+func TestAndParamNoHeader(t *testing.T) {
+	srv := registraAnd(t, authAnd)
+	loginEsquema(t, "a", "bearer", sentBearer)
+	if _, err := run(t, "call", "a", "getParam"); err == nil || srv.hits != 0 {
+		t.Fatalf("sem -p devia ser parcial: %v", err)
+	}
+	mustRun(t, "call", "a", "getParam", "-p", "X-API-Key=da-pessoa", "-p", "q=1")
+	if srv.header("/param", "X-API-Key") != "da-pessoa" || srv.header("/param", "Authorization") != "Bearer "+sentBearer {
+		t.Errorf("15: %q %q", srv.header("/param", "X-API-Key"), srv.header("/param", "Authorization"))
+	}
+	var out string
+	var err error
+	for _, verb := range []string{"list", "get"} {
+		if out, err = run(t, "a", "param", verb, "-p", "X-API-Key=x"); err == nil || !strings.Contains(err.Error(), "neither a command") {
+			break
+		}
+	}
+	if err == nil || !strings.Contains(err.Error(), "-p X-API-Key refused") || !strings.Contains(err.Error(), "--scheme api-key") || !strings.Contains(err.Error(), "GH_OPENAPI_TOKEN__A__API_KEY") {
+		t.Errorf("comando gerado: %q %v", out, err)
+	}
 }
 
 // SPEC-016-13 e 20 pela CLI: primeiro completo; credencial presa a outra
@@ -315,6 +391,15 @@ func TestAndAjudaEShow(t *testing.T) {
 			t.Errorf("ajuda /ou sem %q:\n%s", want, ou)
 		}
 	}
+	// /e: um requisito com os dois esquemas juntos (27).
+	if e := ajuda("getE"); !strings.Contains(e, "Authentication (any one line; schemes joined by + go together):\n  api-key + bearer: api-key: use gh openapi api login a --scheme api-key, the GH_OPENAPI_TOKEN__A__API_KEY variable") ||
+		!strings.Contains(e, "; bearer: use gh openapi api login a --scheme bearer, the GH_OPENAPI_TOKEN_A or GH_OPENAPI_TOKEN__A__BEARER variable") {
+		t.Errorf("ajuda /e:\n%s", e)
+	}
+	// Parâmetro no header de api-key: a dica é a do esquema, com --scheme.
+	if p := ajuda("getParam"); !strings.Contains(p, "(no flag)  header X-API-Key: string; use gh openapi api login a --scheme api-key, the GH_OPENAPI_TOKEN__A__API_KEY variable") {
+		t.Errorf("ajuda /param:\n%s", p)
+	}
 	if m := ajuda("getMisto"); !strings.Contains(m, "Not sent by this extension (give with -p or -H): naQuery (apiKey in query)") {
 		t.Errorf("ajuda /misto:\n%s", m)
 	}
@@ -375,6 +460,70 @@ func TestAndLogoutERemove(t *testing.T) {
 	mustRun(t, "api", "remove", "a")
 	if g := esquemasGravados(t, "a"); len(g) != 0 {
 		t.Error("remove deixou credencial")
+	}
+}
+
+// SPEC-016-33 por api refresh: a spec muda de origem e a confirmação lista
+// os esquemas; com --yes, as duas credenciais saem.
+func TestAndRefreshMudaOrigem(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	limparVars(t, "a", "api-key", "bearer")
+	raw, err := os.ReadFile(authAnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFakeAPI(t, string(raw))
+	mustRun(t, "api", "add", "a", f.spec())
+	loginEsquema(t, "a", "api-key", sentKey)
+	loginEsquema(t, "a", "bearer", sentBearer)
+	f.set(strings.Replace(string(raw), "https://and.example", "https://outra.example", 1), 0)
+	_, err = run(t, "api", "refresh", "a")
+	if err == nil || !strings.Contains(err.Error(), "the login credentials for a (schemes api-key, bearer) will be deleted") || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("sem --yes: %v", err)
+	}
+	if g := esquemasGravados(t, "a"); len(g) != 2 {
+		t.Error("recusada, mas mudou")
+	}
+	out := mustRun(t, "api", "refresh", "a", "--yes")
+	if !strings.Contains(out, "deleted from the keychain") {
+		t.Errorf("--yes: %s", out)
+	}
+	if g := esquemasGravados(t, "a"); len(g) != 0 {
+		t.Errorf("sobrou %d credencial", len(g))
+	}
+	semAnd(t, "refresh", out, err.Error())
+}
+
+// Ressalva 1 do seguranca no PR #112 com um conjunto V 3 de verdade: soma
+// ruim no principal, troca de origem com --yes; não sobra principal, parte
+// nem #pending.
+func TestAndIlegivelTrocaOrigem(t *testing.T) {
+	registraAnd(t, authAnd)
+	loginEsquema(t, "a", "api-key", sentKey)
+	loginEsquema(t, "a", "bearer", sentBearer)
+	raw, _ := keyring.Get("gh-openapi", "a")
+	var h struct {
+		V   int    `json:"v"`
+		Gen string `json:"gen"`
+		N   int    `json:"n"`
+	}
+	if json.Unmarshal([]byte(raw), &h) != nil || h.V != 3 || h.N < 1 {
+		t.Fatalf("principal: v%d n%d", h.V, h.N)
+	}
+	keyring.Set("gh-openapi", "a", fmt.Sprintf(`{"v":3,"gen":%q,"n":%d,"sum":"00"}`, h.Gen, h.N))
+	if _, err := run(t, "api", "add", "a", authAnd, "--server", "https://outra.example", "--force"); err == nil || !strings.Contains(err.Error(), "unreadable login credentials for a will be deleted") {
+		t.Errorf("sem --yes: %v", err)
+	}
+	mustRun(t, "api", "add", "a", authAnd, "--server", "https://outra.example", "--force", "--yes")
+	users := []string{"a", "a#pending"}
+	for i := 0; i < h.N; i++ {
+		users = append(users, fmt.Sprintf("a#%s#%d", h.Gen, i))
+	}
+	for _, u := range users {
+		if _, err := keyring.Get("gh-openapi", u); err == nil {
+			t.Errorf("sobrou %s", u)
+		}
 	}
 }
 
@@ -469,6 +618,14 @@ func TestAndMCP(t *testing.T) {
 	}
 	if nome == "" {
 		t.Fatalf("sem tool de /e: %v", tools)
+	}
+	// /param tem parâmetro X-API-Key no header: a checagem abaixo não é vazia.
+	param := false
+	for n := range tools {
+		param = param || strings.HasPrefix(n, "param_")
+	}
+	if !param {
+		t.Fatalf("sem tool de /param: %v", tools)
 	}
 	// Nenhuma tool tem entrada de credencial nem de header de esquema (26).
 	for n, tool := range tools {

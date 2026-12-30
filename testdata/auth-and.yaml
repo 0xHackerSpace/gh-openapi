@@ -73,6 +73,14 @@ paths:
       operationId: getAlt
       security: [{entra: []}, {bearer: []}]
       responses: {"200": {description: ok}}
+  /param:
+    get:
+      operationId: getParam
+      security: [{api-key: [], bearer: []}]
+      parameters:
+        - {name: X-API-Key, in: header, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
   /publico:
     get:
       operationId: getPublico

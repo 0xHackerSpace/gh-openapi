@@ -14,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
+	"github.com/getkin/kin-openapi/openapi3"
 )
 
 const pagFixture = "../../testdata/paginacao.yaml"
@@ -492,5 +494,49 @@ func TestPaginasRetrabalho(t *testing.T) {
 	p = paginar(t, context.Background(), "listRecipes", srv.URL, Input{}, Limits{Pages: 100, Items: 100, Bytes: 16})
 	if !p.OK() || p.Count != 1 || len(p.Items) != 2 || p.Next != srv.URL+"/api/recipes?page=2" || p.Skip != 0 {
 		t.Errorf("corte no primeiro item: %+v", p)
+	}
+}
+
+// SPEC-016 (seguranca, PR #112): requisito com dois esquemas juntos; as
+// duas credenciais vão em toda página da origem e os dois valores ecoados
+// pela API saem mascarados no resumo e na falha.
+func TestPaginasDoisSegredos(t *testing.T) {
+	const chave = "SENTINELA-CHAVE-9d1"
+	var mu sync.Mutex
+	var chaves []string
+	srv := novoPaginador(t, false, func(w http.ResponseWriter, r *http.Request, n int) {
+		mu.Lock()
+		chaves = append(chaves, r.Header.Get("X-Chave"))
+		mu.Unlock()
+		if n == 1 {
+			mealie(w, `[1]`, "/api/recipes?page=2&tok="+valor+"&k="+chave)
+			return
+		}
+		http.Error(w, "token "+valor+" e chave "+chave+" recusados", 500)
+	})
+	doc := loadFile(t, pagFixture)
+	doc.Components.SecuritySchemes["chave"] = &openapi3.SecuritySchemeRef{Value: &openapi3.SecurityScheme{Type: "apiKey", In: "header", Name: "X-Chave"}}
+	o := mustFind(t, doc, "listRecipes")
+	o.Op.Security = &openapi3.SecurityRequirements{{"bearer": {}, "chave": {}}}
+	k := cred(doc, t, "chave", srv.URL)
+	k.Value = chave
+	set := &credential.Set{API: "minha", Creds: []*credential.Credential{cred(doc, t, "bearer", srv.URL), k}}
+	req, _, err := Prepare(doc, o, srv.URL, Input{Set: set})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg, _ := spec.Pageable(o)
+	p := Paginate(context.Background(), req, nil, pg, semTeto)
+	all := strings.Join(append(p.Summary(), p.Failure()), "\n")
+	if strings.Contains(all, valor) || strings.Contains(all, chave) || !strings.Contains(all, "***") {
+		t.Errorf("%q", all)
+	}
+	if len(srv.auth) != 2 || len(chaves) != 2 {
+		t.Fatalf("páginas: %d", len(srv.auth))
+	}
+	for i := range srv.auth {
+		if srv.auth[i] != "Bearer "+valor || chaves[i] != chave {
+			t.Errorf("página %d sem as duas credenciais", i+1)
+		}
 	}
 }

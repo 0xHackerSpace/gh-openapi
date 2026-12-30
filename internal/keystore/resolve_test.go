@@ -146,4 +146,14 @@ func TestResolveColisao(t *testing.T) {
 	if r, err := Resolve(&registry.Entry{Name: "z", Base: "https://x.example"}, dz); err != nil || fonte(t, r, "c").Cred == nil {
 		t.Errorf("sem prefixo: %v", err)
 	}
+	// Pasta do registro que não se lê (aqui um arquivo no lugar dela, que
+	// falha também como root): colisão, a variável não é usada, sem erro.
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	os.MkdirAll(filepath.Dir(registry.Dir()), 0o700)
+	if err := os.WriteFile(registry.Dir(), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Resolve(&registry.Entry{Name: "z", Base: "https://x.example"}, dz); err != nil || fonte(t, r, "c").Cred != nil || strings.Join(fonte(t, r, "c").Clash, ",") != "(unreadable registry)" {
+		t.Errorf("pasta ilegível: %v", err)
+	}
 }

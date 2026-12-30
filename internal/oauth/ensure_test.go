@@ -181,6 +181,16 @@ func TestEnsureConjunto(t *testing.T) {
 	if s := porEsquema(); !s["s"].OAuth.Refused || s["api-key"].Value != colada.Value {
 		t.Error("Refused fora do esquema ou a colada mudou")
 	}
+	// Ressalva 10: o erro do provedor vai numa linha e cortado em 200.
+	p.Set(func(p *oauthtest.Provider) { p.TokenMode = oauthtest.TokenLong })
+	_, err = Ensure(context.Background(), got)
+	if err == nil {
+		t.Fatal("erro longo: sem erro")
+	}
+	why, _, _ := strings.Cut(strings.TrimPrefix(err.Error(), "refreshing the login of api-s failed ("), "): log in again")
+	if len(why) > 203 || !strings.HasSuffix(why, "...") || strings.ContainsAny(err.Error(), "\n\x1b\u202e") || strings.Contains(err.Error(), oauthtest.SentBody) {
+		t.Errorf("erro longo (%d bytes): %q", len(why), err)
+	}
 	p.Close()
 	if _, err := Ensure(context.Background(), got); err == nil || errors.Is(err, credential.ErrRefused) {
 		t.Errorf("rede: %v", err)
