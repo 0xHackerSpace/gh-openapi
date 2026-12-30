@@ -47,6 +47,9 @@ type Input struct {
 	Open      files.Opener
 	MaxUpload int64
 	LimitNote string
+	// NoSecrets recusa campo de senha no corpo urlencoded (SPEC-017-47):
+	// a tool MCP nunca recebe senha. Só o código do servidor MCP o liga.
+	NoSecrets bool
 }
 
 // Base escolhe o endereço base: server (--server, com spec.CheckServer; #68),
@@ -109,12 +112,17 @@ func (e *ValidationError) Error() string {
 }
 
 // UnsupportedBodyError recusa corpo que a operação só aceita em formato
-// diferente de JSON.
+// que a extensão não envia. Reason, quando há, é o motivo (urlencoded cujo
+// schema não é objeto, SPEC-017-02).
 type UnsupportedBodyError struct {
 	MediaTypes []string
+	Reason     string
 }
 
 func (e *UnsupportedBodyError) Error() string {
+	if e.Reason != "" {
+		return e.Reason + "; nothing was sent"
+	}
 	return fmt.Sprintf("the body of this operation is %s; only JSON is supported: nothing was sent", strings.Join(e.MediaTypes, ", "))
 }
 
@@ -134,6 +142,8 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	body := in.Body // o validado; no upload, os campos de texto com marcadores
 	vop := op       // a operação da validação; no upload, uma cópia
 	var up *plan
+	var form *formPlan // corpo urlencoded (SPEC-017): validado como JSON, montado depois
+	isForm := false
 	if rb := op.Op.RequestBody; rb != nil && rb.Value != nil && len(rb.Value.Content) > 0 {
 		f := spec.Format(rb.Value.Content)
 		var err error
@@ -152,6 +162,17 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				return nil, nil, err
 			}
 			body = nil
+		case f.Form != "": // depois do JSON e do arquivo inteiro (SPEC-017-38, D1)
+			if ok, typ := spec.FormObject(rb.Value.Content[f.Form].Schema); !ok {
+				if len(in.Body) > 0 || len(in.Files) > 0 || !OptionalNonJSON(op) { // como o formato não suportado
+					return nil, nil, &UnsupportedBodyError{MediaTypes: f.All, Reason: spec.FormNotObject(f.Form, typ)}
+				}
+				break
+			}
+			if form, vop, body, err = planForm(doc, op, f, in); err != nil {
+				return nil, nil, err
+			}
+			mt, isForm = "application/json", true // a validação do objeto informado
 		default:
 			// Outro formato: recusado (SPEC-002-32, SPEC-006-04), salvo GET e
 			// DELETE em que ele é opcional e nada foi informado; esses vão
@@ -359,6 +380,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		var ve *ValidationError
 		if errors.As(err, &ve) {
 			ve.Warnings = append([]string(nil), st.warnings...)
+			if form != nil {
+				form.sanitize(ve)
+			}
 		}
 		return nil, nil, err
 	}
@@ -366,7 +390,17 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	if op.Op.Deprecated {
 		st.warnings = append(st.warnings, "deprecated operation: "+op.Method+" "+op.Path)
 	}
+	if form != nil {
+		data, err := form.apply(req, st)
+		if err != nil {
+			return nil, nil, err // erro de forma, sem valor (montado por nome)
+		}
+		return req, data, nil
+	}
 	if up == nil {
+		if isForm {
+			return req, nil, nil // urlencoded sem campo informado: vai sem corpo
+		}
 		return req, in.Body, nil
 	}
 	// Arquivos só são abertos e lidos depois da validação dos campos.

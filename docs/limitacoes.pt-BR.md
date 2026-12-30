@@ -2,8 +2,11 @@
 
 [English](limitacoes.md) · **Português**
 
-- Corpo `application/x-www-form-urlencoded` é recusado no envio (o comando e a
-  ajuda existem). O mesmo vale para `formData` sem arquivo no Swagger 2.0.
+- Corpo `application/x-www-form-urlencoded` é enviado (ver [comandos
+  gerados](comandos-gerados.pt-BR.md)), mas a tool MCP nunca recebe campo de
+  senha: operação com senha obrigatória só roda pela CLI. Charset diferente
+  de UTF-8 não é convertido, e o aninhamento que a OpenAPI não define é
+  recusado.
 - Corpo XML e extensões de fornecedor que mudam comportamento (`x-ms-*`) não
   são suportados. Swagger 1.x também não.
 - Parâmetro de path: só os estilos `simple`, `label` e `matrix` (os outros

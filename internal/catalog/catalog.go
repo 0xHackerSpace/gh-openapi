@@ -21,6 +21,7 @@ const (
 	BodyJSON        = "json"
 	BodyMultipart   = "multipart" // multipart/form-data (SPEC-006)
 	BodyFile        = "file"      // corpo inteiro é um arquivo (SPEC-006)
+	BodyForm        = "form"      // application/x-www-form-urlencoded (SPEC-017)
 	BodyUnsupported = "unsupported"
 )
 
@@ -63,17 +64,19 @@ type Field struct {
 	NoFlag      string // motivo de não ter flag
 	File        bool   // campo de arquivo do multipart: recebe caminho
 	List        bool   // campo de arquivo que aceita vários
+	Secret      bool   // campo de senha do corpo urlencoded (SPEC-017-62)
 }
 
 // Body descreve o corpo da operação. Operação que aceita JSON e multipart
 // (NetBox) é BodyJSON com Format.Multipart preenchido: sem arquivo vai JSON.
 type Body struct {
-	Kind       string // BodyNone, BodyJSON, BodyMultipart, BodyFile ou BodyUnsupported
-	MediaType  string // o JSON escolhido, o multipart ou o de arquivo inteiro
+	Kind       string // BodyNone, BodyJSON, BodyMultipart, BodyFile, BodyForm ou BodyUnsupported
+	MediaType  string // o JSON escolhido, o multipart, o de arquivo inteiro ou o urlencoded
 	MediaTypes []string
 	Required   bool
-	Schema     *openapi3.SchemaRef // do JSON, ou do multipart em BodyMultipart
+	Schema     *openapi3.SchemaRef // do JSON, do multipart em BodyMultipart ou do urlencoded em BodyForm
 	Format     spec.BodyFormat
+	Reason     string // BodyUnsupported: o motivo além do formato (urlencoded sem schema objeto)
 }
 
 // Upload diz se a operação pode enviar arquivo.
@@ -258,8 +261,15 @@ func body(op *openapi3.Operation) Body {
 		b.Kind, b.MediaType, b.Schema = BodyJSON, f.JSON, rb.Value.Content[f.JSON].Schema
 	case f.Multipart != "":
 		b.Kind, b.MediaType, b.Schema = BodyMultipart, f.Multipart, rb.Value.Content[f.Multipart].Schema
-	case f.File != "":
+	case f.File != "": // antes do urlencoded (D1 da SPEC-017)
 		b.Kind, b.MediaType = BodyFile, f.File
+	case f.Form != "":
+		s := rb.Value.Content[f.Form].Schema
+		if ok, typ := spec.FormObject(s); !ok {
+			b.Reason = spec.FormNotObject(f.Form, typ)
+			break
+		}
+		b.Kind, b.MediaType, b.Schema = BodyForm, f.Form, s
 	}
 	return b
 }
@@ -303,10 +313,11 @@ func Scalar(s *openapi3.SchemaRef) bool {
 	return true
 }
 
-// fields são os campos do corpo objeto (JSON ou multipart). Campo de arquivo
-// (files: só do multipart) ganha flag mesmo sendo lista.
+// fields são os campos do corpo objeto (JSON, multipart ou urlencoded).
+// Campo de arquivo (files: só do multipart) ganha flag mesmo sendo lista;
+// campo de senha do urlencoded também ganha flag (SPEC-017-46).
 func fields(b Body, files map[string]bool, ps []Param) []Field {
-	if (b.Kind != BodyJSON && b.Kind != BodyMultipart) || b.Schema == nil || b.Schema.Value == nil || len(b.Schema.Value.Properties) == 0 {
+	if (b.Kind != BodyJSON && b.Kind != BodyMultipart && b.Kind != BodyForm) || b.Schema == nil || b.Schema.Value == nil || len(b.Schema.Value.Properties) == 0 {
 		return nil
 	}
 	s := b.Schema.Value
@@ -326,6 +337,7 @@ func fields(b Body, files map[string]bool, ps []Param) []Field {
 		ref := s.Properties[n]
 		f := Field{Name: n, Schema: ref, Enum: spec.Enum(ref), Required: slices.Contains(s.Required, n)}
 		f.List, f.File = files[n]
+		f.Secret = b.Kind == BodyForm && spec.Secret(n, ref)
 		if ref.Value != nil {
 			f.Description = ref.Value.Description
 		}

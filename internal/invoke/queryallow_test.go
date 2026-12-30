@@ -297,3 +297,44 @@ func TestPagesQueryPontoEVirgula(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// SPEC-019, "Compatibilidade" e critério 13 (notas do revisor no PR #115):
+// lista de texto com allowEmptyValue e dois vazios segue aceita (ls=&ls=);
+// anyOf/oneOf com valor que não decodifica diz "does not match the schema"
+// também sem allowEmptyValue.
+func TestAllowEmptyListaDeTextoEAnyOf(t *testing.T) {
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /e:
+    get:
+      parameters:
+        - {name: ls, in: query, allowEmptyValue: true, schema: {type: array, items: {type: string}}}
+        - {name: ao0, in: query, schema: {anyOf: [{type: integer}, {type: boolean}]}}
+        - {name: oo0, in: query, schema: {oneOf: [{type: integer}, {type: boolean}]}}
+      responses: {'200': {description: ok}}
+`)
+		o := mustFind(t, doc, "GET /e")
+		for _, c := range []struct {
+			in   Input
+			want string
+		}{
+			{qp("ls", "", "ls", ""), "ls=&ls="},
+			{qp("ls", "a", "ls", ""), "ls=a&ls="},
+			{qp("ao0", "abc"), "!ao0 (query): does not match the schema (integer|boolean)"},
+			{qp("oo0", "abc"), "!oo0 (query): does not match the schema (integer|boolean)"},
+		} {
+			req, _, err := Prepare(doc, o, "http://x", c.in)
+			if want, ok := strings.CutPrefix(c.want, "!"); ok {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("%s %v: %v, quer %q", v, c.in.Params, err, want)
+				}
+				continue
+			}
+			if err != nil || req.URL.RawQuery != c.want {
+				t.Errorf("%s %v: %v, quer %q", v, c.in.Params, err, c.want)
+			}
+		}
+	}
+}

@@ -125,6 +125,9 @@ _Emenda (SPEC-019, 2026-12-30): parâmetro de query com `allowEmptyValue`
 (estilo `form` ou ausente) pode ser informado vazio por `--nome=` ou
 `-p nome=` (booleano só assim; `--nome ""` em booleano segue erro) e vai como
 `nome=`; a ajuda diz como (SPEC-019-15 a 18)._
+_Emenda (issue #80, 2026-12-30): os campos escalares de primeiro nível do
+corpo `application/x-www-form-urlencoded` viram flags como os do corpo JSON
+(SPEC-017-05). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
@@ -156,6 +159,10 @@ enviados sem corpo quando nenhum corpo é informado (o DELETE continua
 pedindo confirmação). Corpo não JSON obrigatório, POST, PUT e PATCH só não
 JSON e qualquer corpo informado para operação só não JSON seguem
 recusados, até a fatia 6.
+_Emenda (issue #80, 2026-12-30): o corpo `application/x-www-form-urlencoded`
+com schema objeto ou sem schema é enviado (SPEC-017); a recusa segue para os
+demais formatos e para urlencoded com schema que não é objeto. (Autorizado
+pelo Ian em 2026-12-30, issue #80.)_
 
 ## Critérios de aceitação
 
@@ -293,6 +300,8 @@ recusados, até a fatia 6.
   `string|null`) conta como escalar. Campos objeto, lista ou outra
   composição, campos `readOnly` (SPEC-010) e corpos que não são objeto, são
   informáveis por `-f` ou `--input`.
+  _Emenda (issue #80, 2026-12-30): vale também para os campos do corpo
+  urlencoded (SPEC-017-05). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 
 ### Validação antes do envio
 
@@ -309,8 +318,14 @@ recusados, até a fatia 6.
   erro aponta a variante indicada pelo valor da propriedade, ou lista os
   valores reconhecidos (SPEC-015); vale também para `call` (SPEC-002-48).
   (Autorizado pelo Ian em 2026-12-30, issue #99.)_
+  _Emenda (issue #80, 2026-12-30): vale também para o corpo urlencoded,
+  validado como objeto antes de virar texto (SPEC-017-10). (Autorizado pelo
+  Ian em 2026-12-30, issue #80.)_
 - **SPEC-002-30** — A validação vale para o corpo vindo de flags, de `-f` e
   de `--input`, e também com `--dry-run`.
+  _Emenda (issue #80, 2026-12-30): vale também para o corpo urlencoded,
+  validado como objeto antes de virar texto (SPEC-017-10). (Autorizado pelo
+  Ian em 2026-12-30, issue #80.)_
 - **SPEC-002-31** — Valores válidos não são alterados pela validação: a
   requisição enviada tem os mesmos valores informados.
   _Emenda (SPEC-019, 2026-12-30): com `allowReserved`, o valor informado não
@@ -325,6 +340,10 @@ recusados, até a fatia 6.
   pelas regras da SPEC-006; `text/json` conta como JSON, e `*/*` e
   `application/*` são JSON ou arquivo pelo schema. A recusa continua para
   os outros formatos, como `application/x-www-form-urlencoded`._
+  _Emenda (issue #80, 2026-12-30): o corpo `application/x-www-form-urlencoded`
+  com schema objeto ou sem schema é enviado (SPEC-017); a recusa segue para os
+  demais formatos e para urlencoded com schema que não é objeto. (Autorizado
+  pelo Ian em 2026-12-30, issue #80.)_
 - **SPEC-002-48** — `call` aplica a mesma validação de SPEC-002-28 a 30, com
   o mesmo resultado que o comando gerado da mesma operação.
 - **SPEC-002-49** — Não existe flag nem configuração que pule a validação.

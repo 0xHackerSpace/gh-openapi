@@ -76,10 +76,47 @@ flag fixa (ou o campo com o nome de um parâmetro, como `slug` em
 ajuda do comando diz qual. As flags fixas são as de `call` (`-p`, `-f`,
 `--input`, `-H`, `--server`, `--dry-run`) mais `--yes` e `--help`. Flag
 booleana: `--x` envia `true` e `--x=false` envia `false`. `show` de uma API
-registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Operações
-com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
-comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
-opcional vão sem corpo quando nenhum é informado.
+registrada mostra também o comando gerado (`Comando: gh openapi <api> ...`). Corpo
+`multipart/form-data` é upload (ver o [guia de upload](upload.pt-BR.md)).
+Operações com outro formato de corpo têm comando e ajuda, mas recusam o
+envio; GET e DELETE em que esse corpo é opcional vão sem corpo quando nenhum
+é informado.
+
+### Corpo de formulário (`application/x-www-form-urlencoded`)
+
+O corpo de formulário é informado como o corpo JSON: campos escalares de
+primeiro nível viram flags, o resto vai por `-f chave=valor` (JSON quando
+válido, senão texto) ou o corpo inteiro por `--input` como objeto JSON
+(`a=1&b=2` é recusado). O objeto é validado contra o schema como o corpo
+JSON e só depois codificado, em ordem de nome do campo, pelo `encoding` da
+operação:
+
+| Campo | Vai como |
+|---|---|
+| escalar | `color=blue` (o espaço vira `+`) |
+| lista, sem `encoding` | `color=blue&color=black` |
+| objeto, sem `encoding` | 3.0: `R=100&G=200`; 3.1: um par com o texto JSON |
+| `style: form`, `explode: false` | `color=blue,black` / `color=R,100,G,200` |
+| `spaceDelimited` / `pipeDelimited` | `color=blue%20black` / `color=blue%7Cblack` |
+| `deepObject` | `color%5BR%5D=100` (objeto aninhado aceito) |
+| `contentType: application/json` | um par com o texto JSON |
+
+`allowReserved: true` deixa os caracteres reservados literais, como nos
+parâmetros de query (menos `&`, `#`, `+`, `[` e `]`). Aninhamento que a
+tabela não define, `null` dentro de lista ou objeto, `style` inválido e nome
+enviado por dois campos são recusados antes do envio. Campo `null` conta como
+não informado; lista ou objeto vazio também. No Swagger 2.0, `formData` sem
+arquivo é corpo de formulário: lista segue o `collectionFormat`, e texto
+vazio exige `allowEmptyValue: true`. O header é o media type declarado (com o
+`charset`, quando declarado). Quando a operação aceita também JSON, vai JSON;
+com multipart, multipart.
+
+Campo de senha (`format: password`, ou chamado `password` ou `client_secret`,
+sem diferenciar maiúsculas) é enviado pela CLI, mas sai como `***` no
+`--dry-run` e nunca aparece em erro. Para não deixá-lo na linha de comando
+nem no histórico do shell, passe o corpo pela entrada padrão: `--input -`. A
+tool MCP nunca o recebe (ver o [guia do servidor MCP](servidor-mcp.pt-BR.md)).
+`api login` não muda: continua recebendo um token já obtido.
 
 ### Estilos de parâmetro de path
 

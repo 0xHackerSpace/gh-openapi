@@ -2,8 +2,11 @@
 
 **English** · [Português](limitacoes.pt-BR.md)
 
-- A `application/x-www-form-urlencoded` body is refused on send (the command and
-  its help exist). The same goes for `formData` without a file in Swagger 2.0.
+- A `application/x-www-form-urlencoded` body is sent (see [generated
+  commands](comandos-gerados.md)), but the MCP tool never takes a password
+  field: an operation with a required password field only runs on the CLI.
+  A charset other than UTF-8 is not converted, and the body nesting that
+  OpenAPI does not define is refused.
 - XML bodies and vendor extensions that change behavior (`x-ms-*`) are not
   supported. Neither is Swagger 1.x.
 - Path parameters: only `simple`, `label` and `matrix` styles (others are

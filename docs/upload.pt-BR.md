@@ -66,8 +66,9 @@ usa o tipo da extensão, que precisa caber; senão informe `-H
 de abrir qualquer arquivo, também em `--dry-run`, que mostra cada parte
 (caminho, nome enviado, tamanho e tipo; texto com o valor) e nunca o
 conteúdo. Operação que aceita JSON e multipart (NetBox) vai JSON sem
-arquivo e multipart com arquivo. `text/json` conta como JSON;
-`application/x-www-form-urlencoded` segue recusado.
+arquivo e multipart com arquivo. `text/json` conta como JSON. Operação que aceita multipart e
+`application/x-www-form-urlencoded` segue multipart, com ou sem arquivo; o
+corpo só de formulário está em [comandos gerados](comandos-gerados.pt-BR.md).
 
 Na tool, o campo de arquivo de `body` recebe o caminho (lista: lista de
 caminhos) e, no corpo inteiro, `body` é o caminho. O servidor só lê arquivos

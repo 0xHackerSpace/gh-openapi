@@ -109,6 +109,7 @@ var corpos = map[string]string{
 	"updateRecipe":        `{"name":"a"}`,
 	"updateManyRecipes":   `[]`,
 	"createRecipeFromUrl": `{"url":"u"}`,
+	"getToken":            `{"username":"a"}`, // urlencoded (SPEC-017)
 }
 
 // Toda operação de nomes.yaml roda pelo comando gerado (SPEC-002-01).
@@ -522,10 +523,11 @@ func TestOpcionalNaoInformadoCLI(t *testing.T) {
 	if _, err := run(t, "stripe", "customers", "list", "--limit", "x", "--dry-run"); err == nil || !strings.Contains(err.Error(), "--limit") {
 		t.Errorf("informado inválido aceito: %v", err)
 	}
-	// Ajuda do corpo não JSON opcional (GET) não diz que refuses to send.
+	// Ajuda do corpo urlencoded opcional (GET) não diz que recusa
+	// (SPEC-017-03: deixou de ser formato não suportado).
 	out := mustRun(t, "stripe", "customers", "list", "--help")
-	contem(t, out, "the operation is sent without a body if none is given", "refused with -f/--input")
-	if strings.Contains(out, "refuses to send") {
+	contem(t, out, "Body (application/x-www-form-urlencoded):")
+	if strings.Contains(out, "refuses to send") || strings.Contains(out, "unsupported format") {
 		t.Errorf("ajuda de GET opcional diz que recusa: %s", out)
 	}
 }
@@ -536,12 +538,11 @@ func TestAjudaCorpoNaoJSONQueRecusa(t *testing.T) {
 	if out := mustRun(t, "nm", "recipes", "image", "create", "--help"); strings.Contains(out, "refuses to send") {
 		t.Errorf("multipart recusado na ajuda: %s", out)
 	}
-	for _, args := range [][]string{{"nm", "auth", "token", "create", "--help"}} {
-		out := mustRun(t, args...)
-		contem(t, out, "the command refuses to send")
-		if strings.Contains(out, "sent without a body if none is given") {
-			t.Errorf("%v: %s", args, out)
-		}
+	// SPEC-017-03: o urlencoded (auth token create) também deixou.
+	out := mustRun(t, "nm", "auth", "token", "create", "--help")
+	contem(t, out, "Body (application/x-www-form-urlencoded, required):", "--password", "password: masked in --dry-run; not a tool input")
+	if strings.Contains(out, "refuses to send") || strings.Contains(out, "unsupported format") {
+		t.Errorf("urlencoded recusado na ajuda: %s", out)
 	}
 }
 

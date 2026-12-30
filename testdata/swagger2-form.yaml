@@ -1,0 +1,43 @@
+swagger: "2.0"
+# SPEC-017-34 a 37 e 61: formData sem arquivo vai urlencoded.
+info: {title: form2, version: "1"}
+host: api.example
+schemes: [http]
+paths:
+  /ausente:
+    post: # consumes ausente na operação e no global
+      operationId: semConsumes
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: qtd, in: formData, type: integer, minimum: 1}
+        - {name: cor, in: formData, type: string, enum: [azul, verde], default: azul}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: csv, in: formData, type: array, items: {type: string}}
+        - {name: ssv, in: formData, type: array, items: {type: string}, collectionFormat: ssv}
+        - {name: tsv, in: formData, type: array, items: {type: string}, collectionFormat: tsv}
+        - {name: pipes, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: multi, in: formData, type: array, items: {type: string}, collectionFormat: multi}
+        - {name: explicito, in: formData, type: array, items: {type: string}, collectionFormat: csv}
+      responses: {"200": {description: ok}}
+  /so-urlencoded:
+    post:
+      operationId: soUrlencoded
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /misto:
+    post: # multipart e urlencoded, sem arquivo: segue multipart (SPEC-017-40)
+      operationId: misto
+      consumes: [multipart/form-data, application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /misto-arquivo:
+    post: # multipart e urlencoded, com arquivo: multipart (SPEC-017-37)
+      operationId: mistoArquivo
+      consumes: [multipart/form-data, application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string}
+        - {name: foto, in: formData, type: file}
+      responses: {"200": {description: ok}}

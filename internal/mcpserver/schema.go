@@ -156,6 +156,8 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 		in.wholeFile = true
 	case (e.Body.Kind == catalog.BodyMultipart || e.Body.Kind == catalog.BodyJSON && e.Body.Format.Multipart != "") && hasFile(e.Fields):
 		props[bodyProp] = multipartBody(c, e, &in)
+	case e.Body.Kind == catalog.BodyForm:
+		props[bodyProp] = formBody(c, e)
 	case e.Body.Kind == catalog.BodyJSON || e.Body.Kind == catalog.BodyMultipart:
 		s := c.convert(e.Body.Schema)
 		if c.examples {
@@ -279,6 +281,33 @@ func multipartBody(c *converter, e *catalog.Entry, in *input) map[string]any {
 		desc = "JSON body (" + spec.Line(e.Body.MediaType) + "); with a path in a file field, it is sent as multipart/form-data with all fields."
 	}
 	s := map[string]any{"type": "object", "properties": props, "description": desc}
+	if len(req) > 0 {
+		sort.Strings(req)
+		s["required"] = req
+	}
+	return s
+}
+
+// formBody monta body do urlencoded campo a campo, sem os campos de senha
+// (SPEC-017-08, 47): converter o schema inteiro levaria o campo para $defs
+// quando o corpo é $ref. Os exemplos de corpo inteiro não entram (podem
+// trazer a senha); os de cada campo seguem pelo convert.
+func formBody(c *converter, e *catalog.Entry) map[string]any {
+	props := map[string]any{}
+	var req []string
+	for _, f := range e.Fields {
+		if f.Secret {
+			continue
+		}
+		props[f.Name] = c.convert(f.Schema)
+		if f.Required && (f.Schema == nil || f.Schema.Value == nil || !f.Schema.Value.ReadOnly) {
+			req = append(req, f.Name)
+		}
+	}
+	s := map[string]any{"type": "object", "description": "Body " + spec.Line(e.Body.MediaType) + ": give the fields as an object; sent form-encoded."}
+	if len(props) > 0 {
+		s["properties"] = props
+	}
 	if len(req) > 0 {
 		sort.Strings(req)
 		s["required"] = req

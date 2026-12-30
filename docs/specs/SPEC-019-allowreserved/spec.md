@@ -61,8 +61,8 @@ parâmetro `in: query`, e o de `formData` fica com a SPEC-017.
 "antes desta spec" e "como hoje" são o comportamento depois da SPEC-018 (na
 query o espaço vai `%20`, e os separadores são os dela).
 
-**Emendas necessárias** (aplicadas na implementação, 2026-12-30, salvo a
-da SPEC-017, que não está na árvore):
+**Emendas necessárias** (aplicadas na implementação, 2026-12-30; a da
+SPEC-017 foi aplicada na implementação dela, issue #80):
 
 - SPEC-002, parágrafos "Flags" e "Validação antes do envio" e SPEC-002-31:
   citar o valor vazio com `allowEmptyValue` e a codificação com
@@ -130,7 +130,11 @@ da SPEC-017, que não está na árvore):
   validado como sem ele.
 - **SPEC-019-13** — Sem `allowEmptyValue`, informar o vazio dá o mesmo
   resultado de antes desta spec (a mesma query ou a mesma recusa), fixado por
-  teste para parâmetro de texto, inteiro e booleano.
+  teste para parâmetro de texto, inteiro e booleano. A mensagem de
+  `anyOf`/`oneOf` com valor não vazio que nenhuma opção decodifica ("does not
+  match the schema", ver "Compatibilidade") vale também sem
+  `allowEmptyValue`. _Correção de texto (notas do `revisor` no PR #115,
+  2026-12-30)._
 - **SPEC-019-14** — Parâmetro opcional não informado, ou `null` no MCP, não
   aparece na query, com ou sem `allowEmptyValue`.
 - **SPEC-019-15** — Em parâmetro de lista com `allowEmptyValue`, o vazio dá
@@ -186,7 +190,8 @@ Mudanças para quem usa a extensão hoje, conferidas contra a `main` em 26eebbb
 - Lista de item não texto (ex.: inteiro) com `allowEmptyValue` e mais de um
   valor com algum vazio (`["", ""]`, `["1", ""]`): antes ia `l=&l=`; agora
   recusada com "empty value is not allowed" (o vazio só vale sozinho). Lista
-  de texto segue aceita (`ls=&ls=`).
+  de texto segue aceita (`ls=&ls=`), fixado em
+  `TestAllowEmptyListaDeTextoEAnyOf` (3.0 e 3.1).
 - Lista sem `explode` e objeto `form` com `allowEmptyValue`, informados
   vazios: antes recusados (item não inteiro; "the value must be a JSON
   object"); agora vão `nome=` (SPEC-019-10, decisão 2).
@@ -196,7 +201,11 @@ Mudanças para quem usa a extensão hoje, conferidas contra a `main` em 26eebbb
   recusado com "does not match the schema (integer|boolean)". Essa mensagem
   só vale em schema com `anyOf` ou `oneOf` e valor enviado não vazio; nos
   demais casos (lista de inteiros com item vazio, `csv` do 2.0 com vazios) a
-  mensagem segue "empty value is not allowed".
+  mensagem segue "empty value is not allowed". Ela vale também sem
+  `allowEmptyValue`: o mesmo valor já era recusado, mas com "empty value is
+  not allowed", e agora diz "does not match the schema" (fixado em
+  `TestAllowEmptyListaDeTextoEAnyOf`). _Correção de texto (notas do
+  `revisor` no PR #115, 2026-12-30)._
 - Parâmetro de query declarado com `content` (sem `schema`) e
   `allowEmptyValue`: sem mudança. `AllowsEmpty` exige `schema` (sem o atalho
   do vazio) e `route()` só zera o campo em parâmetro com `schema`, então a
@@ -217,6 +226,13 @@ Mudanças para quem usa a extensão hoje, conferidas contra a `main` em 26eebbb
 
 - `allowReserved` e `allowEmptyValue` de corpo: Encoding Object e campos
   `formData` do Swagger 2.0 (SPEC-017).
+  _Emenda (issue #80, 2026-12-30): a regra de `allowReserved` desta spec
+  (reservados literais menos `&`, `#`, `+`, `[` e `]`; `%XX` válido passa e
+  `%` solto vira `%25`) vale também para o `allowReserved` do Encoding
+  Object do corpo `application/x-www-form-urlencoded`, com o espaço `+` em
+  vez de `%20` (SPEC-017-33, 55, 56, 60); o `allowEmptyValue` de `formData`
+  do Swagger 2.0 é o da SPEC-017-61. (Autorizado pelo Ian em 2026-12-30,
+  issue #80.)_
 - Forma de objeto em query, `deepObject` incluído (SPEC-018).
 - Caracteres reservados em path, header e cookie; envio de cookie por
   parâmetro.
@@ -311,7 +327,9 @@ item vazio com e sem o campo, `csv` do 2.0 com dois vazios e `content` (vazio,
 Não exercitado: `make e2e` contra o Mealie (só no CI); nenhuma API real com
 `allowReserved` ou `allowEmptyValue` foi chamada; clientes MCP reais com
 `anyOf` na propriedade. A emenda da SPEC-017 (Encoding Object e `formData`)
-fica pendente: a spec não está nesta árvore.
+foi aplicada na implementação da SPEC-017 (issue #80, 2026-12-30), junto das
+correções de texto do critério 13 e da "Compatibilidade" e do teste de
+`ls=&ls=` (notas do `revisor` no PR #115).
 
 Achado para o plano (leitura da `kin-openapi` v0.154.0, a do `go.mod`; não
 executado): na conversão de Swagger 2.0, o `allowEmptyValue` de parâmetro de

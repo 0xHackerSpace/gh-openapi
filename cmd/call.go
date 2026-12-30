@@ -268,6 +268,8 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 					fmt.Fprintf(out, "  %stext %q\n", what, p.Text)
 				}
 			}
+		} else if shown, ok := invoke.Shown(req); ok {
+			fmt.Fprintf(out, "\n%s\n", line(string(shown))) // senha como *** (SPEC-017-44)
 		} else if len(body) > 0 {
 			fmt.Fprintf(out, "\n%s\n", body)
 		}

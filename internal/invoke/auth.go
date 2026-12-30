@@ -28,6 +28,8 @@ type callState struct {
 	withFile   bool     // leva arquivo: tempo e redirect próprios (SPEC-006-24/28)
 	format     string   // formato do corpo do upload
 	parts      []Part
+	form       bool   // corpo application/x-www-form-urlencoded (SPEC-017)
+	shown      []byte // o corpo urlencoded com a senha mascarada, para o --dry-run
 }
 
 type stateKey struct{}

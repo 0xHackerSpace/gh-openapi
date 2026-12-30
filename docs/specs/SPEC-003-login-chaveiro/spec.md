@@ -392,6 +392,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   2026-12-08), com `api login --web`; sem `--web`, esta spec segue igual._
 - Login por usuário e senha (fluxo `password` do `oauth2`) e corpo
   `application/x-www-form-urlencoded` (decisão 1).
+  _Emenda (issue #80, 2026-12-30): o corpo urlencoded é enviado pela SPEC-017;
+  o login por usuário e senha segue fora (SPEC-017-53). (Autorizado pelo Ian
+  em 2026-12-30, issue #80.)_
 - `apiKey` em query ou cookie, `http` `basic`, `mutualTLS`, mais de uma
   credencial por API e requisitos que exigem dois esquemas juntos.
   _Emenda (issue #103, 2026-12-30): uma credencial por esquema e requisitos
