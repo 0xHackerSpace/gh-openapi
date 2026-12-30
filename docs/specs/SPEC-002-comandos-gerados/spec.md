@@ -117,6 +117,10 @@ _Emenda (SPEC-012, aprovação da SPEC-012, 2026-12-29): parâmetro de path
 lista é informado repetindo a flag (ou o `-p`), um item por vez, e
 parâmetro de path objeto, por objeto JSON no valor da flag ou do `-p`,
 também na 3.x; o valor vai no `style` e no `explode` declarados._
+_Emenda (SPEC-018, 2026-12-30): parâmetro de query objeto também é informado
+por objeto JSON no valor da flag ou do `-p`, enviado no `style` e no
+`explode` declarados; repetir a flag ou o `-p` dele é recusado
+(SPEC-018-13 e 14)._
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
@@ -251,6 +255,8 @@ recusados, até a fatia 6.
   _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista é informado pela
   flag repetida e parâmetro de path objeto, por objeto JSON no valor da flag
   (SPEC-012-09 e 10)._
+  _Emenda (SPEC-018, 2026-12-30): parâmetro de query objeto é informado por
+  objeto JSON no valor da flag ou do `-p`, como o de path (SPEC-018-13)._
   _Emenda (issue #103, 2026-12-30): a linha de autenticação da ajuda
   (nascida na SPEC-003-36) nomeia todos os esquemas de cada requisito da
   operação, os que vão juntos unidos por `+` e as alternativas em linhas
@@ -428,6 +434,8 @@ Limites conhecidos (a lista da issue #10 não foi lida aqui: o
   deepObject em array) segue recusado: o suporte não foi ampliado.
   Parâmetro deepObject obrigatório (Stripe: `scope`, `filter`) também
   não tem como ser enviado.
+  _Emenda (SPEC-018, 2026-12-30): o limite passa a valer só para lista em
+  `deepObject` (SPEC-018-07 e 22); objeto em `deepObject` é enviado._
 - Parâmetro de query com tipo `["array", "null"]` (Immich `tagIds`) é
   recusado mesmo com valor válido ("schema has non primitive type null",
   da `kin-openapi`).

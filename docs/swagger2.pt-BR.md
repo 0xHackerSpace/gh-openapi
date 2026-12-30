@@ -46,7 +46,9 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   operação, senão o global, senão JSON.
 - Listas em query, header, path e `formData` vão pelo `collectionFormat`:
   `csv` (também quando ausente) `a,b`, `ssv` `a b`, `tsv` com tabulação,
-  `pipes` `a|b`, `multi` repetido (em `formData`, uma parte por item). No
+  `pipes` `a|b`, `multi` repetido (em query, `csv=a,b`, `ssv=a%20b`,
+  `tsv=a%09b`, `pipes=a%7Cb`, com o separador dentro do dado escapado; antes,
+  `csv=a%2Cb` e `ssv=a+b`) (em `formData`, uma parte por item). No
   `call`, `-p` repetido num parâmetro de lista acumula os itens
   (`-p tags=a -p tags=b`), em qualquer formato; um valor já juntado com o
   separador do formato também vale (`-p tags=a,b` em `csv`, `-p

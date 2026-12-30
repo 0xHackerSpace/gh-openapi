@@ -83,6 +83,9 @@ para pular a validação.
 _Emenda (SPEC-012, aprovação da SPEC-012, 2026-12-29): a tool aceita array e
 objeto em parâmetro de path conforme o schema, enviados no `style`
 declarado; objeto em qualquer outro parâmetro continua recusado._
+_Emenda (SPEC-018, 2026-12-30): a tool aceita objeto em parâmetro de query
+conforme o schema, enviado no `style` declarado; objeto em header continua
+recusado._
 
 **Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE, PUT e PATCH são
 destrutivos (alteram o que existe); POST não (decisão 2). As anotações são
@@ -231,6 +234,9 @@ principal (o texto da issue não foi lido por este agente):
   schema de entrada informa a propriedade discriminadora e a variante que
   cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
   (Autorizado pelo Ian em 2026-12-30, issue #99.)_
+  _Emenda (SPEC-018, 2026-12-30): parâmetro de query objeto aceita objeto
+  JSON, conforme o schema (SPEC-018-12); objeto em header continua recusado.
+  SPEC-004-17 e 18 passam a cobrir esses valores, sem mudar de texto._
 - **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em

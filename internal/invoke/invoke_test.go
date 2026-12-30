@@ -563,7 +563,7 @@ paths:
 		if err != nil {
 			t.Fatal(v, err)
 		}
-		if got := req.URL.RawQuery; got != "csv=1%2C2&ex=1&ex=2&pp=1%7C2&sp=1+2&spx=1&spx=2" {
+		if got := req.URL.RawQuery; got != "csv=1,2&ex=1&ex=2&pp=1%7C2&sp=1%202&spx=1&spx=2" {
 			t.Errorf("%s query: %s", v, got)
 		}
 		for name, vs := range map[string][]string{"csv": {"1", "x"}, "sp": {"y"}, "pp": {"1", "z"}} {

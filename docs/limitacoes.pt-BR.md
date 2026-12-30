@@ -9,6 +9,10 @@
 - Parâmetro de path: só os estilos `simple`, `label` e `matrix` (os outros
   são recusados no envio); propriedades de objeto têm de ser escalares, e em
   `label` com `explode` item, nome ou valor não podem ter `.`.
+- Parâmetro de query: estilos `form`, `spaceDelimited`, `pipeDelimited` e
+  `deepObject`. Lista em `deepObject` (ex.: `expand` do Stripe) é recusada,
+  assim como objeto aninhado fora de `deepObject`. `style` e `explode` de
+  header e cookie, e parâmetro declarado com `content`, não são suportados.
 - Parâmetro `in: cookie` não vai por flag nem `-p` (a chamada é recusada);
   use `-H "Cookie: nome=valor"`.
 - `servers` de operação ou de caminho em outra origem (esquema, host ou porta)

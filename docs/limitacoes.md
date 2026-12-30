@@ -9,6 +9,11 @@
 - Path parameters: only `simple`, `label` and `matrix` styles (others are
   refused on send); object properties must be scalar, and in `label` with
   `explode` an item, name or value cannot contain `.`.
+- Query parameters: `form`, `spaceDelimited`, `pipeDelimited` and
+  `deepObject` styles. A list in `deepObject` (e.g. Stripe `expand`) is
+  refused, and so are nested objects outside `deepObject`. `style` and
+  `explode` of headers and cookies, and parameters declared with `content`,
+  are not supported.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
   use `-H "Cookie: name=value"`.
 - `servers` of an operation or path in another origin (scheme, host or port)

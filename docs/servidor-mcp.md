@@ -81,8 +81,10 @@ property per path, query and header parameter, with the original name
 `[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. A path parameter
 that is a list takes an array, and one that is an object takes a JSON object,
 sent in the declared `style` with the properties in the order received (see
-[Path parameter styles](comandos-gerados.md#path-parameter-styles)); an object
-in any other parameter is refused. There is no input
+[Path parameter styles](comandos-gerados.md#path-parameter-styles)). A query
+parameter that is an object also takes a JSON object, sent in the declared
+`style` (see [Query parameter styles](comandos-gerados.md#query-parameter-styles));
+an object in a header is refused. There is no input
 for a credential, a free header, the server, `--dry-run`, `--yes` or for
 skipping validation. GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH
 are destructive; POST is not. The call goes through the same validation,

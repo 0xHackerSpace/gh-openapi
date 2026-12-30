@@ -107,6 +107,45 @@ is checked as one item). An empty list or object counts as not given. In
 **Behavior change:** a value is always data. In `label`, `.blue` now goes as
 `..blue`; whoever wrote the prefix by hand must drop it.
 
+### Query parameter styles
+
+A query parameter goes in the declared `style` (`form`, the default;
+`spaceDelimited`; `pipeDelimited`; `deepObject`) and `explode`, as in the
+OpenAPI "Style Examples" table. A list is given by repeating the flag (or
+`-p`); an object, as a JSON object in the flag or `-p` value, sent with the
+properties in the order given:
+
+```sh
+gh openapi shop items list --filter '{"status":"open","owner":"ana"}'  # form, explode: ?status=open&owner=ana
+gh openapi shop items list --filter '{"status":"open"}'                # deepObject: ?filter%5Bstatus%5D=open
+gh openapi shop items list --ids 1 --ids 2                             # form, no explode: ?ids=1,2
+```
+
+Separators of the style go as OpenAPI defines them (comma literal, space as
+`%20`, `|` as `%7C`); data is escaped (a comma in the data goes `%2C`, a space
+always `%20`), and so are the `deepObject` brackets (`%5B`, `%5D`). In
+`deepObject`, an object inside an object goes as `filter[a][b]=1`. From the
+command line, a value of a `form` list without `explode` is split at the comma
+(`--ids 1,2` is two items, as before); a comma inside an item only goes through
+the MCP tool, as an array item.
+
+Before sending (also in `--dry-run`), the call is refused when the style is not
+one of the four (only when the parameter is given), when the combination is not
+defined by OpenAPI (`deepObject` with a scalar, a list or `explode: false`;
+`spaceDelimited` or `pipeDelimited` with an object and `explode: true`), when
+the value is not a JSON object or the object flag is repeated, when a property
+is `null`, an object or a list (outside `deepObject`) or a list (in
+`deepObject`), when a `deepObject` property name has `[` or `]`, when a
+property of a `form` object with `explode` has the name of another query
+parameter of the operation (also with `--paginate`), and when the value does
+not match the schema. An empty object counts as not given.
+
+**Behavior change:** a list in query without `explode` now goes with the
+literal comma and space as `%20` (`csv=1,2` instead of `csv=1%2C2`; `sp=1%202`
+instead of `sp=1+2`; `pp=1%7C2` does not change), and a space in any query
+value goes as `%20` instead of `+`. Servers that decode the query read the
+same value; whoever compares the raw URL sees another one.
+
 Before sending, also under `--dry-run` and also in `call`, parameters and body
 are validated against the operation's schema (required, type, `enum` and the
 other constraints); if anything does not match, nothing is sent and the

@@ -166,7 +166,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 
 	path := op.Path
-	query := url.Values{}
+	var query []queryPart
 	extra := http.Header{}
 	pathParams := map[string]string{}
 	used := map[string]bool{}  // informados
@@ -174,8 +174,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	// Lista de Swagger 2.0 vai pelo collectionFormat; a validação vê os
 	// itens juntados por vírgula (form/simple sem explode), a forma que o
 	// validador conhece (SPEC-007-20). Lista e objeto de path da 3.x são
-	// validados pelo valor tipado (SPEC-012-12).
-	vfix := &fixes{query: url.Values{}, header: http.Header{}, path: map[string]any{}}
+	// validados pelo valor tipado (SPEC-012-12), como objeto e lista sem
+	// explode em query (SPEC-018).
+	vfix := &fixes{query: url.Values{}, header: http.Header{}, typed: map[place]any{}}
 	for _, p := range op.Params {
 		name, where := p.Value.Name, p.Value.In
 		vs, ok := in.Params[name]
@@ -206,7 +207,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				}
 				path = strings.ReplaceAll(path, "{"+name+"}", pv.seg)
 				if pv.typed != nil {
-					vfix.path[name] = pv.typed
+					vfix.typed[place{where, name}] = pv.typed
 				} else {
 					pathParams[name] = pv.check
 				}
@@ -228,17 +229,20 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			path = strings.ReplaceAll(path, "{"+name+"}", escaped)
 			pathParams[name] = v
 		case "query":
+			qv, err := buildQuery(p.Value, vs, sep)
+			if err != nil {
+				return nil, nil, err
+			}
+			if qv.empty {
+				delete(used, name) // objeto vazio: não informado (SPEC-018-23)
+				break
+			}
+			query = append(query, queryPart{name, qv.pairs, qv.keys})
 			if sep != "" {
-				query.Add(name, strings.Join(vs, sep))
 				vfix.query.Set(name, strings.Join(vs, ","))
-				break
 			}
-			if qs := querySep(p.Value); qs != "" {
-				query.Add(name, strings.Join(vs, qs)) // o validador lê pelo style declarado
-				break
-			}
-			for _, v := range vs {
-				query.Add(name, v)
+			if qv.typed != nil {
+				vfix.typed[place{where, name}] = qv.typed
 			}
 		case "header":
 			switch {
@@ -255,6 +259,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	if err := dotSegments(op.Path, path); err != nil {
 		return nil, nil, err
 	}
+	if err := collisions(op, query); err != nil {
+		return nil, nil, err
+	}
 	for k := range in.Params {
 		if !known[k] {
 			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", k)
@@ -266,7 +273,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 
 	full := strings.TrimRight(base, "/") + path
 	if len(query) > 0 {
-		full += "?" + query.Encode()
+		full += "?" + joinQuery(query)
 	}
 	req, err := http.NewRequest(op.Method, full, bytes.NewReader(body))
 	if err != nil {
@@ -383,13 +390,17 @@ func Warnings(req *http.Request) []string {
 
 // fixes são os valores de query e header que a cópia validada leva no
 // lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula), e os
-// parâmetros de path lista ou objeto, validados pelo valor tipado e tirados
-// da rota (SPEC-012-12).
+// parâmetros validados pelo valor tipado e tirados da rota: lista ou objeto
+// de path (SPEC-012-12), objeto e lista sem explode de query (SPEC-018).
 type fixes struct {
 	query  url.Values
 	header http.Header
-	path   map[string]any
+	typed  map[place]any
 }
+
+// place é o lugar (in) e o nome de um parâmetro: path e query podem ter o
+// mesmo nome.
+type place struct{ in, name string }
 
 // validate confere a requisição contra o schema numa cópia dela: a
 // validação lê o corpo, e o envio usa os bytes originais. jsonBody é o
@@ -413,14 +424,21 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 			clone.Header[k] = vs
 		}
 	}
-	var typed map[string]any
+	var typed map[place]any
 	if fix != nil {
-		typed = fix.path
+		typed = fix.typed
 	}
 	var extra []Problem
 	for _, p := range op.Params {
-		v, ok := typed[p.Value.Name]
-		if !ok || p.Value.In != "path" || p.Value.Schema == nil || p.Value.Schema.Value == nil {
+		if p.Value == nil {
+			continue
+		}
+		v, ok := typed[place{p.Value.In, p.Value.Name}]
+		if !ok && typedQuery(p.Value) && p.Value.Required && !informed[p.Value.Name] {
+			// Fora da rota: o obrigatório ausente é conferido aqui (SPEC-018-19).
+			extra = append(extra, Problem{In: "query", Name: p.Value.Name, Reason: "required and missing"})
+		}
+		if !ok || p.Value.Schema == nil || p.Value.Schema.Value == nil {
 			continue
 		}
 		// As opções de openapi3filter.ValidateParameter.
@@ -442,7 +460,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 				}
 				reasons = append(reasons, sp.Reason)
 			}
-			extra = append(extra, Problem{In: "path", Name: p.Value.Name, Reason: strings.Join(reasons, "; ")})
+			extra = append(extra, Problem{In: p.Value.In, Name: p.Value.Name, Reason: strings.Join(reasons, "; ")})
 		}
 	}
 	input := &openapi3filter.RequestValidationInput{
@@ -497,18 +515,31 @@ func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Probl
 // recusa o tipo com "null" ("schema has non primitive type null"); em query
 // não há como mandar null. Rever ao atualizar a kin-openapi (SPEC-004-31).
 // Os parâmetros de path em typed (lista e objeto informados) saem da rota: a
-// validação deles é feita à parte, e o filtro os daria como ausentes.
-func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[string]any) *routers.Route {
+// validação deles é feita à parte, e o filtro os daria como ausentes. Em
+// query, saem todo objeto e toda lista sem explode, informados ou não
+// (SPEC-018): a biblioteca não os sabe ler. allowEmptyValue é ignorado em
+// spaceDelimited, pipeDelimited e deepObject (SPEC-018-39).
+func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[place]any) *routers.Route {
 	item, o := doc.Paths.Value(op.Path), op.Op
 	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
 		changed := false
 		for _, p := range ps {
 			if v := p.Value; v != nil && v.In == "path" {
-				if _, ok := typed[v.Name]; ok {
+				if _, ok := typed[place{v.In, v.Name}]; ok {
 					changed = true
 					continue
 				}
+			}
+			if typedQuery(p.Value) {
+				changed = true
+				continue
+			}
+			if v := p.Value; v != nil && v.In == "query" && v.AllowEmptyValue && v.Style != "" && v.Style != openapi3.SerializationForm {
+				pv := *v
+				pv.AllowEmptyValue = false
+				p = &openapi3.ParameterRef{Value: &pv}
+				changed = true
 			}
 			if v := p.Value; v != nil && v.In == "query" && informed[v.Name] && v.Schema != nil && v.Schema.Value != nil &&
 				v.Schema.Value.Type.Includes("array") && v.Schema.Value.Type.Includes("null") {
