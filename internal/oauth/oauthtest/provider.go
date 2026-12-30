@@ -70,6 +70,7 @@ type Provider struct {
 	Deny        bool   // /authorize devolve access_denied
 	WrongFirst  bool   // o navegador simulado manda antes um retorno com state errado
 	Scope       string // "scope" da resposta; "" = ausente
+	TokenStatus int    // != 0: o /token responde erro com este status
 
 	seq      int
 	codes    map[string]codeInfo
@@ -239,6 +240,12 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	if p.ClientID != "" && f.Get("client_id") != p.ClientID {
 		p.fail("client_id %q no /token", f.Get("client_id"))
 		oauthErr(w, "invalid_client", "")
+		return
+	}
+	if p.TokenStatus != 0 {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(p.TokenStatus)
+		json.NewEncoder(w).Encode(map[string]string{"error": "temporarily_unavailable"})
 		return
 	}
 	switch p.TokenMode {

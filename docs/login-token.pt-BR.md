@@ -23,13 +23,54 @@ gh openapi api logout mealie
 - Sem chaveiro (container, CI), use `GH_OPENAPI_TOKEN_<NOME>`, com o nome em
   maiúsculas e `-` trocado por `_` (`mealie-casa` lê
   `GH_OPENAPI_TOKEN_MEALIE_CASA`).
-- Por chamada vale uma credencial só: `-H` com o header do esquema; a da API
-  (variável, senão chaveiro); o token do `gh`. Uma API com credencial própria
-  nunca recebe o token do `gh`.
+- Por esquema, vence o `-H` com o header do esquema; depois a da API
+  (variável, senão chaveiro); depois, sem nenhuma credencial da API, o token
+  do `gh`. Uma API com credencial própria nunca recebe o token do `gh`.
+  Esquemas que vão juntos: um login por esquema (abaixo).
 - No `--dry-run` o header de credencial aparece mascarado, com a fonte.
 
 Detalhes abaixo (regras do token do `gh` por host); veja também a
-[SPEC-003](specs/SPEC-003-login-chaveiro/spec.md).
+[SPEC-003](specs/SPEC-003-login-chaveiro/spec.md) e a
+[SPEC-016](specs/SPEC-016-seguranca-and/spec.md).
+
+## Esquemas que vão juntos
+
+O `security` de uma operação é uma lista de alternativas; cada item lista
+esquemas que têm de ir **juntos** (por exemplo um `apiKey` em `X-API-Key` e um
+`bearer`). A extensão guarda uma credencial por esquema e envia todas as do
+primeiro item completo:
+
+```bash
+gh openapi api login minha-api --scheme api-key   # primeiro esquema
+gh openapi api login minha-api --scheme bearer    # segundo esquema; o primeiro fica
+gh openapi api status minha-api                   # um bloco por esquema e cada requisito: completo ou faltando
+gh openapi api show minha-api                     # os requisitos da spec, sem ler o chaveiro
+```
+
+- Login em outro esquema mantém a credencial que já existe só quando os dois
+  esquemas aparecem juntos em algum requisito da spec; senão a substitui, como
+  antes, e diz qual foi apagada. Login de novo no mesmo esquema substitui só
+  ela.
+- Depois do login, ele diz quais esquemas ainda faltam nos requisitos daquele
+  esquema, com o comando e a variável de cada um.
+- Variáveis: cada esquema lê `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` (dois `_`
+  depois de `TOKEN`; o esquema em maiúsculas, todo caractere fora de `A-Z0-9`
+  vira `_`: API `mealie`, esquema `api-key` lê
+  `GH_OPENAPI_TOKEN__MEALIE__API_KEY`). Para um esquema, a ordem é: a
+  variável dele; `GH_OPENAPI_TOKEN_<NOME>` (só no primeiro esquema enviável);
+  o chaveiro. Variável que dois pares (API, esquema) leriam não é usada por
+  nenhum, com aviso no stderr e no `api status`.
+- Cada chamada usa o primeiro item do `security` em que todos os esquemas têm
+  credencial que pode ir a esta requisição (origem presa, `https` ou
+  loopback); o header que você dá com `-H` ou `-p` conta para o esquema dele.
+  Item vazio (`{}`) só vale quando nenhum outro está completo.
+- Quando nenhum item está completo e algum tem parte das credenciais, a
+  chamada é recusada antes do envio (código diferente de zero; erro da tool no
+  MCP), com os esquemas que faltam, o comando de login, a variável e o `-H` de
+  exemplo; nunca valores. Esquema que a extensão não envia (`apiKey` em query,
+  `http basic`) fica por sua conta, com aviso: na CLI, dê com `-p` ou `-H`;
+  no MCP o aviso só nomeia o esquema.
+- `api logout` apaga as credenciais de todos os esquemas de uma vez.
 
 ## Detalhes
 
@@ -70,12 +111,15 @@ credencial, depois de confirmar (`--yes`); `api remove` também apaga.
 Sem chaveiro (container, CI, Linux sem serviço de segredos), use a variável
 `GH_OPENAPI_TOKEN_<NOME>`, com o nome em maiúsculas e `-` trocado por `_`
 (`mealie-casa` lê `GH_OPENAPI_TOKEN_MEALIE_CASA`). Ela vale sobre o
-chaveiro, presa à origem atual do registro, com o primeiro esquema enviável
-(o do `security` global primeiro, depois por nome; `api status` mostra qual),
-e nunca vai por `http` fora de loopback. Por chamada vale uma credencial só,
-nesta ordem: o `-H` com o mesmo header do esquema; a da API (variável, senão
-chaveiro); o token do `gh`. Uma API com credencial própria nunca recebe o
-token do `gh`. `call` com spec por caminho ou URL nunca usa credencial de
+chaveiro, presa à origem atual do registro, para o primeiro esquema
+enviável (o do `security` global primeiro, depois por nome; `api status`
+mostra qual), abaixo da variável do próprio esquema, e nunca vai por `http`
+fora de loopback. Para cada esquema, a ordem é: o `-H` com o header do
+esquema; a variável do esquema; esta variável (só o primeiro esquema); o
+chaveiro. A chamada envia todas as credenciais do primeiro requisito de
+`security` completo ([esquemas que vão juntos](#esquemas-que-vão-juntos));
+sem nenhuma credencial da API, o token do `gh`. Uma API com credencial
+própria nunca recebe o token do `gh`. `call` com spec por caminho ou URL nunca usa credencial de
 login nem a variável.
 
 Um parâmetro da spec no lugar da credencial (o header `Authorization`, ou o

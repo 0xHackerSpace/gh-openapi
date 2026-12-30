@@ -35,6 +35,10 @@ type Input struct {
 	// (e do servidor MCP), nunca por parâmetro de tool. Nil: sem credencial
 	// própria, vale a regra do token do gh.
 	Auth *credential.Credential
+	// Set é o conjunto de credenciais da API registrada (SPEC-016), também
+	// só do código da CLI e do servidor MCP; vence Auth, que fica como
+	// atalho de uma credencial. Nil (e Auth nil): sem fonte própria.
+	Set *credential.Set
 	// Arquivos (SPEC-006): no multipart, Body é o objeto com os campos de
 	// texto. Open diz de onde os arquivos podem ser lidos (nil: de lugar
 	// nenhum); MaxUpload é o teto do total (0 = CLIMaxUpload) e LimitNote,
@@ -293,7 +297,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	for k, vs := range extra {
 		req.Header[k] = vs
 	}
-	req = attach(doc, op, req, in)
+	if req, err = attach(doc, op, req, in); err != nil {
+		return nil, nil, err
+	}
 
 	// Header da spec enviado por -H também é informado: ele vai na
 	// requisição, então é validado (nome comparado sem caixa).

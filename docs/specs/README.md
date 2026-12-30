@@ -39,3 +39,4 @@ Números não são reutilizados.
 | [SPEC-013](./SPEC-013-exemplos/spec.md) | Exemplos da spec no show e nas tools MCP | implementada | automatizada |
 | [SPEC-014](./SPEC-014-deprecated-externaldocs/spec.md) | deprecated e externalDocs na listagem, no show, na ajuda e no MCP | implementada | automatizada |
 | [SPEC-015](./SPEC-015-discriminator/spec.md) | discriminator guiando o erro de validação e o MCP | implementada | automatizada |
+| [SPEC-016](./SPEC-016-seguranca-and/spec.md) | Segurança com vários esquemas juntos (AND) | implementada | automatizada |

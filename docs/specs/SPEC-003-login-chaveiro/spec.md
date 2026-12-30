@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-21
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/credential/credential.go
   - internal/keystore/keystore.go
@@ -73,6 +73,10 @@ e com `-` trocado por `_` (ex.: `mealie-casa` lê
 minúsculas, dígitos e hífen (SPEC-001-08), duas APIs nunca caem na mesma
 variável. A credencial da variável vale para a origem do endereço base
 registrado, igual à do chaveiro.
+_Emenda (issue #103, 2026-12-30): além desta, cada esquema tem a variável
+`GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>`; esta continua valendo só para o
+primeiro esquema enviável, abaixo da do esquema (SPEC-016-07 a 11).
+(Autorizado pelo Ian em 2026-12-30, issue #103.)_
 
 **Esquema.** A forma de envio vem dos `securitySchemes` da spec
 registrada. Esta fatia envia `http` `bearer` (header `Authorization:
@@ -109,6 +113,11 @@ o token do `gh`, pela regra do PR #7. Uma API com credencial própria nunca
 recebe o token do `gh`, mesmo que o host dela seja um que o `gh` conhece.
 Sem login nem variável, o comportamento de hoje não muda. `call` com spec
 por caminho ou URL (sem registro) nunca usa credencial de login.
+_Emenda (issue #103, 2026-12-30): vale uma credencial por esquema enviável,
+e vão todas as do primeiro requisito completo da operação (SPEC-016); o `-H`
+vence só no header do próprio esquema, e a API com qualquer fonte de
+credencial nunca recebe o token do `gh`. (Autorizado pelo Ian em 2026-12-30,
+issue #103.)_
 
 **Estado e logout.** A pessoa vê, por API, se há credencial, de onde ela
 vem (chaveiro ou variável), o esquema e a origem a que está presa, e se a
@@ -172,6 +181,10 @@ de longa duração criado no próprio Mealie, como o CI já faz
   _Emendado em 2026-12-08 pela SPEC-008: vale também entre login colado e
   login pelo navegador (`--web`), nos dois sentidos, sem deixar resto da
   anterior no chaveiro (SPEC-008-22)._
+  _Emenda (issue #103, 2026-12-30): login de novo substitui só a credencial
+  do mesmo esquema; a de outro esquema fica quando os dois vão juntos em
+  algum requisito, senão sai e o login diz qual (SPEC-016-02, 40, decisão
+  5). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-07** — A credencial gravada fica presa à origem (esquema, host
   e porta) do endereço base registrado no momento do login, e o login
   mostra essa origem.
@@ -180,12 +193,24 @@ de longa duração criado no próprio Mealie, como o CI já faz
 
 - **SPEC-003-08** — A variável de uma API é `GH_OPENAPI_TOKEN_` seguido do
   nome registrado em maiúsculas, com `-` trocado por `_`.
+  _Emenda (issue #103, 2026-12-30): cada esquema tem também a variável
+  `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` (SPEC-016-07). (Autorizado pelo Ian
+  em 2026-12-30, issue #103.)_
 - **SPEC-003-09** — Com a variável definida e sem chaveiro, comandos
   gerados e `call` pelo nome autenticam, com a mesma regra de origem e de
   esquema da credencial do chaveiro.
+  _Emenda (issue #103, 2026-12-30): vale por esquema: a variável do esquema,
+  depois a da API (só o primeiro enviável), depois o chaveiro (SPEC-016-08,
+  09). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-10** — Com a variável e uma credencial no chaveiro, vale a
   variável, e o estado diz isso (decisão 4).
+  _Emenda (issue #103, 2026-12-30): a ordem é por esquema; o chaveiro
+  continua valendo nos esquemas sem variável, e a variável que dois pares
+  (API, esquema) leem não vale (SPEC-016-09, 10). (Autorizado pelo Ian em
+  2026-12-30, issue #103.)_
 - **SPEC-003-11** — Variável definida vazia conta como ausente.
+  _Emenda (issue #103, 2026-12-30): vale também para a variável de cada
+  esquema (SPEC-016-11). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 
 ### Esquema
 
@@ -201,11 +226,18 @@ de longa duração criado no próprio Mealie, como o CI já faz
   operações.
 - **SPEC-003-14** — Com mais de um esquema enviável, o login pergunta qual
   usar ou aceita a escolha por flag; sem terminal e sem a flag, recusa.
+  _Emenda (issue #103, 2026-12-30): um esquema por login, repetível com
+  `--scheme` para os esquemas que vão juntos (SPEC-016-01). (Autorizado pelo
+  Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-15** — Esquema que esta fatia não envia (`apiKey` em query ou
   cookie, `http` `basic`, `mutualTLS`, ou outro) é recusado no login com
   mensagem que o nomeia, sem gravar nada.
 - **SPEC-003-16** — Operação com `security: []`, ou cujo `security` não
   inclui o esquema escolhido, sai sem a credencial.
+  _Emenda (issue #103, 2026-12-30): o envio segue o primeiro requisito
+  completo da operação, não cada esquema citado; requisito com parte das
+  credenciais é recusado antes do envio (SPEC-016-12 a 20). (Autorizado pelo
+  Ian em 2026-12-30, issue #103.)_
 
 ### Host e redirect
 
@@ -247,6 +279,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   diz, antes de gravar, que a credencial será apagada; confirmada, a
   credencial é apagada do chaveiro e nada é enviado à nova origem até novo
   login; recusada, nada muda (decisão 2).
+  _Emenda (issue #103, 2026-12-30): apaga as credenciais de todos os
+  esquemas, e a confirmação lista os esquemas (SPEC-016-33). (Autorizado
+  pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-23** — `call` com spec por caminho ou URL (sem registro) nunca
   envia credencial de login nem de variável `GH_OPENAPI_TOKEN_*`.
 - **SPEC-003-39** — A credencial da API só vai em requisição `https` ou
@@ -262,8 +297,14 @@ de longa duração criado no próprio Mealie, como o CI já faz
 
 - **SPEC-003-24** — Com `-H` no mesmo header do esquema, vai o valor do
   `-H`, e a credencial da API não vai em nenhum outro lugar da requisição.
+  _Emenda (issue #103, 2026-12-30): vale por esquema: o `-H` ou `-p` no
+  header de um esquema o conta como atendido (SPEC-016-15). (Autorizado pelo
+  Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-25** — Uma API com credencial própria (login ou variável)
   nunca envia o token do `gh`, mesmo com host que o `gh` conhece.
+  _Emenda (issue #103, 2026-12-30): com credencial (ou qualquer fonte) de
+  qualquer esquema (SPEC-016-21). (Autorizado pelo Ian em 2026-12-30, issue
+  #103.)_
 - **SPEC-003-26** — Sem login nem variável, o envio do token do `gh` segue
   igual ao de hoje (PR #7, SPEC-001), e os testes de `token.go` passam sem
   mudança.
@@ -277,21 +318,35 @@ de longa duração criado no próprio Mealie, como o CI já faz
   fonte é "navegador" e o estado mostra também o que pede a SPEC-008-34
   (`client_id`, origens do provedor, escopos, validade, token de
   renovação, última renovação recusada)._
+  _Emenda (issue #103, 2026-12-30): o estado é por esquema enviável e lista
+  os requisitos da spec, completos ou com o que falta (SPEC-016-29, 30).
+  (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-28** — Há estado de todas as APIs registradas de uma vez, com
   as mesmas informações por API.
+  _Emenda (issue #103, 2026-12-30): cada API com o estado por esquema e os
+  requisitos (SPEC-016-29, 30). (Autorizado pelo Ian em 2026-12-30, issue
+  #103.)_
 - **SPEC-003-29** — Logout apaga a credencial da API no chaveiro; depois
   dele, comandos da API saem sem credencial de login. Se a variável estiver
   definida, o logout avisa que ela continua valendo.
   _Emendado em 2026-12-08 pela SPEC-008: com login pelo navegador, apaga
   todos os itens que ele gravou e avisa que os tokens seguem válidos no
   provedor até vencer (SPEC-008-35)._
+  _Emenda (issue #103, 2026-12-30): o logout apaga as credenciais de todos
+  os esquemas e cita cada variável da API que continua definida
+  (SPEC-016-32). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-30** — Logout sem credencial gravada termina sem erro e diz
   que não havia credencial.
+  _Emenda (issue #103, 2026-12-30): vale para o conjunto (SPEC-016-32).
+  (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-003-31** — `api remove` apaga também a credencial da API no
   chaveiro; registrar de novo o mesmo nome não recupera a credencial antiga.
   _Emendado em 2026-12-08 pela SPEC-008: inclui todos os itens de um login
   pelo navegador; o mesmo vale para a credencial apagada por mudança de
   origem (SPEC-003-22)._
+  _Emenda (issue #103, 2026-12-30): `api remove` apaga as credenciais de
+  todos os esquemas (SPEC-016-33). (Autorizado pelo Ian em 2026-12-30, issue
+  #103.)_
 - **SPEC-003-32** — Login, logout e estado ficam sob `gh openapi api`
   (`login`, `logout`, `status`), ao lado de SPEC-001-33.
 
@@ -302,6 +357,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   do token do `gh`.
 - **SPEC-003-34** — No `--dry-run`, o header da credencial aparece com o
   valor mascarado e a fonte (`login`, `env`, `-H` ou `gh`).
+  _Emenda (issue #103, 2026-12-30): cada header de credencial aparece
+  mascarado com a fonte própria (SPEC-016-28). (Autorizado pelo Ian em
+  2026-12-30, issue #103.)_
 - **SPEC-003-35** — Erro de validação de parâmetro de header (tipo, `enum`,
   `pattern` ou outra regra) nomeia o header e a regra, e não repete o valor
   enviado, em comando gerado e em `call` (issue #10).
@@ -314,6 +372,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   comando diz que a autenticação vem de `api login`, da variável ou de `-H`.
   Emenda a SPEC-002-22 (decisão 3); a fatia 4 aplica a mesma regra às
   tools.
+  _Emenda (issue #103, 2026-12-30): vale para o header de todos os esquemas
+  enviáveis, e a linha de autenticação nomeia os esquemas de cada requisito
+  (SPEC-016-26, 27). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 
 ### Mealie real
 
@@ -333,6 +394,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   `application/x-www-form-urlencoded` (decisão 1).
 - `apiKey` em query ou cookie, `http` `basic`, `mutualTLS`, mais de uma
   credencial por API e requisitos que exigem dois esquemas juntos.
+  _Emenda (issue #103, 2026-12-30): uma credencial por esquema e requisitos
+  com dois esquemas juntos saem do fora de escopo: cobertos pela SPEC-016.
+  (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - Conferir a credencial contra a API no login, e expiração. _A validade
   e a renovação do login pelo navegador estão na SPEC-008; o token colado
   segue sem validade._

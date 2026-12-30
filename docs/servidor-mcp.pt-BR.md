@@ -41,6 +41,10 @@ gh openapi mcp --help
   falharam, ou os valores reconhecidos; um `discriminator` que não dá para
   usar é ignorado, com aviso no resultado (ver
   [Comandos gerados](comandos-gerados.pt-BR.md)).
+- Operação cujo `security` pede esquemas juntos recebe as credenciais de
+  todos; com só parte delas, a tool devolve erro com os esquemas que faltam e
+  o comando de login, antes do envio (não um 401 da API). O login no esquema
+  que falta vale na chamada seguinte.
 - Operação com `servers` (dela ou do caminho) em outra origem continua sendo
   tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
   A tool não tem entrada para o endereço: use o comando com `--server` ou
@@ -83,8 +87,10 @@ a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
 destrutivos; POST não. A chamada passa pela mesma validação, credencial e
 envio do comando gerado, e DELETE vai sem perguntar (a proteção é a
 anotação no cliente). O resultado traz `HTTP <status>` e o corpo da
-resposta; status >= 400 vem como erro. Avisos (pattern não conferido, discriminator ignorado,
-credencial não enviada) vêm no fim do resultado. A credencial vem do login
+resposta; status >= 400 vem como erro. Avisos (pattern não conferido,
+discriminator ignorado, credencial não enviada) vêm no fim do resultado; para
+esquema de segurança que a extensão não envia, o aviso só o nomeia e não
+sugere argumento de tool para o segredo. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
 

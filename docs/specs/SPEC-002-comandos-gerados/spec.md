@@ -251,6 +251,10 @@ recusados, até a fatia 6.
   _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista é informado pela
   flag repetida e parâmetro de path objeto, por objeto JSON no valor da flag
   (SPEC-012-09 e 10)._
+  _Emenda (issue #103, 2026-12-30): a linha de autenticação da ajuda
+  (nascida na SPEC-003-36) nomeia todos os esquemas de cada requisito da
+  operação, os que vão juntos unidos por `+` e as alternativas em linhas
+  separadas (SPEC-016-27). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-002-23** — Flag que não existe na operação é recusada com mensagem
   que sugere ver a ajuda do comando.
 - **SPEC-002-24** — Nenhuma flag gerada esconde uma flag fixa (`-H`,

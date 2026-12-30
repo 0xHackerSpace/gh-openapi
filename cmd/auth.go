@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -31,46 +32,187 @@ var (
 	readPassword = func() ([]byte, error) { return xterm.ReadPassword(int(os.Stdin.Fd())) }
 )
 
-// saveCredential e deleteCredential são trocáveis em teste: o chaveiro
-// simulado não falha só em parte da gravação.
+// saveCredential, putCredential e deleteCredential são trocáveis em teste:
+// o chaveiro simulado não falha só em parte da gravação.
 var (
 	saveCredential   = keystore.Save
+	putCredential    = keystore.Put
 	deleteCredential = keystore.Delete
 )
 
-// effective é a credencial da API registrada (variável, senão chaveiro);
-// nil quando o argumento não é registro. Fora do --dry-run, o login pelo
-// navegador vencido ou a vencer é renovado antes (SPEC-008-25); o
-// --dry-run nunca fala com o provedor nem grava no chaveiro.
-func effective(reg *registry.Entry, doc *openapi3.T, dry bool) (*credential.Credential, error) {
+// store grava c pela decisão 5 da SPEC-016: as credenciais de esquemas que
+// vão junto do de c num requisito ficam (putCredential); sem nenhum, o
+// login substitui tudo, como antes (saveCredential). dropped são os
+// esquemas que saíram.
+func store(out io.Writer, doc *openapi3.T, c credential.Credential) (dropped []string, err error) {
+	if keep := credential.Together(doc, c.Scheme.Name); len(keep) > 0 {
+		return putCredential(c, keep)
+	}
+	all, lerr := keystore.LoadAll(c.API)
+	for _, x := range all {
+		if x.Scheme.Name != c.Scheme.Name {
+			dropped = append(dropped, x.Scheme.Name)
+		}
+	}
+	if err = saveCredential(c); err == nil && lerr != nil && !errors.Is(lerr, keystore.ErrUnavailable) {
+		// O item que não se lia foi trocado pelo login: nunca em silêncio.
+		fmt.Fprintf(out, "Warning: the stored credential of %s could not be read and was replaced by this login.\n", c.API)
+	}
+	return dropped, err
+}
+
+// afterLogin diz, depois de gravar o esquema s, quais credenciais saíram
+// (SPEC-016-40) e o que ainda falta nos requisitos que citam s
+// (SPEC-016-04), com o login e a variável de cada um; nunca falha.
+func afterLogin(out io.Writer, e *registry.Entry, doc *openapi3.T, s credential.Scheme, dropped []string) {
+	for _, d := range dropped {
+		fmt.Fprintf(out, "Credential for scheme %s deleted (it is never required together with %s).\n", line(credential.Scheme{Name: d}.Label()), line(s.Label()))
+	}
+	r, err := keystore.Resolve(e, doc)
+	if err != nil {
+		return
+	}
+	has := map[string]bool{}
+	first := ""
+	for i, src := range r.Sources {
+		has[src.Scheme.Name] = src.Cred != nil
+		if i == 0 {
+			first = src.Scheme.Name
+		}
+	}
+	for _, req := range credential.AllRequirements(doc) {
+		if !slices.Contains(req.Schemes, s.Name) {
+			continue
+		}
+		// Nunca é escolhido (SPEC-016-17): não sugerir completá-lo.
+		if sameHeader(r.Sources, req) {
+			fmt.Fprintf(out, "Requirement %s cannot be sent (two schemes in the same header).\n", line(req.Label()))
+			continue
+		}
+		for _, src := range r.Sources {
+			if n := src.Scheme.Name; n != s.Name && slices.Contains(req.Schemes, n) && !has[n] {
+				fmt.Fprintf(out, "Requirement %s still needs: %s (%s).\n", req.Label(), line(src.Scheme.Label()), credential.Hint(e.Name, src.Scheme, true, n == first))
+			}
+		}
+	}
+}
+
+// credentials é o conjunto de credenciais da API registrada (SPEC-016):
+// por esquema, variável do esquema, da API (só o primeiro) ou chaveiro; nil
+// quando o argumento não é registro ou a API não tem fonte nenhuma. Fora do
+// --dry-run, Renew renova o login pelo navegador vencido ou a vencer, só o
+// do requisito que a chamada usa (SPEC-008-25); o --dry-run nunca fala com
+// o provedor nem grava no chaveiro.
+func credentials(reg *registry.Entry, doc *openapi3.T, dry bool) (*credential.Set, error) {
 	if reg == nil {
 		return nil, nil
 	}
-	c, _, err := keystore.Effective(reg, doc)
-	if err != nil || dry {
-		return c, err
+	r, err := keystore.Resolve(reg, doc)
+	if err != nil || !r.Any(reg.Name) {
+		return nil, err
 	}
-	// shortcut: no MCP a renovação usa este contexto, não o da tool (a
-	// assinatura de Options.Auth não muda); passar o da tool se precisar.
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	return oauth.Ensure(ctx, c)
+	set := &credential.Set{API: reg.Name}
+	for _, s := range r.Sources {
+		if s.Cred != nil {
+			set.Creds = append(set.Creds, s.Cred)
+		}
+		if len(s.Clash) > 0 {
+			set.Warnings = append(set.Warnings, clashWarning(s))
+		}
+	}
+	if !dry {
+		set.Renew = func(c *credential.Credential) (*credential.Credential, error) {
+			// shortcut: no MCP a renovação usa este contexto, não o da tool;
+			// passar o da tool se precisar.
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return oauth.Ensure(ctx, c)
+		}
+	}
+	return set, nil
 }
 
-// authHint diz de onde vem a credencial; header é o do -H de exemplo.
+// clashWarning nomeia a variável que mais de um par (API, esquema) lê e os
+// pares; nunca o valor (SPEC-016-10).
+func clashWarning(s keystore.Source) string {
+	return fmt.Sprintf("the variable %s is read by more than one scheme (%s): it was not used", s.Var, line(strings.Join(s.Clash, ", ")))
+}
+
+// headerHint é authHint do esquema enviável cujo header é header: o
+// primeiro leva a variável da API, os outros --scheme e a variável própria
+// (SPEC-016-09).
+func headerHint(api string, doc *openapi3.T, header string) string {
+	sendable, _ := credential.Schemes(doc)
+	for i, s := range sendable {
+		if strings.EqualFold(s.Header, header) {
+			if i == 0 {
+				return authHint(api, header)
+			}
+			return credential.Hint(api, s, true, false)
+		}
+	}
+	return authHint(api, header)
+}
+
+// authHint diz de onde vem a credencial; header é o do -H de exemplo, só
+// quando cabe num comando sem aspas (ressalva 2 da SPEC-016).
 func authHint(api, header string) string {
+	if !credential.Safe(header) {
+		return fmt.Sprintf("use gh openapi api login %s or the %s variable", api, credential.EnvName(api))
+	}
 	return fmt.Sprintf("use gh openapi api login %s, the %s variable or -H \"%s: ...\"", api, credential.EnvName(api), header)
 }
 
-// requiredScheme é o primeiro esquema enviável que a operação exige.
-func requiredScheme(doc *openapi3.T, op *openapi3.Operation) (credential.Scheme, bool) {
+// authHelp é a parte de autenticação da ajuda de um comando gerado
+// (SPEC-016-27): com um requisito de um esquema, uma linha; com mais, um
+// requisito por linha, os esquemas que vão juntos unidos por "+".
+func authHelp(out io.Writer, api string, doc *openapi3.T, op *openapi3.Operation) {
+	reqs := credential.OpRequirements(doc, op)
 	sendable, _ := credential.Schemes(doc)
+	byName := map[string]credential.Scheme{}
 	for _, s := range sendable {
-		if credential.Requires(doc, op, s) {
-			return s, true
+		byName[s.Name] = s
+	}
+	first := ""
+	if len(sendable) > 0 {
+		first = sendable[0].Name
+	}
+	switch {
+	case len(reqs) == 0:
+		return
+	case len(reqs) == 1 && len(reqs[0].Schemes) == 1 && len(reqs[0].Unsent) == 0:
+		s := byName[reqs[0].Schemes[0]]
+		if s.Name != first {
+			fmt.Fprintf(out, "\nAuthentication: %s.\n", credential.Hint(api, s, true, false))
+			return
+		}
+		hint := authHint(api, s.Header)
+		if v := credential.SchemeEnvName(api, s.Name); v != "" {
+			hint = strings.Replace(hint, " variable", " variable (or "+v+")", 1)
+		}
+		fmt.Fprintf(out, "\nAuthentication: %s.\n", hint)
+		return
+	}
+	fmt.Fprintln(out, "\nAuthentication (any one line; schemes joined by + go together):")
+	var unsent []string
+	for _, req := range reqs {
+		var how []string
+		for _, n := range req.Schemes {
+			how = append(how, line(byName[n].Label())+": "+credential.Hint(api, byName[n], true, n == first))
+		}
+		if len(how) == 0 {
+			how = append(how, "no credential")
+		}
+		fmt.Fprintf(out, "  %s: %s\n", req.Label(), strings.Join(how, "; "))
+		for _, u := range req.Unsent {
+			if !slices.Contains(unsent, u) {
+				unsent = append(unsent, u)
+			}
 		}
 	}
-	return credential.Scheme{}, false
+	if len(unsent) > 0 {
+		fmt.Fprintf(out, "Not sent by this extension (give with -p or -H): %s\n", line(strings.Join(unsent, ", ")))
+	}
 }
 
 // registered lê o registro e o instantâneo da spec de uma API.
@@ -134,26 +276,48 @@ func apiLogin(args []string, out io.Writer) error {
 		return err
 	}
 	c := credential.Credential{API: name, Value: value, Source: "login", Scheme: s, Origin: origin, AllowHTTP: allowHTTP}
-	if err := saveCredential(c); errors.Is(err, keystore.ErrLeftover) {
-		warnEnv(out, name)
+	dropped, err := store(out, doc, c)
+	switch {
+	case errors.Is(err, keystore.ErrLeftover):
+		warnEnv(out, doc, name, s)
 		return err // já diz o que ficou gravado
-	} else if err != nil {
-		return fmt.Errorf("%v: nothing was written; use the %s environment variable", err, credential.EnvName(name))
+	case err != nil && strings.Contains(err.Error(), "nothing was written"):
+		return err
+	case err != nil:
+		return fmt.Errorf("%v: nothing was written; use the %s environment variable", err, envFor(doc, name, s))
 	}
 	fmt.Fprintf(out, "Credential for %s saved in the keychain (scheme %s), pinned to %s.\n", name, line(s.Label()), origin)
-	warnEnv(out, name)
+	afterLogin(out, e, doc, s, dropped)
+	warnEnv(out, doc, name, s)
 	return nil
 }
 
-// warnEnv avisa que a variável da API, se definida, vale sobre o login.
-func warnEnv(out io.Writer, name string) {
-	if keystore.Env(name) != "" {
+// envFor é a variável que dá a credencial do esquema s: a do esquema, ou a
+// da API no bearer padrão (D3 da SPEC-016) e no primeiro enviável.
+func envFor(doc *openapi3.T, name string, s credential.Scheme) string {
+	sendable, _ := credential.Schemes(doc)
+	if s.Name == "" || len(sendable) > 0 && sendable[0].Name == s.Name {
+		return credential.EnvName(name)
+	}
+	return credential.SchemeEnvName(name, s.Name)
+}
+
+// warnEnv avisa que a variável do esquema s ou, no primeiro esquema
+// enviável, a da API, se definida, vale sobre o login (SPEC-016-09).
+func warnEnv(out io.Writer, doc *openapi3.T, name string, s credential.Scheme) {
+	if v := credential.SchemeEnvName(name, s.Name); v != "" && os.Getenv(v) != "" {
+		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", v)
+		return
+	}
+	if sendable, _ := credential.Schemes(doc); keystore.Env(name) != "" && len(sendable) > 0 && sendable[0].Name == s.Name {
 		fmt.Fprintf(out, "Warning: the %s variable is set and takes precedence over the keychain.\n", credential.EnvName(name))
 	}
 }
 
 const loginUsage = "usage: gh openapi api login <name> [--scheme NAME] (the token comes from the terminal or standard input)\n" +
-	"     gh openapi api login <name> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope SCOPE]... [--scheme NAME]"
+	"     gh openapi api login <name> --web --client-id ID [--issuer URL | --auth-url URL --token-url URL] [--scope SCOPE]... [--scheme NAME]\n" +
+	"One login per scheme; repeat with --scheme for schemes that go together.\n" +
+	"Variables: GH_OPENAPI_TOKEN_<NAME> (first scheme) and GH_OPENAPI_TOKEN__<NAME>__<SCHEME> (each scheme)"
 
 // baseOrigin é a origem do endereço base a que a credencial fica presa; http
 // fora de loopback só com confirmação no terminal (SPEC-003-39).
@@ -261,22 +425,53 @@ func apiLogout(args []string, out io.Writer) error {
 	if err := registry.ValidName(name); err != nil {
 		return err
 	}
-	old, _ := keystore.Load(name)
+	old, _ := keystore.LoadAll(name)
 	had, err := deleteCredential(name)
+	var schemes []string
+	web := false
+	for _, c := range old {
+		schemes = append(schemes, line(c.Scheme.Label()))
+		web = web || c.OAuth != nil
+	}
 	switch {
 	case errors.Is(err, keystore.ErrLeftover): // devolvido no fim, depois dos avisos
 	case err != nil:
 		return fmt.Errorf("%v: nothing was deleted", err)
+	case had && len(schemes) > 1:
+		fmt.Fprintf(out, "Credentials for %s deleted from the keychain (schemes %s).\n", name, strings.Join(schemes, ", "))
+	case had && len(schemes) == 1:
+		fmt.Fprintf(out, "Credential for %s deleted from the keychain (scheme %s).\n", name, schemes[0])
 	case had:
 		fmt.Fprintf(out, "Credential for %s deleted from the keychain.\n", name)
 	default:
 		fmt.Fprintf(out, "There was no credential for %s in the keychain.\n", name)
 	}
-	if old != nil && old.OAuth != nil {
+	if web {
 		fmt.Fprintln(out, "The browser login tokens remain valid at the provider until they expire (there is no revocation).")
 	}
-	if keystore.Env(name) != "" {
-		fmt.Fprintf(out, "Warning: the %s variable is set and still applies.\n", credential.EnvName(name))
+	// Variáveis que continuam valendo (SPEC-016-32): a da API e a de cada
+	// esquema, pela spec do registro ou, sem ele, pelos esquemas gravados.
+	vars := []string{credential.EnvName(name)}
+	names := map[string]bool{}
+	for _, c := range old {
+		names[c.Scheme.Name] = true
+	}
+	if _, doc, rerr := registered(name); rerr == nil {
+		sendable, _ := credential.Schemes(doc)
+		for _, s := range sendable {
+			names[s.Name] = true
+		}
+	}
+	for n := range names {
+		if v := credential.SchemeEnvName(name, n); v != "" && !slices.Contains(vars, v) {
+			vars = append(vars, v)
+		}
+	}
+	slices.Sort(vars[1:])
+	for _, v := range vars {
+		if os.Getenv(v) != "" {
+			fmt.Fprintf(out, "Warning: the %s variable is set and still applies.\n", v)
+		}
 	}
 	return err
 }
@@ -320,71 +515,169 @@ func apiStatus(args []string, out io.Writer) error {
 func printStatus(out io.Writer, e *registry.Entry) {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	defer w.Flush()
-	env := credential.EnvName(e.Name)
 	fmt.Fprintf(w, "API:\t%s\n", e.Name)
 	doc, err := spec.LoadSnapshot([]byte(e.Spec))
 	if err != nil {
 		fmt.Fprintf(w, "Credential:\tunknown (unreadable registration)\n")
 		return
 	}
-	c, st, err := keystore.Effective(e, doc)
-	switch {
-	case err != nil:
+	r, err := keystore.Resolve(e, doc)
+	if err != nil {
 		fmt.Fprintf(w, "Credential:\tunreadable item in the keychain (log in again)\n")
-	case c != nil && c.Source == "env" && st.Ignored:
-		fmt.Fprintf(w, "Credential:\t%s variable (the keychain also has one, ignored)\n", env)
-	case c != nil && c.Source == "env":
-		fmt.Fprintf(w, "Credential:\t%s variable\n", env)
-	case c != nil && c.OAuth != nil:
-		fmt.Fprintf(w, "Credential:\tkeychain (browser login)\n")
-	case c != nil:
-		fmt.Fprintf(w, "Credential:\tkeychain\n")
-	case keystore.Env(e.Name) != "":
-		fmt.Fprintf(w, "Credential:\t%s variable set, but the spec has no supported scheme\n", env)
-	case st.SchemeMissing:
-		fmt.Fprintf(w, "Credential:\tkeychain, with the scheme %s that the spec no longer sends (log in again)\n", line(st.Stored.Scheme.Label()))
-	default:
-		fmt.Fprintf(w, "Credential:\tnone (gh openapi api login %s or %s)\n", e.Name, env)
+		fmt.Fprintf(w, "Current origin:\t%s\n", credential.OriginOf(e.Base))
+		return
 	}
-	if c != nil && c.OAuth != nil {
-		printOAuth(w, c.OAuth)
+	if len(r.Sources) == 0 && keystore.Env(e.Name) != "" {
+		fmt.Fprintf(w, "Credential:\t%s variable set, but the spec has no supported scheme\n", credential.EnvName(e.Name))
 	}
-	if c != nil {
-		fmt.Fprintf(w, "Scheme:\t%s (%s in %s)\n", line(c.Scheme.Label()), c.Scheme.Kind, line(c.Scheme.Header))
-		fmt.Fprintf(w, "Pinned origin:\t%s\n", c.Origin)
-		if c.AllowHTTP {
-			fmt.Fprintf(w, "http:\tconfirmed at login (unencrypted)\n")
-		} else if u, err := url.Parse(c.Origin); err == nil && u.Scheme != "https" && !credential.Loopback(u.Hostname()) {
-			why := "log in and confirm http"
-			if c.Source == "env" {
-				why = "the variable is never sent over http outside loopback"
+	// Um bloco por esquema enviável (SPEC-016-29); nunca valor.
+	for _, src := range r.Sources {
+		printSource(w, e.Name, src, r.Current)
+	}
+	for _, o := range r.Orphans {
+		fmt.Fprintf(w, "Credential:\tkeychain, with the scheme %s that the spec no longer sends (log in again)\n", line(o.Scheme.Label()))
+	}
+	fmt.Fprintf(w, "Current origin:\t%s\n", r.Current)
+	if r.Unavailable {
+		fmt.Fprintf(w, "Keychain:\tunavailable\n")
+	}
+	// Requisitos distintos da spec (SPEC-016-30): presença de fonte, sem a
+	// origem da chamada nem renovação.
+	has := map[string]bool{}
+	for _, src := range r.Sources {
+		has[src.Scheme.Name] = src.Cred != nil
+	}
+	if reqs := credential.AllRequirements(doc); len(reqs) > 0 {
+		fmt.Fprintf(w, "Requirements:\t\n")
+		for _, req := range reqs {
+			var missing []string
+			for _, n := range req.Schemes {
+				if !has[n] {
+					missing = append(missing, line(credential.Scheme{Name: n}.Label()))
+				}
 			}
-			fmt.Fprintf(w, "Sent:\tno (http outside loopback; %s)\n", why)
+			state := "complete"
+			switch {
+			case len(req.Schemes) == 0:
+				state = "nothing to send"
+			case sameHeader(r.Sources, req):
+				state = "cannot be sent (two schemes in the same header)"
+			case len(missing) > 0:
+				state = "missing " + strings.Join(missing, ", ")
+			}
+			fmt.Fprintf(w, "  %s: %s\n", req.Label(), state) // sem tab: não alarga a coluna
 		}
 	}
-	cur := st.Current
-	if c != nil && c.Origin != cur {
-		cur += " (differs: log in again)"
+}
+
+// sameHeader diz se dois esquemas do requisito usam o mesmo header: ele
+// nunca é escolhido (SPEC-016-17).
+func sameHeader(sources []keystore.Source, req credential.Requirement) bool {
+	var seen []string
+	for _, src := range sources {
+		if slices.Contains(req.Schemes, src.Scheme.Name) {
+			if credential.HasFold(seen, src.Scheme.Header) {
+				return true
+			}
+			seen = append(seen, src.Scheme.Header)
+		}
 	}
-	fmt.Fprintf(w, "Current origin:\t%s\n", cur)
-	if st.Unavailable {
-		fmt.Fprintf(w, "Keychain:\tunavailable\n")
+	return false
+}
+
+// printSource é o bloco de um esquema em api status.
+func printSource(w io.Writer, api string, src keystore.Source, current string) {
+	s, c := src.Scheme, src.Cred
+	fmt.Fprintf(w, "Scheme:\t%s (%s in %s)\n", line(s.Label()), s.Kind, line(s.Header))
+	var vars []string
+	if src.APIVar {
+		vars = append(vars, credential.EnvName(api))
+	}
+	if src.Var != "" {
+		vars = append(vars, src.Var)
+	}
+	ignored := ""
+	for _, x := range src.Ignored {
+		if x != "keychain" {
+			ignored += fmt.Sprintf(" (%s also set, ignored)", x)
+		}
+	}
+	switch {
+	case c != nil && c.Source == "env":
+		v := credential.EnvName(api)
+		if src.Var != "" && os.Getenv(src.Var) != "" && len(src.Clash) == 0 {
+			v = src.Var
+		}
+		if src.Stored != nil {
+			ignored += " (the keychain also has one, ignored)"
+		}
+		fmt.Fprintf(w, "Credential:\t%s variable%s\n", v, ignored)
+	case c != nil && c.OAuth != nil:
+		fmt.Fprintf(w, "Credential:\tkeychain (browser login)%s\n", ignored)
+	case c != nil:
+		fmt.Fprintf(w, "Credential:\tkeychain%s\n", ignored)
+	default:
+		fmt.Fprintf(w, "Credential:\tnone (%s)\n", strings.TrimPrefix(credential.Hint(api, s, !src.APIVar, src.APIVar), "use "))
+	}
+	if len(vars) > 0 {
+		fmt.Fprintf(w, "Variables:\t%s\n", strings.Join(vars, ", "))
+	}
+	if len(src.Clash) > 0 {
+		fmt.Fprintf(w, "Variable:\t%s ignored: also read by %s\n", src.Var, line(strings.Join(src.Clash[1:], ", ")))
+	}
+	if c == nil {
+		return
+	}
+	if c.OAuth != nil {
+		printOAuth(w, c.OAuth)
+	}
+	pinned := c.Origin
+	if c.Origin != current {
+		pinned += " (differs: log in again)"
+	}
+	fmt.Fprintf(w, "Pinned origin:\t%s\n", pinned)
+	if c.AllowHTTP {
+		fmt.Fprintf(w, "http:\tconfirmed at login (unencrypted)\n")
+	} else if u, err := url.Parse(c.Origin); err == nil && u.Scheme != "https" && !credential.Loopback(u.Hostname()) {
+		why := "log in and confirm http"
+		if c.Source == "env" {
+			why = "the variable is never sent over http outside loopback"
+		}
+		fmt.Fprintf(w, "Sent:\tno (http outside loopback; %s)\n", why)
 	}
 }
 
 // staleCredential diz se a API tem credencial no chaveiro presa a origem
 // diferente da de newBase, com a frase da confirmação (SPEC-003-22).
 // Chaveiro indisponível conta como sem credencial: a gravada, se houver,
-// continua presa à origem antiga e não vai à nova.
-func staleCredential(name, newBase string) (string, bool) {
-	c, err := keystore.Load(name)
-	if err != nil || c == nil {
+// continua presa à origem antiga e não vai à nova. Credencial ilegível não
+// diz a origem: com oldBase de outra origem (ou desconhecido, ""), conta
+// como presa à antiga e é apagada com a mesma confirmação.
+func staleCredential(name, oldBase, newBase string) (string, bool) {
+	o := credential.OriginOf(newBase)
+	all, err := keystore.LoadAll(name)
+	if keystore.Illegible(err) && (oldBase == "" || credential.OriginOf(oldBase) != o) {
+		return fmt.Sprintf("the base URL origin changes to %s: the unreadable login credentials for %s will be deleted from the keychain", o, name), true
+	}
+	if err != nil || len(all) == 0 {
 		return "", false
 	}
-	if o := credential.OriginOf(newBase); c.Origin != o {
-		return fmt.Sprintf("the base URL origin changes from %s to %s: the login credential for %s will be deleted from the keychain", c.Origin, o, name), true
+	var schemes []string
+	from := ""
+	for _, c := range all {
+		schemes = append(schemes, line(c.Scheme.Label()))
+		if c.Origin != o && from == "" {
+			from = c.Origin
+		}
 	}
-	return "", false
+	if from == "" {
+		return "", false
+	}
+	if len(all) == 1 {
+		return fmt.Sprintf("the base URL origin changes from %s to %s: the login credential for %s will be deleted from the keychain (scheme %s)", from, o, name, schemes[0]), true
+	}
+	// Troca de origem apaga todas, numa confirmação só (SPEC-016-33).
+	return fmt.Sprintf("the base URL origin changes from %s to %s: the login credentials for %s (schemes %s) will be deleted from the keychain", from, o, name, strings.Join(schemes, ", ")), true
 }
 
 // dropCredential apaga a credencial da API e diz na saída.

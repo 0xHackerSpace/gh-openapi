@@ -42,6 +42,9 @@ type Options struct {
 	// login e logout valerem sem reiniciar (SPEC-004-23). Nil: sem
 	// credencial própria.
 	Auth func() (*credential.Credential, error)
+	// Set dá o conjunto de credenciais da API (SPEC-016), também a cada
+	// chamada; vence Auth, que fica como atalho de uma credencial.
+	Set func() (*credential.Set, error)
 	// Files abre os arquivos de upload, só das pastas autorizadas pela
 	// pessoa ao iniciar (Dirs, para a descrição); nil: upload desligado
 	// (SPEC-006-12, 13). Nenhuma entrada de tool muda isso.
@@ -246,7 +249,7 @@ func errorResult(lines ...string) *mcp.CallToolResult {
 // withWarnings acrescenta os avisos da chamada no fim do texto.
 func withWarnings(text string, warnings []string) string {
 	for _, w := range warnings {
-		text += "\nwarning: " + spec.Line(w)
+		text += "\nwarning: " + spec.Line(strings.TrimSuffix(w, credential.UnsentCLI))
 	}
 	return text
 }
@@ -276,14 +279,23 @@ func handler(o Options, e *catalog.Entry, in input, base string, refused error) 
 		}
 		// O teto e as pastas são do servidor, nunca da entrada da tool.
 		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed"}
-		if o.Auth != nil {
+		switch {
+		case o.Set != nil:
+			if call.Set, err = o.Set(); err != nil {
+				return errorResult(err.Error()), nil
+			}
+		case o.Auth != nil:
 			if call.Auth, err = o.Auth(); err != nil {
 				return errorResult(err.Error()), nil
 			}
 		}
 		r, sent, err := invoke.Prepare(o.Doc, e.Op, base, call)
 		var ve *invoke.ValidationError
+		var ae *invoke.AuthError
 		switch {
+		case errors.As(err, &ae):
+			// Requisito incompleto ou renovação: erro da tool, não 401 (SPEC-016-25).
+			return errorResult(withWarnings(spec.Text(err.Error()), ae.Warnings)), nil
 		case errors.As(err, &ve):
 			lines := []string{"invalid values for the spec; nothing was sent:"}
 			for _, p := range ve.Problems {

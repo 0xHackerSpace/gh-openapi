@@ -243,9 +243,10 @@ func TestInputSemPular(t *testing.T) {
 	for i := 0; i < ty.NumField(); i++ {
 		got = append(got, ty.Field(i).Name)
 	}
-	// Auth: SPEC-003, preenchido pelo código, nunca por tool. Files, Open,
-	// MaxUpload e LimitNote: SPEC-006; nenhum pula a validação.
-	if strings.Join(got, ",") != "Params,Body,Header,Auth,Files,Open,MaxUpload,LimitNote" {
+	// Auth: SPEC-003, e Set: SPEC-016, preenchidos pelo código, nunca por
+	// tool. Files, Open, MaxUpload e LimitNote: SPEC-006; nenhum pula a
+	// validação.
+	if strings.Join(got, ",") != "Params,Body,Header,Auth,Set,Files,Open,MaxUpload,LimitNote" {
 		t.Errorf("campos de Input mudaram: %v", got)
 	}
 }

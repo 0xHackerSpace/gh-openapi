@@ -16,12 +16,11 @@ import (
 // callState é o que Prepare decidiu sobre a credencial; vai no contexto da
 // requisição para Send e o --dry-run saberem sem mudar assinatura.
 type callState struct {
-	own        bool   // a API tem credencial própria (login ou variável)
-	attached   bool   // e ela foi anexada
-	api        string // nome da API, para mensagens
-	origin     string // origem presa
-	header     string // header anexado
-	source     string // "login" ou "env"
+	own        bool         // a API tem alguma fonte de credencial (SPEC-016-21)
+	attached   bool         // alguma credencial da API foi anexada
+	sent       []AuthHeader // as anexadas, com a fonte de cada
+	api        string       // nome da API, para mensagens
+	origin     string       // origem da requisição: todas as anexadas são presas a ela
 	hNames     []string
 	docHeaders []string
 	warnings   []string // avisos desta chamada (Warnings)
@@ -38,35 +37,51 @@ func stateOf(req *http.Request) *callState {
 	return st
 }
 
-// attach anexa a credencial da API quando, ao mesmo tempo: a requisição não
-// traz já o header do esquema (-H vence); a operação exige o esquema; a
-// origem é a presa; e é https, ou http em loopback ou confirmado no login.
-// Fora disso avisa (sem o valor) e não anexa.
-func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) *http.Request {
+// AuthError recusa a chamada antes do envio: nenhum requisito de segurança
+// da operação está completo e algum tem parte das credenciais
+// (SPEC-016-18), ou a renovação de um login pelo navegador falhou
+// (SPEC-008-27). Warnings são os avisos da chamada até ali.
+type AuthError struct {
+	Err      error
+	Warnings []string
+}
+
+func (e *AuthError) Error() string { return e.Err.Error() }
+func (e *AuthError) Unwrap() error { return e.Err }
+
+// attach escolhe o primeiro requisito de segurança completo da operação e
+// anexa todas as credenciais dele (credential.Choose): cada uma só na origem
+// presa, com https, ou http em loopback ou confirmado no login; o header que
+// a requisição já traz (-H ou -p) vence. Fora disso avisa (sem o valor) e
+// não anexa; requisito incompleto recusa a chamada.
+func attach(doc *openapi3.T, op spec.Operation, req *http.Request, in Input) (*http.Request, error) {
 	st := &callState{docHeaders: credential.Headers(doc)}
 	for k := range in.Header {
 		st.hNames = append(st.hNames, k)
 	}
-	if a := in.Auth; a != nil {
-		st.own, st.api, st.origin = true, a.API, a.Origin
-		h := a.Scheme.Header
-		switch o := credential.Origin(req.URL); {
-		case req.Header.Get(h) != "":
-		case !credential.Requires(doc, op.Op, a.Scheme):
-		case o != a.Origin:
-			st.warnings = append(st.warnings, fmt.Sprintf("the credential for %s was not sent: %s differs from the origin pinned at login (%s)", a.API, o, a.Origin))
-		case req.URL.Scheme != "https" && !credential.Loopback(req.URL.Hostname()) && !a.AllowHTTP:
-			st.warnings = append(st.warnings, fmt.Sprintf("the credential for %s was not sent: %s is http outside loopback (unencrypted)", a.API, o))
-		default:
-			v := a.Value
-			if a.Scheme.Kind == credential.Bearer {
+	set := in.Set
+	if set == nil && in.Auth != nil {
+		set = &credential.Set{API: in.Auth.API, Creds: []*credential.Credential{in.Auth}}
+	}
+	if set != nil {
+		st.own, st.api, st.origin = true, set.API, credential.Origin(req.URL)
+		sendable, _ := credential.Schemes(doc)
+		ch := credential.Choose(credential.OpRequirements(doc, op.Op), sendable, set, req.URL, func(h string) bool { return req.Header.Get(h) != "" })
+		st.warnings = append(st.warnings, ch.Warnings...)
+		if ch.Err != nil {
+			return nil, &AuthError{Err: ch.Err, Warnings: st.warnings}
+		}
+		for _, c := range ch.Send {
+			v := c.Value
+			if c.Scheme.Kind == credential.Bearer {
 				v = "Bearer " + v
 			}
-			req.Header.Set(h, v)
-			st.attached, st.header, st.source = true, h, a.Source
+			req.Header.Set(c.Scheme.Header, v)
+			st.sent = append(st.sent, AuthHeader{c.Scheme.Header, c.Source})
+			st.attached = true
 		}
 	}
-	return req.WithContext(context.WithValue(req.Context(), stateKey{}, st))
+	return req.WithContext(context.WithValue(req.Context(), stateKey{}, st)), nil
 }
 
 // sameOrigin recusa redirect para fora da origem presa (inclui https para
@@ -124,9 +139,15 @@ func AuthHeaders(req *http.Request) []AuthHeader {
 	}
 	var out []AuthHeader
 	for k := range req.Header {
+		src := ""
+		for _, a := range st.sent {
+			if strings.EqualFold(a.Name, k) {
+				src = a.Source
+			}
+		}
 		switch {
-		case st.attached && http.CanonicalHeaderKey(k) == http.CanonicalHeaderKey(st.header):
-			out = append(out, AuthHeader{k, st.source})
+		case src != "":
+			out = append(out, AuthHeader{k, src})
 		case credential.HasFold([]string{"Authorization", "Proxy-Authorization"}, k) || credential.HasFold(st.docHeaders, k):
 			src := "-p"
 			if credential.HasFold(st.hNames, k) {

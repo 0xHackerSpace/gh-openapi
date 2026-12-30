@@ -42,6 +42,10 @@ gh openapi mcp --help
   failing fields, or the recognized values; a `discriminator` that cannot be
   used is ignored, with a warning in the result (see
   [Generated commands](comandos-gerados.md)).
+- An operation whose `security` needs schemes together gets the credentials of
+  all of them; with only part of them, the tool returns an error naming the
+  missing schemes and the login command, before sending (not a 401 from the
+  API). Logging in to the missing scheme applies to the next call.
 - An operation whose `servers` (its own or its path's) is in another origin is
   still a tool, but its description says the call is refused, and the call
   returns an error. The tool has no input for the address: run the command with
@@ -85,8 +89,10 @@ are destructive; POST is not. The call goes through the same validation,
 credential and sending as the generated command, and DELETE is sent without
 asking (the only safeguard is the client honoring the destructive annotation). The result carries
 `HTTP <status>` and the response body; status >= 400 comes as an error.
-Warnings (unchecked pattern, ignored discriminator, credential not sent) come at the end of the
-result. The credential comes from the login or the variable, with the rules
+Warnings (unchecked pattern, ignored discriminator, credential not sent) come at
+the end of the result; for a security scheme the extension does not send, the
+warning only names it and does not suggest a tool argument for the secret. The
+credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.
 

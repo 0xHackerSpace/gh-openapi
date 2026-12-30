@@ -529,6 +529,44 @@ func TestMudancaDeOrigemApagaCredencial(t *testing.T) {
 	mustRun(t, "api", "add", "rec", f.spec(), "--force")
 }
 
+// Credencial ilegível não diz a origem: na troca de origem conta como presa
+// à antiga e passa pela mesma confirmação; na mesma origem fica (ressalva 1
+// do seguranca no PR #112).
+func TestMudancaDeOrigemApagaIlegivel(t *testing.T) {
+	for _, via := range []string{"refresh", "add --force"} {
+		t.Run(via, func(t *testing.T) {
+			isolate(t)
+			chaveiro(t)
+			f := newFakeAPI(t, apiSpec("1", "http://h1.example", 1))
+			mustRun(t, "api", "add", "rec", f.spec())
+			keyring.Set("gh-openapi", "rec", "não é json")
+			cmdArgs := []string{"api", "refresh", "rec"}
+			if via != "refresh" {
+				cmdArgs = []string{"api", "add", "rec", f.spec(), "--force"}
+			}
+			mustRun(t, cmdArgs...)
+			if raw, _ := keyring.Get("gh-openapi", "rec"); raw != "não é json" {
+				t.Fatal("mesma origem apagou o ilegível")
+			}
+			f.set(apiSpec("1", "http://h2.example", 1), 0)
+			out, err := run(t, cmdArgs...)
+			if err == nil || !strings.Contains(err.Error(), "unreadable login credentials for rec will be deleted") || !strings.Contains(err.Error(), "--yes") {
+				t.Errorf("sem terminal: %q %v", out, err)
+			}
+			if _, err := keyring.Get("gh-openapi", "rec"); err != nil {
+				t.Fatal("recusa apagou o item")
+			}
+			out = mustRun(t, append(cmdArgs, "--yes")...)
+			if !strings.Contains(out, "deleted from the keychain") {
+				t.Errorf("--yes: %q", out)
+			}
+			if _, err := keyring.Get("gh-openapi", "rec"); err == nil {
+				t.Error("--yes não apagou o ilegível")
+			}
+		})
+	}
+}
+
 // --server de outra origem sai sem a credencial; na mesma, vai. call sem
 // registro nunca leva credencial de login nem de variável (SPEC-003-18, 23).
 func TestCredencialSoComRegistro(t *testing.T) {

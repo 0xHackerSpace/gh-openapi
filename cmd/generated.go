@@ -291,7 +291,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		}
 		for _, p := range e.Params {
 			if p.Credential && strings.EqualFold(p.Name, k) {
-				return fmt.Errorf("-p %s refused: %s", line(k), authHint(api, p.Name))
+				return fmt.Errorf("-p %s refused: %s", line(k), headerHint(api, doc, p.Name))
 			}
 		}
 		for flag, p := range g.paramFlag {
@@ -314,11 +314,11 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	auth, err := effective(reg, doc, *g.dry)
+	set, err := credentials(reg, doc, *g.dry)
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth,
+	in := invoke.Input{Params: params, Body: body, Header: extra, Set: set,
 		Files: upFiles, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--" + g.maxUpload}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
@@ -628,7 +628,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)
 			case p.Credential:
-				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(authHint(api, p.Name)))
+				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(headerHint(api, doc, p.Name)))
 			default:
 				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
@@ -712,9 +712,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			fmt.Fprintf(out, "  %s (see %s --help)%s\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)), mark)
 		}
 	}
-	if s, ok := requiredScheme(doc, e.Op.Op); ok {
-		fmt.Fprintf(out, "\nAuthentication: %s.\n", authHint(api, s.Header))
-	}
+	authHelp(out, api, doc, e.Op.Op)
 	if _, ok := spec.Pageable(e.Op); ok {
 		n := pagingNames(e)
 		fmt.Fprintf(out, "\nFetching all pages:\n")

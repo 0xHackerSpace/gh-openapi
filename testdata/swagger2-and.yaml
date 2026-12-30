@@ -1,0 +1,26 @@
+swagger: "2.0"
+info:
+  title: Segurança com esquemas juntos (Swagger 2.0)
+  version: "1"
+host: and.example
+schemes: [https]
+securityDefinitions:
+  api-key: {type: apiKey, in: header, name: X-API-Key}
+  bearer: {type: apiKey, in: header, name: Authorization}
+  outra: {type: apiKey, in: header, name: X-Outra}
+paths:
+  /e:
+    get:
+      operationId: getE
+      security: [{api-key: [], bearer: []}]
+      responses: {"200": {description: ok}}
+  /ou:
+    get:
+      operationId: getOu
+      security: [{api-key: [], bearer: []}, {outra: []}]
+      responses: {"200": {description: ok}}
+  /anon:
+    get:
+      operationId: getAnon
+      security: [{}, {outra: []}]
+      responses: {"200": {description: ok}}

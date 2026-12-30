@@ -17,7 +17,7 @@
 | `gh openapi api add <nome> <origem> [--server URL \| --server-item N --server-var nome=valor...] [--force] [--yes]` | registra |
 | `gh openapi api list \| show <nome> \| remove <nome>` | consulta e remove |
 | `gh openapi api refresh <nome> [--yes]` | relê a origem |
-| `gh openapi api login <nome> [--scheme NOME]` | guarda o token no chaveiro |
+| `gh openapi api login <nome> [--scheme NOME]` | guarda o token no chaveiro (um login por esquema; repita com `--scheme` para esquemas que vão juntos) |
 | `gh openapi api login <nome> --web --client-id ID [--issuer URL \| --auth-url URL --token-url URL] [--scope ESCOPO]...` | login pelo navegador |
 | `gh openapi api logout <nome>` / `api status [<nome>]` | apaga / mostra a origem da credencial |
 | `gh openapi mcp <api> [--upload-dir PASTA]...` | servidor MCP |
@@ -42,7 +42,8 @@
 
 | Variável | Uso |
 |---|---|
-| `GH_OPENAPI_TOKEN_<NOME>` | token da API (nome em maiúsculas, `-` vira `_`), no lugar do chaveiro |
+| `GH_OPENAPI_TOKEN_<NOME>` | token da API (nome em maiúsculas, `-` vira `_`), no lugar do chaveiro, para o primeiro esquema enviável |
+| `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` | token de um esquema (esquema em maiúsculas, todo caractere fora de `A-Z0-9` vira `_`); vem antes de `GH_OPENAPI_TOKEN_<NOME>` e do chaveiro |
 | `GH_CONFIG_DIR` | pasta de configuração do `gh` onde fica o registro |
 | `GH_BROWSER`, `BROWSER` | navegador do login `--web` |
 

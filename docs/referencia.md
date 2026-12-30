@@ -17,7 +17,7 @@
 | `gh openapi api add <name> <source> [--server URL \| --server-item N --server-var name=value...] [--force] [--yes]` | registers |
 | `gh openapi api list \| show <name> \| remove <name>` | queries and removes |
 | `gh openapi api refresh <name> [--yes]` | rereads the source |
-| `gh openapi api login <name> [--scheme NAME]` | stores the token in the keychain |
+| `gh openapi api login <name> [--scheme NAME]` | stores the token in the keychain (one login per scheme; repeat with `--scheme` for schemes that go together) |
 | `gh openapi api login <name> --web --client-id ID [--issuer URL \| --auth-url URL --token-url URL] [--scope SCOPE]...` | browser login |
 | `gh openapi api logout <name>` / `api status [<name>]` | deletes / shows where the credential comes from |
 | `gh openapi mcp <api> [--upload-dir DIR]...` | MCP server |
@@ -42,7 +42,8 @@
 
 | Variable | Use |
 |---|---|
-| `GH_OPENAPI_TOKEN_<NAME>` | the API's token (name in uppercase, `-` becomes `_`), in place of the keychain |
+| `GH_OPENAPI_TOKEN_<NAME>` | the API's token (name in uppercase, `-` becomes `_`), in place of the keychain, for the first supported scheme |
+| `GH_OPENAPI_TOKEN__<NAME>__<SCHEME>` | the token of one scheme (scheme in uppercase, every character outside `A-Z0-9` becomes `_`); comes before `GH_OPENAPI_TOKEN_<NAME>` and the keychain |
 | `GH_CONFIG_DIR` | the `gh` configuration directory where the registry lives |
 | `GH_BROWSER`, `BROWSER` | browser for the `--web` login |
 

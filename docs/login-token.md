@@ -23,13 +23,54 @@ gh openapi api logout mealie
 - Without a keychain (container, CI), use `GH_OPENAPI_TOKEN_<NAME>`, with the
   name in uppercase and `-` replaced by `_` (`mealie-home` reads
   `GH_OPENAPI_TOKEN_MEALIE_HOME`).
-- Only one credential is sent per call: `-H` with the scheme's header; then the
-  API's (variable, otherwise keychain); then the `gh` token. An API with its own
-  credential never receives the `gh` token.
+- Per scheme, `-H` with the scheme's header wins; then the API's (variable,
+  otherwise keychain); then, without any API credential, the `gh` token. An API
+  with its own credential never receives the `gh` token. Schemes that must go
+  together: one login per scheme (see below).
 - In `--dry-run` the credential header appears masked, with its source.
 
 Details below (the rules for the `gh` token per host); see also
-[SPEC-003](specs/SPEC-003-login-chaveiro/spec.md).
+[SPEC-003](specs/SPEC-003-login-chaveiro/spec.md) and
+[SPEC-016](specs/SPEC-016-seguranca-and/spec.md).
+
+## Schemes that go together
+
+An operation's `security` is a list of alternatives; each item lists schemes
+that must go **together** (for example an `apiKey` in `X-API-Key` and a
+`bearer`). The extension keeps one credential per scheme and sends all of the
+first complete item:
+
+```bash
+gh openapi api login my-api --scheme api-key      # first scheme
+gh openapi api login my-api --scheme bearer       # second scheme; the first stays
+gh openapi api status my-api                      # one block per scheme and each requirement: complete or missing
+gh openapi api show my-api                        # the spec's requirements, without reading the keychain
+```
+
+- A login in another scheme keeps the existing credential only when the two
+  schemes appear together in some requirement of the spec; otherwise it
+  replaces it, as before, and says which one was deleted. A login again in the
+  same scheme replaces only that one.
+- After the login, it says which schemes the requirements of that scheme
+  still miss, with the command and the variable of each.
+- Variables: each scheme reads `GH_OPENAPI_TOKEN__<NAME>__<SCHEME>` (two `_`
+  after `TOKEN`; the scheme in uppercase, every character outside `A-Z0-9`
+  becomes `_`: API `mealie`, scheme `api-key` reads
+  `GH_OPENAPI_TOKEN__MEALIE__API_KEY`). For one scheme, the order is: its own
+  variable; `GH_OPENAPI_TOKEN_<NAME>` (only for the first supported scheme);
+  the keychain. A variable that two (API, scheme) pairs would read is not
+  used by any of them, with a warning on stderr and in `api status`.
+- Each call uses the first item of `security` whose schemes all have a
+  credential that can go to this request (pinned origin, `https` or loopback);
+  a header you give with `-H` or `-p` counts for its scheme. An empty item
+  (`{}`) only applies when no other item is complete.
+- When no item is complete and one has part of the credentials, the call is
+  refused before sending (non-zero exit; tool error in MCP), naming the
+  missing schemes, the login command, the variable and the `-H` example; never
+  a value. A scheme the extension does not send (`apiKey` in query, `http
+  basic`) is left to you, with a warning: in the CLI, give it with `-p` or
+  `-H`; in MCP the warning only names the scheme.
+- `api logout` deletes the credentials of every scheme at once.
 
 ## Details
 
@@ -73,12 +114,15 @@ confirming (`--yes`); `api remove` deletes it too.
 Without a keychain (container, CI, Linux without a secrets service), use the
 variable `GH_OPENAPI_TOKEN_<NAME>`, with the name in uppercase and `-` replaced
 by `_` (`mealie-home` reads `GH_OPENAPI_TOKEN_MEALIE_HOME`). It takes
-precedence over the keychain, is tied to the registration's current origin, uses
-the first supported scheme (global `security` first, then by name; `api status`
-shows which), and never goes over `http` outside loopback. Each call uses a
-single credential, in this order: the `-H` with the same header as the scheme;
-the API's own (variable, otherwise keychain); the `gh` token. An API with its
-own credential never receives the `gh` token. `call` with a spec by path or
+precedence over the keychain, is tied to the registration's current origin, is
+used for the first supported scheme (global `security` first, then by name;
+`api status` shows which), below that scheme's own variable, and never goes
+over `http` outside loopback. For each scheme, the order is: the `-H` with the
+scheme's header; the scheme's variable; this variable (first scheme only); the
+keychain. A call sends all the credentials of the first complete `security`
+requirement ([schemes that go together](#schemes-that-go-together)); without
+any API credential, the `gh` token. An API with its own credential never
+receives the `gh` token. `call` with a spec by path or
 URL never uses a login credential or the variable.
 
 A spec parameter in place of the credential (the `Authorization` header, or an

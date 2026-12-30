@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-29
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/spec/spec.go
   - internal/spec/server.go
@@ -183,6 +183,10 @@ declaração em silêncio.
 - **SPEC-001-19** — Há como ver os detalhes de uma API registrada (os
   mesmos campos de SPEC-001-06 e a data do registro ou da última
   atualização).
+  _Emenda (issue #103, 2026-12-30): `api show` mostra também os requisitos
+  de segurança distintos da spec, com os esquemas que vão juntos agrupados e
+  os não enviados marcados, sem consultar chaveiro nem variáveis
+  (SPEC-016-31). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-001-20** — Remover uma API registrada faz o nome deixar de
   funcionar em `list`, `show` e `call`, sem afetar os outros registros.
 - **SPEC-001-21** — Atualizar uma API relê a origem e, antes de gravar,
