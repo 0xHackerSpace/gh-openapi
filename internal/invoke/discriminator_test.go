@@ -391,3 +391,84 @@ components:
 		t.Errorf("%v", err)
 	}
 }
+
+// Retrabalho 1 (#111): no 2020-12, variantes que só falham por readOnly
+// obrigatório ausente não recusam o corpo; o valor não reconhecido não vira
+// linha, e fica só o problema do outro campo.
+func TestDiscriminatorSoReadOnlyNaoReescreve(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /x:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/U'}
+                - {type: object, properties: {n: {type: string, maxLength: 1}}}
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    U:
+      oneOf: [{$ref: '#/components/schemas/R1'}, {$ref: '#/components/schemas/R2'}]
+      discriminator: {propertyName: kind}
+    R1:
+      type: object
+      required: [kind, id]
+      properties: {kind: {type: string}, id: {type: string, readOnly: true}, legs: {const: 1}}
+    R2:
+      type: object
+      required: [kind, code]
+      properties: {kind: {type: string}, code: {type: string, readOnly: true}}
+`)
+	o := spec.Operations(doc)[0]
+	for body, want := range map[string]string{
+		`{"kind":"x","n":"long"}`: "the request does not match the spec\n  - n (body): maxLength: got 4, want 1",
+		`{"kind":"x"}`:            "",
+	} {
+		_, _, err := Prepare(doc, o, "http://x/", Input{Body: []byte(body)})
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("%s:\n got: %q\nwant: %q", body, got, want)
+		}
+	}
+}
+
+// Retrabalho 1 (#111): um oneOf sem discriminator no mesmo caminho de uma
+// união discriminada não é reescrito.
+func TestDiscriminatorOutroOneOfNoMesmoCaminho(t *testing.T) {
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /x:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - oneOf: [{type: object, required: [a]}, {type: object, required: [b]}]
+                - $ref: '#/components/schemas/U'
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    U:
+      oneOf: [{$ref: '#/components/schemas/C'}]
+      discriminator: {propertyName: kind}
+    C:
+      type: object
+      properties: {kind: {type: string}, legs: {const: 1}}
+`)
+		o := spec.Operations(doc)[0]
+		_, _, err := Prepare(doc, o, "http://x/", Input{Body: []byte(`{"kind":"C"}`)})
+		if err == nil || strings.Contains(err.Error(), "indicates") || strings.Contains(err.Error(), "recognized values") {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}

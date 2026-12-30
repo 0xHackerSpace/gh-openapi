@@ -149,6 +149,16 @@ func (ex *explainer) atAll(ps []Problem) []Problem {
 	return ps
 }
 
+// blocks diz se algum problema sobra depois do filtro de readOnly.
+func (ex *explainer) blocks(ps []Problem) bool {
+	for _, q := range ps {
+		if !ex.drop(q) {
+			return true
+		}
+	}
+	return false
+}
+
 // maxShown é o teto, em caracteres, do valor não reconhecido na mensagem.
 const maxShown = 100
 
@@ -170,9 +180,9 @@ func (ex *explainer) explain(se *openapi3.SchemaError) ([]Problem, bool) {
 	here := ex.sites[path]
 	var s *site
 	for i := range here {
-		// O 2020-12 pode não achar o schema do erro: vale o caminho, se só
-		// há uma união nele.
-		if se.Schema != nil && se.Schema.Discriminator == here[i].d || se.Schema == nil && len(here) == 1 {
+		// Sem o schema do erro não dá para saber se é esta união ou outro
+		// oneOf/anyOf no mesmo caminho: fica o erro de antes.
+		if se.Schema != nil && se.Schema.Discriminator == here[i].d {
 			s = &here[i]
 			break
 		}
@@ -193,6 +203,12 @@ func (ex *explainer) explain(se *openapi3.SchemaError) ([]Problem, bool) {
 	raw, present := obj[s.u.Property]
 	val, isStr := raw.(string)
 	x, found := s.u.Variant(val)
+	// O motivo de antes, nomes com o prefixo; sem nada que bloqueie (só
+	// readOnly obrigatório ausente), a união não é o que recusou o corpo.
+	before := schemaProblems(se, &explainer{prefix: ex.prefix})
+	if !ex.blocks(before) {
+		return before, true
+	}
 	switch {
 	case !present:
 		return []Problem{{Name: path, Reason: "discriminator property " + p + " is missing" + known}}, true
@@ -211,13 +227,8 @@ func (ex *explainer) explain(se *openapi3.SchemaError) ([]Problem, bool) {
 		out = schemaProblems(err, &explainer{opts: ex.opts, sites: ex.sites, prefix: path, drop: ex.drop, busy: ex.busy})
 		delete(ex.busy, s)
 	}
-	left := false
-	for _, q := range out {
-		left = left || !ex.drop(q)
-	}
-	if !left {
-		// A variante passa sozinha: o motivo de antes, com a variante.
-		out = schemaProblems(se, &explainer{prefix: ex.prefix})
+	if !ex.blocks(out) {
+		out = before // a variante passa sozinha: o motivo de antes, com a variante
 	}
 	suffix := fmt.Sprintf(" (%s: %s indicates %s)", p, spec.Quote(val), spec.Escape(x.Name))
 	for i := range out {

@@ -148,7 +148,9 @@ func TestDiscriminatorNaTool(t *testing.T) {
 }
 
 // T05, SPEC-015-17, 18: o resultado de erro da tool traz os problemas da
-// variante e o aviso do discriminator defeituoso; nada é enviado.
+// variante e o aviso do discriminator defeituoso; nada é enviado. A
+// comparação linha a linha com o call da CLI fica em
+// cmd/discriminator_test.go (este pacote não importa cmd).
 func TestDiscriminatorResultadoDaTool(t *testing.T) {
 	for v, f := range discFiles {
 		a := novaAPI(t)

@@ -276,6 +276,14 @@ As três questões foram decididas conforme a recomendação:
 - `Quote` é `Escape` da string JSON do texto, não `%q` de `Escape` (que
   dobraria a barra): mesmos escapes `\u` da SPEC-004-41.
 - Guarda contra explicar de novo a união que já está em explicação.
+- Emendas datadas de 2026-12-30, data da aprovação do plano e das tarefas
+  pelo Ian; a T08 dizia 2026-12-29.
+- Retrabalho 1 (PR #111, `revisor`): propriedade ausente, valor que não é
+  string e valor não reconhecido só são reescritos quando o erro original
+  da união tem problema que sobra depois do filtro de `readOnly`; um erro
+  sem o schema (`Schema` nil) nunca é reescrito, para não confundir a união
+  com outro `oneOf`/`anyOf` no mesmo caminho. A comparação linha a linha
+  entre tool e CLI fica em `cmd/discriminator_test.go`.
 - Sufixo do erro: ` ("<propriedade>": "<valor>" indicates <Nome>)`.
 - O `pattern` fora do RE2 ficou em `Gecko`, numa união à parte: em `Lizard`
   ele faria a 3.1 com `const` voltar inteira ao validador embutido.

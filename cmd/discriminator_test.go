@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -83,6 +84,64 @@ func TestDiscriminatorNaCLI(t *testing.T) {
 			t.Errorf("%s: %v", v, err)
 		}
 		contem(t, errOut.String(), `warning: discriminator "petType" ignored: mapping "ghost" points to "#/components/schemas/Nope", which does not exist`)
+		if a.n() != 0 {
+			t.Errorf("%s: %d requisições", v, a.n())
+		}
+	}
+}
+
+// toolLines são as linhas de problema da CLI escritas como a tool as
+// escreve: "field X (-f X=...)" vira "body/X".
+func toolLines(cli string) string {
+	var out []string
+	for _, l := range strings.Split(problemLines(cli), "\n") {
+		l = strings.Replace(l, "  - field ", "  - body/", 1)
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
+// Retrabalho 1 (#111), SPEC-015-18: a tool traz, linha a linha, os mesmos
+// problemas que o call da CLI para o mesmo corpo, e o mesmo aviso.
+func TestDiscriminatorToolIgualACLI(t *testing.T) {
+	for v, f := range discFiles {
+		isolate(t)
+		a := novoAlvo(t, 204)
+		errOut := capturaStderr(t)
+		mustRun(t, "api", "add", "disc", f, "--server", a.URL)
+		cs, _ := servir(t, "disc")
+		tools := map[string]string{"anyOf": "anyof_create", "nested": "nested_create", "badOutside": "bad_outside_create", "oneOf": "oneof_create"}
+		names := nomesDasTools(t, cs)
+		for _, c := range []struct{ id, body string }{
+			{"anyOf", `{"petType":"dog","bark":"woofwoof","name":"toolongname"}`},
+			{"oneOf", `{"bark":"wo"}`},
+			{"nested", `{"pet":{"petType":"dog","bark":"wo","toy":{"kind":"Ball","size":99}},"pets":[{"petType":"cat","name":"toolongname"},{"bark":"x"}],"note":"long"}`},
+			{"badOutside", `{"petType":"Cat","name":"toolongname","bark":"woofwoof"}`},
+		} {
+			errOut.Reset()
+			_, err := run(t, "call", "disc", c.id, "--input", arquivo(t, c.body), "--dry-run")
+			if err == nil {
+				t.Fatalf("%s %s: aceito", v, c.id)
+			}
+			want, warn := toolLines(err.Error()), errOut.String()
+			name := tools[c.id]
+			if names[name] == nil {
+				t.Fatalf("%s: sem a tool %s", v, name)
+			}
+			var body any
+			if err := json.Unmarshal([]byte(c.body), &body); err != nil {
+				t.Fatal(err)
+			}
+			text, isErr := chamarTool(t, cs, name, map[string]any{"body": body})
+			if got := problemLines(text); !isErr || want == "" || got != want {
+				t.Errorf("%s %s:\ntool:\n%s\ncli:\n%s", v, c.id, got, want)
+			}
+			for _, l := range strings.Split(strings.TrimSpace(warn), "\n") {
+				if l != "" && !strings.Contains(text, l) {
+					t.Errorf("%s %s: aviso %q da CLI fora da tool:\n%s", v, c.id, l, text)
+				}
+			}
+		}
 		if a.n() != 0 {
 			t.Errorf("%s: %d requisições", v, a.n())
 		}

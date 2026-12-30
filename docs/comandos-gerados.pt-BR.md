@@ -130,7 +130,12 @@ mesmo que a variante indicada o recusasse. Um `discriminator` que não dá
 para usar (`mapping` apontando para fora das variantes ou para schema
 inexistente, ou variante que não é `$ref` para `#/components/schemas`) é
 ignorado, com aviso no stderr a cada chamada que o usa. Os textos das regras
-de cada campo continuam vindo do validador e mudam entre 3.0 e 3.1.
+de cada campo continuam vindo do validador e mudam entre 3.0 e 3.1. Na 3.1
+com palavras da JSON Schema 2020-12 (ex.: `const`), o validador ignora o
+`discriminator`; quando a variante indicada sozinha não tem problema que
+bloqueie (ex.: só um campo `readOnly` ausente), a mensagem mantém os
+problemas que o validador apontou, que podem ser campos de outras
+variantes, com o sufixo da variante indicada.
 
 **Apelidos:** o arquivo opcional `<config do gh>/openapi/apis/<api>.aliases`
 dá outro nome a uma operação, e esse nome **substitui** o gerado:

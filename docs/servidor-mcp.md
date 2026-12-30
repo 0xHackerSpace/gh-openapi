@@ -23,7 +23,9 @@ gh openapi mcp --help
   tool description shows it with `\u` escapes. A `oneOf` or `anyOf` with a
   usable `discriminator` gets, at the end of its description, the property
   and the variant each recognized value indicates (`Discriminator: property
-  "petType"; "cat" = Cat, "dog" = Dog.`); nothing else in the schema changes.
+  "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat, "dog" = Dog.`: the
+  `mapping` keys and the component names); nothing else in the schema
+  changes.
 - Examples: the spec's examples go into the input schema as the JSON Schema
   `examples` keyword (never `example`), only the values: at most 3 per place,
   and an example above 2,000 characters is left out, never cut. A parameter's

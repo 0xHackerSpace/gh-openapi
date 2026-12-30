@@ -114,8 +114,8 @@ cai no validador embutido e 3.1 com `const` (2020-12).
   descrição da tool e o limite (o discriminador não muda o que é aceito).
   · _(SPEC-015-09, SPEC-015-10, SPEC-015-17, SPEC-015-19)_
 - [x] **T08** — Emendas nas specs emendadas, no formato
-  `_Emenda (issue #99, 2026-12-29): <texto>. (Autorizado pelo Ian em
-  2026-12-29, issue #99.)_`, logo abaixo de cada critério:
+  `_Emenda (issue #99, 2026-12-30): <texto>. (Autorizado pelo Ian em
+  2026-12-30, issue #99.)_`, logo abaixo de cada critério:
   - `SPEC-002-comandos-gerados/spec.md`, em **SPEC-002-29**: "em união
     discriminada do corpo JSON, o erro aponta a variante indicada pelo valor
     da propriedade, ou lista os valores reconhecidos (SPEC-015); vale também

@@ -131,7 +131,12 @@ even if the indicated variant would reject it. A `discriminator` that cannot
 be used (a `mapping` pointing outside the variants or to a missing schema, or
 a variant that is not a `$ref` to `#/components/schemas`) is ignored, with a
 warning on stderr on every call that uses it. The rule texts of each field
-still come from the validator, and differ between 3.0 and 3.1.
+still come from the validator, and differ between 3.0 and 3.1. In 3.1 with
+JSON Schema 2020-12 keywords (e.g. `const`), the validator ignores the
+`discriminator`; when the indicated variant alone has no blocking problem
+(e.g. only a missing `readOnly` field), the message keeps the problems the
+validator reported, which can be fields of other variants, with the
+indicated variant's suffix.
 
 **Aliases:** the optional file `<gh config>/openapi/apis/<api>.aliases` gives
 an operation another name, and that name **replaces** the generated one:

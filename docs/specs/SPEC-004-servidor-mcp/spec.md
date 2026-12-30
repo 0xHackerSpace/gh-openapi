@@ -260,7 +260,8 @@ principal (o texto da issue não foi lido por este agente):
   requisição, e o resultado de erro nomeia o parâmetro ou campo e a regra.
   _Emenda (issue #99, 2026-12-30): o erro de união discriminada nomeia a
   variante indicada e os campos dela que falharam, ou a propriedade e os
-  valores reconhecidos (SPEC-015-09 a 11). (Autorizado pelo Ian em 2026-12-30, issue #99.)_
+  valores reconhecidos (SPEC-015-09 a 11).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-19** — Com resposta da API, o resultado traz o status HTTP e o
   corpo; status >= 400 vem marcado como erro, com status e corpo.
 - **SPEC-004-20** — A tool de DELETE envia sem pedir confirmação.

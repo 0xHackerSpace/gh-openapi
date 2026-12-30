@@ -23,7 +23,8 @@ gh openapi mcp --help
   caractere invisível, a descrição da tool o mostra com escapes `\u`. Um
   `oneOf` ou `anyOf` com `discriminator` utilizável ganha, no fim da
   descrição, a propriedade e a variante que cada valor reconhecido indica
-  (`Discriminator: property "petType"; "cat" = Cat, "dog" = Dog.`); nada mais
+  (`Discriminator: property "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat,
+  "dog" = Dog.`: as chaves do `mapping` e os nomes de componente); nada mais
   muda no schema.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
