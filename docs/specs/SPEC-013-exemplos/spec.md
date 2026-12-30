@@ -143,7 +143,8 @@ afetados:
 - **SPEC-013-18** — Cada lugar mostra no máximo 3 exemplos com valor; o `show`
   diz quantos ficaram de fora (`(2 more examples not shown)`).
 - **SPEC-013-19** — No `show`, exemplo cujo JSON compacto passa de 2.000
-  caracteres é cortado em 2.000 e termina em `… (truncated)`.
+  caracteres é cortado em até 2.000, sem partir um escape, e termina em
+  `… (truncated)`.
 - **SPEC-013-20** — Na tool, exemplo acima de 2.000 caracteres é omitido
   inteiro, nunca cortado; os 3 de SPEC-013-18 são contados entre os que cabem.
 - **SPEC-013-21** — Nenhum `externalValue` gera requisição de rede ou leitura

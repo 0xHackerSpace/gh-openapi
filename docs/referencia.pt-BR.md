@@ -68,8 +68,8 @@ também o `servers` da operação ou do caminho.
 as restrições (format, pattern, limites, default...) e a primeira linha do
 description. O `show` também mostra, abaixo de cada parâmetro, media type do
 corpo e campo do corpo, os exemplos que a spec declara (`example: <JSON>` ou
-`example <nome>: <JSON>`), no máximo 3 por item, cada um cortado em 2.000
-caracteres; um `externalValue` aparece como a URL e nunca é buscado.
+`example <nome>: <JSON>`), no máximo 3 por item, cada um cortado em até 2.000
+caracteres, sem partir um escape; um `externalValue` aparece como a URL e nunca é buscado.
 `component:schemas` lista os schemas de `components.schemas` ou
 mostra um, com as operações que o usam. Veja
 [Schemas de components](schemas.pt-BR.md).
