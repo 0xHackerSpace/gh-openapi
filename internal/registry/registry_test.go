@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -83,7 +84,7 @@ func TestSaveGetListRemove(t *testing.T) {
 	// Vale em outra pasta de trabalho: nada depende do diretório atual.
 	t.Chdir(t.TempDir())
 	got, err := Get("a")
-	if err != nil || *got != *a {
+	if err != nil || !reflect.DeepEqual(got, a) {
 		t.Fatalf("ida e volta: %+v %v", got, err)
 	}
 	l, err := List()
@@ -211,7 +212,7 @@ func TestPrepare(t *testing.T) {
 	}
 	want := Entry{Name: "receitas", Source: srv.URL + "/openapi.json", Base: srv.URL, BaseFrom: BaseOrigem,
 		OpenAPI: "3.1.0", Title: "Receitas", APIVersion: "2.0", Operations: 1, UpdatedAt: e.UpdatedAt, Spec: specOK}
-	if *e != want || e.UpdatedAt.IsZero() {
+	if !reflect.DeepEqual(*e, want) || e.UpdatedAt.IsZero() {
 		t.Errorf("entrada %+v", e)
 	}
 

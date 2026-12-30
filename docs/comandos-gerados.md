@@ -82,6 +82,31 @@ Operations with a `multipart/form-data` or `application/x-www-form-urlencoded`
 body have a command and help, but refuse to send; GET and DELETE where that
 body is optional are sent without a body when none is given.
 
+### Path parameter styles
+
+A path parameter goes in the URL in the declared `style` (`simple`, the
+default; `label`; `matrix`) and `explode`, as in the OpenAPI "Style Examples"
+table. A list is given by repeating the flag (or `-p`), one item each time; an
+object, as a JSON object in the flag or `-p` value, with scalar properties, in
+the order given:
+
+```sh
+gh openapi shop items get --color blue --color black   # matrix: /items/;color=blue,black
+gh openapi shop items get --color '{"R":100,"G":200}'  # matrix, explode: /items/;R=100;G=200
+```
+
+What is data is escaped (`;`, `,`, `/`, `?`, `#`, `%`, space, and `=` in an
+object with `explode`); the style delimiters go literally. Before sending
+(also in `--dry-run`), the call is refused when the style is not `simple`,
+`label` or `matrix`, when the object is not JSON, is nested, repeats a
+property or has a `null` property, when an item, name or value contains `.` in
+`label` with `explode`, and when the value does not match the schema (each item
+is checked as one item). An empty list or object counts as not given. In
+`matrix`, an empty value goes as `;color`.
+
+**Behavior change:** a value is always data. In `label`, `.blue` now goes as
+`..blue`; whoever wrote the prefix by hand must drop it.
+
 Before sending, also under `--dry-run` and also in `call`, parameters and body
 are validated against the operation's schema (required, type, `enum` and the
 other constraints); if anything does not match, nothing is sent and the
@@ -131,6 +156,26 @@ the base wins. Skipped: a variable without a default, a relative address
 without a leading `/`, a scheme other than `http` and `https`, a user or
 password, a query or a fragment. `show`, `--help` and `--dry-run` tell the
 address or the refusal.
+
+`--server-var name=value` (repeatable) and `--server-item N` choose, for that
+call only, the variable values and the item of the list that applies (the
+operation's, otherwise the path's, otherwise the root's). Without
+`--server-item`, the item is the one saved in the registration, otherwise the
+one the automatic selection picks. A value outside the `enum` is refused
+(exact match, naming the variable and the accepted values), as is a variable
+the item does not declare. The result must stay in the origin (scheme, host
+and port) of the base URL: in another origin the call is refused before
+anything is sent, with or without a credential, and the message shows the
+address and tells to use `--server` or to register the API under another name
+with that choice. In direct use (file or URL), the comparison is with the base
+that use has without the flags. `--server` cannot be combined with them. When
+the list has more than one item or any variable, `show` and `--help` number
+the items and list, for each variable, the default, the `enum` and the first
+line of the description, marking the item and the values in use.
+
+```bash
+gh openapi acme orders list --server-var version=v2 --dry-run
+```
 
 A registered name wins over a file with the same name (`./name` uses the file).
 External `$ref` references are only followed inside the spec's origin (same

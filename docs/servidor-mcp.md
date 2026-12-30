@@ -37,7 +37,10 @@ gh openapi mcp --help
   still a tool, but its description says the call is refused, and the call
   returns an error. The tool has no input for the address: run the command with
   `--server`, or register the API under another name with that address in
-  `--server`.
+  `--server`. The same goes for the item and the variable values of `servers`:
+  the tools have no input for them and use the choice saved in the
+  registration; for another region or environment, register the API under
+  another name with `--server-item`/`--server-var` and serve that name.
 - Upload: `--upload-dir DIR` (repeatable). Without it, upload tools refuse
   files. See [Upload](upload.md).
 
@@ -62,7 +65,11 @@ the sha256 of the full name); the command keeps the full name, and `show` and
 the command's `--help` show `MCP tool: <name>`. The tool's input has one
 property per path, query and header parameter, with the original name
 (`<in>_<name>` when it repeats, is `body` or has a character outside
-`[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. There is no input
+`[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. A path parameter
+that is a list takes an array, and one that is an object takes a JSON object,
+sent in the declared `style` with the properties in the order received (see
+[Path parameter styles](comandos-gerados.md#path-parameter-styles)); an object
+in any other parameter is refused. There is no input
 for a credential, a free header, the server, `--dry-run`, `--yes` or for
 skipping validation. GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH
 are destructive; POST is not. The call goes through the same validation,

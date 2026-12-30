@@ -5,7 +5,7 @@ status: parcial
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-21
+atualizado_em: 2026-12-29
 implementado_por:
   - internal/mcpserver/server.go
   - internal/mcpserver/schema.go
@@ -80,6 +80,9 @@ dado estruturado segundo o schema da spec, não como texto. O parâmetro no
 lugar da credencial não aparece (SPEC-003-36). Não há entrada para
 credencial, header livre, endereço do servidor, `--dry-run`, `--yes` nem
 para pular a validação.
+_Emenda (SPEC-012, aprovação da SPEC-012, 2026-12-29): a tool aceita array e
+objeto em parâmetro de path conforme o schema, enviados no `style`
+declarado; objeto em qualquer outro parâmetro continua recusado._
 
 **Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE, PUT e PATCH são
 destrutivos (alteram o que existe); POST não (decisão 2). As anotações são
@@ -210,6 +213,10 @@ principal (o texto da issue não foi lido por este agente):
   _Emenda (issue #102, 2026-12-29): o schema também declara `examples` com os
   exemplos da spec, pelas regras da SPEC-013. (Autorizado pelo Ian em
   2026-12-29, issue #102.)_
+  _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista aceita array e
+  parâmetro de path objeto aceita objeto JSON, conforme o schema (antes,
+  objeto era recusado em qualquer parâmetro). SPEC-004-17 e 18 passam a
+  cobrir esses valores, sem mudar de texto._
 - **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em

@@ -81,6 +81,31 @@ com corpo `multipart/form-data` ou `application/x-www-form-urlencoded` têm
 comando e ajuda, mas recusam o envio; GET e DELETE em que esse corpo é
 opcional vão sem corpo quando nenhum é informado.
 
+### Estilos de parâmetro de path
+
+O parâmetro de path vai na URL no `style` (`simple`, o padrão; `label`;
+`matrix`) e no `explode` declarados, como na tabela "Style Examples" da
+OpenAPI. Lista é informada repetindo a flag (ou o `-p`), um item por vez;
+objeto, como objeto JSON no valor da flag ou do `-p`, com propriedades
+escalares, na ordem informada:
+
+```sh
+gh openapi loja items get --color blue --color black   # matrix: /items/;color=blue,black
+gh openapi loja items get --color '{"R":100,"G":200}'  # matrix, explode: /items/;R=100;G=200
+```
+
+O que é dado vai escapado (`;`, `,`, `/`, `?`, `#`, `%`, espaço, e `=` em
+objeto com `explode`); os delimitadores do estilo vão literais. Antes do envio
+(também em `--dry-run`), a chamada é recusada quando o estilo não é `simple`,
+`label` nem `matrix`, quando o objeto não é JSON, é aninhado, repete uma
+propriedade ou tem propriedade `null`, quando item, nome ou valor tem `.` em
+`label` com `explode`, e quando o valor não confere com o schema (cada item é
+validado como um item só). Lista ou objeto vazios contam como não informados.
+Em `matrix`, valor vazio vai como `;color`.
+
+**Mudança de comportamento:** o valor é sempre dado. Em `label`, `.blue` passa
+a ir como `..blue`; quem escrevia o prefixo à mão deve tirá-lo.
+
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o
@@ -127,6 +152,25 @@ credencial da API. Numa lista, vale o primeiro item na origem da base. São
 pulados: variável sem default, endereço relativo sem `/` inicial, esquema
 diferente de `http` e `https`, usuário ou senha, query ou fragmento. `show`,
 `--help` e `--dry-run` mostram o endereço ou a recusa.
+
+`--server-var nome=valor` (repetível) e `--server-item N` escolhem, só para
+aquela chamada, os valores das variáveis e o item da lista que vale (a da
+operação, senão a do caminho, senão a da raiz). Sem `--server-item`, o item é
+o gravado no registro, senão o que a seleção automática escolhe. Valor fora do
+`enum` é recusado (comparação exata, com o nome da variável e os valores
+aceitos), assim como variável que o item não declara. O resultado precisa
+ficar na origem (esquema, host e porta) do endereço base: em outra origem a
+chamada é recusada antes de qualquer envio, com ou sem credencial, e a
+mensagem mostra o endereço e indica `--server` ou o registro da API com outro
+nome e essa escolha. No uso direto (arquivo ou URL), a comparação é com a base
+que esse uso tem sem as flags. `--server` não combina com elas. Quando a lista
+tem mais de um item ou alguma variável, `show` e `--help` numeram os itens e
+listam, por variável, o default, o `enum` e a primeira linha da descrição,
+marcando o item e os valores em vigor.
+
+```bash
+gh openapi acme orders list --server-var version=v2 --dry-run
+```
 
 Um nome registrado vence
 um arquivo de mesmo nome (`./nome` usa o arquivo). Referências `$ref`

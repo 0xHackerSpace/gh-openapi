@@ -33,6 +33,10 @@ type Options struct {
 	Version string // versão da extensão, para o handshake
 	Doc     *openapi3.T
 	Base    string // endereço base: invoke.Base(doc, reg.Base, "")
+	// Stored é a escolha de servers do registro (SPEC-011-18, 23): a tool
+	// chama a mesma URL do comando gerado sem flags. Nenhuma entrada de
+	// tool a muda.
+	Stored  spec.ServerChoice
 	Catalog *catalog.Catalog
 	// Auth dá a credencial da API; é chamada a cada chamada de tool, para
 	// login e logout valerem sem reiniciar (SPEC-004-23). Nil: sem
@@ -59,7 +63,7 @@ func New(o Options) *mcp.Server {
 	}
 	for _, e := range o.Catalog.Entries {
 		in := buildInput(e, comps)
-		base, _, refused := invoke.Address(o.Doc, e.Op, o.Base, "")
+		base, _, refused := invoke.Address(o.Doc, e.Op, o.Base, "", invoke.Choice{Stored: o.Stored})
 		schema, err := json.Marshal(in.schema)
 		if err != nil {
 			// shortcut: valor da spec que não vira JSON (não acontece com
@@ -375,6 +379,12 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 		}
 		if !ok {
 			return nil, nil, up, false, fmt.Sprintf("unknown parameter: %s", spec.Line(k))
+		}
+		// Objeto em parâmetro de path de schema objeto vai como veio, para
+		// manter a ordem das propriedades (SPEC-012-10).
+		if p.In == "path" && len(v) > 0 && v[0] == '{' && invoke.Shape(p.Schema) == invoke.ShapeObject {
+			values[p.Name] = []string{string(v)}
+			continue
 		}
 		vs, ok := scalars(v)
 		if !ok {

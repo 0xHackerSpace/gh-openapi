@@ -37,7 +37,10 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   quando lida de arquivo). Sem `host`, a origem da URL da spec mais o
   `basePath` (lida de arquivo, pede `--server`). `ws` e `wss` não contam:
   spec só com eles pede `--server`. `schemes` de uma operação não muda a
-  URL. `host` com esquema, caminho ou `usuário:senha@` é recusado.
+  URL. Com `host`, cada esquema de `schemes` da raiz é um item numerado, na
+  ordem da spec (`ws` e `wss` têm número e são recusados), e
+  `--server-item N` escolhe um; sem a flag, vale a escolha acima. Sem `host`
+  ou sem `schemes`, a lista tem um item só. `host` com esquema, caminho ou `usuário:senha@` é recusado.
 - Corpo: o parâmetro `in: body`, no formato do `consumes` da operação,
   senão o global; sem nenhum, JSON. A resposta segue o `produces` da
   operação, senão o global, senão JSON.

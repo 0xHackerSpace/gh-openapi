@@ -35,7 +35,11 @@ gh openapi mcp --help
 - Operação com `servers` (dela ou do caminho) em outra origem continua sendo
   tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
   A tool não tem entrada para o endereço: use o comando com `--server` ou
-  registre a API com outro nome e esse endereço em `--server`.
+  registre a API com outro nome e esse endereço em `--server`. O mesmo vale
+  para o item e os valores das variáveis de `servers`: as tools não têm
+  entrada para eles e usam a escolha gravada no registro; para outra região ou
+  ambiente, registre a API com outro nome e `--server-item`/`--server-var` e
+  sirva esse nome.
 - Upload: `--upload-dir PASTA` (repetível). Sem ele, as tools de upload
   recusam arquivo. Veja [Upload](upload.pt-BR.md).
 
@@ -60,7 +64,11 @@ sha256 do nome inteiro); o comando segue com o nome inteiro, e `show` e o
 `--help` do comando mostram `Tool MCP: <nome>`. A entrada da tool tem uma
 propriedade por parâmetro de path, query e header, com o nome original
 (`<in>_<nome>` quando ele se repete, é `body` ou tem caractere fora de
-`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Não há entrada
+`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Parâmetro de path
+lista recebe um array, e objeto, um objeto JSON, enviados no `style`
+declarado e com as propriedades na ordem recebida (veja
+[Estilos de parâmetro de path](comandos-gerados.pt-BR.md#estilos-de-parâmetro-de-path));
+objeto em outro parâmetro é recusado. Não há entrada
 para credencial, header livre, servidor, `--dry-run`, `--yes` nem para pular
 a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
 destrutivos; POST não. A chamada passa pela mesma validação, credencial e

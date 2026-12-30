@@ -6,11 +6,16 @@
   its help exist). The same goes for `formData` without a file in Swagger 2.0.
 - XML bodies and vendor extensions that change behavior (`x-ms-*`) are not
   supported. Neither is Swagger 1.x.
+- Path parameters: only `simple`, `label` and `matrix` styles (others are
+  refused on send); object properties must be scalar, and in `label` with
+  `explode` an item, name or value cannot contain `.`.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
   use `-H "Cookie: name=value"`.
 - `servers` of an operation or path in another origin (scheme, host or port)
-  only with `--server`; there is no way to choose an item of the list or the
-  value of a variable.
+  only with `--server`. `--server-item` and `--server-var` choose the item and
+  the variable values, but in a call they never leave the origin of the base
+  URL: for another origin, use `--server` or register the API under another
+  name with that choice.
 - Security schemes refused at login: `apiKey` in query or cookie,
   `http basic`, `mutualTLS`.
 - Limits: 30 s per request, 10 MiB per response, 64 MiB per remote spec

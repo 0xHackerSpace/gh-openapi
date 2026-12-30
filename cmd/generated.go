@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -132,6 +131,7 @@ type genFlags struct {
 	dry, yes, help          *bool
 	paramFlag               map[string]catalog.Param
 	fieldFlag               map[string]catalog.Field
+	sf                      serverFlags
 	paging                  [3]string // nomes das flags de paginação
 	maxUpload               string    // nome da flag do teto de upload; "" fora de upload
 }
@@ -146,6 +146,7 @@ func newFlags(e *catalog.Entry) *genFlags {
 	g.input = fs.String("input", "", "")
 	g.headers = fs.StringArrayP("header", "H", nil, "")
 	g.server = fs.String("server", "", "")
+	g.sf = addServerFlags(fs)
 	g.dry = fs.Bool("dry-run", false, "")
 	g.yes = fs.Bool("yes", false, "")
 	g.help = fs.BoolP("help", "h", false, "")
@@ -240,7 +241,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return fmt.Errorf("%v; %s", err, hint)
 	}
 	if *g.help {
-		commandHelp(out, api, doc, reg.Base, c, e, problems)
+		commandHelp(out, api, doc, reg, c, e, problems)
 		return nil
 	}
 	if g.fs.NArg() > 0 {
@@ -251,7 +252,11 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return err
 	}
 	// Antes do corpo, da credencial e da pergunta do DELETE (SPEC-001-54).
-	base, _, err := invoke.Address(doc, e.Op, reg.Base, *g.server)
+	choice, err := g.sf.serverChoice(*g.server)
+	if err != nil {
+		return err
+	}
+	base, _, err := invoke.Address(doc, e.Op, reg.Base, *g.server, invoke.Choice{Stored: reg.Choice(), Flags: choice})
 	if err != nil {
 		return err
 	}
@@ -421,7 +426,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	for _, flag := range changed {
 		f := g.fieldFlag[flag]
 		v, _ := g.fs.GetString(flag)
-		raw, err := fieldValue(f.Schema, v)
+		raw, err := invoke.FieldValue(f.Schema, v)
 		if err != nil {
 			return nil, nil, fmt.Errorf("--%s: %w", flag, err)
 		}
@@ -459,34 +464,6 @@ func multipartFiles(op spec.Operation) map[string]bool {
 		ff = map[string]bool{}
 	}
 	return ff
-}
-
-// fieldValue converte o texto de uma flag de campo em JSON pelo tipo do
-// schema: null literal se aceita null; texto se aceita string; senão
-// número ou booleano.
-func fieldValue(s *openapi3.SchemaRef, v string) (json.RawMessage, error) {
-	t := typeSet(s)
-	switch {
-	case v == "null" && t["null"]:
-		return json.RawMessage("null"), nil
-	case t["string"]:
-		return json.Marshal(v)
-	}
-	// json.Valid recusa "+5" e "007", que ParseInt aceitaria.
-	if t["integer"] && json.Valid([]byte(v)) {
-		if _, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return json.RawMessage(v), nil
-		}
-	}
-	if t["number"] && json.Valid([]byte(v)) {
-		if _, err := strconv.ParseFloat(v, 64); err == nil {
-			return json.RawMessage(v), nil
-		}
-	}
-	if t["boolean"] && (v == "true" || v == "false") {
-		return json.RawMessage(v), nil
-	}
-	return nil, fmt.Errorf("%q is not of type %s", v, spec.TypeName(s))
 }
 
 // genLabel nomeia no erro de validação a flag do comando gerado.
@@ -571,6 +548,9 @@ const fixedFlagsHelp = `Fixed flags:
   -H, --header K:V         add a header (repeatable)
       --server URL         override the base URL for this call only; it also wins over
                            the servers of the operation or path
+      --server-var name=value
+                           set a variable of the servers list that applies (repeatable)
+      --server-item N      use the item N (from 1) of the servers list that applies
       --dry-run            validate and show the request without sending it
       --yes                send DELETE without asking
   -h, --help               show this help
@@ -582,9 +562,11 @@ Each request times out after 30 s and reads at most 10 MiB of response;
 nothing is resent.
 The servers of the operation, or of its path, replace the base URL only in the
 same origin (scheme, host and port); in another origin the call is refused.
+--server-var and --server-item also stay in the origin of the base URL; for
+another origin, use --server or register the API under another name.
 `
 
-func commandHelp(out io.Writer, api string, doc *openapi3.T, base string, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
+func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c *catalog.Catalog, e *catalog.Entry, problems []catalog.Problem) {
 	fmt.Fprintf(out, "%s [flags]\n\n%s %s\n", prog(api, e.Words), e.Op.Method, line(e.Op.Path))
 	if s := e.Op.Op.Summary; s != "" {
 		fmt.Fprintln(out, line(s))
@@ -594,12 +576,24 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, base string, c *cat
 	}
 	fmt.Fprintln(out, toolLine(e))
 	fmt.Fprintln(out, spec.PagingLine(e.Op))
-	serverLine(out, doc, e.Op, base)
+	serverLine(out, doc, e.Op, reg.Base, reg.Choice())
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(e.Params) > 0 {
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
 			d := describe(p.Schema, p.Required, p.Description, p.Enum)
+			if p.In == "path" { // SPEC-012-11
+				switch invoke.Shape(p.Schema) {
+				case invoke.ShapeList:
+					how := "the flag"
+					if p.Flag == "" {
+						how = "-p"
+					}
+					d += "; list: repeat " + how + " for each item"
+				case invoke.ShapeObject:
+					d += `; object: give a JSON object, e.g. '{"a":1}'`
+				}
+			}
 			switch {
 			case p.Flag != "":
 				fmt.Fprintf(w, "  --%s\t%s %s: %s\n", flagForm(p.Flag, p.Schema), p.In, line(p.Name), d)

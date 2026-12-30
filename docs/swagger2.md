@@ -39,8 +39,11 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   read from a file). Without `host`, the origin of the spec URL plus the
   `basePath` (read from a file, it asks for `--server`). `ws` and `wss` do not
   count: a spec with only those asks for `--server`. An operation's `schemes`
-  does not change the URL. A `host` with a scheme, path or `user:password@` is
-  refused.
+  does not change the URL. With `host`, each scheme of the root `schemes` is a
+  numbered item, in the spec's order (`ws` and `wss` are numbered and
+  refused), and `--server-item N` picks one; without the flag, the choice
+  above applies. Without `host` or `schemes`, the list has a single item. A
+  `host` with a scheme, path or `user:password@` is refused.
 - Body: the `in: body` parameter, in the format of the operation's `consumes`,
   otherwise the global one; with none, JSON. The response follows the
   operation's `produces`, otherwise the global one, otherwise JSON.

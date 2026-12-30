@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-21
+atualizado_em: 2026-12-29
 implementado_por:
   - internal/spec/spec.go
   - internal/spec/server.go
@@ -209,6 +209,10 @@ declaração em silêncio.
   não informado, o primeiro `servers` absoluto da spec; se faltar ou for
   relativo, o derivado da URL de origem. Origem em arquivo sem `servers`
   absoluto e sem endereço informado é recusada.
+  _Emenda (issue #93, 2026-12-29): a pessoa pode escolher, no registro, o
+  item de `servers` (`--server-item`) e os valores das variáveis
+  (`--server-var`); a base é o resultado, e a escolha faz parte do registro
+  (SPEC-011-13 a 17). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-001-29** — `$ref` externo só é aceito, e resolvido no registro,
   quando aponta para a mesma origem (esquema, host e porta) numa spec remota,
   ou para arquivo sob a pasta da spec numa spec local.
@@ -310,6 +314,10 @@ Uso direto, sem registro:
   repetir usuário nem senha). Diferente do registro, aqui só o primeiro item
   conta: um item recusado não passa a vez ao seguinte. (Autorizado pelo Ian
   em 2026-12-21.)_
+  _Emenda (issue #93, 2026-12-29): escolha explícita por `--server-item` ou
+  `--server-var` vence a seleção automática do item, sempre dentro da origem
+  da base sem as flags; sem essa base, a chamada é recusada com a dica de
+  `--server` (SPEC-011-21). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 
 Endereço relativo, variáveis e vários itens:
 
@@ -326,9 +334,14 @@ Endereço relativo, variáveis e vários itens:
   com default vazio, SPEC-007-43), item que não vira URL válida, item de
   esquema diferente de `http` e `https` e item com usuário e senha na URL.
   Eles não impedem o uso de outro item da mesma lista.
+  _Emenda (issue #93, 2026-12-29): variável sem default é utilizável quando
+  recebe valor por `--server-var` (SPEC-011-05). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-001-48** — Com vários itens na lista que vale, usa-se o primeiro
   utilizável na mesma origem da base, mesmo que itens anteriores apontem para
   outra origem.
+  _Emenda (issue #93, 2026-12-29): `--server-item` vence a seleção
+  automática, e numa chamada continua preso à mesma origem (SPEC-011-02 e
+  20). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-001-49** — Se nenhum item serve, a chamada é recusada com a dica de
   `--server`. Havendo item em outra origem, a mensagem é a de SPEC-001-38;
   senão, ela diz o motivo (ex.: o nome da variável sem default). Nenhuma
@@ -353,6 +366,9 @@ O que a pessoa vê:
   ela seria recusada, o endereço declarado, o motivo e `--server`. Os dois
   terminam sem erro. Sem `servers` próprio, a saída não muda. `show` por nome
   e por spec só difere nessa linha quando as bases diferem (SPEC-001-13).
+  _Emenda (issue #93, 2026-12-29): `show` e a ajuda passam a listar, numerados,
+  os itens e as variáveis da lista que vale também quando só a raiz tem
+  vários itens ou variáveis (SPEC-011-24 e 25). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-001-53** — `--dry-run` mostra a URL final, com o endereço declarado
   já resolvido, e recusa o que o envio recusaria, com a mesma mensagem e
   código diferente de zero.
@@ -365,6 +381,9 @@ Credencial, paginação e upload:
   credencial só vai à origem presa (SPEC-003-17), `--paginate` parte da URL
   resolvida e só segue páginas na origem dela (SPEC-005-14 e 15), e o arquivo
   vai para a URL resolvida (SPEC-006-27 e 28).
+  _Emenda (issue #93, 2026-12-29): as recusas de `--server-item` e
+  `--server-var` entram na mesma ordem, também com `--dry-run`
+  (SPEC-011-12). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 
 ### Mealie real
 
@@ -387,12 +406,13 @@ Credencial, paginação e upload:
 - Compartilhar registros entre máquinas ou usuários, e importar/exportar
   registros.
 - Mudar a regra atual de quando o token do `gh` é enviado.
-- No `servers` do caminho ou da operação (issue #6): escolher
-  item da lista ou valor de variável por flag; confirmar uma vez e gravar
+- No `servers` do caminho ou da operação (issue #6): confirmar uma vez e gravar
   outra origem como permitida; avisar em `api add` ou `api refresh` quantas
   operações seriam recusadas; mudar como a base é escolhida no uso direto por
   arquivo (hoje sem trocar variáveis do `servers` da raiz); `schemes` de
   operação no Swagger 2.0 (SPEC-007-10).
+  _Emenda (issue #93, 2026-12-29): sai daqui "escolher item da lista ou valor
+  de variável por flag", agora coberto pela SPEC-011. (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 
 ## Questões em aberto
 

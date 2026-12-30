@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-29
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -113,6 +113,10 @@ comandos gerados aceitam as mesmas flags fixas de `call` que valem para
 qualquer operação (`-H`, `--input`, `-f`, `--server`, `--dry-run`), com o
 mesmo significado. Saída, código de saída e regra de envio do token do `gh`
 são os de `call` (PR #7, SPEC-001-30).
+_Emenda (SPEC-012, aprovação da SPEC-012, 2026-12-29): parâmetro de path
+lista é informado repetindo a flag (ou o `-p`), um item por vez, e
+parâmetro de path objeto, por objeto JSON no valor da flag ou do `-p`,
+também na 3.x; o valor vai no `style` e no `explode` declarados._
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
@@ -241,12 +245,17 @@ recusados, até a fatia 6.
   recusado com mensagem que nomeia a flag. Única exceção, desde a SPEC-003
   (decisão do Ian, 2026-12-07): o parâmetro de header no lugar da
   credencial não vira flag (SPEC-003-36); o `-H` cobre o uso manual.
+  _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista é informado pela
+  flag repetida e parâmetro de path objeto, por objeto JSON no valor da flag
+  (SPEC-012-09 e 10)._
 - **SPEC-002-23** — Flag que não existe na operação é recusada com mensagem
   que sugere ver a ajuda do comando.
 - **SPEC-002-24** — Nenhuma flag gerada esconde uma flag fixa (`-H`,
   `--input`, `-f`, `--server`, `--dry-run`, `--yes`, `--help`); se um
   parâmetro ou campo tiver o mesmo nome, ele continua acessível de forma
   documentada na ajuda.
+  _Emenda (issue #93, 2026-12-29): `--server-var` e `--server-item` também são
+  flags fixas (SPEC-011-26). (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-002-25** — Quando parâmetro e campo do corpo têm o mesmo nome (no
   Mealie, `slug` em `PUT` e `PATCH /api/recipes/{slug}`), a flag é do
   parâmetro e o campo é informável por `-f`; a ajuda diz isso.
