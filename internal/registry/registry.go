@@ -34,6 +34,18 @@ type Entry struct {
 	Operations int       `json:"operations"`
 	UpdatedAt  time.Time `json:"updated_at"`
 	Spec       string    `json:"spec"` // instantâneo de spec.Read
+	// Escolha de servers (SPEC-011-13): o item (a partir de 1) quando a base
+	// vem de um item de servers ou houve escolha por flag; ServerChosen diz
+	// se houve --server-item ou --server-var, e ServerVars são os valores
+	// de --server-var. Registro anterior não tem os campos.
+	ServerItem   int               `json:"server_item,omitempty"`
+	ServerChosen bool              `json:"server_chosen,omitempty"`
+	ServerVars   map[string]string `json:"server_vars,omitempty"`
+}
+
+// Choice é a escolha gravada, para a chamada e o MCP.
+func (e *Entry) Choice() spec.ServerChoice {
+	return spec.ServerChoice{Item: e.ServerItem, Vars: e.ServerVars}
 }
 
 // Origens do endereço base.
@@ -236,63 +248,76 @@ func Insecure(source string) bool {
 // (SPEC-007-09). source é o endereço final de onde a spec foi lida. O segundo
 // valor diz de onde veio o host: "//host" conta como servers (#61).
 func baseFor(doc *openapi3.T, source, server string) (string, string, error) {
+	base, from, _, err := baseChoice(doc, source, server, spec.ServerChoice{})
+	return base, from, err
+}
+
+// baseChoice é baseFor com a escolha das flags (SPEC-011-02, 04, 05) e o
+// item usado (a partir de 1; 0 quando a base não vem de um item de
+// servers). Sem escolha, a regra é a de baseFor; no Swagger 2.0, o item
+// padrão de spec.RootServers.
+func baseChoice(doc *openapi3.T, source, server string, c spec.ServerChoice) (string, string, int, error) {
 	if server != "" {
-		if err := spec.CheckServer(server); err != nil {
-			return "", "", err
+		if !c.Empty() {
+			return "", "", 0, errors.New("use --server or --server-var/--server-item, not both")
 		}
-		return strings.TrimRight(server, "/"), BaseInformado, nil
+		if err := spec.CheckServer(server); err != nil {
+			return "", "", 0, err
+		}
+		return strings.TrimRight(server, "/"), BaseInformado, 0, nil
 	}
 	if why := spec.NoBase(doc); why != "" {
-		return "", "", fmt.Errorf("%s; provide --server", why)
+		return "", "", 0, fmt.Errorf("%s; provide --server", why)
 	}
-	var relative *url.URL
-	var failed error
-	for _, s := range doc.Servers {
-		raw, u, err := spec.ServerURL(s)
-		// Recusa na hora, com a mesma frase da chamada direta (#72).
-		if err == nil && isURL(raw) && u.User != nil {
-			return "", "", fmt.Errorf("spec servers: %s cannot be used (%s); provide --server", spec.Line(spec.Shown(s.URL)), spec.Unusable(raw, u))
+	list, def := spec.RootServers(doc)
+	i, raw, u, err := spec.PickServer(list, c, nil, def, nil)
+	if err != nil {
+		// Erro de flag já diz o que fazer; o do item pede --server, com a
+		// mesma frase da chamada direta (#72).
+		if strings.HasPrefix(err.Error(), "--server-") {
+			return "", "", 0, err
 		}
-		if err == nil {
-			if why := spec.Unusable(raw, u); why != "" {
-				err = fmt.Errorf("spec servers: %s cannot be used (%s)", spec.Line(spec.Shown(s.URL)), why)
-			}
-		}
-		if err != nil {
-			if failed == nil {
-				failed = fmt.Errorf("%w; provide --server", err)
-			}
-			continue
-		}
-		if u.Scheme != "" {
-			return strings.TrimRight(raw, "/"), BaseServers, nil
-		}
-		if relative == nil {
-			relative = u
-		}
+		return "", "", 0, fmt.Errorf("%w; provide --server", err)
 	}
-	if relative == nil && failed != nil {
-		return "", "", failed
+	if u != nil && u.Scheme != "" {
+		return strings.TrimRight(raw, "/"), BaseServers, i + 1, nil
 	}
 	if !isURL(source) {
-		return "", "", fmt.Errorf("the spec does not declare an absolute server; provide --server")
+		return "", "", 0, fmt.Errorf("the spec does not declare an absolute server; provide --server")
 	}
 	src, _ := url.Parse(source)
-	if relative == nil {
-		relative = &url.URL{Path: "/"}
+	relative := &url.URL{Path: "/"}
+	if u != nil {
+		relative = u
 	}
 	base := src.ResolveReference(relative)
 	base.User = nil
-	from := BaseOrigem
+	from, item := BaseOrigem, 0
 	if relative.Host != "" {
-		from = BaseServers
+		from, item = BaseServers, i+1
 	}
-	return strings.TrimRight(base.String(), "/"), from, nil
+	if !c.Empty() {
+		item = i + 1
+	}
+	return strings.TrimRight(base.String(), "/"), from, item, nil
 }
+
+// ChoiceError marca a recusa que vem da escolha de servers (--server-item,
+// --server-var ou a gravada), para o api refresh indicar api add --force.
+type ChoiceError struct{ Err error }
+
+func (e *ChoiceError) Error() string { return e.Err.Error() }
+func (e *ChoiceError) Unwrap() error { return e.Err }
 
 // Prepare lê a origem e monta o registro sem gravar, para a CLI mostrar e
 // confirmar antes. Devolve também os avisos de validação (até 5) e o total.
-func Prepare(name, source, server string) (*Entry, []string, int, error) {
+// choice é a escolha de --server-item e --server-var (SPEC-011-13); em
+// api refresh, a gravada (SPEC-011-15).
+func Prepare(name, source, server string, choice ...spec.ServerChoice) (*Entry, []string, int, error) {
+	var c spec.ServerChoice
+	if len(choice) > 0 {
+		c = choice[0]
+	}
 	if err := ValidName(name); err != nil {
 		return nil, nil, 0, err
 	}
@@ -314,8 +339,11 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("could not open the spec: %w", err)
 	}
-	base, from, err := baseFor(doc, final, server)
+	base, from, item, err := baseChoice(doc, final, server, c)
 	if err != nil {
+		if !c.Empty() {
+			err = &ChoiceError{err}
+		}
 		return nil, nil, 0, err
 	}
 	warnings, total := spec.Warnings(context.Background(), doc)
@@ -328,6 +356,13 @@ func Prepare(name, source, server string) (*Entry, []string, int, error) {
 		Operations: len(spec.Operations(doc)),
 		UpdatedAt:  time.Now().UTC().Truncate(time.Second),
 		Spec:       string(data),
+		ServerItem: item,
+	}
+	if !c.Empty() {
+		e.ServerChosen = true
+		if len(c.Vars) > 0 {
+			e.ServerVars = c.Vars
+		}
 	}
 	if doc.Info != nil {
 		e.Title, e.APIVersion = doc.Info.Title, doc.Info.Version

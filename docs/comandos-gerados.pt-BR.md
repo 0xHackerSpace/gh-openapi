@@ -149,6 +149,25 @@ pulados: variável sem default, endereço relativo sem `/` inicial, esquema
 diferente de `http` e `https`, usuário ou senha, query ou fragmento. `show`,
 `--help` e `--dry-run` mostram o endereço ou a recusa.
 
+`--server-var nome=valor` (repetível) e `--server-item N` escolhem, só para
+aquela chamada, os valores das variáveis e o item da lista que vale (a da
+operação, senão a do caminho, senão a da raiz). Sem `--server-item`, o item é
+o gravado no registro, senão o que a seleção automática escolhe. Valor fora do
+`enum` é recusado (comparação exata, com o nome da variável e os valores
+aceitos), assim como variável que o item não declara. O resultado precisa
+ficar na origem (esquema, host e porta) do endereço base: em outra origem a
+chamada é recusada antes de qualquer envio, com ou sem credencial, e a
+mensagem mostra o endereço e indica `--server` ou o registro da API com outro
+nome e essa escolha. No uso direto (arquivo ou URL), a comparação é com a base
+que esse uso tem sem as flags. `--server` não combina com elas. Quando a lista
+tem mais de um item ou alguma variável, `show` e `--help` numeram os itens e
+listam, por variável, o default, o `enum` e a primeira linha da descrição,
+marcando o item e os valores em vigor.
+
+```bash
+gh openapi acme orders list --server-var version=v2 --dry-run
+```
+
 Um nome registrado vence
 um arquivo de mesmo nome (`./nome` usa o arquivo). Referências `$ref`
 externas só são seguidas dentro da origem da spec (mesmo esquema, host e

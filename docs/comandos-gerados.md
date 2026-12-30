@@ -153,6 +153,26 @@ without a leading `/`, a scheme other than `http` and `https`, a user or
 password, a query or a fragment. `show`, `--help` and `--dry-run` tell the
 address or the refusal.
 
+`--server-var name=value` (repeatable) and `--server-item N` choose, for that
+call only, the variable values and the item of the list that applies (the
+operation's, otherwise the path's, otherwise the root's). Without
+`--server-item`, the item is the one saved in the registration, otherwise the
+one the automatic selection picks. A value outside the `enum` is refused
+(exact match, naming the variable and the accepted values), as is a variable
+the item does not declare. The result must stay in the origin (scheme, host
+and port) of the base URL: in another origin the call is refused before
+anything is sent, with or without a credential, and the message shows the
+address and tells to use `--server` or to register the API under another name
+with that choice. In direct use (file or URL), the comparison is with the base
+that use has without the flags. `--server` cannot be combined with them. When
+the list has more than one item or any variable, `show` and `--help` number
+the items and list, for each variable, the default, the `enum` and the first
+line of the description, marking the item and the values in use.
+
+```bash
+gh openapi acme orders list --server-var version=v2 --dry-run
+```
+
 A registered name wins over a file with the same name (`./name` uses the file).
 External `$ref` references are only followed inside the spec's origin (same
 scheme, host and port, or files under the spec's directory), also in direct use

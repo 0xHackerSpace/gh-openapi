@@ -27,7 +27,13 @@ import (
 // swagger2Mark marca o documento convertido de um 2.0. As marcas são de
 // tipo Go próprio: um YAML ou JSON nunca as produz, então uma spec que
 // escreva a mesma chave não liga nada.
-type swagger2Mark struct{ noBase string }
+type swagger2Mark struct {
+	noBase string
+	// servers é a lista numerada da raiz, um item por esquema de schemes
+	// com host (SPEC-011-28); def, a posição do item de doc.Servers.
+	servers openapi3.Servers
+	def     int
+}
 
 // collection é o collectionFormat de um parâmetro ou campo formData de
 // lista no documento convertido.
@@ -54,6 +60,22 @@ func NoBase(doc *openapi3.T) string {
 		return m.noBase
 	}
 	return ""
+}
+
+// RootServers é a lista da raiz que --server-item numera e a posição do
+// item que vale sem escolha (SPEC-011-28). Na 3.x, doc.Servers e -1 (a
+// seleção automática). No 2.0 com host e schemes, um item por esquema, na
+// ordem da spec, e o padrão é o de hoje (https quando listado); sem host ou
+// sem schemes, o item único de doc.Servers.
+func RootServers(doc *openapi3.T) (openapi3.Servers, int) {
+	m, ok := doc.Extensions[swagger2Key].(*swagger2Mark)
+	if !ok {
+		return doc.Servers, -1
+	}
+	if m.servers != nil {
+		return m.servers, m.def
+	}
+	return doc.Servers, 0
 }
 
 // Collection é o collectionFormat de um parâmetro de lista de um 2.0 (csv,
@@ -410,6 +432,13 @@ func servers2(doc *openapi2.T, loc *url.URL, mark *swagger2Mark) openapi3.Server
 			https = true
 		}
 	}
+	if doc.Host != "" {
+		// ws e wss também têm número, e Unusable os recusa.
+		for _, sc := range doc.Schemes {
+			u := url.URL{Scheme: strings.ToLower(sc), Host: doc.Host, Path: doc.BasePath}
+			mark.servers = append(mark.servers, &openapi3.Server{URL: u.String()})
+		}
+	}
 	if len(doc.Schemes) > 0 && !http && !https {
 		mark.noBase = "the spec declares only ws/wss schemes"
 		return nil
@@ -430,6 +459,12 @@ func servers2(doc *openapi2.T, loc *url.URL, mark *swagger2Mark) openapi3.Server
 		scheme = loc.Scheme
 	}
 	u := url.URL{Scheme: scheme, Host: doc.Host, Path: doc.BasePath}
+	for i, sc := range doc.Schemes {
+		if strings.ToLower(sc) == scheme {
+			mark.def = i
+			break
+		}
+	}
 	return openapi3.Servers{{URL: u.String()}}
 }
 

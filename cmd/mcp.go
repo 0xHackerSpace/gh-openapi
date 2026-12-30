@@ -133,7 +133,7 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 		defer mu.Unlock()
 		return effective(reg, doc, false) // renova sem navegador nem pergunta (SPEC-008-31)
 	}
-	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Catalog: c, Auth: auth}
+	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Stored: reg.Choice(), Catalog: c, Auth: auth}
 	if dirs != nil {
 		opts.Files, opts.Dirs = dirs, dirs.Paths()
 		fmt.Fprintf(errw, "upload through the tool: files only from %s (relative path = %s); limit of %s per call\n",

@@ -30,7 +30,10 @@ gh openapi mcp --help
   still a tool, but its description says the call is refused, and the call
   returns an error. The tool has no input for the address: run the command with
   `--server`, or register the API under another name with that address in
-  `--server`.
+  `--server`. The same goes for the item and the variable values of `servers`:
+  the tools have no input for them and use the choice saved in the
+  registration; for another region or environment, register the API under
+  another name with `--server-item`/`--server-var` and serve that name.
 - Upload: `--upload-dir DIR` (repeatable). Without it, upload tools refuse
   files. See [Upload](upload.md).
 

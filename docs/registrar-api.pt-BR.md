@@ -29,6 +29,22 @@ gh openapi api remove mealie
   `api add --force --server`. O `servers` de uma operação ou
   de um caminho não o muda: só vale nas chamadas dessa operação, na mesma
   origem (veja [Comandos gerados](comandos-gerados.pt-BR.md)).
+- Item e variáveis de `servers`: `--server-item N` escolhe o item `N` (a
+  partir de 1, como o `show` numera) do `servers` da raiz, e
+  `--server-var nome=valor` (repetível) dá valor a uma variável, conferido
+  contra o `enum` (comparação exata). O resultado é o endereço base, e a
+  escolha faz parte do registro: `api add` e `api show` mostram o item e os
+  valores, as chamadas e o servidor MCP os usam sem as flags, e o
+  `api refresh` os reaplica (se o item, a variável ou o valor do `enum` deixou
+  de existir, ele falha e mantém o registro; escolha de novo com
+  `api add --force`). Valor fora do `enum` é recusado, com o nome da variável
+  e os valores aceitos; o item seguinte nunca é tentado no lugar. `--server`
+  não combina com elas.
+
+  ```bash
+  gh openapi api add acme-eu ./acme.yaml --server-var region=eu
+  gh openapi api add acme-us ./acme.yaml --server-var region=us
+  ```
 - Um nome registrado vence um arquivo de mesmo nome (`./nome` usa o arquivo).
 - `mcp` é comando da extensão e não pode ser nome de API registrada.
 - Referências `$ref` externas só são seguidas dentro da origem da spec.
