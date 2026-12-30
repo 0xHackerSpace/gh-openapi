@@ -60,6 +60,9 @@ por flag (fica uma linha, que cabe em `grep`).
 3. **Linha da ajuda:** `tipo, required, restrições. resumo (values: ...)`, a
    mesma no `--help` dos comandos gerados, no `show` e nos campos do
    `component:schemas`.
+   _Emenda (issue #102, 2026-12-29): no `show`, a linha segue igual e ganha
+   abaixo as linhas de exemplo da SPEC-013; `--help` e `component:schemas`
+   não mostram exemplos. (Autorizado pelo Ian em 2026-12-29, issue #102.)_
 4. **readOnly:** campo de primeiro nível do corpo com `readOnly` não vira
    flag; aparece como `-f nome=VALUE` com o motivo `read-only` (a validação
    não o recusa na requisição). O MCP não muda.
@@ -113,7 +116,12 @@ components.schemas.`. Erros em inglês com o prefixo `error:`.
 - **SPEC-010-04** — O `--help` mostra, por campo do corpo, tipo, `required`, restrições, resumo e `(values: ...)`.
 - **SPEC-010-05** — Campo `readOnly` não vira flag: `--id` é recusado e a ajuda mostra `-f id=VALUE` com `no flag: read-only`.
 - **SPEC-010-06** — `show` mostra os parâmetros com a linha da decisão 3.
+  _Emenda (issue #102, 2026-12-29): abaixo da linha, os exemplos do parâmetro
+  (SPEC-013-09). (Autorizado pelo Ian em 2026-12-29, issue #102.)_
 - **SPEC-010-07** — `show` mostra cada campo do corpo com a linha da decisão 3.
+  _Emenda (issue #102, 2026-12-29): abaixo da linha, os exemplos do campo e,
+  abaixo do media type, os do corpo (SPEC-013-10 e 11). (Autorizado pelo Ian
+  em 2026-12-29, issue #102.)_
 - **SPEC-010-08** — `component:schemas <spec>` lista os schemas em ordem alfabética com tipo e title, ou resumo do description.
 - **SPEC-010-09** — `component:schemas <spec> NOME` mostra title, description inteiro, tipo e campos com tipo, `required`, restrições e resumo.
 - **SPEC-010-10** — `allOf` aparece como `All of:` e os campos das partes são mesclados.

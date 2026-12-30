@@ -26,7 +26,8 @@ gh openapi mcp --help
   and an example above 2,000 characters is left out, never cut. A parameter's
   or media type's examples replace the schema's in the property; an
   `externalValue` never goes to the tool and is never fetched. File path
-  inputs, and a `body` with a file field, have no examples.
+  inputs have no examples; with a file field, the `body` property itself
+  has none either, while its text fields keep theirs.
 - GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH are destructive;
   POST is not. DELETE is sent without asking: the protection is the annotation
   in the client.

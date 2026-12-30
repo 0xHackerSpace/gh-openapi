@@ -159,6 +159,20 @@ paths:
 	}
 }
 
+// SPEC-013-08: parâmetro com duas entradas em content escolhe sempre a
+// primeira por nome.
+func TestContentComDuasEntradas(t *testing.T) {
+	p := &openapi3.Parameter{Name: "q", In: "query", Content: openapi3.Content{
+		"text/plain":       {Example: "texto"},
+		"application/json": {Example: "json"},
+	}}
+	for range 50 {
+		if got := valores(ParamExamples(p, nil)); !reflect.DeepEqual(got, []any{"json"}) {
+			t.Fatalf("%#v", got)
+		}
+	}
+}
+
 func TestEscape(t *testing.T) {
 	if got := Escape("a\u202eb\u200bc\U000E0041d\x7fé\n"); got != `a\u202eb\u200bc\udb40\udc41d\u007fé\u000a` {
 		t.Errorf("%s", got)

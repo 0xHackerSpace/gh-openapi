@@ -71,8 +71,9 @@ abaixo da linha do item, que não muda (nomes ilustrativos):
       example byName: "name=soup"
 ```
 
-**Emendas.** Nenhuma outra spec é editada aqui; com a aprovação desta, estas
-emendas passam a valer:
+**Emendas.** Por decisão do Ian em 2026-12-29 (issue #102), estas emendas
+foram aplicadas nas próprias SPEC-004 e SPEC-010, como notas nos critérios
+afetados:
 
 - **SPEC-010** (decisão 3, SPEC-010-06 e 07): o `show` ganha linhas de exemplo
   abaixo da linha comum, que segue igual nos três lugares. `--help` e

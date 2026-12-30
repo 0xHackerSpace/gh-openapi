@@ -92,10 +92,17 @@ func ParamExamples(p *openapi3.Parameter, comps openapi3.Schemas) Examples {
 	named, ext := namedExamples(p.Examples)
 	ex := Examples{External: ext}
 	schema := p.Schema
-	for _, mt := range p.Content { // content no lugar de schema: uma entrada só
-		if mt == nil || p.Schema != nil {
-			continue
+	keys := make([]string, 0, len(p.Content))
+	for k, mt := range p.Content {
+		if mt != nil && p.Schema == nil {
+			keys = append(keys, k)
 		}
+	}
+	sort.Strings(keys)
+	// content no lugar de schema: uma entrada só; com mais, a primeira por
+	// nome, para a escolha ser a mesma em toda execução (SPEC-013-08).
+	for _, k := range keys[:min(len(keys), 1)] {
+		mt := p.Content[k]
 		mNamed, mExt := namedExamples(mt.Examples)
 		ex.External = append(ex.External, mExt...)
 		if len(named) == 0 && !valued(p.Example) {

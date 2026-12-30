@@ -99,6 +99,26 @@ func schemaExamples(r *openapi3.SchemaRef, comps openapi3.Schemas) spec.Examples
 	return ex
 }
 
+// cut corta o JSON em n runas sem deixar um escape (\n, \uXXXX) pela metade.
+func cut(j []rune, n int) []rune {
+	if len(j) <= n {
+		return j
+	}
+	for i := 0; i < n; i++ {
+		if j[i] == '\\' {
+			size := 2
+			if j[i+1] == 'u' {
+				size = 6
+			}
+			if i+size > n {
+				return j[:i]
+			}
+			i += size - 1
+		}
+	}
+	return j[:n]
+}
+
 // showExamples escreve os exemplos de um item, cada um numa linha com o
 // recuo dado: até MaxExamples valores em JSON compacto (escapado, cortado em
 // MaxExampleLen caracteres) e até MaxExamples externos, nunca buscados, cada
@@ -118,7 +138,7 @@ func showExamples(out io.Writer, indent int, ex spec.Examples) {
 	}
 	for _, e := range ex.Values[:min(len(ex.Values), spec.MaxExamples)] {
 		j := []rune(spec.ExampleJSON(e.Value))
-		v := spec.Escape(string(j[:min(len(j), spec.MaxExampleLen)]))
+		v := spec.Escape(string(cut(j, spec.MaxExampleLen)))
 		if len(j) > spec.MaxExampleLen {
 			v += "… (truncated)"
 		}

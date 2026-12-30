@@ -26,7 +26,8 @@ gh openapi mcp --help
   exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do
   parâmetro ou do media type substituem os do schema na propriedade; um
   `externalValue` nunca vai à tool nem é buscado. Entradas de caminho de
-  arquivo, e um `body` com campo de arquivo, não têm exemplos.
+  arquivo não têm exemplos; com campo de arquivo, a propriedade `body` em si
+  também não, e os campos de texto mantêm os seus.
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem

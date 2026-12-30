@@ -69,11 +69,15 @@ func TestShowExemplos(t *testing.T) {
 func TestShowExemploCortado(t *testing.T) {
 	isolate(t)
 	cabe, passa := strings.Repeat("é", 1998), strings.Repeat("é", 1999)
+	esc, u := strings.Repeat("a", 1998)+"\nz", strings.Repeat("a", 1996)+"\x01z" // escape cruzaria o corte
 	p := arquivo(t, fmt.Sprintf(`{"openapi":"3.1.0","info":{"title":"t","version":"1"},"paths":{"/a":{"get":{"operationId":"a","parameters":[
 	 {"name":"cabe","in":"query","schema":{"type":"string","example":%q}},
-	 {"name":"passa","in":"query","schema":{"type":"string","example":%q}}],"responses":{"200":{"description":"ok"}}}}}}`, cabe, passa))
+	 {"name":"passa","in":"query","schema":{"type":"string","example":%q}},
+	 {"name":"esc","in":"query","schema":{"type":"string","example":%q}},
+	 {"name":"u","in":"query","schema":{"type":"string","example":%q}}],"responses":{"200":{"description":"ok"}}}}}}`, cabe, passa, esc, u))
 	out := mustRun(t, "show", p, "a")
-	contem(t, out, "      example: \""+cabe+"\"\n  passa", "      example: \""+passa+"… (truncated)\n")
+	contem(t, out, "      example: \""+cabe+"\"\n  passa", "      example: \""+passa+"… (truncated)\n",
+		"      example: \""+strings.Repeat("a", 1998)+"… (truncated)\n", "      example: \""+strings.Repeat("a", 1996)+"… (truncated)\n")
 }
 
 // SPEC-013-12: --help e component:schemas não mostram exemplos.
