@@ -68,6 +68,10 @@ query and header parameters are passed with `-p name=value`; the JSON body, with
 also the `servers` of the operation or path.
 `show` and the `--help` of generated commands list each parameter and field
 with its constraints (format, pattern, limits, default...) and the first line
-of its description; `component:schemas` lists the schemas of
-`components.schemas` or shows one, with the operations that use it. See
-[Component schemas](schemas.md).
+of its description. `show` also prints, below each parameter, body media type
+and body field, the examples the spec declares (`example: <JSON>` or
+`example <name>: <JSON>`), at most 3 per item, each cut at up to 2,000 characters
+without splitting an escape;
+an `externalValue` is shown as its URL and never fetched.
+`component:schemas` lists the schemas of `components.schemas` or shows one,
+with the operations that use it. See [Component schemas](schemas.md).

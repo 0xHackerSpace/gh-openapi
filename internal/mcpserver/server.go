@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strings"
 	"unicode"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
@@ -71,9 +70,12 @@ func New(o Options) *mcp.Server {
 			// spec lida de JSON ou YAML); a tool fica sem entrada própria.
 			schema = []byte(`{"type":"object"}`)
 		}
+		// shortcut: monta cada entrada duas vezes; rever se a subida do
+		// servidor ficar lenta.
+		plain, _ := json.Marshal(build(e, comps, false).schema)
 		s.AddTool(&mcp.Tool{
 			Name:        e.Tool,
-			Description: description(o, e, in, refused) + invisible(schema),
+			Description: description(o, e, in, refused) + invisible(plain, schema),
 			InputSchema: json.RawMessage(schema),
 			Annotations: annotations(e.Op.Method),
 		}, handler(o, e, in, base, refused))
@@ -89,18 +91,26 @@ const maxInvisible, maxExcerpt = 20, 100
 // Os valores seguem exatos no schema: a chamada tem de devolvê-los iguais.
 // Escapar só no JSON da resposta não bastaria: o cliente o decodifica.
 // Mostra até maxInvisible textos, cada um com até maxExcerpt caracteres a
-// partir do primeiro invisível, e diz quantos ficaram de fora.
-func invisible(schema []byte) string {
+// partir do primeiro invisível, e diz quantos ficaram de fora. Percorre
+// primeiro o schema sem exemplos (plain) e depois o completo: os textos
+// vindos só de exemplos entram depois dos demais (SPEC-013-24).
+func invisible(plain, schema []byte) string {
 	hidden := func(r rune) bool {
 		return !strings.ContainsRune("\n\r\t", r) && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r))
 	}
 	seen := map[string]bool{}
 	var found []string
-	for d := json.NewDecoder(bytes.NewReader(schema)); ; {
-		tok, err := d.Token()
-		if err != nil {
-			break // io.EOF: o schema saiu do json.Marshal
+	var toks []any
+	for _, b := range [][]byte{plain, schema} {
+		for d := json.NewDecoder(bytes.NewReader(b)); ; {
+			tok, err := d.Token()
+			if err != nil {
+				break // io.EOF: o schema saiu do json.Marshal
+			}
+			toks = append(toks, tok)
 		}
+	}
+	for _, tok := range toks {
 		s, ok := tok.(string)
 		first := strings.IndexFunc(s, hidden)
 		if !ok || first < 0 || seen[s] {
@@ -116,19 +126,7 @@ func invisible(schema []byte) string {
 			s, note = string(rs[:min(len(rs), maxExcerpt)]), " (excerpt)"
 		}
 		raw, _ := json.Marshal(s) // já escapa os controles ASCII
-		var b strings.Builder
-		for _, r := range string(raw) {
-			switch {
-			case !unicode.IsControl(r) && !unicode.Is(unicode.Cf, r):
-				b.WriteRune(r)
-			case r > 0xFFFF:
-				hi, lo := utf16.EncodeRune(r)
-				fmt.Fprintf(&b, `\u%04x\u%04x`, hi, lo)
-			default:
-				fmt.Fprintf(&b, `\u%04x`, r)
-			}
-		}
-		found = append(found, b.String()+note)
+		found = append(found, spec.Escape(string(raw))+note)
 	}
 	if len(found) == 0 {
 		return ""

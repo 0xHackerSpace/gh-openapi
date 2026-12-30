@@ -21,6 +21,13 @@ gh openapi mcp --help
   schema de entrada, inclusive um description escrito ao lado de um `$ref`
   (3.1). Valores e nomes de propriedade vão sem mudança; se um deles tem
   caractere invisível, a descrição da tool o mostra com escapes `\u`.
+- Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
+  do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
+  exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do
+  parâmetro ou do media type substituem os do schema na propriedade; um
+  `externalValue` nunca vai à tool nem é buscado. Entradas de caminho de
+  arquivo não têm exemplos; com campo de arquivo, a propriedade `body` em si
+  também não, e os campos de texto mantêm os seus.
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem

@@ -36,3 +36,4 @@ Números não são reutilizados.
 | [SPEC-010](./SPEC-010-component-schemas/spec.md) | Schemas: description e restrições na ajuda e comando component:schemas | implementada | automatizada |
 | [SPEC-011](./SPEC-011-variaveis-server/spec.md) | Variáveis de server: escolher valor e enum | implementada | automatizada |
 | [SPEC-012](./SPEC-012-estilos-path/spec.md) | Estilos de parâmetro de path (matrix, label e simple) | implementada | automatizada |
+| [SPEC-013](./SPEC-013-exemplos/spec.md) | Exemplos da spec no show e nas tools MCP | implementada | automatizada |

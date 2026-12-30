@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info: {title: Exemplos 3.0, version: "1"}
+servers: [{url: "https://exemplos.example/api"}]
+paths:
+  /itens:
+    post:
+      operationId: createItem
+      parameters:
+        - {name: ambos, in: query, schema: {type: string, examples: [a, b], example: c}}
+        - {name: so, in: query, schema: {type: string, example: c}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cor: {type: string, example: azul}
+                nulo:
+                  nullable: true
+                  example: {k: 1}
+                  allOf: [{type: object}]
+      responses: {"200": {description: ok}}

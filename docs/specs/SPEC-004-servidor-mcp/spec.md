@@ -202,10 +202,17 @@ principal (o texto da issue não foi lido por este agente):
   de cada, e diz quantos ficaram de fora. Uma chamada com o valor exato
   passa na validação. (Autorizado pelo Ian em 2026-12-21; achado da revisão do
   PR #55.)
+  _Emenda (issue #102, 2026-12-29): vale também para os exemplos do schema
+  (SPEC-013-24); os textos vindos só de exemplos entram depois dos demais e
+  não tiram do limite de 20 os de `enum`, `const`, `default`, `pattern` e
+  nomes de propriedade. (Autorizado pelo Ian em 2026-12-29, issue #102.)_
 - **SPEC-004-12** — O schema de entrada de cada tool declara cada parâmetro
   de path, query e header da operação, com tipo, obrigatoriedade, `enum` e
   descrição da spec, exceto o parâmetro no lugar da credencial
   (SPEC-003-36).
+  _Emenda (issue #102, 2026-12-29): o schema também declara `examples` com os
+  exemplos da spec, pelas regras da SPEC-013. (Autorizado pelo Ian em
+  2026-12-29, issue #102.)_
   _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista aceita array e
   parâmetro de path objeto aceita objeto JSON, conforme o schema (antes,
   objeto era recusado em qualquer parâmetro). SPEC-004-17 e 18 passam a
@@ -214,6 +221,9 @@ principal (o texto da issue não foi lido por este agente):
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em
   `PUT /api/recipes/{slug}`) são os dois informáveis pela tool.
+  _Emenda (issue #102, 2026-12-29): o schema do corpo e dos campos declara
+  `examples` com os exemplos da spec, pelas regras da SPEC-013. (Autorizado
+  pelo Ian em 2026-12-29, issue #102.)_
 - **SPEC-004-14** — Nenhuma tool tem entrada para credencial, header livre,
   endereço do servidor, simulação (`--dry-run`), confirmação (`--yes`) ou
   para pular a validação.

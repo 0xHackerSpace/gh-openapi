@@ -28,6 +28,10 @@ gh openapi mealie recipes delete --slug cake     # asks; --yes skips
 - DELETE asks in the terminal; `--yes` skips it and is required without a
   terminal.
 - `show` on a registered API prints the generated command.
+- `show` lists the spec's examples below each parameter, body media type and
+  body field (a parameter's or media type's own examples win over the
+  schema's); `--help` does not. Examples are never sent and never change the
+  validation; there is no flag to fill the body from an example.
 
 ## Aliases
 
