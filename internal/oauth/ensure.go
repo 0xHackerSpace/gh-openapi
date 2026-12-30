@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -57,7 +58,9 @@ func Ensure(ctx context.Context, c *credential.Credential) (*credential.Credenti
 		}
 		t, err := Refresh(ctx, tu, o.ClientID, o.Refresh, o.Scopes)
 		var pe *ProviderError
-		if errors.As(err, &pe) && pe.Status >= 400 && pe.Status < 500 {
+		// 408 e 429 são passageiros, como erro de rede (decisão do Ian em
+		// 2026-12-30); os demais 4xx são recusa definitiva.
+		if errors.As(err, &pe) && pe.Status >= 400 && pe.Status < 500 && pe.Status != http.StatusRequestTimeout && pe.Status != http.StatusTooManyRequests {
 			next := *cur
 			oo := *o
 			oo.Refused = true

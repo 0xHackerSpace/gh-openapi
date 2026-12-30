@@ -120,7 +120,10 @@ Casos de borda:
   cookie, `http` `basic`, `mutualTLS`): conta como completo quando os
   esquemas enviáveis dele têm credencial; elas vão, e um aviso no stderr
   (ou na tool) nomeia o esquema não enviado e diz que ele fica por conta
-  da pessoa, com `-p` ou `-H` (decisão 4). É o que acontece hoje.
+  da pessoa, na CLI com `-p` ou `-H` (decisão 4). É o que acontece hoje.
+  No resultado da tool, o aviso só nomeia o esquema, sem `-p` nem `-H`,
+  para não convidar o agente a pôr segredo em argumento de tool (decidido
+  pelo Ian em 2026-12-30, PR #112).
 - Spec sem `securitySchemes` e operação com `security: []` seguem a
   SPEC-003 (bearer em tudo; nada).
 
@@ -280,7 +283,8 @@ quem tem uma credencial só, como manda o plano aprovado pelo Ian
   e um que ela envia, com credencial deste, conta como completo: vai a
   credencial, e um aviso no stderr (ou no resultado da tool) nomeia o
   esquema não enviado e diz que ele fica por conta da pessoa, com `-p` ou
-  `-H` (decisão 4).
+  `-H` (decisão 4). No resultado da tool o aviso não contém `-p` nem `-H`
+  (Ian, 2026-12-30).
 - **SPEC-016-17** — Requisito com dois esquemas no mesmo header nunca é
   escolhido; se for o único com credencial, vale SPEC-016-18.
 - **SPEC-016-18** — Sem requisito completo e com algum parcial, a chamada
@@ -291,7 +295,9 @@ quem tem uma credencial só, como manda o plano aprovado pelo Ian
   como hoje (sai sem credencial da API; token do `gh` pela SPEC-003-26).
 - **SPEC-016-20** — Credencial de um esquema que não pode ir a esta
   requisição (outra origem, `http` fora de loopback sem confirmação,
-  renovação recusada) conta como ausente para a escolha; se isso deixa um
+  renovação recusada: 4xx do provedor, exceto 408 e 429, ou sem refresh
+  token) conta como ausente para a escolha; 408, 429 e erro de rede fazem
+  a chamada falhar (Ian, 2026-12-30); se isso deixa um
   requisito parcial, vale SPEC-016-18 e a mensagem diz o motivo daquele
   esquema.
 - **SPEC-016-21** — API com credencial de qualquer esquema nunca envia o

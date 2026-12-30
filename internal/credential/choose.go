@@ -247,12 +247,17 @@ func dupHeader(req Requirement, scheme func(string) Scheme) string {
 	return ""
 }
 
+// UnsentCLI é o fim do aviso de esquema não enviado que só vale na CLI: o
+// MCP o tira, para não convidar o agente a pôr segredo em argumento de tool
+// (decisão do Ian em 2026-12-30).
+const UnsentCLI = ": give it with -p or -H"
+
 // unsent são os avisos da decisão 4: o esquema que a extensão não envia
 // fica por conta da pessoa.
 func unsent(req Requirement) []string {
 	var out []string
 	for _, u := range req.Unsent {
-		out = append(out, fmt.Sprintf("the scheme %s is not sent by this extension: give it with -p or -H", Clean(u)))
+		out = append(out, "the scheme "+Clean(u)+" is not sent by this extension"+UnsentCLI)
 	}
 	return out
 }

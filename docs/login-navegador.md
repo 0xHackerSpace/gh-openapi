@@ -86,7 +86,9 @@ gh openapi api login graph --web --client-id <id> \
   login, without refresh. The browser login can live next to a pasted token
   of another scheme that goes together with it; only the browser login of the
   requirement a call uses is refreshed, and a refresh the provider refuses
-  lets the call use another complete requirement, with a warning
+  (a 4xx other than 408 and 429, or no refresh token) lets the call use
+  another complete requirement, with a warning; 408, 429 and network errors
+  make the call fail
   ([token login](login-token.md#schemes-that-go-together)).
 - **Keychain:** required (without it, `--web` is refused; use the variable with
   a pasted token). The credential is split into several keychain items

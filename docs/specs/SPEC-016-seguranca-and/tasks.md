@@ -241,8 +241,21 @@ distribuídas nas tarefas abaixo.
       substituído pelo login sem sobrar parte
 - [x] Ressalva 1 do `seguranca`: credencial ilegível na troca de origem
       conta como presa à antiga e é apagada com a mesma confirmação
-- [ ] Dependem do Ian: texto "give it with -p or -H" no resultado da tool
-      MCP (`choose.go`) e 408/429 como recusa definitiva (`ensure.go`)
+- [x] Dependiam do Ian: resolvidos no retrabalho 2
+
+### Retrabalho 2 (decisões do Ian em 2026-12-30, PR #112)
+
+- [x] Registrados no `plan.md` ("Pontos para o Ian"): login sem esquema
+      que vá junto sobre item ilegível substitui e avisa; margem de 24.000
+      no login que junta credenciais e 32.000 na renovação
+- [x] Aviso de esquema não enviado no resultado da tool MCP sem `-p` nem
+      `-H` (`credential.UnsentCLI`, `mcpserver.withWarnings`); CLI igual;
+      teste em `TestAndMCP`
+- [x] 408 e 429 do provedor na renovação são passageiros; outro 4xx e sem
+      refresh token, recusa definitiva; testes em `TestEnsureConjunto`
+      (408, 429, 403)
+- [x] Spec (SPEC-016-20, 42 e decisão 4; emenda da SPEC-008-27) e guias
+      `login-token`, `login-navegador`, `servidor-mcp` (en e pt-BR)
 
 ## Verificação final
 

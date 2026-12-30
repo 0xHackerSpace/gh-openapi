@@ -83,8 +83,9 @@ gh openapi api login graph --web --client-id <id> \
   esquema enviável, `GH_OPENAPI_TOKEN_<NOME>`) vale sobre o login, sem
   renovação. O login pelo navegador convive com um token colado de outro
   esquema que vai junto dele; só renova o login do requisito que a chamada
-  usa, e a renovação que o provedor recusa deixa a chamada usar outro
-  requisito completo, com aviso
+  usa, e a renovação que o provedor recusa (4xx que não seja 408 nem 429,
+  ou sem refresh token) deixa a chamada usar outro requisito completo, com
+  aviso; 408, 429 e erro de rede fazem a chamada falhar
   ([login com token](login-token.pt-BR.md#esquemas-que-vão-juntos)).
 - **Chaveiro:** obrigatório (sem ele, `--web` é recusado; use a variável com
   um token colado). A credencial é dividida em vários itens do chaveiro

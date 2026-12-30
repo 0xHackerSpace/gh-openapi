@@ -246,7 +246,7 @@ func errorResult(lines ...string) *mcp.CallToolResult {
 // withWarnings acrescenta os avisos da chamada no fim do texto.
 func withWarnings(text string, warnings []string) string {
 	for _, w := range warnings {
-		text += "\nwarning: " + spec.Line(w)
+		text += "\nwarning: " + spec.Line(strings.TrimSuffix(w, credential.UnsentCLI))
 	}
 	return text
 }

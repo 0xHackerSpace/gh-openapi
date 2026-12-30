@@ -684,7 +684,9 @@ já refletidas no texto acima.
 
 ### Pontos para o Ian (leitura do `implementador`, 2026-12-30)
 
-Não decididos pelo Ian; ficaram assim na implementação e voltam para ele:
+Os dois primeiros: **Decidido pelo Ian em 2026-12-30**, aceitos como
+estão (retrabalho 2 do PR #112). Os dois últimos também foram decididos
+pelo Ian em 2026-12-30, com mudança:
 
 - **"Login num esquema novo" com conjunto ilegível:** a recusa vale quando o
   esquema do login vai junto de outro (`keep` não vazio), porque só aí o
@@ -693,9 +695,20 @@ Não decididos pelo Ian; ficaram assim na implementação e voltam para ele:
   jeito pela decisão 5), e a saída diz `Warning: the stored credential of
   <api> could not be read and was replaced by this login.` Se o Ian quiser a
   recusa também nesse caso, muda o comportamento de hoje (SPEC-003-06).
+  **Decidido pelo Ian em 2026-12-30:** aceito como está.
 - **Margem da ressalva 5:** 8.000 bytes (login v3 até 24.000; renovação até
   32.000). Dois logins do Entra comuns (2 a 4 KiB cada, com o refresh) cabem
-  com folga.
+  com folga. **Decidido pelo Ian em 2026-12-30:** aceito como está.
+- **Aviso de esquema não enviado no MCP** (`seguranca`, ressalva 2 no PR
+  #112). **Decidido pelo Ian em 2026-12-30:** no resultado da tool o aviso
+  só nomeia o esquema, sem `-p` nem `-H` (não convidar o agente a pôr
+  segredo em argumento de tool); na CLI o texto fica. O `mcpserver` tira o
+  fim `credential.UnsentCLI` de cada aviso em `withWarnings`.
+- **408 e 429 na renovação** (`seguranca`, observação de D1 no PR #112).
+  **Decidido pelo Ian em 2026-12-30:** são erro passageiro (a chamada falha
+  como em erro de rede, sem cair para outro requisito e sem marcar
+  `Refused`); os demais 4xx e a falta de refresh token seguem como recusa
+  definitiva (`ensure.go`).
 
 ## Decisões que estavam em aberto (registro)
 

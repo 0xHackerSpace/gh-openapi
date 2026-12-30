@@ -289,7 +289,8 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   zero. Nenhum comando além do `api login` abre o navegador.
   _Emenda (issue #103, 2026-12-30): a renovação que falha no requisito
   escolhido derruba a chamada inteira; só a recusa definitiva (4xx do
-  provedor ou sem refresh token) deixa outro requisito completo valer, com
+  provedor, exceto 408 e 429, que são passageiros, ou sem refresh token)
+  deixa outro requisito completo valer, com
   aviso; erro passageiro falha como aqui (SPEC-016-20, D1). Com mais de um
   esquema gravado, o comando de login cita `--scheme`. (Autorizado pelo Ian
   em 2026-12-30, issue #103.)_

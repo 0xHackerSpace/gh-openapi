@@ -173,7 +173,23 @@ func TestEnsureConjunto(t *testing.T) {
 	if s := porEsquema(); s["s"].Value != got.Value || s["api-key"].Value != colada.Value || s["api-key"].OAuth != nil {
 		t.Error("o conjunto não ficou com a renovada e a colada igual")
 	}
-	p.Set(func(p *oauthtest.Provider) { p.TokenMode = oauthtest.TokenRefuse })
+	// Decisão do Ian (2026-12-30): 408 e 429 são passageiros, como rede:
+	// sem ErrRefused e sem marcar Refused; outro 4xx (403) é definitivo.
+	for _, st := range []int{408, 429} {
+		p.Set(func(p *oauthtest.Provider) { p.TokenStatus = st })
+		_, err := Ensure(context.Background(), got)
+		if err == nil || errors.Is(err, credential.ErrRefused) {
+			t.Errorf("%d: %v", st, err)
+		}
+		if s := porEsquema(); s["s"].OAuth.Refused || s["s"].Value != got.Value {
+			t.Errorf("%d marcou recusa ou mudou o login", st)
+		}
+	}
+	p.Set(func(p *oauthtest.Provider) { p.TokenStatus = 403 })
+	if _, err := Ensure(context.Background(), got); !errors.Is(err, credential.ErrRefused) {
+		t.Errorf("403: %v", err)
+	}
+	p.Set(func(p *oauthtest.Provider) { p.TokenStatus = 0; p.TokenMode = oauthtest.TokenRefuse })
 	_, err = Ensure(context.Background(), got)
 	if !errors.Is(err, credential.ErrRefused) || !strings.Contains(err.Error(), "gh openapi api login --web api-s --scheme s;") {
 		t.Errorf("recusa: %v", err)

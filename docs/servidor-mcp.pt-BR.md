@@ -79,7 +79,9 @@ destrutivos; POST não. A chamada passa pela mesma validação, credencial e
 envio do comando gerado, e DELETE vai sem perguntar (a proteção é a
 anotação no cliente). O resultado traz `HTTP <status>` e o corpo da
 resposta; status >= 400 vem como erro. Avisos (pattern não conferido,
-credencial não enviada) vêm no fim do resultado. A credencial vem do login
+credencial não enviada) vêm no fim do resultado; para esquema de segurança
+que a extensão não envia, o aviso só o nomeia e não sugere argumento de
+tool para o segredo. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
 

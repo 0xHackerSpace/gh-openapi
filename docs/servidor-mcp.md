@@ -81,7 +81,8 @@ credential and sending as the generated command, and DELETE is sent without
 asking (the only safeguard is the client honoring the destructive annotation). The result carries
 `HTTP <status>` and the response body; status >= 400 comes as an error.
 Warnings (unchecked pattern, credential not sent) come at the end of the
-result. The credential comes from the login or the variable, with the rules
+result; for a security scheme the extension does not send, the warning only
+names it and does not suggest a tool argument for the secret. The credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.
 

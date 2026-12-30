@@ -656,8 +656,14 @@ func TestAndMCP(t *testing.T) {
 		}
 	}
 	text3, _ := chamarTool(t, cs, misto, map[string]any{})
-	if !strings.Contains(text3, "naQuery (apiKey in query) is not sent by this extension") {
+	if !strings.Contains(text3, "warning: the scheme naQuery (apiKey in query) is not sent by this extension\n") && !strings.HasSuffix(text3, "warning: the scheme naQuery (apiKey in query) is not sent by this extension") {
 		t.Errorf("42: %q", text3)
+	}
+	// Decisão do Ian (2026-12-30): no MCP o aviso não sugere -p nem -H.
+	for _, l := range strings.Split(text3, "\n") {
+		if strings.HasPrefix(l, "warning:") && (strings.Contains(l, "-p") || strings.Contains(l, "-H")) {
+			t.Errorf("aviso do MCP sugere -p ou -H: %q", l)
+		}
 	}
 	semAnd(t, "mcp", text, text2, text3, errw.String())
 	_ = context.Background
