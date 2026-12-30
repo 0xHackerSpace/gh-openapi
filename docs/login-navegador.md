@@ -81,8 +81,13 @@ gh openapi api login graph --web --client-id <id> \
 - **Sending:** the same rules as the pasted token (pinned origin, `security`,
   `https` or loopback, redirect). With `--issuer`, `--auth-url` or
   `--token-url`, the scheme must be sent as `Authorization: Bearer`: `apiKey` is
-  refused. The variable `GH_OPENAPI_TOKEN_<NAME>` takes precedence over the
-  login, without refresh.
+  refused. The variable `GH_OPENAPI_TOKEN__<NAME>__<SCHEME>` (or, for the first
+  supported scheme, `GH_OPENAPI_TOKEN_<NAME>`) takes precedence over the
+  login, without refresh. The browser login can live next to a pasted token
+  of another scheme that goes together with it; only the browser login of the
+  requirement a call uses is refreshed, and a refresh the provider refuses
+  lets the call use another complete requirement, with a warning
+  ([token login](login-token.md#schemes-that-go-together)).
 - **Keychain:** required (without it, `--web` is refused; use the variable with
   a pasted token). The credential is split into several keychain items
   (`gh-openapi`, users `<api>` and `<api>#...`), to fit the limits of Windows

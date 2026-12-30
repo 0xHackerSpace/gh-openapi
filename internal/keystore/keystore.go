@@ -147,65 +147,153 @@ type web struct {
 func partUser(api, gen string, i int) string { return fmt.Sprintf("%s#%s#%d", api, gen, i) }
 func pendingUser(api string) string          { return api + "#pending" }
 
+// errIllegible marca o item que existe e não se lê (JSON, partes ou soma).
+var errIllegible = errors.New("keychain item unreadable")
+
 func illegible(api string) error {
-	return fmt.Errorf("keychain item unreadable; log in again (gh openapi api login %s)", api)
+	return fmt.Errorf("%w; log in again (gh openapi api login %s)", errIllegible, api)
 }
 
-// Save grava (ou substitui) a credencial da API, sob a trava da API. Com
+// Conjunto (SPEC-016): com duas ou mais credenciais, o principal é V 3,
+// igual ao V 2 (sem segredo), e as partes levam {"creds":[...]}. Uma só
+// continua V 1 ou V 2, como antes. Com V 3, a gen do principal fica também
+// em #pending: o binário anterior não lê V 3 e, no logout ou login dele,
+// só acha as partes por ali (ressalva 6 do seguranca).
+type entry struct {
+	OAuth bool `json:"oauth"`
+	web
+}
+
+type setData struct {
+	Creds []entry `json:"creds"`
+}
+
+// v3Margin é a folga do login que forma um conjunto: a renovação usa o teto
+// cheio e não pode perder o par que o provedor já trocou (ressalva 5).
+const v3Margin = 8000
+
+func toWeb(c credential.Credential) web {
+	w := web{Token: c.Value, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP}
+	if o := c.OAuth; o != nil {
+		w.Refresh, w.Expiry, w.ClientID, w.AuthURL, w.TokenURL = o.Refresh, o.Expiry, o.ClientID, o.AuthURL, o.TokenURL
+		w.Issuer, w.Scopes, w.Granted, w.Refused = o.Issuer, o.Scopes, o.Granted, o.Refused
+	}
+	return w
+}
+
+func fromWeb(api string, w web, oauth bool) credential.Credential {
+	c := credential.Credential{API: api, Value: w.Token, Source: "login",
+		Scheme: credential.Scheme{Name: w.Scheme}, Origin: w.Origin, AllowHTTP: w.AllowHTTP}
+	if oauth {
+		c.OAuth = &credential.OAuth{ClientID: w.ClientID, AuthURL: w.AuthURL, TokenURL: w.TokenURL, Issuer: w.Issuer,
+			Scopes: w.Scopes, Granted: w.Granted, Refresh: w.Refresh, Expiry: w.Expiry, Refused: w.Refused}
+	}
+	return c
+}
+
+// Save grava (ou substitui) a credencial da API, sob a trava da API, e
+// apaga as de outros esquemas: é Put sem nada que fica. Com
 // restos que não saem, falha: antes de gravar, se são antigos; depois, com a
 // nova já valendo, se são do login que ela substituiu (ErrLeftover).
 func Save(c credential.Credential) error {
+	_, err := Put(c, nil)
+	return err
+}
+
+// Put grava a credencial do esquema de c, sob a trava da API (SPEC-016):
+// tira a do mesmo esquema e as de esquemas fora de keep (dropped, por nome)
+// e mantém as de keep, num só Set do principal. Com keep vazio substitui
+// tudo sem ler o que havia. Erro de leitura nunca vira "conjunto vazio":
+// nada é gravado (ressalva 3); conjunto ilegível manda rodar o logout.
+func Put(c credential.Credential, keep []string) (dropped []string, err error) {
 	unlock, err := Lock(context.Background(), c.API)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer unlock()
 	old, gens, err := state(c.API)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if left := clean(c.API, gens, old.Gen); len(left) > 0 {
-		return leftover(c.API, "nothing was written and the stored login, if any, did not change", "unlock the keychain and repeat the login", left)
+	if left := clean(c.API, gens, old.Gen, old.V == 3); len(left) > 0 {
+		return nil, leftover(c.API, "nothing was written and the stored login, if any, did not change", "unlock the keychain and repeat the login", left)
 	}
-	left, err := save(c)
+	creds := []credential.Credential{c}
+	limit := partSize * maxParts
+	if len(keep) > 0 {
+		cur, err := loadAll(c.API)
+		switch {
+		case errors.Is(err, errIllegible):
+			return nil, fmt.Errorf("the stored credentials of %s are unreadable; nothing was written; run gh openapi api logout %s and log in again to each scheme", c.API, c.API)
+		case err != nil:
+			return nil, fmt.Errorf("%w; nothing was written", err)
+		}
+		creds = nil
+		for _, x := range cur {
+			switch {
+			case x.Scheme.Name == c.Scheme.Name:
+			case slices.Contains(keep, x.Scheme.Name):
+				creds = append(creds, x)
+			default:
+				dropped = append(dropped, x.Scheme.Name)
+			}
+		}
+		creds = append(creds, c)
+		if len(creds) > 1 {
+			limit -= v3Margin
+		}
+	}
+	left, err := saveSet(c.API, creds, limit)
 	if err == nil && len(left) > 0 {
-		return leftover(c.API, "the new login was saved and is in effect, but the previous one was not fully deleted", "unlock the keychain; the next login, refresh or logout deletes them", left)
+		return dropped, leftover(c.API, "the new login was saved and is in effect, but the previous one was not fully deleted", "unlock the keychain; the next login, refresh or logout deletes them", left)
 	}
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return dropped, nil
 }
 
-// save grava sem a trava; quem chama já a tem. Com erro, a credencial nova
-// não vale; sem erro, vale, e left são as gens que não saíram (seguem em
-// #pending).
-func save(c credential.Credential) (left []string, err error) {
-	api := c.API
+// saveSet grava o conjunto sem a trava; quem chama já a tem. Uma credencial
+// vai como V 1 ou V 2 (como antes); duas ou mais, como V 3. Com erro, o
+// conjunto novo não vale; sem erro, vale, e left são as gens que não saíram
+// (seguem em #pending). limit é o teto do JSON das partes.
+func saveSet(api string, creds []credential.Credential, limit int) (left []string, err error) {
 	old, gens, err := state(api)
 	if err != nil {
 		return nil, err
 	}
 	var h head // vazio no token colado
 	var data, main []byte
-	if c.OAuth == nil {
+	c := creds[0]
+	if len(creds) == 1 && c.OAuth == nil {
 		main, err = json.Marshal(item{V: 1, Token: c.Value, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
 		if err != nil {
 			return nil, err
 		}
 	} else {
-		o := c.OAuth
-		data, err = json.Marshal(web{Token: c.Value, Refresh: o.Refresh, Expiry: o.Expiry, ClientID: o.ClientID,
-			AuthURL: o.AuthURL, TokenURL: o.TokenURL, Issuer: o.Issuer, Scopes: o.Scopes, Granted: o.Granted,
-			Refused: o.Refused, Scheme: c.Scheme.Name, Origin: c.Origin, AllowHTTP: c.AllowHTTP})
+		h.V = 2
+		what := "browser login credential"
+		if len(creds) == 1 {
+			data, err = json.Marshal(toWeb(c))
+		} else {
+			h.V, what = 3, "credentials"
+			var sd setData
+			for _, x := range creds {
+				sd.Creds = append(sd.Creds, entry{OAuth: x.OAuth != nil, web: toWeb(x)})
+			}
+			data, err = json.Marshal(sd)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if len(data) > partSize*maxParts {
-			return nil, fmt.Errorf("%w: browser login credential too large for the keychain (%d bytes; limit %d); nothing was written", ErrTooBig, len(data), partSize*maxParts)
+		if len(data) > limit {
+			return nil, fmt.Errorf("%w: %s too large for the keychain (%d bytes; limit %d); nothing was written", ErrTooBig, what, len(data), limit)
 		}
 		var g [8]byte
 		if _, err := rand.Read(g[:]); err != nil {
 			return nil, err
 		}
-		h = head{V: 2, Gen: hex.EncodeToString(g[:]), N: (len(data) + partSize - 1) / partSize}
+		h.Gen, h.N = hex.EncodeToString(g[:]), (len(data)+partSize-1)/partSize
 		sum := sha256.Sum256(data)
 		h.Sum = hex.EncodeToString(sum[:])
 		main, _ = json.Marshal(h)
@@ -219,7 +307,7 @@ func save(c credential.Credential) (left []string, err error) {
 		}
 	}
 	undo := func(err error) error {
-		if left := clean(api, gens, old.Gen); len(left) > 0 {
+		if left := clean(api, gens, old.Gen, old.V == 3); len(left) > 0 {
 			return leftover(api, wrap(err).Error()+": the new login was not saved and the stored one, if any, did not change", "unlock the keychain and repeat the login", left)
 		}
 		return wrap(err)
@@ -246,17 +334,17 @@ func save(c credential.Credential) (left []string, err error) {
 		}
 	}
 	// Daqui em diante a credencial nova já vale.
-	return clean(api, gens, h.Gen), nil
+	return clean(api, gens, h.Gen, h.V == 3), nil
 }
 
-// state lê o item principal como V 2 (vazio se não for) e as gens de
+// state lê o item principal como V 2 ou V 3 (vazio se não for) e as gens de
 // #pending. Erro do chaveiro não vira "sem restos": eles se perderiam.
 func state(api string) (h head, gens []string, err error) {
 	s, err := get(service, api)
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return head{}, nil, unreadable(api, api, err)
 	}
-	if json.Unmarshal([]byte(s), &h) != nil || h.V != 2 {
+	if json.Unmarshal([]byte(s), &h) != nil || h.V != 2 && h.V != 3 {
 		h = head{}
 	}
 	h.raw = s
@@ -310,20 +398,29 @@ func dropParts(api, gen string) bool {
 }
 
 // clean apaga as partes de gens, salvo keep (a do principal), e devolve as
-// gens que não saíram; #pending segue apontando para elas. Falha ao mexer
-// em #pending não perde nada: sobra uma lista maior que o necessário.
-func clean(api string, gens []string, keep string) (left []string) {
+// gens que não saíram; #pending segue apontando para elas. Com pin (o
+// principal é V 3), keep fica sempre em #pending. Falha ao mexer em
+// #pending não perde nada: sobra uma lista maior que o necessário.
+func clean(api string, gens []string, keep string, pin bool) (left []string) {
 	for _, g := range gens {
 		if g != keep && !dropParts(api, g) {
 			left = append(left, g)
 		}
 	}
-	switch len(left) {
-	case len(gens): // nada mudou
-	case 0:
+	want := slices.Clone(left)
+	if pin {
+		want = add(want, keep)
+	}
+	same := len(want) == len(gens)
+	for _, g := range want {
+		same = same && slices.Contains(gens, g)
+	}
+	switch {
+	case same: // nada mudou
+	case len(want) == 0:
 		remove(pendingUser(api))
 	default:
-		setPending(api, left)
+		setPending(api, want)
 	}
 	return left
 }
@@ -339,9 +436,34 @@ func leftover(api, now, todo string, left []string) error {
 		now, ErrLeftover, strings.Join(names, ", "), todo, service)
 }
 
-// Load lê a credencial gravada da API; nil, nil quando não há. O esquema
-// volta só com o nome: o envio vem da spec atual (Effective).
+// errMany: Load, Update e Effective servem a uma credencial só; com duas
+// ou mais, nunca escolhem uma (ressalva 7).
+func errMany(api string) error {
+	return fmt.Errorf("the keychain has credentials for more than one scheme of %s; this operation handles only one", api)
+}
+
+// Load lê a credencial gravada da API; nil, nil quando não há; erro com
+// duas ou mais (use LoadAll). O esquema volta só com o nome: o envio vem da
+// spec atual (Effective).
 func Load(api string) (*credential.Credential, error) {
+	all, err := loadAll(api)
+	switch {
+	case err != nil:
+		return nil, err
+	case len(all) == 0:
+		return nil, nil
+	case len(all) > 1:
+		return nil, errMany(api)
+	}
+	return &all[0], nil
+}
+
+// LoadAll lê o conjunto gravado da API, na ordem gravada; nil, nil quando
+// não há. Item que não se lê dá erro: nunca "a primeira" nem conjunto
+// vazio.
+func LoadAll(api string) ([]credential.Credential, error) { return loadAll(api) }
+
+func loadAll(api string) ([]credential.Credential, error) {
 	s, err := get(service, api)
 	if errors.Is(err, keyring.ErrNotFound) {
 		return nil, nil
@@ -350,20 +472,42 @@ func Load(api string) (*credential.Credential, error) {
 		return nil, wrap(err)
 	}
 	var h head
-	if json.Unmarshal([]byte(s), &h) == nil && h.V == 2 {
-		return loadWeb(api, h)
+	if json.Unmarshal([]byte(s), &h) == nil && (h.V == 2 || h.V == 3) {
+		data, err := loadParts(api, h)
+		if err != nil {
+			return nil, err
+		}
+		if h.V == 2 {
+			var w web
+			if json.Unmarshal(data, &w) != nil || w.Token == "" {
+				return nil, illegible(api)
+			}
+			return []credential.Credential{fromWeb(api, w, true)}, nil
+		}
+		var sd setData
+		if json.Unmarshal(data, &sd) != nil || len(sd.Creds) < 2 {
+			return nil, illegible(api)
+		}
+		var out []credential.Credential
+		for _, e := range sd.Creds {
+			if e.Token == "" {
+				return nil, illegible(api)
+			}
+			out = append(out, fromWeb(api, e.web, e.OAuth))
+		}
+		return out, nil
 	}
 	var it item
 	if json.Unmarshal([]byte(s), &it) != nil || it.V != 1 || it.Token == "" {
 		return nil, illegible(api)
 	}
-	return &credential.Credential{API: api, Value: it.Token, Source: "login",
-		Scheme: credential.Scheme{Name: it.Scheme}, Origin: it.Origin, AllowHTTP: it.AllowHTTP}, nil
+	return []credential.Credential{{API: api, Value: it.Token, Source: "login",
+		Scheme: credential.Scheme{Name: it.Scheme}, Origin: it.Origin, AllowHTTP: it.AllowHTTP}}, nil
 }
 
-// loadWeb junta as partes da gen de h e confere quantidade e soma: parte
+// loadParts junta as partes da gen de h e confere quantidade e soma: parte
 // faltando ou de outro login dá ilegível, nunca uma mistura.
-func loadWeb(api string, h head) (*credential.Credential, error) {
+func loadParts(api string, h head) ([]byte, error) {
 	if h.Gen == "" || h.N < 1 || h.N > maxParts {
 		return nil, illegible(api)
 	}
@@ -380,14 +524,10 @@ func loadWeb(api string, h head) (*credential.Credential, error) {
 	}
 	data := []byte(b.String())
 	sum := sha256.Sum256(data)
-	var w web
-	if hex.EncodeToString(sum[:]) != h.Sum || json.Unmarshal(data, &w) != nil || w.Token == "" {
+	if hex.EncodeToString(sum[:]) != h.Sum {
 		return nil, illegible(api)
 	}
-	return &credential.Credential{API: api, Value: w.Token, Source: "login",
-		Scheme: credential.Scheme{Name: w.Scheme}, Origin: w.Origin, AllowHTTP: w.AllowHTTP,
-		OAuth: &credential.OAuth{ClientID: w.ClientID, AuthURL: w.AuthURL, TokenURL: w.TokenURL, Issuer: w.Issuer,
-			Scopes: w.Scopes, Granted: w.Granted, Refresh: w.Refresh, Expiry: w.Expiry, Refused: w.Refused}}, nil
+	return data, nil
 }
 
 // Delete apaga tudo o que o login gravou para a API (item principal,
@@ -420,7 +560,7 @@ func Delete(api string) (bool, error) {
 			return false, unsure(api, err)
 		}
 	}
-	if left := clean(api, gens, ""); len(left) > 0 {
+	if left := clean(api, gens, "", false); len(left) > 0 {
 		return true, leftover(api, "no login for "+api+" is in effect anymore, but it was not fully deleted", "unlock the keychain and run gh openapi api logout "+api, left)
 	}
 	return had || len(gens) > 0, nil
@@ -433,14 +573,49 @@ func Delete(api string) (bool, error) {
 // o provedor já trocou o par, e recusar perderia o login. Eles seguem em
 // #pending até a próxima gravação, o logout ou o api remove (SPEC-008-43).
 func Update(ctx context.Context, api string, fn func(cur *credential.Credential) (*credential.Credential, error)) (*credential.Credential, error) {
+	return update(ctx, api, func(all []credential.Credential) (int, error) {
+		switch len(all) {
+		case 0:
+			return -1, nil
+		case 1:
+			return 0, nil
+		}
+		return -1, errMany(api)
+	}, fn)
+}
+
+// UpdateScheme é Update na credencial do esquema scheme do conjunto: as
+// outras são regravadas iguais (SPEC-016-03). Sem credencial do esquema, fn
+// recebe nil.
+func UpdateScheme(ctx context.Context, api, scheme string, fn func(cur *credential.Credential) (*credential.Credential, error)) (*credential.Credential, error) {
+	return update(ctx, api, func(all []credential.Credential) (int, error) {
+		for i, c := range all {
+			if c.Scheme.Name == scheme {
+				return i, nil
+			}
+		}
+		return -1, nil
+	}, fn)
+}
+
+func update(ctx context.Context, api string, pick func([]credential.Credential) (int, error), fn func(cur *credential.Credential) (*credential.Credential, error)) (*credential.Credential, error) {
 	unlock, err := Lock(ctx, api)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	cur, err := Load(api)
+	all, err := loadAll(api)
 	if err != nil {
 		return nil, err
+	}
+	i, err := pick(all)
+	if err != nil {
+		return nil, err
+	}
+	var cur *credential.Credential
+	if i >= 0 {
+		c := all[i]
+		cur = &c
 	}
 	// Antes de fn: se save não puder ler #pending, o par que o provedor já
 	// trocou se perderia.
@@ -449,7 +624,12 @@ func Update(ctx context.Context, api string, fn func(cur *credential.Credential)
 	}
 	next, ferr := fn(cur)
 	if next != nil {
-		if _, err := save(*next); err != nil {
+		if i >= 0 {
+			all[i] = *next
+		} else {
+			all = append(all, *next)
+		}
+		if _, err := saveSet(api, all, partSize*maxParts); err != nil {
 			return cur, err
 		}
 		cur = next

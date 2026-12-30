@@ -128,12 +128,21 @@ func ServeMCP(ctx context.Context, api string, t mcp.Transport, errw io.Writer, 
 	// O chaveiro é lido a cada chamada, sob trava: chamadas de tool podem
 	// ser simultâneas e o mock da go-keyring não tem trava.
 	var mu sync.Mutex
-	auth := func() (*credential.Credential, error) {
+	creds := func() (*credential.Set, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		return effective(reg, doc, false) // renova sem navegador nem pergunta (SPEC-008-31)
+		set, err := credentials(reg, doc, false)
+		if set != nil && set.Renew != nil {
+			renew := set.Renew // renova sem navegador nem pergunta (SPEC-008-31)
+			set.Renew = func(c *credential.Credential) (*credential.Credential, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				return renew(c)
+			}
+		}
+		return set, err
 	}
-	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Stored: reg.Choice(), Catalog: c, Auth: auth}
+	opts := mcpserver.Options{API: api, Version: version(), Doc: doc, Base: base, Stored: reg.Choice(), Catalog: c, Set: creds}
 	if dirs != nil {
 		opts.Files, opts.Dirs = dirs, dirs.Paths()
 		fmt.Fprintf(errw, "upload through the tool: files only from %s (relative path = %s); limit of %s per call\n",

@@ -170,9 +170,10 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	c := credential.Credential{API: name, Value: tok.Access, Source: "login", Scheme: s, Origin: origin, AllowHTTP: allowHTTP,
 		OAuth: &credential.OAuth{ClientID: f.clientID, AuthURL: ep.Auth.String(), TokenURL: ep.Token.String(), Issuer: ep.Issuer,
 			Scopes: scopes, Granted: granted, Refresh: tok.Refresh, Expiry: tok.Expiry}}
-	if err := saveCredential(c); err != nil {
+	dropped, err := store(out, doc, c)
+	if err != nil {
 		if errors.Is(err, keystore.ErrLeftover) {
-			warnEnv(out, name)
+			warnEnv(out, doc, name, s)
 		}
 		return fmt.Errorf("%v%s", err, suffix(err))
 	}
@@ -184,7 +185,8 @@ func apiLoginWeb(out io.Writer, name, want string, f webFlags) error {
 	if tok.Refresh == "" {
 		fmt.Fprintln(out, "Warning: the provider did not return a refresh token; when the token expires, log in again (request offline_access with --scope if the provider requires it).")
 	}
-	warnEnv(out, name)
+	afterLogin(out, e, doc, s, dropped)
+	warnEnv(out, doc, name, s)
 	return nil
 }
 

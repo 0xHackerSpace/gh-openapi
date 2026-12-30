@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-21
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/oauth/oauth.go
   - internal/oauth/loopback.go
@@ -241,6 +241,10 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   clara, sem deixar resto no chaveiro.
 - **SPEC-008-22** — Login de novo pelo navegador substitui a credencial
   anterior da API, colada ou pelo navegador, sem deixar resto dela.
+  _Emenda (issue #103, 2026-12-30): substitui só a credencial do mesmo
+  esquema; a de outro esquema que vai junto em algum requisito fica
+  (SPEC-016-02, 03, decisão 5). (Autorizado pelo Ian em 2026-12-30, issue
+  #103.)_
 - **SPEC-008-42** — Nenhum login, colado ou pelo navegador, nem logout
   termina com sucesso deixando no chaveiro partes de um login. Restos
   antigos que não saem recusam o login novo antes de gravar, e a credencial
@@ -266,6 +270,10 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   todas as regras de envio da SPEC-003 (origem presa, `security`, `https`
   ou loopback, redirect, variável acima do chaveiro, token do `gh` nunca
   junto).
+  _Emenda (issue #103, 2026-12-30): vai junto das outras credenciais do
+  requisito escolhido, e só quando a operação usa esse esquema; a renovação
+  acontece só nesse caso (SPEC-016-12, 13). (Autorizado pelo Ian em
+  2026-12-30, issue #103.)_
 - **SPEC-008-24** — Código de autorização e token de renovação nunca vão
   à API nem a origem diferente da do endereço de token confirmado; o token
   de acesso nunca vai aos endereços do provedor.
@@ -279,6 +287,12 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   renovação ou com erro de rede faz a chamada não sair; o erro cita
   `gh openapi api login --web <nome>` e o código de saída é diferente de
   zero. Nenhum comando além do `api login` abre o navegador.
+  _Emenda (issue #103, 2026-12-30): a renovação que falha no requisito
+  escolhido derruba a chamada inteira; só a recusa definitiva (4xx do
+  provedor ou sem refresh token) deixa outro requisito completo valer, com
+  aviso; erro passageiro falha como aqui (SPEC-016-20, D1). Com mais de um
+  esquema gravado, o comando de login cita `--scheme`. (Autorizado pelo Ian
+  em 2026-12-30, issue #103.)_
 - **SPEC-008-28** — Sem validade informada pelo provedor, o token é usado
   sem renovação prévia, e o estado diz "validade desconhecida".
 - **SPEC-008-29** — Com provedor que troca o token de renovação a cada uso
@@ -292,6 +306,10 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   provedor, e o login gravado segue inteiro. (Issue #24.)
 - **SPEC-008-30** — Com a variável `GH_OPENAPI_TOKEN_<NOME>` definida, vale
   a variável, sem renovação, e o estado diz isso (SPEC-003-10).
+  _Emenda (issue #103, 2026-12-30): a variável do esquema
+  (`GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>`) vale acima desta, e esta só para o
+  primeiro esquema enviável (SPEC-016-09). (Autorizado pelo Ian em
+  2026-12-30, issue #103.)_
 
 ### MCP
 
@@ -310,9 +328,15 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
   validade do token de acesso (ou "desconhecida"), se há token de
   renovação e se a última renovação foi recusada; nunca o valor nem parte
   de token.
+  _Emenda (issue #103, 2026-12-30): o estado é por esquema; estes dados
+  aparecem no bloco do esquema do login pelo navegador (SPEC-016-29).
+  (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-008-35** — `api logout` e `api remove` apagam tudo o que o login
   pelo navegador gravou no chaveiro; o logout avisa que os tokens seguem
   válidos no provedor até vencer.
+  _Emenda (issue #103, 2026-12-30): apagam as credenciais de todos os
+  esquemas da API (SPEC-016-32, 33). (Autorizado pelo Ian em 2026-12-30,
+  issue #103.)_
 
 ### Sigilo
 
@@ -356,6 +380,9 @@ caracteres de controle e truncada; nunca o corpo inteiro da resposta.
 - Token de acesso com tipo diferente de `Bearer` (DPoP, `pop`).
 - Mais de um login por API (ex.: dois recursos do Entra com escopos de
   recursos diferentes na mesma API).
+  _Emenda (issue #103, 2026-12-30): passa a valer por esquema: um login
+  (colado ou `--web`) por esquema; dois no mesmo esquema seguem fora
+  (SPEC-016). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - Abrir o navegador a partir do servidor MCP.
 
 ## Questões em aberto

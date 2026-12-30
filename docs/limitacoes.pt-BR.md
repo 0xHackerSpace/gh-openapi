@@ -18,6 +18,9 @@
   essa escolha.
 - Esquemas de segurança recusados no login: `apiKey` em query ou cookie,
   `http basic`, `mutualTLS`.
+- Esquemas que vão juntos: um login por esquema (sem login de vários esquemas
+  num comando, sem logout de um esquema só, um login por esquema); requisito
+  com dois esquemas no mesmo header nunca é enviado.
 - Tetos: 30 s por requisição, 10 MiB por resposta, 64 MiB por leitura remota
   da spec (ela e cada referência externa); paginação com 100 páginas e
   10.000 itens na CLI e 20 páginas, 1.000 itens e 256 KiB na tool MCP; upload

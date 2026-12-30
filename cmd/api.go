@@ -160,7 +160,25 @@ func apiShow(args []string, out io.Writer) error {
 		warnMCPRegistry()
 	}
 	printEntry(out, e)
+	printRequirements(out, e)
 	return printAliases(out, e.Name)
+}
+
+// printRequirements lista os requisitos de segurança distintos da spec
+// registrada (SPEC-016-31), sem consultar chaveiro nem variáveis.
+func printRequirements(out io.Writer, e *registry.Entry) {
+	doc, err := spec.LoadSnapshot([]byte(e.Spec))
+	if err != nil {
+		return
+	}
+	reqs := credential.AllRequirements(doc)
+	if len(reqs) == 0 {
+		return
+	}
+	fmt.Fprintln(out, "Security requirements (schemes joined by + go together):")
+	for _, r := range reqs {
+		fmt.Fprintf(out, "  %s\n", r.Label())
+	}
 }
 
 func apiRemove(args []string, out io.Writer) error {

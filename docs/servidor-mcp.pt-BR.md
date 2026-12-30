@@ -32,6 +32,10 @@ gh openapi mcp --help
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem
   na chamada seguinte; spec e apelidos são lidos ao iniciar.
+- Operação cujo `security` pede esquemas juntos recebe as credenciais de
+  todos; com só parte delas, a tool devolve erro com os esquemas que faltam e
+  o comando de login, antes do envio (não um 401 da API). O login no esquema
+  que falta vale na chamada seguinte.
 - Operação com `servers` (dela ou do caminho) em outra origem continua sendo
   tool, mas a descrição diz que a chamada é recusada, e a chamada devolve erro.
   A tool não tem entrada para o endereço: use o comando com `--server` ou

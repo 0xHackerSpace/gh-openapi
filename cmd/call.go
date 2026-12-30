@@ -95,11 +95,11 @@ func call(args []string, out io.Writer) error {
 		return err
 	}
 	// Credencial de login ou variável só para API registrada (SPEC-003-23).
-	auth, err := effective(reg, doc, *dry)
+	set, err := credentials(reg, doc, *dry)
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Auth: auth,
+	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Set: set,
 		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
 	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
 	// gerado (SPEC-007-20), também com a lista declarada por composição;
@@ -217,6 +217,11 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 			fmt.Fprintf(&b, "\n  - %s: %s", line(name), line(p.Reason))
 		}
 		return errors.New(b.String())
+	}
+	var ae *invoke.AuthError
+	if errors.As(err, &ae) {
+		warnAll(ae.Warnings)
+		return err
 	}
 	var ue *invoke.UnsupportedBodyError
 	if errors.As(err, &ue) {

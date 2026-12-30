@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info:
+  title: Segurança com esquemas juntos
+  version: "1"
+# SPEC-016: requisitos com dois esquemas juntos (AND), alternativas (OR),
+# anônimo, não enviáveis e dois esquemas no mesmo header.
+servers:
+  - url: https://and.example
+components:
+  securitySchemes:
+    api-key: {type: apiKey, in: header, name: X-API-Key}
+    bearer: {type: http, scheme: bearer}
+    entra:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://login.example/authorize
+          tokenUrl: https://login.example/token
+          scopes: {a: a}
+    naQuery: {type: apiKey, in: query, name: key}
+    basico: {type: http, scheme: basic}
+    dup1: {type: apiKey, in: header, name: X-Dup}
+    dup2: {type: apiKey, in: header, name: x-dup}
+security:
+  - bearer: []
+paths:
+  /e:
+    get:
+      operationId: getE
+      security: [{api-key: [], bearer: []}]
+      responses: {"200": {description: ok}}
+  /ou:
+    get:
+      operationId: getOu
+      security: [{api-key: [], bearer: []}, {entra: []}]
+      responses: {"200": {description: ok}}
+  /anon:
+    get:
+      operationId: getAnon
+      security: [{}, {bearer: []}]
+      responses: {"200": {description: ok}}
+    post:
+      operationId: postAnon
+      security: [{api-key: [], bearer: []}, {}]
+      responses: {"200": {description: ok}}
+  /misto:
+    get:
+      operationId: getMisto
+      security: [{bearer: [], naQuery: []}]
+      responses: {"200": {description: ok}}
+  /basico:
+    get:
+      operationId: getBasico
+      security: [{basico: []}, {bearer: []}]
+      responses: {"200": {description: ok}}
+  /dup:
+    get:
+      operationId: getDup
+      security: [{dup1: [], dup2: []}]
+      responses: {"200": {description: ok}}
+  /so:
+    get:
+      operationId: getSo
+      security: [{bearer: []}]
+      responses: {"200": {description: ok}}
+  /web:
+    get:
+      operationId: getWeb
+      security: [{entra: [], api-key: []}]
+      responses: {"200": {description: ok}}
+  /alt:
+    get:
+      operationId: getAlt
+      security: [{entra: []}, {bearer: []}]
+      responses: {"200": {description: ok}}
+  /publico:
+    get:
+      operationId: getPublico
+      security: []
+      responses: {"200": {description: ok}}

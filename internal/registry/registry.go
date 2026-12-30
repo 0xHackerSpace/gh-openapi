@@ -165,6 +165,26 @@ func List() ([]*Entry, error) {
 	return out, nil
 }
 
+// Names são os nomes das APIs registradas, em ordem, sem abrir os
+// registros: um registro ruim não impede de ver os outros.
+func Names() ([]string, error) {
+	files, err := os.ReadDir(Dir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range files {
+		if name, ok := strings.CutSuffix(f.Name(), ".json"); ok && !f.IsDir() && ValidName(name) == nil {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 // Remove apaga o registro de uma API e, se existir, o arquivo de apelidos
 // dela, para que um novo registro do mesmo nome não os reviva.
 func Remove(name string) error {

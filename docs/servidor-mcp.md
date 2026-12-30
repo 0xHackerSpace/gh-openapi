@@ -33,6 +33,10 @@ gh openapi mcp --help
   in the client.
 - Same validation, credential and sending as the generated command. Login and
   logout take effect on the next call; the spec and aliases are read at startup.
+- An operation whose `security` needs schemes together gets the credentials of
+  all of them; with only part of them, the tool returns an error naming the
+  missing schemes and the login command, before sending (not a 401 from the
+  API). Logging in to the missing scheme applies to the next call.
 - An operation whose `servers` (its own or its path's) is in another origin is
   still a tool, but its description says the call is refused, and the call
   returns an error. The tool has no input for the address: run the command with

@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -221,4 +223,213 @@ func Loopback(host string) bool {
 // maiúsculas e com "-" trocado por "_".
 func EnvName(api string) string {
 	return "GH_OPENAPI_TOKEN_" + strings.ToUpper(strings.ReplaceAll(api, "-", "_"))
+}
+
+// SchemeEnvName é a variável de um esquema da API (SPEC-016-07, decisão 2):
+// GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>, com o nome da API como em EnvName e o
+// esquema por um mapa só ASCII (a-z vira A-Z; A-Z e 0-9 ficam; cada runa
+// restante vira "_"). O bearer padrão (Name "") não tem variável própria: só
+// a da API (D3).
+func SchemeEnvName(api, scheme string) string {
+	if scheme == "" {
+		return ""
+	}
+	s := strings.Map(func(r rune) rune {
+		switch {
+		case 'a' <= r && r <= 'z':
+			return r + 'A' - 'a'
+		case 'A' <= r && r <= 'Z', '0' <= r && r <= '9':
+			return r
+		}
+		return '_'
+	}, scheme)
+	return "GH_OPENAPI_TOKEN__" + strings.TrimPrefix(EnvName(api), "GH_OPENAPI_TOKEN_") + "__" + s
+}
+
+// Requirement é um item do security: esquemas que vão juntos (AND).
+type Requirement struct {
+	Schemes []string // enviáveis, por nome e ordenados; vazio com Unsent vazio = {} (anônimo)
+	Unsent  []string // citados que a extensão não envia, como "nome (tipo)"
+}
+
+// Label é o requisito para mensagens: "a + b", com os não enviáveis
+// marcados, ou "(anonymous)". Nomes passam por Clean.
+func (r Requirement) Label() string {
+	var parts []string
+	for _, n := range r.Schemes {
+		parts = append(parts, Clean(Scheme{Name: n}.Label()))
+	}
+	for _, u := range r.Unsent {
+		parts = append(parts, Clean(strings.TrimSuffix(u, ")"))+", not sent)")
+	}
+	if len(parts) == 0 {
+		return "(anonymous)"
+	}
+	return strings.Join(parts, " + ")
+}
+
+func noSchemes(doc *openapi3.T) bool {
+	return doc.Components == nil || len(doc.Components.SecuritySchemes) == 0
+}
+
+// OpRequirements são os requisitos da operação, na ordem declarada: o
+// security dela, senão o global. Spec sem securitySchemes tem um só, o
+// bearer padrão, mesmo com security: [] (como Requires).
+func OpRequirements(doc *openapi3.T, op *openapi3.Operation) []Requirement {
+	if noSchemes(doc) {
+		return []Requirement{{Schemes: []string{""}}}
+	}
+	reqs := doc.Security
+	if op != nil && op.Security != nil {
+		reqs = *op.Security
+	}
+	return toRequirements(doc, reqs)
+}
+
+func toRequirements(doc *openapi3.T, reqs openapi3.SecurityRequirements) []Requirement {
+	sendable, refused := Schemes(doc)
+	ok := map[string]bool{}
+	for _, s := range sendable {
+		ok[s.Name] = true
+	}
+	var out []Requirement
+	for _, r := range reqs {
+		var req Requirement
+		for n := range r {
+			if ok[n] {
+				req.Schemes = append(req.Schemes, n)
+				continue
+			}
+			u := n + " (no definition)"
+			for _, x := range refused {
+				if strings.HasPrefix(x, n+" (") {
+					u = x
+				}
+			}
+			req.Unsent = append(req.Unsent, u)
+		}
+		sort.Strings(req.Schemes)
+		sort.Strings(req.Unsent)
+		out = append(out, req)
+	}
+	return out
+}
+
+// AllRequirements são os requisitos distintos da spec: o global e os de
+// cada operação (caminhos por nome, métodos em ordem fixa), sem repetir.
+// security: [] não gera requisito.
+func AllRequirements(doc *openapi3.T) []Requirement {
+	if noSchemes(doc) {
+		return []Requirement{{Schemes: []string{""}}}
+	}
+	all := toRequirements(doc, doc.Security)
+	if doc.Paths != nil {
+		paths := doc.Paths.Map()
+		keys := make([]string, 0, len(paths))
+		for k := range paths {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			ops := paths[k].Operations()
+			for _, m := range []string{"GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE"} {
+				if op := ops[m]; op != nil && op.Security != nil {
+					all = append(all, toRequirements(doc, *op.Security)...)
+				}
+			}
+		}
+	}
+	var out []Requirement
+	seen := map[string]bool{}
+	for _, r := range all {
+		key := strings.Join(r.Schemes, "\x00") + "\x01" + strings.Join(r.Unsent, "\x00")
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// Together são os esquemas enviáveis que aparecem num mesmo requisito com
+// scheme, em qualquer lugar da spec (decisão 5).
+func Together(doc *openapi3.T, scheme string) []string {
+	var out []string
+	for _, r := range AllRequirements(doc) {
+		for _, n := range r.Schemes {
+			if n == scheme {
+				for _, m := range r.Schemes {
+					if m != scheme && !slices.Contains(out, m) {
+						out = append(out, m)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Set é o conjunto de credenciais de uma API registrada que tem alguma
+// fonte (login, variável, item órfão ou variável em colisão): com ele, o
+// token do gh nunca vai (SPEC-016-21).
+type Set struct {
+	API   string
+	Creds []*Credential // uma por esquema, com o Scheme da spec atual
+	// Renew renova uma credencial do navegador antes do envio; nil não
+	// renova (--dry-run). Erro com ErrRefused é recusa definitiva (D1).
+	Renew    func(*Credential) (*Credential, error)
+	Warnings []string // colisão de variável (SPEC-016-10)
+}
+
+// Safe diz se s pode entrar sem aspas num comando pronto para colar
+// (ressalva 2 do seguranca): só [A-Za-z0-9._-].
+func Safe(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9' || r == '.' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// Clean tira de um texto vindo da spec os caracteres de controle e de
+// formato, como spec.Line (que importa este pacote).
+func Clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// Hint diz como dar a credencial do esquema s da API: o login, a variável
+// e o -H de exemplo. withScheme põe --scheme no login; apiVar cita a
+// variável da API (o primeiro esquema enviável). Nome de esquema ou de
+// header fora de [A-Za-z0-9._-] não entra em comando (ressalva 2).
+func Hint(api string, s Scheme, withScheme, apiVar bool) string {
+	login := "gh openapi api login " + api
+	if withScheme && s.Name != "" {
+		if Safe(s.Name) {
+			login += " --scheme " + s.Name
+		} else {
+			login += " (choose the scheme in the terminal)"
+		}
+	}
+	var vars []string
+	if apiVar || s.Name == "" {
+		vars = append(vars, EnvName(api))
+	}
+	if v := SchemeEnvName(api, s.Name); v != "" {
+		vars = append(vars, v)
+	}
+	text := "use " + login + ", the " + strings.Join(vars, " or ") + " variable"
+	if Safe(s.Header) {
+		return text + fmt.Sprintf(" or -H \"%s: ...\"", s.Header)
+	}
+	return text
 }

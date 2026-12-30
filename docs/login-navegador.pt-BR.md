@@ -79,8 +79,13 @@ gh openapi api login graph --web --client-id <id> \
 - **Envio:** as mesmas regras do token colado (origem presa, `security`,
   `https` ou loopback, redirect). Com `--issuer`, `--auth-url` ou
   `--token-url`, o esquema tem de ir em `Authorization: Bearer`: `apiKey` é
-  recusado. A variável `GH_OPENAPI_TOKEN_<NOME>` vale sobre o login, sem
-  renovação.
+  recusado. A variável `GH_OPENAPI_TOKEN__<NOME>__<ESQUEMA>` (ou, no primeiro
+  esquema enviável, `GH_OPENAPI_TOKEN_<NOME>`) vale sobre o login, sem
+  renovação. O login pelo navegador convive com um token colado de outro
+  esquema que vai junto dele; só renova o login do requisito que a chamada
+  usa, e a renovação que o provedor recusa deixa a chamada usar outro
+  requisito completo, com aviso
+  ([login com token](login-token.pt-BR.md#esquemas-que-vão-juntos)).
 - **Chaveiro:** obrigatório (sem ele, `--web` é recusado; use a variável com
   um token colado). A credencial é dividida em vários itens do chaveiro
   (`gh-openapi`, usuários `<api>` e `<api>#...`), para caber nos limites do

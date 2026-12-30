@@ -5,7 +5,7 @@ status: parcial
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-29
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/mcpserver/server.go
   - internal/mcpserver/schema.go
@@ -108,6 +108,11 @@ reiniciar. Sem nenhuma credencial o servidor sobe e lista as tools; a
 chamada que exige autenticação devolve o erro da API (ex.: 401). O valor da
 credencial nunca aparece em tool, schema, descrição, resultado, erro ou
 stderr.
+_Emenda (issue #103, 2026-12-30): o servidor escolhe o requisito e envia as
+credenciais de todos os esquemas dele pela mesma regra da CLI; requisito
+incompleto vira resultado de erro da tool com os esquemas que faltam e o
+comando de login, não um 401 da API (SPEC-016-24, 25). (Autorizado pelo Ian
+em 2026-12-30, issue #103.)_
 
 **Spec e apelidos.** As tools vêm da spec gravada no registro e do arquivo
 de apelidos lidos ao iniciar (SPEC-001-17); mudança no registro ou nos
@@ -262,13 +267,21 @@ principal (o texto da issue não foi lido por este agente):
   tools autenticam pelas regras da SPEC-003 (origem, esquema, `security`,
   `https` ou loopback, redirect), sem `-H`; sem credencial da API, vale a
   regra do token do `gh` (PR #7, SPEC-003-26).
+  _Emenda (issue #103, 2026-12-30): com credencial de cada esquema, pela
+  mesma escolha de requisito da CLI (SPEC-016-24). (Autorizado pelo Ian em
+  2026-12-30, issue #103.)_
 - **SPEC-004-23** — Login e logout feitos com o servidor no ar valem a
   partir da chamada seguinte, sem reiniciar.
 - **SPEC-004-24** — Sem credencial, o servidor sobe e lista as tools; a
   chamada que exige autenticação devolve como erro a resposta da API.
+  _Emenda (issue #103, 2026-12-30): com parte das credenciais de um
+  requisito, a tool dá resultado de erro antes do envio, e o servidor segue
+  no ar (SPEC-016-25). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-004-25** — O valor da credencial (chaveiro, variável ou token do
   `gh`) não aparece na lista de tools, em schema, descrição, resultado,
   erro nem stderr.
+  _Emenda (issue #103, 2026-12-30): vale para a credencial de todos os
+  esquemas (SPEC-016-38). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
 - **SPEC-004-26** — Erro de validação de parâmetro de header numa tool
   nomeia o header e a regra e não repete o valor (SPEC-003-35).
 

@@ -303,11 +303,11 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	auth, err := effective(reg, doc, *g.dry)
+	set, err := credentials(reg, doc, *g.dry)
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: params, Body: body, Header: extra, Auth: auth,
+	in := invoke.Input{Params: params, Body: body, Header: extra, Set: set,
 		Files: upFiles, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--" + g.maxUpload}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
@@ -678,9 +678,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			fmt.Fprintf(out, "  %s (see %s --help)\n", s.Word, prog(api, append(append([]string{}, e.Words...), s.Word)))
 		}
 	}
-	if s, ok := requiredScheme(doc, e.Op.Op); ok {
-		fmt.Fprintf(out, "\nAuthentication: %s.\n", authHint(api, s.Header))
-	}
+	authHelp(out, api, doc, e.Op.Op)
 	if _, ok := spec.Pageable(e.Op); ok {
 		n := pagingNames(e)
 		fmt.Fprintf(out, "\nFetching all pages:\n")
