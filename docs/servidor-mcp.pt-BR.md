@@ -53,7 +53,11 @@ sha256 do nome inteiro); o comando segue com o nome inteiro, e `show` e o
 `--help` do comando mostram `Tool MCP: <nome>`. A entrada da tool tem uma
 propriedade por parâmetro de path, query e header, com o nome original
 (`<in>_<nome>` quando ele se repete, é `body` ou tem caractere fora de
-`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Não há entrada
+`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Parâmetro de path
+lista recebe um array, e objeto, um objeto JSON, enviados no `style`
+declarado e com as propriedades na ordem recebida (veja
+[Estilos de parâmetro de path](comandos-gerados.pt-BR.md#estilos-de-parâmetro-de-path));
+objeto em outro parâmetro é recusado. Não há entrada
 para credencial, header livre, servidor, `--dry-run`, `--yes` nem para pular
 a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
 destrutivos; POST não. A chamada passa pela mesma validação, credencial e

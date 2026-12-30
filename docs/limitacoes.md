@@ -6,6 +6,9 @@
   its help exist). The same goes for `formData` without a file in Swagger 2.0.
 - XML bodies and vendor extensions that change behavior (`x-ms-*`) are not
   supported. Neither is Swagger 1.x.
+- Path parameters: only `simple`, `label` and `matrix` styles (others are
+  refused on send); object properties must be scalar, and in `label` with
+  `explode` an item, name or value cannot contain `.`.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
   use `-H "Cookie: name=value"`.
 - `servers` of an operation or path in another origin (scheme, host or port)
