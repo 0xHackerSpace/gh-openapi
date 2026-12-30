@@ -119,10 +119,11 @@ func readValue(d *json.Decoder) (Value, any, error) {
 }
 
 // Escaper codifica nomes e dados. Space é "%20" (query) ou "+" (corpo
-// form-urlencoded). A SPEC-019 acrescenta o allowReserved, que só Data
+// form-urlencoded). Reserved é o allowReserved (SPEC-019), que só Data
 // consulta; Name nunca o recebe.
 type Escaper struct {
-	Space string
+	Space    string
+	Reserved bool
 }
 
 // Name codifica nome de parâmetro e de propriedade.
@@ -132,12 +133,37 @@ func (e Escaper) Name(s string) string {
 	return strings.ReplaceAll(url.QueryEscape(s), "+", e.Space)
 }
 
+// reservedLiteral são os reservados da RFC 3986 que vão literais com
+// allowReserved: todos menos & # + [ ] (decisões 1 e 7 da SPEC-019).
+const reservedLiteral = ":/?@!$'()*,;="
+
 // Data codifica um dado sozinho, antes de juntar. sep é o separador cru do
 // estilo (",", " ", "|", "\t" ou ""): dentro do dado ele sai sempre
-// escapado. Hoje QueryEscape já escapa os quatro; o parâmetro fica para o
-// allowReserved da SPEC-019, que deixa reservados literais menos sep.
+// escapado. Com Reserved, os reservados de reservedLiteral vão literais
+// (menos sep), %XX válido vai como veio e o resto segue o caminho normal
+// (SPEC-019-02 a 06, SPEC-018-38).
 func (e Escaper) Data(s, sep string) string {
-	return strings.ReplaceAll(url.QueryEscape(s), "+", e.Space)
+	if !e.Reserved {
+		return strings.ReplaceAll(url.QueryEscape(s), "+", e.Space)
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '%' && i+2 < len(s) && ishex(s[i+1]) && ishex(s[i+2]):
+			b.WriteString(s[i : i+3])
+			i += 2
+		case strings.IndexByte(reservedLiteral, c) >= 0 && string(c) != sep:
+			b.WriteByte(c)
+		default:
+			b.WriteString(Escaper{Space: e.Space}.Data(s[i:i+1], sep))
+		}
+	}
+	return b.String()
+}
+
+func ishex(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 }
 
 // Pair é um par da query (ou do corpo form-urlencoded), já codificado.

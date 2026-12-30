@@ -84,7 +84,11 @@ declarado e com as propriedades na ordem recebida (veja
 Parâmetro de query objeto também recebe um objeto JSON, enviado no `style`
 declarado (veja
 [Estilos de parâmetro de query](comandos-gerados.pt-BR.md#estilos-de-parâmetro-de-query));
-objeto em header é recusado. Não há entrada
+objeto em header é recusado. Parâmetro de query com `allowEmptyValue` também
+aceita `""` (e `[""]` quando é lista), qualquer que seja o tipo, e a descrição
+diz `May be sent empty ("").`; `""` vai como `nome=`, e `null` e `[]` contam
+como não informados. O `allowReserved` vale como no comando (veja
+[`allowReserved` e `allowEmptyValue` em query](comandos-gerados.pt-BR.md#allowreserved-e-allowemptyvalue-em-query)). Não há entrada
 para credencial, header livre, servidor, `--dry-run`, `--yes` nem para pular
 a validação. GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são
 destrutivos; POST não. A chamada passa pela mesma validação, credencial e

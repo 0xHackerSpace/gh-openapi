@@ -56,6 +56,11 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   any format; a value already joined with the format's separator also works
   (`-p tags=a,b` in `csv`, `-p "tags=a b"` in `ssv`). On a scalar parameter
   the last `-p` wins.
+- `allowEmptyValue` of an `in: query` parameter (inline, from `#/parameters`
+  or on the path) works as in 3.x: `--flag=` or `-p flag=` sends `flag=`
+  without checking the schema (see
+  [`allowReserved` and `allowEmptyValue` in query](comandos-gerados.md#allowreserved-and-allowemptyvalue-in-query)).
+  The one of `formData` is not covered yet.
 - `formData` does not inherit a global `consumes` without a form type (e.g.
   only `application/json`): it follows the rule for when there is no
   `consumes`.

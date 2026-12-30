@@ -176,7 +176,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	// validador conhece (SPEC-007-20). Lista e objeto de path da 3.x são
 	// validados pelo valor tipado (SPEC-012-12), como objeto e lista sem
 	// explode em query (SPEC-018).
-	vfix := &fixes{query: url.Values{}, header: http.Header{}, typed: map[place]any{}}
+	vfix := &fixes{query: url.Values{}, header: http.Header{}, typed: map[place]any{}, empty: map[string]bool{}}
 	for _, p := range op.Params {
 		name, where := p.Value.Name, p.Value.In
 		vs, ok := in.Params[name]
@@ -185,6 +185,12 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			continue
 		}
 		used[name] = true
+		if AllowsEmpty(p.Value) && len(vs) == 1 && vs[0] == "" {
+			// Informado vazio: nome=, sem interpretar nem validar (SPEC-019-10).
+			query = append(query, queryPart{name, []Pair{{queryEscaper.Name(name), ""}}, nil})
+			vfix.empty[name] = true
+			continue
+		}
 		sep := spec.Separator(spec.Collection(p.Value))
 		if sep != "" {
 			// os itens que a API recebe: um valor já juntado (call -p
@@ -243,6 +249,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 			}
 			if qv.typed != nil {
 				vfix.typed[place{where, name}] = qv.typed
+			}
+			if qv.check != nil {
+				vfix.query[name] = qv.check // o ";" cru some em URL.Query()
 			}
 		case "header":
 			switch {
@@ -389,13 +398,16 @@ func Warnings(req *http.Request) []string {
 }
 
 // fixes são os valores de query e header que a cópia validada leva no
-// lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula), e os
-// parâmetros validados pelo valor tipado e tirados da rota: lista ou objeto
-// de path (SPEC-012-12), objeto e lista sem explode de query (SPEC-018).
+// lugar dos enviados (listas de Swagger 2.0 juntadas por vírgula; valores
+// com allowReserved como o servidor os lê), os parâmetros validados pelo
+// valor tipado e tirados da rota: lista ou objeto de path (SPEC-012-12),
+// objeto e lista sem explode de query (SPEC-018), e os parâmetros de query
+// informados vazios com allowEmptyValue, também fora da rota (SPEC-019).
 type fixes struct {
 	query  url.Values
 	header http.Header
 	typed  map[place]any
+	empty  map[string]bool
 }
 
 // place é o lugar (in) e o nome de um parâmetro: path e query podem ter o
@@ -425,8 +437,9 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		}
 	}
 	var typed map[place]any
+	var empty map[string]bool
 	if fix != nil {
-		typed = fix.typed
+		typed, empty = fix.typed, fix.empty
 	}
 	var extra []Problem
 	for _, p := range op.Params {
@@ -466,7 +479,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	input := &openapi3filter.RequestValidationInput{
 		Request:    clone,
 		PathParams: pathParams,
-		Route:      route(doc, op, informed, typed),
+		Route:      route(doc, op, informed, typed, empty),
 		Options: &openapi3filter.Options{
 			MultiError:          true,
 			SkipSettingDefaults: true,
@@ -517,9 +530,11 @@ func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Probl
 // Os parâmetros de path em typed (lista e objeto informados) saem da rota: a
 // validação deles é feita à parte, e o filtro os daria como ausentes. Em
 // query, saem todo objeto e toda lista sem explode, informados ou não
-// (SPEC-018): a biblioteca não os sabe ler. allowEmptyValue é ignorado em
-// spaceDelimited, pipeDelimited e deepObject (SPEC-018-39).
-func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[place]any) *routers.Route {
+// (SPEC-018): a biblioteca não os sabe ler. Os de query informados vazios
+// com allowEmptyValue também saem (o vazio não é conferido), e nos demais o
+// campo é zerado: o valor não vazio é validado como sem ele, e fora de query
+// form ele é ignorado (SPEC-019-10 a 12, 23 e 27; SPEC-018-39).
+func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[place]any, empty map[string]bool) *routers.Route {
 	item, o := doc.Paths.Value(op.Path), op.Op
 	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
@@ -531,11 +546,11 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed m
 					continue
 				}
 			}
-			if typedQuery(p.Value) {
+			if typedQuery(p.Value) || p.Value != nil && p.Value.In == "query" && empty[p.Value.Name] {
 				changed = true
 				continue
 			}
-			if v := p.Value; v != nil && v.In == "query" && v.AllowEmptyValue && v.Style != "" && v.Style != openapi3.SerializationForm {
+			if v := p.Value; v != nil && v.AllowEmptyValue && v.Schema != nil { // com content, como antes da SPEC-019
 				pv := *v
 				pv.AllowEmptyValue = false
 				p = &openapi3.ParameterRef{Value: &pv}
@@ -685,6 +700,10 @@ func problems(err error, ex *explainer) []Problem {
 		p.Reason = headerReason(re)
 	case errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
 		p.Reason = "required and missing"
+	case errors.Is(re.Err, openapi3filter.ErrInvalidEmptyValue) && sentNonEmpty(re):
+		// A kin-openapi dá "empty value" quando nenhuma opção de anyOf/oneOf
+		// decodifica o valor (ex.: abc em inteiro|booleano).
+		p.Reason = fmt.Sprintf("does not match the schema (%s)", spec.TypeName(re.Parameter.Schema))
 	case re.Err == nil:
 		p.Reason = clean(re.Reason)
 	default:
@@ -698,6 +717,22 @@ func problems(err error, ex *explainer) []Problem {
 		p.Reason += fmt.Sprintf(" (allowed values: %s)", joinAny(enum))
 	}
 	return []Problem{p}
+}
+
+// sentNonEmpty diz se o parâmetro de query do erro, de schema com anyOf ou
+// oneOf, foi enviado com algum valor não vazio.
+func sentNonEmpty(re *openapi3filter.RequestError) bool {
+	s := re.Parameter.Schema
+	if re.Parameter.In != "query" || s == nil || s.Value == nil || len(s.Value.AnyOf)+len(s.Value.OneOf) == 0 ||
+		re.Input == nil || re.Input.Request == nil {
+		return false
+	}
+	for _, v := range re.Input.Request.URL.Query()[re.Parameter.Name] {
+		if v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // headerReason monta o motivo do erro de um header pela estrutura do erro e

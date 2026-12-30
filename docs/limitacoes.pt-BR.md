@@ -13,6 +13,12 @@
   `deepObject`. Lista em `deepObject` (ex.: `expand` do Stripe) é recusada,
   assim como objeto aninhado fora de `deepObject`. `style` e `explode` de
   header e cookie, e parâmetro declarado com `content`, não são suportados.
+- `allowReserved` manda `;` literal. Servidor escrito em Go (`net/url`)
+  descarta o par inteiro com `;` cru, e outros podem tratá-lo como separador:
+  a API responde como se o parâmetro não tivesse sido enviado. Informe `%3B`,
+  que vai como está. `&` não pode ser enviado como caractere cru.
+  `allowReserved` e `allowEmptyValue` só valem em query: em path, header e
+  cookie são ignorados.
 - Parâmetro `in: cookie` não vai por flag nem `-p` (a chamada é recusada);
   use `-H "Cookie: nome=valor"`.
 - `servers` de operação ou de caminho em outra origem (esquema, host ou porta)

@@ -1,0 +1,30 @@
+swagger: "2.0"
+# Fixture da SPEC-019 (SPEC-019-22): allowEmptyValue em parâmetro in: query
+# do Swagger 2.0, inline (escalar e lista csv e multi), por $ref de
+# #/parameters e no path item; i0 sem o campo; r obrigatório.
+info: {title: Vazio 2.0, version: "1"}
+host: api.allow.example
+schemes: [https]
+parameters:
+  Ref: {name: ref, in: query, type: integer, allowEmptyValue: true}
+paths:
+  /e:
+    parameters:
+      - {name: item, in: query, type: integer, allowEmptyValue: true}
+    get:
+      operationId: e
+      parameters:
+        - {name: i, in: query, type: integer, allowEmptyValue: true}
+        - {name: b, in: query, type: boolean, allowEmptyValue: true}
+        - {name: s, in: query, type: string, minLength: 2, allowEmptyValue: true}
+        - {name: csv, in: query, type: array, items: {type: integer}, allowEmptyValue: true}
+        - {name: multi, in: query, type: array, items: {type: integer}, collectionFormat: multi, allowEmptyValue: true}
+        - {$ref: "#/parameters/Ref"}
+        - {name: i0, in: query, type: integer}
+      responses: {"200": {description: ok}}
+  /r:
+    get:
+      operationId: r
+      parameters:
+        - {name: r, in: query, type: integer, required: true, allowEmptyValue: true}
+      responses: {"200": {description: ok}}

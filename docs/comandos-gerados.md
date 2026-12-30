@@ -149,6 +149,38 @@ instead of `sp=1+2`; `pp=1%7C2` does not change), and a space in any query
 value goes as `%20` instead of `+`. Servers that decode the query read the
 same value; whoever compares the raw URL sees another one.
 
+### `allowReserved` and `allowEmptyValue` in query
+
+With `allowReserved: true`, the value of a query parameter (each list item and
+each object property value) goes with the reserved characters
+`: / ? @ ! $ ' ( ) * , ;` and `=` literal: `--path a/b:c` goes as
+`?path=a/b:c`. `&`, `#`, `+`, `[` and `]` stay escaped, so a value never
+creates another parameter or a fragment; the space goes `%20`. A `%` followed
+by two hex digits goes as given (`a%2Fb` stays `a%2Fb`, and the server reads
+`a/b`); any other `%` goes `%25`. The comma that separates items or properties
+(`form` without `explode`) goes literal and a comma inside the data goes `%2C`.
+The parameter name is always escaped. Validation sees the value as the server
+reads it: `a%2Fb` is validated as `a/b`.
+
+With `allowEmptyValue: true` (query, style `form` or absent), the parameter can
+be given empty, and then goes as `name=` without checking the schema (also on
+an integer, a boolean, a list, an object or a required parameter):
+
+```sh
+gh openapi shop items list --flag=      # ?flag=
+gh openapi shop items list -p flag=     # same; also call -p flag=
+```
+
+A boolean flag takes the empty value only as `--flag=` (or `-p flag=`):
+`--flag ""` is refused and `--flag` alone still sends `true`. A flag that is not
+boolean still needs a value (`--flag` at the end of the line is an error;
+`--flag ""` also sends it empty). Not giving the parameter is different from
+giving it empty: it does not go. A non-empty value is validated as usual.
+`--help` shows `to send it empty: --flag=` on these parameters. Without
+`allowEmptyValue`, an empty value behaves as before (a text goes `flag=`; an
+integer or boolean is refused). The field is ignored in `spaceDelimited`,
+`pipeDelimited` and `deepObject`, and in path, header and cookie parameters.
+
 Before sending, also under `--dry-run` and also in `call`, parameters and body
 are validated against the operation's schema (required, type, `enum` and the
 other constraints); if anything does not match, nothing is sent and the

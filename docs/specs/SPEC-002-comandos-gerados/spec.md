@@ -121,6 +121,10 @@ _Emenda (SPEC-018, 2026-12-30): parâmetro de query objeto também é informado
 por objeto JSON no valor da flag ou do `-p`, enviado no `style` e no
 `explode` declarados; repetir a flag ou o `-p` dele é recusado
 (SPEC-018-13 e 14)._
+_Emenda (SPEC-019, 2026-12-30): parâmetro de query com `allowEmptyValue`
+(estilo `form` ou ausente) pode ser informado vazio por `--nome=` ou
+`-p nome=` (booleano só assim; `--nome ""` em booleano segue erro) e vai como
+`nome=`; a ajuda diz como (SPEC-019-15 a 18)._
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
@@ -131,6 +135,10 @@ por quê. Não há como pular a validação nesta fatia. Um `pattern` que o
 regexp do Go (RE2) não compila (ex.: lookahead) é a única regra ignorada:
 esse pattern não recusa valor, um aviso diz que o formato não foi
 conferido, e o resto da validação continua (decisão do Ian, 2026-12-05).
+_Emenda (SPEC-019, 2026-12-30): o vazio de parâmetro de query com
+`allowEmptyValue` não é conferido contra o schema; com `allowReserved`, o
+valor é validado como o servidor o lê (`a%2Fb` como `a/b`) (SPEC-019-10 e
+20)._
 
 **Confirmação ao apagar** (decisão do briefing). Um comando gerado de
 método DELETE (`delete`, `bulk-delete`) e `call` de uma operação DELETE
@@ -305,6 +313,8 @@ recusados, até a fatia 6.
   de `--input`, e também com `--dry-run`.
 - **SPEC-002-31** — Valores válidos não são alterados pela validação: a
   requisição enviada tem os mesmos valores informados.
+  _Emenda (SPEC-019, 2026-12-30): com `allowReserved`, o valor informado não
+  muda; muda a forma na URL (reservados literais, SPEC-019-02 a 09)._
 - **SPEC-002-32** — Operação cujo corpo só aceita formato diferente de JSON
   tem comando e ajuda, e recusa o envio com mensagem que nomeia o formato,
   sem enviar nada. Exceção: GET e DELETE com corpo não JSON opcional, sem

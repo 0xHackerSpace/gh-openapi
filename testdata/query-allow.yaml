@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info: {title: allowReserved e allowEmptyValue, version: "1"}
+servers:
+  - url: https://api.allow.example
+# Fixture da SPEC-019: pares com e sem allowReserved (escalar, lista,
+# objeto) e com e sem allowEmptyValue (por tipo e restrição), estilos em que
+# allowEmptyValue não vale, path, header e cookie com os dois campos; input
+# fica sem flag (nome de flag fixa) e só vai por -p. Os
+# testes trocam a linha openapi por 3.0.3: os schemas valem nas duas.
+paths:
+  /res:
+    get:
+      operationId: res
+      parameters:
+        - {name: q, in: query, allowReserved: true, schema: {type: string}}
+        - {name: n, in: query, allowReserved: false, schema: {type: string}}
+        - {name: z, in: query, schema: {type: string}}
+        - {name: "a:b[c]", in: query, allowReserved: true, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /res-list:
+    get:
+      operationId: res-list
+      parameters:
+        - {name: e, in: query, allowReserved: true, schema: {type: array, items: {type: string}}}
+        - {name: f, in: query, allowReserved: true, explode: false, schema: {type: array, items: {type: string}}}
+        - {name: f0, in: query, explode: false, schema: {type: array, items: {type: string}}}
+        - {name: sp, in: query, allowReserved: true, style: spaceDelimited, explode: false, schema: {type: array, items: {type: string}}}
+        - {name: pp, in: query, allowReserved: true, style: pipeDelimited, explode: false, schema: {type: array, items: {type: string}}}
+      responses: {"200": {description: ok}}
+  /res-obj:
+    get:
+      operationId: res-obj
+      parameters:
+        - {name: fe, in: query, allowReserved: true, style: form, explode: true, schema: {type: object, properties: {p: {type: string}}}}
+        - {name: fn, in: query, allowReserved: true, style: form, explode: false, schema: {type: object, properties: {p: {type: string}, k: {type: string}}}}
+        - {name: dp, in: query, allowReserved: true, style: deepObject, explode: true, schema: {type: object}}
+      responses: {"200": {description: ok}}
+  /res-valid:
+    get:
+      operationId: res-valid
+      parameters:
+        - {name: en, in: query, allowReserved: true, schema: {type: string, enum: [a/b]}}
+        - {name: ml, in: query, allowReserved: true, schema: {type: string, maxLength: 3}}
+        - {name: li, in: query, allowReserved: true, explode: false, schema: {type: array, items: {type: string, enum: ["a,b", c, d/e]}}}
+        - {name: le, in: query, allowReserved: true, schema: {type: array, items: {type: string, enum: [x/y]}}}
+        - {name: ob, in: query, allowReserved: true, style: deepObject, schema: {type: object, properties: {p: {type: string, enum: [a/b]}}}}
+        - {name: req, in: query, required: true, allowReserved: true, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /empty:
+    get:
+      operationId: empty
+      parameters:
+        - {name: s, in: query, allowEmptyValue: true, schema: {type: string}}
+        - {name: i, in: query, allowEmptyValue: true, schema: {type: integer}}
+        - {name: nb, in: query, allowEmptyValue: true, schema: {type: number}}
+        - {name: b, in: query, allowEmptyValue: true, schema: {type: boolean}}
+        - {name: l, in: query, allowEmptyValue: true, schema: {type: array, items: {type: integer}}}
+        - {name: ln, in: query, allowEmptyValue: true, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: ml, in: query, allowEmptyValue: true, schema: {type: string, minLength: 2}}
+        - {name: en, in: query, allowEmptyValue: true, schema: {type: string, enum: [a, b]}}
+        - {name: pt, in: query, allowEmptyValue: true, schema: {type: string, pattern: "^x+$"}}
+        - {name: dt, in: query, allowEmptyValue: true, schema: {type: string, format: date}}
+        - {name: ao, in: query, allowEmptyValue: true, schema: {anyOf: [{type: integer}, {type: boolean}]}}
+        - {name: oo, in: query, allowEmptyValue: true, schema: {oneOf: [{type: integer}, {type: boolean}]}}
+        - {name: ob, in: query, allowEmptyValue: true, schema: {type: object, properties: {a: {type: integer}}}}
+        - {name: l0, in: query, schema: {type: array, items: {type: integer}}}
+        - {name: s0, in: query, schema: {type: string}}
+        - {name: i0, in: query, schema: {type: integer}}
+        - {name: b0, in: query, schema: {type: boolean}}
+        - {name: input, in: query, allowEmptyValue: true, schema: {type: integer}}
+        - {name: ex, in: query, allowEmptyValue: true, deprecated: true, example: 5, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /content:
+    get:
+      operationId: content
+      parameters:
+        - {name: c, in: query, allowEmptyValue: true, content: {application/json: {schema: {type: integer}}}}
+      responses: {"200": {description: ok}}
+  /empty-req:
+    get:
+      operationId: empty-req
+      parameters:
+        - {name: r, in: query, required: true, allowEmptyValue: true, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /empty-styles:
+    get:
+      operationId: empty-styles
+      parameters:
+        - {name: sp, in: query, allowEmptyValue: true, style: spaceDelimited, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: sp0, in: query, style: spaceDelimited, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: pp, in: query, allowEmptyValue: true, style: pipeDelimited, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: pp0, in: query, style: pipeDelimited, explode: false, schema: {type: array, items: {type: integer}}}
+        - {name: dp, in: query, allowEmptyValue: true, style: deepObject, schema: {type: object}}
+        - {name: dp0, in: query, style: deepObject, schema: {type: object}}
+      responses: {"200": {description: ok}}
+  /other/{p}:
+    get:
+      operationId: other
+      parameters:
+        - {name: p, in: path, required: true, allowReserved: true, allowEmptyValue: true, schema: {type: string}}
+        - {name: h, in: header, allowReserved: true, allowEmptyValue: true, schema: {type: integer}}
+        - {name: h0, in: header, schema: {type: integer}}
+        - {name: c, in: cookie, allowReserved: true, allowEmptyValue: true, schema: {type: string}}
+      responses: {"200": {description: ok}}

@@ -120,6 +120,10 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 		if d := strings.TrimSpace(spec.Text(p.Description)); d != "" {
 			desc += " " + d
 		}
+		if invoke.AllowsEmpty(p.Spec) {
+			s = orEmpty(s, invoke.Shape(p.Schema) == invoke.ShapeList)
+			desc += ` May be sent empty ("").`
+		}
 		s["description"] = desc
 		if p.Spec != nil && p.Spec.Deprecated {
 			s["deprecated"] = true
@@ -185,6 +189,24 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 		in.schema["$defs"] = c.defs
 	}
 	return in
+}
+
+// orEmpty aceita também "" (e [""] em lista) no parâmetro com
+// allowEmptyValue (SPEC-019-25). As anotações ficam no nível de fora, como
+// no orNull de value.
+func orEmpty(s map[string]any, list bool) map[string]any {
+	alts := []any{s, map[string]any{"const": ""}}
+	if list {
+		alts = append(alts, map[string]any{"type": "array", "items": map[string]any{"const": ""}, "minItems": 1, "maxItems": 1})
+	}
+	out := map[string]any{"anyOf": alts}
+	for _, k := range []string{"title", "description", "default", "deprecated", "examples"} {
+		if x, ok := s[k]; ok {
+			out[k] = x
+			delete(s, k)
+		}
+	}
+	return out
 }
 
 // toolExamples aplica os tetos da tool: sem os de mais de MaxExampleLen

@@ -280,6 +280,9 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		}
 		if typeSet(p.Schema)["array"] || queryObject(p.In, p.Schema) {
 			params[p.Name], _ = g.fs.GetStringArray(flag)
+			if len(params[p.Name]) == 0 && invoke.AllowsEmpty(p.Spec) {
+				params[p.Name] = []string{""} // --l= chega sem itens (SPEC-019-15)
+			}
 		} else {
 			v, _ := g.fs.GetString(flag)
 			params[p.Name] = []string{v}
@@ -628,6 +631,13 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 				case invoke.ShapeObject:
 					d += `; object: give a JSON object, e.g. '{"a":1}'`
 				}
+			}
+			if invoke.AllowsEmpty(p.Spec) { // SPEC-019-17
+				how := "--" + p.Flag + "="
+				if p.Flag == "" {
+					how = "-p " + line(p.Name) + "="
+				}
+				d += "; to send it empty: " + how
 			}
 			switch {
 			case p.Flag != "":

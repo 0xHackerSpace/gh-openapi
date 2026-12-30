@@ -84,7 +84,11 @@ sent in the declared `style` with the properties in the order received (see
 [Path parameter styles](comandos-gerados.md#path-parameter-styles)). A query
 parameter that is an object also takes a JSON object, sent in the declared
 `style` (see [Query parameter styles](comandos-gerados.md#query-parameter-styles));
-an object in a header is refused. There is no input
+an object in a header is refused. A query parameter with `allowEmptyValue`
+also takes `""` (and `[""]` when it is a list), whatever its type, and its
+description says `May be sent empty ("").`; `""` goes as `name=`, while `null`
+and `[]` count as not given. `allowReserved` applies as in the command (see
+[`allowReserved` and `allowEmptyValue` in query](comandos-gerados.md#allowreserved-and-allowemptyvalue-in-query)). There is no input
 for a credential, a free header, the server, `--dry-run`, `--yes` or for
 skipping validation. GET, HEAD and OPTIONS are read-only; DELETE, PUT and PATCH
 are destructive; POST is not. The call goes through the same validation,

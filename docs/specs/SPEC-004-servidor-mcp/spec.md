@@ -86,6 +86,9 @@ declarado; objeto em qualquer outro parâmetro continua recusado._
 _Emenda (SPEC-018, 2026-12-30): a tool aceita objeto em parâmetro de query
 conforme o schema, enviado no `style` declarado; objeto em header continua
 recusado._
+_Emenda (SPEC-019, 2026-12-30): parâmetro de query com `allowEmptyValue`
+aceita `""` (e `[""]` em lista) em qualquer tipo, e vai como `nome=`
+(SPEC-019-25)._
 
 **Anotações.** GET, HEAD e OPTIONS são só leitura. DELETE, PUT e PATCH são
 destrutivos (alteram o que existe); POST não (decisão 2). As anotações são
@@ -228,6 +231,9 @@ principal (o texto da issue não foi lido por este agente):
   parâmetro de path objeto aceita objeto JSON, conforme o schema (antes,
   objeto era recusado em qualquer parâmetro). SPEC-004-17 e 18 passam a
   cobrir esses valores, sem mudar de texto._
+  _Emenda (SPEC-019, 2026-12-30): o parâmetro de query com
+  `allowEmptyValue` aceita `""` mesmo quando o tipo não é texto (`anyOf` com
+  `{"const": ""}`), e a descrição diz que ele pode ir vazio (SPEC-019-25)._
   _Emenda (issue #88, 2026-12-29): o schema de entrada declara `deprecated` do
   parâmetro (SPEC-014-09). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
   _Emenda (issue #99, 2026-12-30): a descrição de cada união discriminada no
