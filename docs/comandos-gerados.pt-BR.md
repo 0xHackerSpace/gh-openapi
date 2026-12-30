@@ -106,6 +106,48 @@ Em `matrix`, valor vazio vai como `;color`.
 **Mudança de comportamento:** o valor é sempre dado. Em `label`, `.blue` passa
 a ir como `..blue`; quem escrevia o prefixo à mão deve tirá-lo.
 
+### Estilos de parâmetro de query
+
+O parâmetro de query vai no `style` (`form`, o padrão; `spaceDelimited`;
+`pipeDelimited`; `deepObject`) e no `explode` declarados, como na tabela
+"Style Examples" da OpenAPI. Lista é informada repetindo a flag (ou o `-p`);
+objeto, como objeto JSON no valor da flag ou do `-p`, enviado com as
+propriedades na ordem informada:
+
+```sh
+gh openapi loja items list --filter '{"status":"open","owner":"ana"}'  # form, explode: ?status=open&owner=ana
+gh openapi loja items list --filter '{"status":"open"}'                # deepObject: ?filter%5Bstatus%5D=open
+gh openapi loja items list --ids 1 --ids 2                             # form, sem explode: ?ids=1,2
+```
+
+Os separadores do estilo vão como a OpenAPI define (vírgula literal, espaço
+como `%20`, `|` como `%7C`); o dado vai escapado (a vírgula do dado vai `%2C`,
+o espaço sempre `%20`), assim como os colchetes de `deepObject` (`%5B`, `%5D`).
+Em `deepObject`, objeto dentro de objeto vai como `filter[a][b]=1`. Pela linha
+de comando, o valor de lista sem `explode` é dividido pelo separador do estilo
+(`--ids 1,2` em `form`, `-p "ids=1 2"` em `spaceDelimited`, `-p "ids=1|2"` em
+`pipeDelimited`: dois itens, como antes); separador dentro de um item só vai
+pela tool MCP, como item do array. Em `deepObject`, `explode` vale `true` por
+padrão; array informado na tool para parâmetro objeto é recusado.
+
+Antes do envio (também em `--dry-run`), a chamada é recusada quando o estilo
+não é um dos quatro (só quando o parâmetro é informado), quando a combinação
+não é definida pela OpenAPI (`deepObject` com escalar, lista ou
+`explode: false`; `spaceDelimited` ou `pipeDelimited` com objeto e
+`explode: true`), quando o valor não é objeto JSON ou a flag do objeto é
+repetida, quando uma propriedade é `null`, objeto ou lista (fora de
+`deepObject`) ou lista (em `deepObject`), quando um nome de propriedade de
+`deepObject` tem `[` ou `]`, quando uma propriedade de objeto `form` com
+`explode` tem o nome de outro parâmetro de query da operação (também com
+`--paginate`), e quando o valor não confere com o schema. Objeto vazio conta
+como não informado.
+
+**Mudança de comportamento:** lista em query sem `explode` passa a ir com a
+vírgula literal e o espaço como `%20` (`csv=1,2` em vez de `csv=1%2C2`;
+`sp=1%202` em vez de `sp=1+2`; `pp=1%7C2` não muda), e o espaço em qualquer
+valor de query vai `%20` em vez de `+`. Servidores que decodificam a query leem
+o mesmo valor; quem compara a URL crua vê outra.
+
 Antes de enviar, também em `--dry-run` e também em `call`, parâmetros e corpo
 são validados contra o schema da operação (obrigatórios, tipo, `enum` e as
 demais restrições); se algo não confere, nada é enviado e a mensagem diz o

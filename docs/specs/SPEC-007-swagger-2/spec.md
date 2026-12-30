@@ -213,6 +213,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   Na 3.x, em query e header, `-p` repetido no `call` também leva todos os
   valores quando a lista é declarada por `allOf`, `anyOf` ou `oneOf`, com o
   separador do `style` quando `explode` é `false` (issue #10).
+  _Emenda (SPEC-018, 2026-12-30): em query, a vírgula de `csv` vai literal e
+  a do dado `%2C`; `ssv` usa `%20`, `tsv` `%09` e `pipes` `%7C` (como antes)
+  (SPEC-018-35)._
 - **SPEC-007-21** — Campo com `x-nullable: true` aceita `null`; sem ele,
   `null` é recusado na validação.
 - **SPEC-007-22** — A resposta é tratada pelo `produces` da operação,

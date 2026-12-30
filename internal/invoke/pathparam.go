@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"strconv"
 	"strings"
@@ -205,49 +204,24 @@ func itemValue(items *openapi3.SchemaRef, v string) any {
 // null (decisão do Ian) e sobra depois do '}'.
 func readObject(raw string) ([][2]string, map[string]any, error) {
 	bad := errors.New("the value must be a JSON object with scalar properties, e.g. {\"a\":1}")
-	d := json.NewDecoder(strings.NewReader(raw))
-	d.UseNumber()
-	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
+	v, typed, err := ReadJSON(raw)
+	if errors.Is(err, errNotJSON) || err == nil && v.Kind != KindObject {
 		return nil, nil, bad
 	}
-	var props [][2]string
-	obj := map[string]any{}
-	for d.More() {
-		tok, err := d.Token()
-		if err != nil {
-			return nil, nil, bad
-		}
-		k := tok.(string) // dentro de objeto, o Decoder só devolve nome como string
-		if _, dup := obj[k]; dup {
-			return nil, nil, fmt.Errorf("property %q is repeated", spec.Line(k))
-		}
-		tok, err = d.Token()
-		if err != nil {
-			return nil, nil, bad
-		}
-		var text string
-		switch v := tok.(type) {
-		case string:
-			text = v
-		case json.Number:
-			text = v.String()
-		case bool:
-			text = strconv.FormatBool(v)
-		case nil:
-			return nil, nil, fmt.Errorf("property %q is null; only text, number or boolean is accepted", spec.Line(k))
-		default:
-			return nil, nil, fmt.Errorf("property %q is an object or a list; only text, number or boolean is accepted", spec.Line(k))
-		}
-		props = append(props, [2]string{k, text})
-		obj[k] = tok
+	if err != nil {
+		return nil, nil, err
 	}
-	if _, err := d.Token(); err != nil {
-		return nil, nil, bad
+	props := make([][2]string, 0, len(v.Props))
+	for _, p := range v.Props {
+		switch p.Value.Kind {
+		case KindNull:
+			return nil, nil, fmt.Errorf("property %q is null; only text, number or boolean is accepted", spec.Line(p.Name))
+		case KindList, KindObject:
+			return nil, nil, fmt.Errorf("property %q is an object or a list; only text, number or boolean is accepted", spec.Line(p.Name))
+		}
+		props = append(props, [2]string{p.Name, p.Value.Text})
 	}
-	if _, err := d.Token(); err != io.EOF {
-		return nil, nil, bad
-	}
-	return props, obj, nil
+	return props, typed.(map[string]any), nil
 }
 
 // FieldValue converte o texto de uma flag de campo (ou de um item de lista

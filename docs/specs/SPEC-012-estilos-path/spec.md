@@ -153,7 +153,8 @@ Nos exemplos, o caminho é `/items/{color}` e a coluna mostra o que substitui
 ## Fora de escopo
 
 - `style` e `explode` de parâmetros de query (`deepObject` incluído), header e
-  cookie.
+  cookie. _Emenda (SPEC-018, 2026-12-30): query passou para a SPEC-018;
+  header e cookie seguem fora._
 - Parâmetro declarado com `content` em vez de `schema`.
 - `allowReserved`.
 - Objeto ou lista aninhados dentro do valor de um parâmetro.

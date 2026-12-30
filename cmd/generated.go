@@ -161,9 +161,9 @@ func newFlags(e *catalog.Entry) *genFlags {
 	g.dry = fs.Bool("dry-run", false, "")
 	g.yes = fs.Bool("yes", false, "")
 	g.help = fs.BoolP("help", "h", false, "")
-	add := func(name string, s *openapi3.SchemaRef) {
+	add := func(name string, s *openapi3.SchemaRef, repeat bool) {
 		types := typeSet(s)
-		if types["array"] {
+		if types["array"] || repeat {
 			fs.StringArray(name, nil, "")
 		} else {
 			fs.String(name, "", "")
@@ -174,7 +174,8 @@ func newFlags(e *catalog.Entry) *genFlags {
 	}
 	for _, p := range e.Params {
 		if p.Flag != "" {
-			add(p.Flag, p.Schema)
+			// Objeto em query repetido é recusado, não o último (SPEC-018-14).
+			add(p.Flag, p.Schema, queryObject(p.In, p.Schema))
 			g.paramFlag[p.Flag] = p
 		}
 	}
@@ -187,7 +188,7 @@ func newFlags(e *catalog.Entry) *genFlags {
 			// o último que vence (SPEC-006-05).
 			fs.StringArray(f.Flag, nil, "")
 		default:
-			add(f.Flag, f.Schema)
+			add(f.Flag, f.Schema, false)
 		}
 		g.fieldFlag[f.Flag] = f
 	}
@@ -277,7 +278,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		if !g.fs.Changed(flag) {
 			continue
 		}
-		if typeSet(p.Schema)["array"] {
+		if typeSet(p.Schema)["array"] || queryObject(p.In, p.Schema) {
 			params[p.Name], _ = g.fs.GetStringArray(flag)
 		} else {
 			v, _ := g.fs.GetString(flag)
@@ -318,6 +319,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
+	splitLists(e.Op, params)
 	in := invoke.Input{Params: params, Body: body, Header: extra, Set: set,
 		Files: upFiles, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--" + g.maxUpload}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
@@ -612,9 +614,12 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
 			d := describe(p.Schema, p.Required, p.Description, p.Enum, paramMarks(p.Spec)...)
-			if p.In == "path" { // SPEC-012-11
+			if p.In == "path" || p.In == "query" { // SPEC-012-11, SPEC-018-13
 				switch invoke.Shape(p.Schema) {
 				case invoke.ShapeList:
+					if p.In == "query" {
+						break // como antes: a flag de lista em query já é repetível
+					}
 					how := "the flag"
 					if p.Flag == "" {
 						how = "-p"
@@ -743,6 +748,33 @@ func toolLine(e *catalog.Entry) string {
 		return fmt.Sprintf("MCP tool: %s (shortened from %s)", e.Tool, full)
 	}
 	return "MCP tool: " + e.Tool
+}
+
+// queryObject diz se o parâmetro é objeto em query (SPEC-018).
+func queryObject(in string, s *openapi3.SchemaRef) bool {
+	return in == "query" && invoke.Shape(s) == invoke.ShapeObject
+}
+
+// splitLists divide pelo separador do estilo (vírgula, espaço, "|") os
+// valores de lista em query da 3.x sem explode: pela CLI, -p csv=1,2 e
+// -p "sp=1 2" são dois itens, como antes da SPEC-018 (SPEC-018-40). A tool
+// recebe a lista como array e não passa por aqui; o separador dentro de um
+// item só vai pela tool. O Swagger 2.0 é dividido no invoke.
+func splitLists(op spec.Operation, params map[string][]string) {
+	for _, p := range op.Params {
+		v := p.Value
+		if v == nil || v.In != "query" || spec.Collection(v) != "" || !typeSet(v.Schema)["array"] || len(params[v.Name]) == 0 {
+			continue
+		}
+		sm, err := v.SerializationMethod()
+		if err != nil || sm.Explode {
+			continue
+		}
+		sep := map[string]string{openapi3.SerializationForm: ",", openapi3.SerializationSpaceDelimited: " ", openapi3.SerializationPipeDelimited: "|"}[sm.Style]
+		if sep != "" {
+			params[v.Name] = strings.Split(strings.Join(params[v.Name], sep), sep)
+		}
+	}
 }
 
 // flagForm mostra a flag booleana com a forma que desliga (--x=false).

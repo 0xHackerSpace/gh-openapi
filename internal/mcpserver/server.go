@@ -395,15 +395,19 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 		if !ok {
 			return nil, nil, up, false, fmt.Sprintf("unknown parameter: %s", spec.Line(k))
 		}
-		// Objeto em parâmetro de path de schema objeto vai como veio, para
-		// manter a ordem das propriedades (SPEC-012-10).
-		if p.In == "path" && len(v) > 0 && v[0] == '{' && invoke.Shape(p.Schema) == invoke.ShapeObject {
+		// Objeto em parâmetro de path ou de query de schema objeto vai como
+		// veio, para manter a ordem das propriedades (SPEC-012-10,
+		// SPEC-018-11); em header segue recusado.
+		if (p.In == "path" || p.In == "query") && len(v) > 0 && v[0] == '{' && invoke.Shape(p.Schema) == invoke.ShapeObject {
 			values[p.Name] = []string{string(v)}
 			continue
 		}
+		if p.In == "query" && len(v) > 0 && v[0] == '[' && invoke.Shape(p.Schema) == invoke.ShapeObject {
+			return nil, nil, up, false, fmt.Sprintf("%s: the parameter takes a JSON object, not a list", spec.Line(k))
+		}
 		vs, ok := scalars(v)
 		if !ok {
-			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", k)
+			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", spec.Line(k))
 		}
 		if len(vs) > 0 {
 			values[p.Name] = vs

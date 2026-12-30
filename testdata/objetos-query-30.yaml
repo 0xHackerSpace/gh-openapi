@@ -1,0 +1,287 @@
+openapi: 3.0.3
+info: {title: Objetos em query, version: "1"}
+servers:
+  - url: https://api.objetos.example
+# Fixture da SPEC-018: cada estilo de query (form, spaceDelimited,
+# pipeDelimited, deepObject), explode e forma (escalar, lista, objeto),
+# combinações não definidas, validação, colisões, paginação,
+# allowEmptyValue e objeto em header. objetos-query.yaml (3.1.0) e
+# objetos-query-30.yaml (3.0.3) só diferem na linha openapi.
+components:
+  schemas:
+    Cor: {type: string}
+    Cores: {type: array, items: {type: string}}
+    RGB:
+      type: object
+      properties:
+        R: {type: integer}
+        G: {type: integer}
+        B: {type: integer}
+    Strict:
+      type: object
+      required: [R]
+      additionalProperties: false
+      properties:
+        R: {type: integer, maximum: 255}
+        G: {type: integer}
+        mode: {type: string, enum: [a, b]}
+    Page:
+      type: object
+      properties:
+        next: {type: string}
+        items: {type: array, items: {type: object}}
+paths:
+  /form-e-cor:
+    get:
+      operationId: form-e-cor
+      parameters:
+        - {name: color, in: query, style: form, explode: true, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /form-e-cores:
+    get:
+      operationId: form-e-cores
+      parameters:
+        - {name: color, in: query, style: form, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /form-e-rgb:
+    get:
+      operationId: form-e-rgb
+      parameters:
+        - {name: color, in: query, style: form, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /form-n-cor:
+    get:
+      operationId: form-n-cor
+      parameters:
+        - {name: color, in: query, style: form, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /form-n-cores:
+    get:
+      operationId: form-n-cores
+      parameters:
+        - {name: color, in: query, style: form, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /form-n-rgb:
+    get:
+      operationId: form-n-rgb
+      parameters:
+        - {name: color, in: query, style: form, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /space-n-cor:
+    get:
+      operationId: space-n-cor
+      parameters:
+        - {name: color, in: query, style: spaceDelimited, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /space-n-cores:
+    get:
+      operationId: space-n-cores
+      parameters:
+        - {name: color, in: query, style: spaceDelimited, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /space-n-rgb:
+    get:
+      operationId: space-n-rgb
+      parameters:
+        - {name: color, in: query, style: spaceDelimited, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /pipe-n-cor:
+    get:
+      operationId: pipe-n-cor
+      parameters:
+        - {name: color, in: query, style: pipeDelimited, explode: false, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /pipe-n-cores:
+    get:
+      operationId: pipe-n-cores
+      parameters:
+        - {name: color, in: query, style: pipeDelimited, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /pipe-n-rgb:
+    get:
+      operationId: pipe-n-rgb
+      parameters:
+        - {name: color, in: query, style: pipeDelimited, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /deep-e-cor:
+    get:
+      operationId: deep-e-cor
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: true, schema: {$ref: "#/components/schemas/Cor"}}
+      responses: {"200": {description: ok}}
+  /deep-e-cores:
+    get:
+      operationId: deep-e-cores
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /deep-e-rgb:
+    get:
+      operationId: deep-e-rgb
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /deep-n-cores:
+    get:
+      operationId: deep-n-cores
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: false, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /deep-n-rgb:
+    get:
+      operationId: deep-n-rgb
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: false, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /space-e-cores:
+    get:
+      operationId: space-e-cores
+      parameters:
+        - {name: color, in: query, style: spaceDelimited, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /space-e-rgb:
+    get:
+      operationId: space-e-rgb
+      parameters:
+        - {name: color, in: query, style: spaceDelimited, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /pipe-e-cores:
+    get:
+      operationId: pipe-e-cores
+      parameters:
+        - {name: color, in: query, style: pipeDelimited, explode: true, schema: {$ref: "#/components/schemas/Cores"}}
+      responses: {"200": {description: ok}}
+  /pipe-e-rgb:
+    get:
+      operationId: pipe-e-rgb
+      parameters:
+        - {name: color, in: query, style: pipeDelimited, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /bad-matrix:
+    get:
+      operationId: bad-matrix
+      parameters:
+        - {name: color, in: query, style: matrix, schema: {$ref: "#/components/schemas/Cor"}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-label:
+    get:
+      operationId: bad-label
+      parameters:
+        - {name: color, in: query, style: label, schema: {$ref: "#/components/schemas/Cor"}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-simple:
+    get:
+      operationId: bad-simple
+      parameters:
+        - {name: color, in: query, style: simple, schema: {$ref: "#/components/schemas/Cor"}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bad-inventado:
+    get:
+      operationId: bad-inventado
+      parameters:
+        - {name: color, in: query, style: inventado, schema: {$ref: "#/components/schemas/Cor"}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /valid:
+    get:
+      operationId: valid
+      parameters:
+        - {name: color, in: query, schema: {$ref: "#/components/schemas/Strict"}}
+      responses: {"200": {description: ok}}
+  /deep-default-rgb:
+    get:
+      operationId: deep-default-rgb
+      parameters:
+        - {name: color, in: query, style: deepObject, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /form-n-free:
+    get:
+      operationId: form-n-free
+      parameters:
+        - {name: color, in: query, explode: false, schema: {type: object, additionalProperties: true}}
+      responses: {"200": {description: ok}}
+  /free:
+    get:
+      operationId: free
+      parameters:
+        - {name: color, in: query, schema: {type: object, additionalProperties: true}}
+      responses: {"200": {description: ok}}
+  /extra-int:
+    get:
+      operationId: extra-int
+      parameters:
+        - {name: color, in: query, schema: {type: object, properties: {R: {type: string}}, additionalProperties: {type: integer}}}
+      responses: {"200": {description: ok}}
+  /big:
+    get:
+      operationId: big
+      parameters:
+        - {name: color, in: query, schema: {type: object, properties: {n: {type: integer, format: int64}, ok: {type: boolean}, s: {type: string, minLength: 1}}}}
+      responses: {"200": {description: ok}}
+  /deep-free:
+    get:
+      operationId: deep-free
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: true, schema: {type: object, additionalProperties: true}}
+      responses: {"200": {description: ok}}
+  /req-deep:
+    get:
+      operationId: req-deep
+      parameters:
+        - {name: color, in: query, required: true, style: deepObject, explode: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /req-form:
+    get:
+      operationId: req-form
+      parameters:
+        - {name: color, in: query, required: true, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /collide:
+    get:
+      operationId: collide
+      parameters:
+        - {name: color, in: query, schema: {type: object, additionalProperties: true}}
+        - {name: other, in: query, schema: {type: object, additionalProperties: true}}
+        - {name: limit, in: query, schema: {type: integer}}
+      responses: {"200": {description: ok}}
+  /collide-deep:
+    get:
+      operationId: collide-deep
+      parameters:
+        - {name: color, in: query, style: deepObject, explode: true, schema: {type: object, additionalProperties: true}}
+        - {name: "color[R]", in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /aev:
+    get:
+      operationId: aev
+      parameters:
+        - {name: sp, in: query, style: spaceDelimited, explode: true, allowEmptyValue: true, schema: {type: array, items: {type: string, minLength: 1}}}
+        - {name: spn, in: query, style: spaceDelimited, explode: true, schema: {type: array, items: {type: string, minLength: 1}}}
+        - {name: pp, in: query, style: pipeDelimited, explode: true, allowEmptyValue: true, schema: {type: array, items: {type: string, minLength: 1}}}
+        - {name: ppn, in: query, style: pipeDelimited, explode: true, schema: {type: array, items: {type: string, minLength: 1}}}
+        - {name: dp, in: query, style: deepObject, explode: true, allowEmptyValue: true, schema: {type: object, properties: {a: {type: string, minLength: 1}}}}
+        - {name: dpn, in: query, style: deepObject, explode: true, schema: {type: object, properties: {a: {type: string, minLength: 1}}}}
+        - {name: de, in: query, style: deepObject, explode: true, allowEmptyValue: true, schema: {type: object, properties: {a: {type: string}}}}
+        - {name: den, in: query, style: deepObject, explode: true, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /hdr:
+    get:
+      operationId: hdr
+      parameters:
+        - {name: h, in: header, schema: {$ref: "#/components/schemas/RGB"}}
+      responses: {"200": {description: ok}}
+  /paged:
+    get:
+      operationId: paged
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: filter, in: query, schema: {type: object, additionalProperties: true}}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Page"}

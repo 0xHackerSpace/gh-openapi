@@ -226,7 +226,7 @@ func TestSwagger2Equivalencia(t *testing.T) {
 	l := pedido{}
 	mustRun(t, "loja", "listas", "get", "--ids", "1", "--ids", "2", "--csv", "a", "--csv", "b", "--ssv", "c", "--ssv", "d", "--tsv", "1", "--tsv", "2", "--pipes", "3", "--pipes", "4", "--x-ids", "p", "--x-ids", "q")
 	l = a.last()
-	if l.URI != "/listas/1,2?csv=a%2Cb&pipes=3%7C4&ssv=c+d&tsv=1%092" || l.Header.Get("X-Ids") != "p|q" {
+	if l.URI != "/listas/1,2?csv=a,b&pipes=3%7C4&ssv=c%20d&tsv=1%092" || l.Header.Get("X-Ids") != "p|q" {
 		t.Errorf("URL das listas: %s %q", l.URI, l.Header.Get("X-Ids"))
 	}
 	// corpo inválido recusado nas três, sem envio
@@ -645,7 +645,7 @@ components:
 		t.Fatal(err)
 	}
 	for _, n := range []string{"all", "any", "ref"} {
-		contem(t, mustRun(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=2"), "/x?"+n+"=1%2C2\n")
+		contem(t, mustRun(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=2"), "/x?"+n+"=1,2\n")
 		if out, err := run(t, "call", f, "x", "--dry-run", "-p", n+"=1", "-p", n+"=foo"); err == nil {
 			t.Errorf("%s: item inválido aceito: %s", n, out)
 		}

@@ -103,10 +103,11 @@ func call(args []string, out io.Writer) error {
 		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
 	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
 	// gerado (SPEC-007-20), também com a lista declarada por composição;
+	// objeto em query também, para a repetição ser recusada (SPEC-018-14);
 	// escalar fica com o último, como antes.
 	list := map[string]bool{}
 	for _, p := range op.Params { // os do path item também (como no Prepare)
-		if p.Value != nil && typeSet(p.Value.Schema)["array"] {
+		if p.Value != nil && (typeSet(p.Value.Schema)["array"] || queryObject(p.Value.In, p.Value.Schema)) {
 			list[p.Value.Name] = true
 		}
 	}
@@ -122,6 +123,7 @@ func call(args []string, out io.Writer) error {
 		}
 	}
 
+	splitLists(op, in.Params)
 	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)
 }
 

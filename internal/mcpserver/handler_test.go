@@ -262,6 +262,8 @@ func TestEstilosDePath(t *testing.T) {
 		{"v_obj_get", `{"rgb":{"R":9223372036854775807}}`, "/v-obj/;R=9223372036854775807"},
 		{"v_anyof_get", `{"ids":[1,2]}`, "/v-anyof/.1,2"},
 		{"v_allof_get", `{"ids":[1,2]}`, "/v-allof/1,2"},
+		// objeto em query passou a ser aceito (SPEC-018); em header segue recusado
+		{"v_obj_get", `{"rgb":{"R":1},"q":{"a":"b"}}`, "/v-obj/;R=1?a=b"},
 	} {
 		if ts[c.tool] == nil {
 			t.Fatalf("sem a tool %s", c.tool)
@@ -279,7 +281,6 @@ func TestEstilosDePath(t *testing.T) {
 		{"matrix_n_object_get", `{"color":{}}`, "required and missing"},
 		{"bad_form_get", `{"color":"x"}`, `style "form" is not valid for a path parameter`},
 		{"v_obj_get", `{"rgb":{"R":null}}`, `property "R" is null`},
-		{"v_obj_get", `{"rgb":{"R":1},"q":{"a":"b"}}`, "q: object is not accepted as a parameter"},
 	} {
 		text, isErr := chamar(t, cs, c.tool, json.RawMessage(c.args))
 		if !isErr || !strings.Contains(text, c.want) {

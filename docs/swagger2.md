@@ -49,7 +49,9 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   operation's `produces`, otherwise the global one, otherwise JSON.
 - Lists in query, header, path and `formData` are serialized per `collectionFormat`: `csv`
   (also when absent) `a,b`, `ssv` `a b`, `tsv` with a tab, `pipes` `a|b`,
-  `multi` repeated (in `formData`, one part per item). In `call`, a repeated
+  `multi` repeated (in query, `csv=a,b`, `ssv=a%20b`, `tsv=a%09b`,
+  `pipes=a%7Cb`, with the separator inside the data escaped; before,
+  `csv=a%2Cb` and `ssv=a+b`) (in `formData`, one part per item). In `call`, a repeated
   `-p` on a list parameter accumulates the items (`-p tags=a -p tags=b`), in
   any format; a value already joined with the format's separator also works
   (`-p tags=a,b` in `csv`, `-p "tags=a b"` in `ssv`). On a scalar parameter
