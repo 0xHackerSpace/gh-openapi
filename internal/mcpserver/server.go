@@ -382,6 +382,12 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 		if !ok {
 			return nil, nil, up, false, fmt.Sprintf("unknown parameter: %s", spec.Line(k))
 		}
+		// Objeto em parâmetro de path de schema objeto vai como veio, para
+		// manter a ordem das propriedades (SPEC-012-10).
+		if p.In == "path" && len(v) > 0 && v[0] == '{' && invoke.Shape(p.Schema) == invoke.ShapeObject {
+			values[p.Name] = []string{string(v)}
+			continue
+		}
 		vs, ok := scalars(v)
 		if !ok {
 			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", k)

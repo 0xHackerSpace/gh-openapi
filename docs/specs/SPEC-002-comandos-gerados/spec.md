@@ -113,6 +113,10 @@ comandos gerados aceitam as mesmas flags fixas de `call` que valem para
 qualquer operação (`-H`, `--input`, `-f`, `--server`, `--dry-run`), com o
 mesmo significado. Saída, código de saída e regra de envio do token do `gh`
 são os de `call` (PR #7, SPEC-001-30).
+_Emenda (SPEC-012, aprovação da SPEC-012, 2026-12-29): parâmetro de path
+lista é informado repetindo a flag (ou o `-p`), um item por vez, e
+parâmetro de path objeto, por objeto JSON no valor da flag ou do `-p`,
+também na 3.x; o valor vai no `style` e no `explode` declarados._
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
@@ -241,6 +245,9 @@ recusados, até a fatia 6.
   recusado com mensagem que nomeia a flag. Única exceção, desde a SPEC-003
   (decisão do Ian, 2026-12-07): o parâmetro de header no lugar da
   credencial não vira flag (SPEC-003-36); o `-H` cobre o uso manual.
+  _Emenda (SPEC-012, 2026-12-29): parâmetro de path lista é informado pela
+  flag repetida e parâmetro de path objeto, por objeto JSON no valor da flag
+  (SPEC-012-09 e 10)._
 - **SPEC-002-23** — Flag que não existe na operação é recusada com mensagem
   que sugere ver a ajuda do comando.
 - **SPEC-002-24** — Nenhuma flag gerada esconde uma flag fixa (`-H`,

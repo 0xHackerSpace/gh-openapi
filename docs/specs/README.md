@@ -35,3 +35,4 @@ Números não são reutilizados.
 | [SPEC-009](./SPEC-009-init/spec.md) | Comando init, template mínimo de OpenAPI 3.1 | implementada | automatizada |
 | [SPEC-010](./SPEC-010-component-schemas/spec.md) | Schemas: description e restrições na ajuda e comando component:schemas | implementada | automatizada |
 | [SPEC-011](./SPEC-011-variaveis-server/spec.md) | Variáveis de server: escolher valor e enum | implementada | automatizada |
+| [SPEC-012](./SPEC-012-estilos-path/spec.md) | Estilos de parâmetro de path (matrix, label e simple) | implementada | automatizada |
