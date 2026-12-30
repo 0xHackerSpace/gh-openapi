@@ -78,6 +78,20 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
 - [x] **T14** — `make vet test build`, sem relaxar o que os testes atuais
   esperam · _(SPEC-019-01, SPEC-019-24)_
 
+## Retrabalho 1
+
+Achados do `revisor` no PR #115 (2026-12-30):
+
+- [x] **R1** — SPEC-019-22 a partir do 2.0: 11 (operação `r` obrigatória em
+  `testdata/query-allow-swagger2.yaml`), 14 (`null` na tool), 16 (`--b`
+  sozinho), 18 (`--i` no fim), 19 conferido na rede · _(SPEC-019-22)_
+- [x] **R2** — Seção "Compatibilidade" na spec, com o efeito de `route()` em
+  query com `content` conferido contra a `main` (sem mudança) ·
+  _(SPEC-019-12, 23, 24)_
+- [x] **R3** — 20 pela tool; 23 com path vazio · _(SPEC-019-20, 23)_
+- [x] **R4** — `anyOf`/`oneOf` com valor não vazio que não decodifica: o
+  motivo é "does not match the schema (...)" · _(SPEC-019-12)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

@@ -180,6 +180,10 @@ func TestAllowEmptyValue(t *testing.T) {
 			{"empty", qp("en", "c"), "!en (query)"},
 			{"empty", qp("l", "", "l", "abc"), "!l (query)"},
 			{"empty", qp("l", "1", "l", "2"), "l=1&l=2"},
+			{"empty", qp("l", "", "l", ""), "!l (query): empty value is not allowed"},
+			// anyOf/oneOf com valor que não decodifica: o motivo real
+			{"empty", qp("ao", "abc"), "!ao (query): does not match the schema (integer|boolean)"},
+			{"empty", qp("oo", "abc"), "!oo (query): does not match the schema (integer|boolean)"},
 			// 13: sem o campo, como antes desta spec
 			{"empty", qp("s0", ""), "s0="},
 			{"empty", qp("i0", ""), "!i0 (query): empty value is not allowed"},
@@ -225,6 +229,10 @@ func TestAllowFieldsForaDaQuery(t *testing.T) {
 				t.Errorf("%s %s vazio: %v", f, h, err)
 			}
 		}
+		// path vazio: recusado como sem os campos
+		if _, _, err := Prepare(doc, o, "http://x", qp("p", "")); err == nil || !strings.Contains(err.Error(), "p (path): required and missing") {
+			t.Errorf("%s path vazio: %v", f, err)
+		}
 		if _, _, err := Prepare(doc, o, "http://x", qp("p", "x", "c", "")); err == nil || !strings.Contains(err.Error(), "cookie") {
 			t.Errorf("%s cookie: %v", f, err)
 		}
@@ -261,6 +269,17 @@ func TestAllowEmptySwagger2(t *testing.T) {
 		if err != nil || got != c.want {
 			t.Errorf("%v: %q %v, quer %q", c.in.Params, got, err, c.want)
 		}
+	}
+}
+
+// SPEC-019-22 com 11: no 2.0, o vazio satisfaz required.
+func TestAllowEmptySwagger2Required(t *testing.T) {
+	const f = "../../testdata/query-allow-swagger2.yaml"
+	if got, err := rawQuery(t, f, "r", qp("r", "")); err != nil || got != "r=" {
+		t.Errorf("%q %v", got, err)
+	}
+	if _, err := rawQuery(t, f, "r", qp()); err == nil || !strings.Contains(err.Error(), "r (query): required and missing") {
+		t.Errorf("ausente: %v", err)
 	}
 }
 

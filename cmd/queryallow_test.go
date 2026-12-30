@@ -144,13 +144,76 @@ func TestAllowEmptySwagger2CLI(t *testing.T) {
 		{"q2", "e", "get", "--i=", "--csv=", "--multi=", "--ref=", "--item=", "--b="},
 		{"call", "q2", "e", "-p", "i=", "-p", "csv=", "-p", "multi=", "-p", "ref=", "-p", "item=", "-p", "b="},
 	} {
+		// 19: a mesma query na linha do --dry-run e na rede
 		contem(t, mustRun(t, append(args, "--dry-run")...), "/e?b=&csv=&i=&item=&multi=&ref=\n")
+		mustRun(t, args...)
+		if got := a.last(); got != "GET /e?b=&csv=&i=&item=&multi=&ref= " {
+			t.Errorf("%v: na rede %q", args, got)
+		}
 	}
-	if _, err := run(t, "q2", "e", "get", "--i0=", "--dry-run"); err == nil || !strings.Contains(err.Error(), "empty value is not allowed") {
-		t.Errorf("i0: %v", err)
+	// 11: o vazio satisfaz required; 16: --b sozinho é true
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"q2", "r", "get", "--r="}, "GET /r?r= "},
+		{[]string{"call", "q2", "r", "-p", "r="}, "GET /r?r= "},
+		{[]string{"q2", "e", "get", "--b"}, "GET /e?b=true "},
+	} {
+		mustRun(t, c.args...)
+		if got := a.last(); got != c.want {
+			t.Errorf("%v: na rede %q, quer %q", c.args, got, c.want)
+		}
+	}
+	n := a.n()
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"q2", "e", "get", "--i0=", "--dry-run"}, "empty value is not allowed"},
+		{[]string{"q2", "r", "get"}, "--r: required and missing"},
+		{[]string{"q2", "e", "get", "--i"}, "flag needs an argument"}, // 18
+	} {
+		if _, err := run(t, c.args...); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: %v, quer %q", c.args, err, c.want)
+		}
+	}
+	if a.n() != n {
+		t.Errorf("recusa enviou")
 	}
 	cs, _ := servir(t, "q2")
-	if text, isErr := chamarTool(t, cs, "e_get", json.RawMessage(`{"i":"","csv":[""]}`)); isErr || a.last() != "GET /e?csv=&i= " {
-		t.Errorf("tool: %q, na rede %q", text, a.last())
+	for _, c := range []struct{ args, want string }{
+		{`{"i":"","csv":[""]}`, "GET /e?csv=&i= "},
+		{`{"i":null,"b":true}`, "GET /e?b=true "}, // 14: null não vai
+		{`{"r":""}`, "GET /r?r= "},
+	} {
+		tool := "e_get"
+		if strings.Contains(c.args, `"r"`) {
+			tool = "r_get"
+		}
+		if text, isErr := chamarTool(t, cs, tool, json.RawMessage(c.args)); isErr || a.last() != c.want {
+			t.Errorf("tool %s: %q, na rede %q", c.args, text, a.last())
+		}
+	}
+}
+
+// SPEC-019-20 pela tool: o valor é validado como o servidor o lê, e o
+// inválido é recusado sem requisição, com o nome do parâmetro.
+func TestAllowReservedValidacaoTool(t *testing.T) {
+	a := registraAllow(t)
+	for _, api := range []string{"qa", "qa30"} {
+		cs, _ := servir(t, api)
+		if text, isErr := chamarTool(t, cs, "res_valid_get", json.RawMessage(`{"req":"a;b","en":"a%2Fb","li":["a%2Cb","c"]}`)); isErr || a.last() != "GET /res-valid?en=a%2Fb&li=a%2Cb,c&req=a;b " {
+			t.Errorf("%s: %q, na rede %q", api, text, a.last())
+		}
+		n := a.n()
+		for _, args := range []string{`{"req":"x","en":"a%2Fc"}`, `{"req":"x","ml":"a;bc"}`, `{"req":"x","ob":{"p":"a%2Fc"}}`} {
+			text, isErr := chamarTool(t, cs, "res_valid_get", json.RawMessage(args))
+			name := args[strings.Index(args, `","`)+3:]
+			name = name[:strings.Index(name, `"`)]
+			if !isErr || !strings.Contains(text, name) || a.n() != n {
+				t.Errorf("%s %s: %q", api, args, text)
+			}
+		}
 	}
 }

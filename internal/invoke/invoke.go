@@ -700,6 +700,10 @@ func problems(err error, ex *explainer) []Problem {
 		p.Reason = headerReason(re)
 	case errors.Is(re.Err, openapi3filter.ErrInvalidRequired):
 		p.Reason = "required and missing"
+	case errors.Is(re.Err, openapi3filter.ErrInvalidEmptyValue) && sentNonEmpty(re):
+		// A kin-openapi dá "empty value" quando nenhuma opção de anyOf/oneOf
+		// decodifica o valor (ex.: abc em inteiro|booleano).
+		p.Reason = fmt.Sprintf("does not match the schema (%s)", spec.TypeName(re.Parameter.Schema))
 	case re.Err == nil:
 		p.Reason = clean(re.Reason)
 	default:
@@ -713,6 +717,20 @@ func problems(err error, ex *explainer) []Problem {
 		p.Reason += fmt.Sprintf(" (allowed values: %s)", joinAny(enum))
 	}
 	return []Problem{p}
+}
+
+// sentNonEmpty diz se o parâmetro de query do erro foi enviado com algum
+// valor não vazio.
+func sentNonEmpty(re *openapi3filter.RequestError) bool {
+	if re.Parameter.In != "query" || re.Input == nil || re.Input.Request == nil {
+		return false
+	}
+	for _, v := range re.Input.Request.URL.Query()[re.Parameter.Name] {
+		if v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // headerReason monta o motivo do erro de um header pela estrutura do erro e
