@@ -121,6 +121,9 @@ func build(e *catalog.Entry, comps openapi3.Schemas, examples bool) input {
 			desc += " " + d
 		}
 		s["description"] = desc
+		if p.Spec != nil && p.Spec.Deprecated {
+			s["deprecated"] = true
+		}
 		props[name] = s
 		in.params[name] = p
 		if p.Required {
@@ -314,6 +317,18 @@ func (c *converter) convert(r *openapi3.SchemaRef) map[string]any {
 // alvo: as anotações saem pela diferença, as restrições soltas.
 func (c *converter) siblings(out map[string]any, v, target *openapi3.Schema) {
 	got, base := c.value(v), c.value(target)
+	// A nota do discriminator já está no $defs: ao lado do $ref, só o
+	// description do irmão.
+	if n := c.note(v); n != "" {
+		for _, m := range []map[string]any{got, base} {
+			switch d, ok := m["description"].(string); {
+			case d == n:
+				delete(m, "description")
+			case ok:
+				m["description"] = strings.TrimSuffix(d, " "+n)
+			}
+		}
+	}
 	for k, x := range got {
 		if k != "allOf" && k != "examples" && !reflect.DeepEqual(x, base[k]) {
 			out[k] = x
@@ -402,6 +417,12 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 	}
 	set("title", spec.Line(v.Title), v.Title != "")
 	set("description", spec.Text(v.Description), v.Description != "")
+	if n := c.note(v); n != "" {
+		if d, ok := m["description"].(string); ok && d != "" {
+			n = d + " " + n
+		}
+		m["description"] = n
+	}
 	set("format", v.Format, v.Format != "")
 	if len(v.Enum) > 0 {
 		enum := append([]any{}, v.Enum...)
@@ -516,6 +537,22 @@ func (c *converter) value(v *openapi3.Schema) map[string]any {
 		return out
 	}
 	return m
+}
+
+// note descreve a união discriminada válida: a propriedade e a variante que
+// cada valor indica, sem restringir o schema (SPEC-015-19 a 21). União com
+// discriminator defeituoso fica sem nota (decidido pelo Ian em 2026-12-30).
+func (c *converter) note(v *openapi3.Schema) string {
+	u, _ := spec.Discriminated(v, c.comps)
+	if u == nil {
+		return ""
+	}
+	var pairs []string
+	for _, val := range u.Values() {
+		x, _ := u.Variant(val)
+		pairs = append(pairs, spec.Quote(val)+" = "+spec.Escape(x.Name))
+	}
+	return "Discriminator: property " + spec.Quote(u.Property) + "; " + strings.Join(pairs, ", ") + "."
 }
 
 func containsNil(vs []any) bool {

@@ -20,7 +20,12 @@ gh openapi mcp --help
   The description and constraints of each parameter and field go in full
   into the input schema, also a description written next to a `$ref` (3.1).
   Values and property names go unchanged; if one has invisible characters, the
-  tool description shows it with `\u` escapes.
+  tool description shows it with `\u` escapes. A `oneOf` or `anyOf` with a
+  usable `discriminator` gets, at the end of its description, the property
+  and the variant each recognized value indicates (`Discriminator: property
+  "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat, "dog" = Dog.`: the
+  `mapping` keys and the component names); nothing else in the schema
+  changes.
 - Examples: the spec's examples go into the input schema as the JSON Schema
   `examples` keyword (never `example`), only the values: at most 3 per place,
   and an example above 2,000 characters is left out, never cut. A parameter's
@@ -33,6 +38,10 @@ gh openapi mcp --help
   in the client.
 - Same validation, credential and sending as the generated command. Login and
   logout take effect on the next call; the spec and aliases are read at startup.
+  An error at a union with `discriminator` names the indicated variant and its
+  failing fields, or the recognized values; a `discriminator` that cannot be
+  used is ignored, with a warning in the result (see
+  [Generated commands](comandos-gerados.md)).
 - An operation whose `security` needs schemes together gets the credentials of
   all of them; with only part of them, the tool returns an error naming the
   missing schemes and the login command, before sending (not a 401 from the
@@ -80,11 +89,18 @@ are destructive; POST is not. The call goes through the same validation,
 credential and sending as the generated command, and DELETE is sent without
 asking (the only safeguard is the client honoring the destructive annotation). The result carries
 `HTTP <status>` and the response body; status >= 400 comes as an error.
-Warnings (unchecked pattern, credential not sent) come at the end of the
-result; for a security scheme the extension does not send, the warning only
-names it and does not suggest a tool argument for the secret. The credential comes from the login or the variable, with the rules
+Warnings (unchecked pattern, ignored discriminator, credential not sent) come at
+the end of the result; for a security scheme the extension does not send, the
+warning only names it and does not suggest a tool argument for the secret. The
+credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.
+
+A deprecated operation is still a tool: its description says `Deprecated` after
+`METHOD /path`, a deprecated parameter has `deprecated: true` in the input
+schema, and the result of every request sent ends with
+`warning: deprecated operation: METHOD /path` (it does not turn the result into
+an error). `externalDocs` links are not part of the tools.
 
 `mcp` is a command of the extension and cannot be the name of a registered
 API; an old registration with that name keeps working in `list`, `show`,

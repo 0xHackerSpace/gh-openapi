@@ -35,6 +35,9 @@ func show(args []string, out io.Writer) error {
 	if o.Op.Summary != "" {
 		fmt.Fprintf(out, "%s\n", line(o.Op.Summary))
 	}
+	if o.Op.Deprecated {
+		fmt.Fprintln(out, deprecatedLine)
+	}
 	fmt.Fprintln(out, spec.PagingLine(o))
 	serverLine(out, doc, o, base, stored(entry))
 	if entry != nil {
@@ -45,6 +48,7 @@ func show(args []string, out io.Writer) error {
 	if o.Op.Description != "" {
 		fmt.Fprintf(out, "\n%s\n", text(o.Op.Description))
 	}
+	externalDocs(out, doc, o)
 	var comps openapi3.Schemas
 	if doc.Components != nil {
 		comps = doc.Components.Schemas
@@ -59,7 +63,7 @@ func show(args []string, out io.Writer) error {
 					s = mt.Schema
 				}
 			}
-			d := describe(s, p.Value.Required, p.Value.Description, spec.Enum(s))
+			d := describe(s, p.Value.Required, p.Value.Description, spec.Enum(s), paramMarks(p.Value)...)
 			fmt.Fprintf(out, "  %-20s %-7s %s\n", line(p.Value.Name), line(p.Value.In), d)
 			// O header da credencial não mostra exemplo (SPEC-013-25).
 			if !(p.Value.In == "header" && credential.HasFold(creds, p.Value.Name)) {
@@ -89,6 +93,32 @@ func show(args []string, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// externalDocs mostra os links que valem para a operação: o dela, o das tags
+// dela e o da raiz (SPEC-014-16 a 18). Sem link válido, nada.
+func externalDocs(out io.Writer, doc *openapi3.T, o spec.Operation) {
+	var lines []string
+	add := func(from string, d *openapi3.ExternalDocs) {
+		if l := spec.DocLink(d); l != "" {
+			lines = append(lines, "  "+from+": "+l)
+		}
+	}
+	add("operation", o.Op.ExternalDocs)
+	// Laço próprio: doc.Tags.Get quebra com item null.
+	seen := map[string]bool{}
+	for _, name := range o.Op.Tags {
+		for _, t := range doc.Tags {
+			if t != nil && t.Name == name && !seen[name] {
+				seen[name] = true
+				add("tag "+line(name), t.ExternalDocs)
+			}
+		}
+	}
+	add("API", doc.ExternalDocs)
+	if len(lines) > 0 {
+		fmt.Fprintf(out, "\nExternal docs:\n%s\n", strings.Join(lines, "\n"))
+	}
 }
 
 // schemaExamples são os exemplos de um schema de campo, sem externos.

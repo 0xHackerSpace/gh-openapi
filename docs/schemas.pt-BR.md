@@ -22,7 +22,10 @@ O detalhe mostra:
   do description;
 - os `$defs` locais, pelo nome;
 - as operações que o usam, direto ou por outro schema, e onde: parâmetro,
-  corpo da requisição ou resposta.
+  corpo da requisição ou resposta;
+- o link de `externalDocs` do schema (`External docs: URL — primeira linha da
+  descrição`), só com URL `http` ou `https` absoluta, sem usuário e senha; nada
+  é buscado.
 
 Schemas booleanos aparecem como `any value` (`true`) e `none` (`false`).
 

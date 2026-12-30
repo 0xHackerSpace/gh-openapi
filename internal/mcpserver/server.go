@@ -166,6 +166,9 @@ func uploadRule(o Options) string {
 // suportado.
 func description(o Options, e *catalog.Entry, in input, refused error) string {
 	parts := []string{e.Op.Method + " " + spec.Line(e.Op.Path)}
+	if e.Op.Op.Deprecated {
+		parts = append(parts, "Deprecated")
+	}
 	if s := strings.TrimSpace(spec.Line(e.Op.Op.Summary)); s != "" {
 		parts = append(parts, s)
 	}

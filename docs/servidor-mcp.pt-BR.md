@@ -20,7 +20,12 @@ gh openapi mcp --help
   O description e as restrições de cada parâmetro e campo vão inteiros ao
   schema de entrada, inclusive um description escrito ao lado de um `$ref`
   (3.1). Valores e nomes de propriedade vão sem mudança; se um deles tem
-  caractere invisível, a descrição da tool o mostra com escapes `\u`.
+  caractere invisível, a descrição da tool o mostra com escapes `\u`. Um
+  `oneOf` ou `anyOf` com `discriminator` utilizável ganha, no fim da
+  descrição, a propriedade e a variante que cada valor reconhecido indica
+  (`Discriminator: property "petType"; "Cat" = Cat, "Dog" = Dog, "cat" = Cat,
+  "dog" = Dog.`: as chaves do `mapping` e os nomes de componente); nada mais
+  muda no schema.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
   exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do
@@ -31,7 +36,11 @@ gh openapi mcp --help
 - GET, HEAD e OPTIONS são só leitura; DELETE, PUT e PATCH são destrutivos;
   POST não. DELETE vai sem perguntar: a proteção é a anotação no cliente.
 - Mesma validação, credencial e envio do comando gerado. Login e logout valem
-  na chamada seguinte; spec e apelidos são lidos ao iniciar.
+  na chamada seguinte; spec e apelidos são lidos ao iniciar. O erro numa
+  união com `discriminator` nomeia a variante indicada e os campos dela que
+  falharam, ou os valores reconhecidos; um `discriminator` que não dá para
+  usar é ignorado, com aviso no resultado (ver
+  [Comandos gerados](comandos-gerados.pt-BR.md)).
 - Operação cujo `security` pede esquemas juntos recebe as credenciais de
   todos; com só parte delas, a tool devolve erro com os esquemas que faltam e
   o comando de login, antes do envio (não um 401 da API). O login no esquema
@@ -79,11 +88,17 @@ destrutivos; POST não. A chamada passa pela mesma validação, credencial e
 envio do comando gerado, e DELETE vai sem perguntar (a proteção é a
 anotação no cliente). O resultado traz `HTTP <status>` e o corpo da
 resposta; status >= 400 vem como erro. Avisos (pattern não conferido,
-credencial não enviada) vêm no fim do resultado; para esquema de segurança
-que a extensão não envia, o aviso só o nomeia e não sugere argumento de
-tool para o segredo. A credencial vem do login
+discriminator ignorado, credencial não enviada) vêm no fim do resultado; para
+esquema de segurança que a extensão não envia, o aviso só o nomeia e não
+sugere argumento de tool para o segredo. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
+
+Operação deprecated continua sendo tool: a descrição traz `Deprecated` depois de
+`METHOD /path`, parâmetro deprecated tem `deprecated: true` no schema de
+entrada, e o resultado de toda requisição enviada termina com
+`warning: deprecated operation: METHOD /path` (isso não transforma o resultado
+em erro). Os links de `externalDocs` não vão para as tools.
 
 `mcp` é comando da extensão e não pode ser nome de API registrada; um
 registro antigo com esse nome segue em `list`, `show`, `call` e `api`, perde

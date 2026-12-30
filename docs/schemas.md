@@ -22,7 +22,10 @@ The detail shows:
   its description;
 - the local `$defs`, by name;
 - the operations that use it, directly or through another schema, and where:
-  parameter, request body or response.
+  parameter, request body or response;
+- the schema's `externalDocs` link (`External docs: URL — first line of its
+  description`), only for an absolute `http` or `https` URL, without user and
+  password; it is never fetched.
 
 Boolean schemas appear as `any value` (`true`) and `none` (`false`).
 

@@ -200,6 +200,9 @@ principal (o texto da issue não foi lido por este agente):
   nomes são os mesmos em toda execução sobre a mesma spec e apelidos.
 - **SPEC-004-11** — A descrição de cada tool traz `METHOD /path` e o resumo
   e a descrição da operação na spec, sem caracteres de controle.
+  _Emenda (issue #88, 2026-12-29): a descrição da tool de operação deprecated
+  traz `Deprecated` depois de `METHOD /path` (SPEC-014-08). (Autorizado pelo
+  Ian em 2026-12-29, issue #88.)_
 - **SPEC-004-41** — Quando um valor ou nome do schema de entrada (`enum`,
   `default`, `const`, `pattern`, nome de propriedade...) tem caractere de
   controle (menos quebra de linha e tab) ou de formato (bidi, largura zero, tags), ele segue exato no schema,
@@ -222,6 +225,12 @@ principal (o texto da issue não foi lido por este agente):
   parâmetro de path objeto aceita objeto JSON, conforme o schema (antes,
   objeto era recusado em qualquer parâmetro). SPEC-004-17 e 18 passam a
   cobrir esses valores, sem mudar de texto._
+  _Emenda (issue #88, 2026-12-29): o schema de entrada declara `deprecated` do
+  parâmetro (SPEC-014-09). (Autorizado pelo Ian em 2026-12-29, issue #88.)_
+  _Emenda (issue #99, 2026-12-30): a descrição de cada união discriminada no
+  schema de entrada informa a propriedade discriminadora e a variante que
+  cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-13** — Uma operação com corpo JSON aceita o corpo como dado
   estruturado segundo o schema da spec; corpo obrigatório é obrigatório na
   tool. Parâmetro e campo do corpo de mesmo nome (no Mealie, `slug` em
@@ -229,6 +238,10 @@ principal (o texto da issue não foi lido por este agente):
   _Emenda (issue #102, 2026-12-29): o schema do corpo e dos campos declara
   `examples` com os exemplos da spec, pelas regras da SPEC-013. (Autorizado
   pelo Ian em 2026-12-29, issue #102.)_
+  _Emenda (issue #99, 2026-12-30): a descrição de cada união discriminada no
+  schema de entrada informa a propriedade discriminadora e a variante que
+  cada valor reconhecido indica, sem restringir o schema (SPEC-015-19 a 21).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-14** — Nenhuma tool tem entrada para credencial, header livre,
   endereço do servidor, simulação (`--dry-run`), confirmação (`--yes`) ou
   para pular a validação.
@@ -255,8 +268,15 @@ principal (o texto da issue não foi lido por este agente):
 - **SPEC-004-18** — Valor que não confere com o schema (obrigatório
   ausente, tipo, `enum`, outras restrições) é recusado antes de qualquer
   requisição, e o resultado de erro nomeia o parâmetro ou campo e a regra.
+  _Emenda (issue #99, 2026-12-30): o erro de união discriminada nomeia a
+  variante indicada e os campos dela que falharam, ou a propriedade e os
+  valores reconhecidos (SPEC-015-09 a 11).
+  (Autorizado pelo Ian em 2026-12-30, issue #99.)_
 - **SPEC-004-19** — Com resposta da API, o resultado traz o status HTTP e o
   corpo; status >= 400 vem marcado como erro, com status e corpo.
+  _Emenda (issue #88, 2026-12-29): além de status e corpo, o resultado pode
+  trazer o aviso de operação deprecated (SPEC-014-15). (Autorizado pelo Ian em
+  2026-12-29, issue #88.)_
 - **SPEC-004-20** — A tool de DELETE envia sem pedir confirmação.
 - **SPEC-004-21** — Chamadas simultâneas a tools do mesmo servidor
   devolvem cada uma o próprio resultado e os próprios avisos.
