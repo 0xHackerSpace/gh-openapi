@@ -116,6 +116,10 @@ escolhidos.
 - **SPEC-011-07** — Valor fora do `enum` é recusado com mensagem que nomeia a
   variável e lista os valores aceitos. A comparação é exata, com maiúsculas e
   minúsculas.
+  _Emenda de esclarecimento (2026-12-29): na seleção automática, o item cujo
+  `enum` não aceita o valor dado não é pulado: a recusa acontece ali, sem
+  passar ao item seguinte (decisão 4 do plano). (Autorizado pelo Ian em
+  2026-12-29, issue #93.)_
 - **SPEC-011-08** — Variável que o item usado não declara é recusada com
   mensagem que lista as variáveis dele e, quando outro item a declara, indica
   `--server-item`.
@@ -127,6 +131,10 @@ escolhidos.
   relativa sem `/` inicial, URL inválida) é recusada, inclusive quando o
   problema vem do valor informado. Endereço relativo com `/` e `//host` seguem
   resolvidos como hoje (SPEC-001-44 e 45).
+  _Emenda de esclarecimento (2026-12-29): quando é o valor informado que
+  torna o item inutilizável, a recusa acontece nesse item, sem passar ao item
+  seguinte; item que já não servia sem o valor segue pulado, como hoje.
+  (Autorizado pelo Ian em 2026-12-29, issue #93.)_
 - **SPEC-011-11** — Nenhuma mensagem repete usuário, senha, query ou fragmento
   vindos da spec ou do valor informado, e texto vindo da spec sai sem
   caracteres de controle.
@@ -267,10 +275,7 @@ passam sem edição; em `internal/registry/registry_test.go`, duas
 comparações de `Entry` com `==` viraram `reflect.DeepEqual`, porque o campo
 novo `ServerVars` é um mapa.
 
-Para o Ian olhar (o código segue o plano aprovado): na seleção automática,
-um valor que torna o item inutilizável por outro motivo que não o `enum`
-(ex.: `?` ou outro esquema) ainda passa ao item seguinte, o mesmo risco que
-a decisão 4 fechou para o `enum`. A decisão 4 vale para valor de flag e para
+A decisão 4 vale para valor de flag e para
 o `api refresh`; valor do registro em `servers` de operação segue caindo no
 `default` (SPEC-011-18). No Swagger 2.0, numa chamada, `--server-item` de
 outro esquema é recusado como outra origem; só o `api add` troca de esquema.

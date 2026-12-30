@@ -90,10 +90,21 @@ func TestAddressEscolhaNuncaOutraOrigem(t *testing.T) {
 	host := openapi3.Servers{varServer("{s}://{h}.example.com:{p}/{c}", map[string]*openapi3.ServerVariable{
 		"s": {Default: "https"}, "h": {Default: "api"}, "p": {Default: "443"}, "c": {Default: "v1"}})}
 	doc, get, _ := comServers(host, nil, nil)
+	// Valores que mudam host, porta ou esquema: sempre recusa, sem endereço.
 	for _, kv := range [][]string{
 		{"h", "outro"}, {"h", "api.example.com.evil.com/x"}, {"h", "evil.com@api"}, {"h", "evil.com/"},
-		{"h", "evil.com?"}, {"h", "evil.com#"}, {"h", "{s}"}, {"p", "444"}, {"s", "http"},
-		{"c", "@evil.com"}, {"c", "/evil.com"}, {"c", "x?y"}, {"c", "x#y"}, {"s", "ftp"},
+		{"h", "evil.com?"}, {"h", "evil.com#"}, {"h", "{s}"}, {"p", "444"}, {"s", "http"}, {"s", "ftp"},
+		{"h", `evil.com\x`}, {"h", "evil.com%40api"}, {"h", "evil.com%2Fx"}, {"h", "ev il"}, {"h", "ev\x00il"},
+		{"h", "ev\til"}, {"h", "аpi"}, {"h", "xn--pi-7kc"}, {"h", "api.example.com:444/x"},
+	} {
+		addr, _, err := Address(doc, get, baseV1, "", flags(0, kv...))
+		if err == nil || addr != "" {
+			t.Errorf("%v: %q %v", kv, addr, err)
+		}
+	}
+	// Valores no caminho: ficam na origem, ou recusam.
+	for _, kv := range [][]string{
+		{"c", "@evil.com"}, {"c", "/evil.com"}, {"c", "//evil.com"}, {"c", "x?y"}, {"c", "x#y"}, {"c", `\\evil.com`}, {"c", "%2F%2Fevil.com"},
 	} {
 		addr, _, err := Address(doc, get, baseV1, "", flags(0, kv...))
 		if err == nil {
@@ -104,6 +115,12 @@ func TestAddressEscolhaNuncaOutraOrigem(t *testing.T) {
 		} else if addr != "" {
 			t.Errorf("%v: %q com erro %v", kv, addr, err)
 		}
+	}
+	// Item inteiro vindo de variável: //host recusa por outra origem.
+	rel := openapi3.Servers{varServer("{p}", map[string]*openapi3.ServerVariable{"p": {Default: "/v1"}})}
+	doc2, get2, _ := comServers(rel, nil, nil)
+	if addr, _, err := Address(doc2, get2, baseV1, "", flags(0, "p", "//evil.com/x")); err == nil || addr != "" || !strings.Contains(err.Error(), "evil.com") {
+		t.Errorf("//host por variável: %q %v", addr, err)
 	}
 	// c=@evil.com fica no caminho, na mesma origem.
 	if addr, _, err := Address(doc, get, baseV1, "", flags(0, "c", "@evil.com")); err != nil || addr != "https://api.example.com/@evil.com" {

@@ -302,6 +302,13 @@ func baseChoice(doc *openapi3.T, source, server string, c spec.ServerChoice) (st
 	return strings.TrimRight(base.String(), "/"), from, item, nil
 }
 
+// ChoiceError marca a recusa que vem da escolha de servers (--server-item,
+// --server-var ou a gravada), para o api refresh indicar api add --force.
+type ChoiceError struct{ Err error }
+
+func (e *ChoiceError) Error() string { return e.Err.Error() }
+func (e *ChoiceError) Unwrap() error { return e.Err }
+
 // Prepare lê a origem e monta o registro sem gravar, para a CLI mostrar e
 // confirmar antes. Devolve também os avisos de validação (até 5) e o total.
 // choice é a escolha de --server-item e --server-var (SPEC-011-13); em
@@ -334,6 +341,9 @@ func Prepare(name, source, server string, choice ...spec.ServerChoice) (*Entry, 
 	}
 	base, from, item, err := baseChoice(doc, final, server, c)
 	if err != nil {
+		if !c.Empty() {
+			err = &ChoiceError{err}
+		}
 		return nil, nil, 0, err
 	}
 	warnings, total := spec.Warnings(context.Background(), doc)

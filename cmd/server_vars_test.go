@@ -141,7 +141,10 @@ func TestServerVarRegistro(t *testing.T) {
 	}
 	p := porta(t, d.URL)
 	out := mustRun(t, "api", "add", "loja", f, "--force", "--yes", "--server-var", "v=v2")
-	contem(t, out, "http://127.0.0.1:"+p+"/v2", "Server item:", "1 (--server-item)", "v=v2")
+	contem(t, out, "http://127.0.0.1:"+p+"/v2", "Server item:       1\n", "v=v2")
+	if strings.Contains(out, "(--server-item)") {
+		t.Errorf("só --server-var, saída cita --server-item: %s", out)
+	}
 	contem(t, mustRun(t, "api", "show", "loja"), "http://127.0.0.1:"+p+"/v2", "v=v2 (--server-var)")
 	mustRun(t, "loja", "lista")
 	mustRun(t, "call", "loja", "lista")
@@ -172,7 +175,7 @@ func TestServerVarRegistro(t *testing.T) {
 	if c, _ := keystore.Load("loja"); c != nil {
 		t.Error("a troca de origem manteve a credencial")
 	}
-	contem(t, mustRun(t, "api", "show", "loja"), outro.URL+"/x", "2 (--server-item)")
+	contem(t, mustRun(t, "api", "show", "loja"), outro.URL+"/x", "Server item:  2\n")
 }
 
 // SPEC-011-15, 16: api refresh reaplica a escolha; se ela deixou de valer,
@@ -221,6 +224,11 @@ func TestServerVarRefresh(t *testing.T) {
 	contem(t, mustRun(t, "api", "refresh", "loja", "--yes"), terceiro.URL+"/x", "log in again")
 	if c, _ := keystore.Load("loja"); c != nil {
 		t.Error("credencial ficou")
+	}
+	// Falha que não vem da escolha não indica api add --force.
+	os.Remove(f)
+	if _, err := run(t, "api", "refresh", "loja", "--yes"); err == nil || strings.Contains(err.Error(), "api add --force") {
+		t.Errorf("arquivo ausente: %v", err)
 	}
 	// Registro sem flags: selecionado de novo (decisão 2).
 	os.WriteFile(f, []byte(orig), 0o600)
@@ -398,6 +406,11 @@ func TestServerVarShow(t *testing.T) {
 			t.Errorf("descrição inteira: %s", out)
 		}
 	}
+	// Lista própria da operação: o item em vigor é marcado, mesmo com
+	// server_item gravado no registro.
+	for _, args := range [][]string{{"show", "loja", "op"}, {"loja", "op", "--help"}} {
+		contem(t, mustRun(t, args...), "* 1. http://127.0.0.1:"+p+"/o/o1")
+	}
 	// Com item gravado: a marca é dele.
 	mustRun(t, "api", "add", "loja", f, "--force", "--yes", "--server-item", "2")
 	contem(t, mustRun(t, "show", "loja", "lista"), "* 2. "+outro.URL+"/x")
@@ -421,6 +434,10 @@ func TestServerVarShow(t *testing.T) {
 	contem(t, mustRun(t, "show", sw, "a"), "  1. http://h.example", "* 2. https://h.example")
 	// Por arquivo, a base é o https: o item 1 (http) é outra origem.
 	contem(t, mustRun(t, "call", sw, "a", "--server-item", "2", "--dry-run"), "GET https://h.example/a")
+	// schemes da operação não muda a lista nem a escolha (SPEC-007-10).
+	sw2 := arq(t, t.TempDir(), "w2.yaml", "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\nhost: h.example\nschemes: [http, https]\npaths:\n  /a:\n    get:\n      operationId: a\n      schemes: [http]\n      responses: {\"200\": {description: ok}}\n")
+	contem(t, mustRun(t, "call", sw2, "a", "--server-item", "2", "--dry-run"), "GET https://h.example/a")
+	contem(t, mustRun(t, "show", sw2, "a"), "  1. http://h.example", "* 2. https://h.example")
 	if _, err := run(t, "call", sw, "a", "--server-item", "1", "--dry-run"); err == nil || !strings.Contains(err.Error(), "http://h.example") {
 		t.Errorf("2.0 item 1: %v", err)
 	}
@@ -442,15 +459,17 @@ func TestServerVarRecusaSemRenovar(t *testing.T) {
 	}
 	oauth.OpenBrowser = naoAbrir
 	n := w.p.Count("/token")
-	for _, args := range [][]string{{"call", w.api, "listItens"}, {"call", w.api, "listItens", "--dry-run"}} {
+	for _, args := range [][]string{{"call", w.api, "listItens"}, {"call", w.api, "listItens", "--dry-run"}, {w.api, "itens", "get"}, {w.api, "itens", "get", "--dry-run"}} {
 		for _, escolha := range [][]string{{"--server-item", "1"}, {"--server-item", "9"}, {"--server-var", "nada=1"}} {
 			if _, err := run(t, append(args, escolha...)...); err == nil {
 				t.Errorf("%v %v: sem erro", args, escolha)
 			}
 		}
 	}
-	if _, err := run(t, "call", w.api, "listItens", "--server-item", "1"); err == nil || !strings.Contains(err.Error(), "https://outro.example.com") {
-		t.Errorf("outra origem: %v", err)
+	for _, args := range [][]string{{"call", w.api, "listItens"}, {w.api, "itens", "get"}} {
+		if _, err := run(t, append(args, "--server-item", "1")...); err == nil || !strings.Contains(err.Error(), "https://outro.example.com") {
+			t.Errorf("%v, outra origem: %v", args, err)
+		}
 	}
 	if w.p.Count("/token") != n || len(w.a.vistos()) != 0 {
 		t.Error("a recusa renovou a credencial ou chamou a API")

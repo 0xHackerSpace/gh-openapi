@@ -162,7 +162,7 @@ func serversBlock(out io.Writer, doc *openapi3.T, o spec.Operation, base string,
 				}
 				full = strings.TrimRight(to.String(), "/")
 			}
-			if mark < 0 && st.Item == 0 && addr != "" && full == strings.TrimRight(addr, "/") {
+			if mark < 0 && (own || st.Item == 0) && addr != "" && full == strings.TrimRight(addr, "/") {
 				mark = i
 			}
 			star := " "

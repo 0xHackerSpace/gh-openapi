@@ -133,7 +133,9 @@ func chosen(doc *openapi3.T, list openapi3.Servers, regBase, server string, ch C
 	if credential.Origin(to) != want {
 		return "", &ServerError{Addr: to.String(), Why: fmt.Sprintf("--server-var/--server-item lead to %s, outside the origin of the base URL (%s), the only one the API credential is tied to; register the API under another name with that choice (gh openapi api add <name> <source> --server-var/--server-item)", spec.Line(to.String()), spec.Line(want))}
 	}
-	to.Scheme, to.Host = b.Scheme, b.Host // a mesma origem, escrita como na base
+	// Origem já conferida acima; reescrever esquema e host pelos da base
+	// garante que o envio vai à origem a que a credencial está presa.
+	to.Scheme, to.Host = b.Scheme, b.Host
 	return strings.TrimRight(to.String(), "/"), nil
 }
 

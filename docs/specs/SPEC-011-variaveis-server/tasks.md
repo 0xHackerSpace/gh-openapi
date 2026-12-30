@@ -114,5 +114,4 @@ Executada após a última tarefa, antes de declarar a spec implementada:
 - [x] `implementado_por` lista os arquivos que de fato a realizam
 - [x] Seção "Notas de estado" da spec preenchida com o que foi e o que
       não foi exercitado
-- [x] Índice de `docs/specs/README.md` atualizado (a SPEC-011 ainda não está
-      nele)
+- [x] Índice de `docs/specs/README.md` atualizado

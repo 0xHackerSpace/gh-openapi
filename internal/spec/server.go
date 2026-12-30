@@ -305,6 +305,14 @@ func PickServer(list openapi3.Servers, c ServerChoice, stored map[string]string,
 		}
 		raw, u, err := try(i)
 		if err != nil {
+			// Item que serve sem os valores das flags e deixa de servir com
+			// eles: o problema vem do valor, e a escolha é recusada, sem
+			// passar ao seguinte (SPEC-011-10; decisão 4).
+			if s := list[i]; s != nil && declaresAny(s, c.Vars) {
+				if r0, u0, e0 := ServerURL(s, StoredVars(s, stored)); e0 == nil && Unusable(r0, u0) == "" {
+					return -1, "", nil, err
+				}
+			}
 			if failed == nil {
 				failed = err
 			}
@@ -336,6 +344,16 @@ func PickServer(list openapi3.Servers, c ServerChoice, stored map[string]string,
 		return -1, "", nil, failed
 	}
 	return -1, "", nil, nil
+}
+
+// declaresAny diz se o item declara alguma das variáveis.
+func declaresAny(s *openapi3.Server, vars map[string]string) bool {
+	for k := range vars {
+		if _, ok := s.Variables[k]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // userInAbsolute diz se o item, já trocado, é URL http(s) absoluta com

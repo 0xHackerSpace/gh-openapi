@@ -215,7 +215,8 @@ func apiRefresh(args []string, out io.Writer) error {
 	}
 	e, warnings, total, err := registry.Prepare(old.Name, old.Source, server, choice)
 	if err != nil {
-		if old.ServerChosen {
+		var ce *registry.ChoiceError
+		if errors.As(err, &ce) {
 			return fmt.Errorf("%w; the server choice of the registration no longer applies: register again with api add --force and the new --server-item/--server-var (the registration was not changed)", err)
 		}
 		return fmt.Errorf("%w (the registration was not changed)", err)
@@ -275,7 +276,7 @@ func printEntry(out io.Writer, e *registry.Entry) {
 	fmt.Fprintf(w, "Operations:\t%d\n", e.Operations)
 	fmt.Fprintf(w, "Base URL:\t%s (%s)\n", line(e.Base), baseFromLabel(e.BaseFrom))
 	if e.ServerChosen { // SPEC-011-13
-		fmt.Fprintf(w, "Server item:\t%d (--server-item)\n", e.ServerItem)
+		fmt.Fprintf(w, "Server item:\t%d\n", e.ServerItem)
 		if len(e.ServerVars) > 0 {
 			names := make([]string, 0, len(e.ServerVars))
 			for k := range e.ServerVars {

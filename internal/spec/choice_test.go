@@ -118,6 +118,21 @@ func TestPickServer(t *testing.T) {
 	if _, _, _, err := PickServer(e, ServerChoice{Vars: map[string]string{"s": "ftp"}}, nil, -1, nil); err == nil || !strings.Contains(err.Error(), "only http and https") {
 		t.Errorf("outro esquema: %v", err)
 	}
+	// SPEC-011-10: valor que inutiliza o item recusa, sem passar ao seguinte;
+	// item já inutilizável sem o valor segue pulado.
+	dois := openapi3.Servers{
+		srv("{s}://a.example", map[string]*openapi3.ServerVariable{"s": sv("https")}),
+		srv("https://b.example/{s}", map[string]*openapi3.ServerVariable{"s": sv("x")}),
+	}
+	for _, v := range []string{"ftp", "x?y", "a:b"} {
+		if _, _, _, err := PickServer(dois, ServerChoice{Vars: map[string]string{"s": v}}, nil, -1, nil); err == nil {
+			t.Errorf("s=%s passou ao item 2", v)
+		}
+	}
+	pula := openapi3.Servers{srv("ftp://a.example/{s}", map[string]*openapi3.ServerVariable{"s": sv("x")}), dois[1]}
+	if i, raw, _, err := PickServer(pula, ServerChoice{Vars: map[string]string{"s": "y"}}, nil, -1, nil); err != nil || i != 1 || raw != "https://b.example/y" {
+		t.Errorf("item já inutilizável: %d %q %v", i, raw, err)
+	}
 	// /x e //host seguem relativos, como hoje.
 	r := openapi3.Servers{srv("{p}", map[string]*openapi3.ServerVariable{"p": sv("/a")})}
 	for _, p := range []string{"/x", "//h.example.com/x"} {

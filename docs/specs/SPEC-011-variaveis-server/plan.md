@@ -70,7 +70,10 @@ os das flags.
 Na escolha automática, os itens são visitados na ordem; o primeiro visitado
 que declara uma variável das flags com `enum` que não aceita o valor encerra
 a escolha com a mensagem do SPEC-011-07 (nome e valores aceitos), sem tentar
-o item seguinte (decisão 4). Escolhido o item, toda variável das flags
+o item seguinte (decisão 4). Do mesmo jeito, item que serve sem os valores
+das flags e deixa de servir com eles (outro esquema, porta inválida, sem
+host, `?`, `#`, usuário) encerra a escolha com a recusa do SPEC-011-10; item
+que já não servia sem esses valores segue pulado, como hoje. Escolhido o item, toda variável das flags
 precisa estar declarada nele; senão a chamada é recusada com as variáveis
 dele e, se outro item a declara, com o `--server-item` dele. Ex.:
 `[B, A{x}]` com `--server-var x=1` recusa e indica `--server-item 2`.
