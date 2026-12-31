@@ -242,6 +242,17 @@ func secretFields(e *catalog.Entry) (all, required []string) {
 				required = append(required, spec.Line(f.Name+"/"+n))
 			}
 		}
+		// Senha que o const, o enum ou os ramos exigem (SPEC-022): só a CLI
+		// satisfaz o campo; obrigatória quando o campo é.
+		for _, n := range f.ValueSecrets.Required {
+			p := spec.Line(f.Name + "/" + n)
+			if !slices.Contains(all, p) {
+				all = append(all, p)
+			}
+			if f.Required && !slices.Contains(required, p) {
+				required = append(required, p)
+			}
+		}
 	}
 	return all, required
 }
@@ -263,6 +274,11 @@ func formLine(o Options, e *catalog.Entry) string {
 		line += " " + cliOnly(o, e, required) + "."
 	case len(all) > 0:
 		line += fmt.Sprintf(" Password field %s: it is not a tool input; only the CLI sends it (gh openapi %s %s).", strings.Join(all, ", "), spec.Line(o.API), spec.Line(e.Name()))
+		for _, f := range e.Fields {
+			if len(f.ValueSecrets.Required) > 0 {
+				line += " Field " + spec.Line(f.Name) + ": only the CLI sends it; the tool sends without it."
+			}
+		}
 	}
 	return line
 }

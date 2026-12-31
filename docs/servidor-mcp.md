@@ -31,9 +31,14 @@ gh openapi mcp --help
   (`format: password`, or named `password` or `client_secret`, any case) is
   not an input and is refused if sent; the description says so. The same
   goes for a password property of an object field sent exploded (as
-  `creds/password`). If it is
-  required, the tool exists but every call is refused with the CLI command
-  to run instead.
+  `creds/password`); its key, in any case and declared or not, also leaves
+  the field's `const`, `example`, `examples`, `default` and `enum` in the
+  schema. A field whose `const`, every `enum` item or every `anyOf`/`oneOf`
+  branch carries the password is a password field too: if optional, it is
+  left out of the tool, which sends without it and refuses a call that
+  carries it. If a password field is required, the tool exists but every
+  call is refused with the CLI command to run instead. A validation error
+  that would quote a password from the schema has its reason hidden.
 - Examples: the spec's examples go into the input schema as the JSON Schema
   `examples` keyword (never `example`), only the values: at most 3 per place,
   and an example above 2,000 characters is left out, never cut. A parameter's

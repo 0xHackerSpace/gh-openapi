@@ -297,10 +297,11 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 	props := map[string]any{}
 	var req []string
 	for _, f := range e.Fields {
-		if f.Secret {
+		// Campo cujo const, enum ou ramos exigem a senha é senha (SPEC-022).
+		if f.Secret || len(f.ValueSecrets.Required) > 0 {
 			continue
 		}
-		props[f.Name] = c.convert(dropProps(f.Schema, f.SecretProps))
+		props[f.Name] = c.convert(dropProps(f.Schema, append(slices.Clone(f.SecretProps), f.ValueSecrets.Keys...)))
 		if f.Required && (f.Schema == nil || f.Schema.Value == nil || !f.Schema.Value.ReadOnly) {
 			req = append(req, f.Name)
 		}
@@ -318,7 +319,7 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 
 // dropProps é uma cópia de r sem as propriedades names (senha de objeto
 // explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e nas chaves
-// de example, examples, default e enum. A cópia sai do $ref: o $defs do
+// de const, example, examples, default e enum. A cópia sai do $ref: o $defs do
 // componente segue inteiro para quem mais o usa.
 func dropProps(r *openapi3.SchemaRef, names []string) *openapi3.SchemaRef {
 	if len(names) == 0 {
@@ -372,7 +373,7 @@ func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schem
 		}
 		return out
 	}
-	v.Example, v.Default = strip(v.Example), strip(v.Default)
+	v.Example, v.Default, v.Const = strip(v.Example), strip(v.Default), strip(v.Const)
 	v.Examples, v.Enum = stripAll(v.Examples), stripAll(v.Enum)
 	branches := func(rs openapi3.SchemaRefs) openapi3.SchemaRefs {
 		var out openapi3.SchemaRefs

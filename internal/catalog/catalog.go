@@ -69,6 +69,9 @@ type Field struct {
 	// explodido do urlencoded, que vão como campos de topo (D4), e as
 	// obrigatórias delas.
 	SecretProps, SecretRequired []string
+	// ValueSecrets: chaves de senha no const, exemplos, default e enum do
+	// objeto explodido do urlencoded (SPEC-022); a CLI não as usa.
+	ValueSecrets spec.ValueSecrets
 }
 
 // Body descreve o corpo da operação. Operação que aceita JSON e multipart
@@ -126,6 +129,7 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 			for i := range e.Fields {
 				f := &e.Fields[i]
 				f.SecretProps, f.SecretRequired = spec.FormSecretProps(doc, enc[f.Name], f.Schema)
+				f.ValueSecrets = spec.FormValueSecrets(doc, enc[f.Name], f.Schema)
 			}
 		}
 		c.Entries = append(c.Entries, e)
