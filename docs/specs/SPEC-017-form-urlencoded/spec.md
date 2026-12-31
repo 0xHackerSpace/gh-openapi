@@ -353,10 +353,19 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
   schema da tool, é citada na descrição com o caminho, e, obrigatória num
   campo obrigatório, faz valer SPEC-017-48. (Autorizado pelo Ian em
   2026-12-30, issue #80.)_
+  _Emenda (issue #118, 2026-12-30): a chave de senha sai também do `const`
+  do objeto, e de `const`, `example`, `examples`, `default` e `enum` em
+  qualquer caixa, declarada ou não como propriedade (SPEC-022-01 a 05).
+  (Autorizado pelo Ian em 2026-12-30, issue #118.)_
 - **SPEC-017-48** — Se o campo de senha é obrigatório, a tool existe e
   aparece em `tools/list`, mas toda chamada é recusada sem requisição, com
   erro que diz que a operação só roda pela CLI e mostra o comando gerado
   dela. Se é opcional, a tool envia o corpo sem ele.
+  _Emenda (issue #118, 2026-12-30): campo cujo `const`, todo item do `enum`
+  ou todo ramo `anyOf`/`oneOf` traz a senha é tratado como campo de senha:
+  obrigatório, a operação só roda pela CLI; opcional, sai do schema da tool
+  e a chamada que o traz é recusada sem requisição (SPEC-022-06, 11, 12,
+  15). (Autorizado pelo Ian em 2026-12-30, issue #118.)_
 
 ### Mealie de ponta a ponta
 

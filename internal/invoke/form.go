@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,6 +41,9 @@ type formPlan struct {
 	vals      map[string]Value           // os mesmos, lidos em ordem
 	secret    map[string]bool            // caminhos de senha: campo de topo ou campo/propriedade explodida (D4)
 	secrets   []string                   // valores de senha informados, para scrub
+	// schemaSecrets: valores de senha do const, exemplos, default e enum dos
+	// campos informados, só na tool (SPEC-022): o problema que os cita perde o motivo.
+	schemaSecrets []string
 }
 
 // formMode é a forma de um campo no corpo.
@@ -73,7 +77,17 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 	p := &formPlan{mediaType: f.Form, v31: doc.IsOpenAPI31OrLater(), swagger2: spec.Version(doc) == "swagger 2.0",
 		enc: mt.Encoding, raw: map[string]json.RawMessage{}, vals: map[string]Value{}, secret: map[string]bool{}}
 	p.schema = mt.Schema
+	cliOnly := map[string]bool{} // campos que só a CLI envia: o valor permitido traz a senha (SPEC-022)
 	for _, k := range sortedKeys(obj) {
+		if in.NoSecrets {
+			vs := spec.FormValueSecrets(doc, p.encOf(k), p.prop(k))
+			if len(vs.Required) > 0 {
+				cliOnly[k] = true // qualquer valor, também {}, [] e null
+			}
+			for _, x := range vs.Values {
+				p.addSchemaSecret(x)
+			}
+		}
 		v, _, err := ReadJSON(string(obj[k]))
 		if err != nil {
 			return nil, op, nil, &ValidationError{Problems: []Problem{{In: "body", Name: k, Reason: err.Error()}}}
@@ -96,8 +110,13 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 			}
 		}
 	}
-	if in.NoSecrets && len(p.secret) > 0 {
-		return nil, op, nil, fmt.Errorf("body/%s: password fields are not tool inputs; only the CLI sends them; nothing was sent", spec.Line(sortedKeys(p.secret)[0]))
+	if in.NoSecrets && len(p.secret)+len(cliOnly) > 0 {
+		ks := append(sortedKeys(p.secret), sortedKeys(cliOnly)...)
+		sort.Strings(ks)
+		if cliOnly[ks[0]] {
+			return nil, op, nil, fmt.Errorf("body/%s: this field only goes through the CLI (its allowed values carry a password); nothing was sent", spec.Line(ks[0]))
+		}
+		return nil, op, nil, fmt.Errorf("body/%s: password fields are not tool inputs; only the CLI sends them; nothing was sent", spec.Line(ks[0]))
 	}
 	if p.swagger2 {
 		// allowEmptyValue do formData (SPEC-017-61): a conversão o copia para o schema do campo.
@@ -176,6 +195,22 @@ func (p *formPlan) addSecret(raw json.RawMessage, v Value) {
 	walk(v)
 }
 
+// addSchemaSecret guarda o valor de senha do schema como texto e escapado
+// em JSON, como o validador 3.0 cita o enum (json.Marshal).
+func (p *formPlan) addSchemaSecret(x any) {
+	t, ok := x.(string)
+	if !ok {
+		b, _ := json.Marshal(x)
+		t = string(b)
+	}
+	q, _ := json.Marshal(t)
+	for _, s := range []string{t, string(q[1 : len(q)-1])} {
+		if s != "" {
+			p.schemaSecrets = append(p.schemaSecrets, s)
+		}
+	}
+}
+
 // scrub troca cada valor de senha informado por ***.
 func (p *formPlan) scrub(s string) string {
 	if p == nil {
@@ -197,6 +232,10 @@ func (p *formPlan) sanitize(ve *ValidationError) {
 		if pr.In == "body" && p.secretPath(pr.Name) && !strings.Contains(pr.Reason, "missing propert") {
 			// Motivo fixo, sem valor: scrub aqui trocaria trechos do texto por *** (senha curta).
 			ve.Problems[i].Reason = "the value does not match the schema (password field, value hidden): " + rules(p.schemaAt(pr.Name))
+			continue
+		}
+		if slices.ContainsFunc(p.schemaSecrets, func(s string) bool { return strings.Contains(pr.Reason, s) }) {
+			ve.Problems[i].Reason = "the value does not match the schema (allowed values hidden: they carry a password)"
 			continue
 		}
 		ve.Problems[i].Reason = p.scrub(ve.Problems[i].Reason)

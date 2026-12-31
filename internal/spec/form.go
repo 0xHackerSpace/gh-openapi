@@ -138,3 +138,128 @@ func sortedProps(ps openapi3.Schemas) []string {
 	sort.Strings(out)
 	return out
 }
+
+// ValueSecrets são as chaves de senha nos valores do schema de um campo
+// objeto explodido do corpo urlencoded (SPEC-022).
+type ValueSecrets struct {
+	Keys     []string // toda chave de senha achada, com a grafia da spec: sai do schema da tool
+	Required []string // as que o const, todo item do enum ou todo ramo exigem; vazio: o campo não é senha
+	Values   []any    // os valores dessas chaves: tirados do erro de validação da tool (plano, decisão 1)
+}
+
+// FormValueSecrets acha as chaves de senha no const, example, examples,
+// default e itens do enum do campo s, também nos ramos anyOf e oneOf. A
+// chave é de senha pelo nome (SecretName, em qualquer caixa) ou por ser
+// propriedade de senha declarada (Secret); só a chave de topo do valor
+// conta. Vazio quando o campo não vai explodido (FormExploded).
+func FormValueSecrets(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.SchemaRef) ValueSecrets {
+	if s == nil || s.Value == nil || !FormExploded(doc, enc) {
+		return ValueSecrets{}
+	}
+	w := &valueWalk{top: withoutNull(s).Value, keys: map[string]bool{}}
+	w.collect(s, map[*openapi3.Schema]bool{})
+	out := ValueSecrets{Keys: sortedSet(w.keys), Values: w.vals}
+	if ok, ks := w.requires(s, map[*openapi3.Schema]bool{}); ok {
+		set := map[string]bool{}
+		for _, k := range ks {
+			set[k] = true
+		}
+		out.Required = sortedSet(set)
+	}
+	return out
+}
+
+type valueWalk struct {
+	top  *openapi3.Schema // o campo, sem o "ou null": suas propriedades declaradas
+	keys map[string]bool
+	vals []any
+}
+
+// keysOf são as chaves de senha do valor x, quando objeto.
+func (w *valueWalk) keysOf(x any, node *openapi3.Schema) []string {
+	m, _ := x.(map[string]any)
+	var out []string
+	for k := range m {
+		if w.secretKey(k, node) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func (w *valueWalk) secretKey(k string, node *openapi3.Schema) bool {
+	if SecretName(k) {
+		return true
+	}
+	for _, s := range []*openapi3.Schema{node, w.top} {
+		if s != nil && s.Properties[k] != nil && Secret(k, s.Properties[k]) {
+			return true
+		}
+	}
+	return false
+}
+
+// collect junta as chaves e os valores de senha de r e dos seus ramos.
+func (w *valueWalk) collect(r *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) {
+	if r == nil || r.Value == nil || seen[r.Value] {
+		return
+	}
+	v := r.Value
+	seen[v] = true
+	for _, x := range append([]any{v.Const, v.Example, v.Default}, append(slices.Clone(v.Examples), v.Enum...)...) {
+		m, _ := x.(map[string]any)
+		for _, k := range w.keysOf(x, v) {
+			w.keys[k] = true
+			w.vals = append(w.vals, m[k])
+		}
+	}
+	for _, b := range append(slices.Clone(v.AnyOf), v.OneOf...) {
+		w.collect(b, seen)
+	}
+}
+
+// requires diz se todo valor que r aceita traz a senha (decisões 1, 3 e 4):
+// const com a chave, enum com a chave em todo item, ou anyOf/oneOf com todo
+// ramo assim. Ramo null, sem const/enum ou já no caminho (ciclo) não exige.
+func (w *valueWalk) requires(r *openapi3.SchemaRef, path map[*openapi3.Schema]bool) (bool, []string) {
+	if r == nil || r.Value == nil || path[r.Value] {
+		return false, nil
+	}
+	v := r.Value
+	path[v] = true
+	defer delete(path, v)
+	ok, out := false, []string(nil)
+	if ks := w.keysOf(v.Const, v); len(ks) > 0 {
+		ok, out = true, append(out, ks...)
+	}
+	all := func(n int, at func(int) (bool, []string)) {
+		var ks []string
+		for i := range n {
+			b, k := at(i)
+			if !b {
+				return
+			}
+			ks = append(ks, k...)
+		}
+		if n > 0 {
+			ok, out = true, append(out, ks...)
+		}
+	}
+	all(len(v.Enum), func(i int) (bool, []string) { k := w.keysOf(v.Enum[i], v); return len(k) > 0, k })
+	for _, bs := range []openapi3.SchemaRefs{v.AnyOf, v.OneOf} {
+		all(len(bs), func(i int) (bool, []string) { return w.requires(bs[i], path) })
+	}
+	return ok, out
+}
+
+func sortedSet(m map[string]bool) []string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
