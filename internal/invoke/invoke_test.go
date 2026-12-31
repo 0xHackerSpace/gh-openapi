@@ -548,6 +548,11 @@ paths:
 	if err == nil || !strings.Contains(err.Error(), `"sess" is a cookie`) || !strings.Contains(err.Error(), `-H "Cookie: sess=..."`) {
 		t.Fatalf("esperava recusa: %v", err)
 	}
+	// SPEC-020: erro com tipo, para a tool trocar o texto; a CLI segue igual.
+	var ce *CookieError
+	if !errors.As(err, &ce) || ce.Name != "sess" || err.Error() != `parameter "sess" is a cookie and is not sent as a parameter; use -H "Cookie: sess=..."; nothing was sent` {
+		t.Errorf("CookieError: %v", err)
+	}
 	if _, _, err := Prepare(doc, o, "http://x", Input{}); err != nil {
 		t.Fatalf("sem o cookie, segue: %v", err)
 	}

@@ -105,7 +105,11 @@ asking (the only safeguard is the client honoring the destructive annotation). T
 `HTTP <status>` and the response body; status >= 400 comes as an error.
 Warnings (unchecked pattern, ignored discriminator, credential not sent) come at
 the end of the result; for a security scheme the extension does not send, the
-warning only names it and does not suggest a tool argument for the secret. The
+warning only names it and does not suggest a tool argument for the secret.
+When a security requirement is missing part of its credentials, the result
+names the missing schemes and the login command the person runs in a
+terminal, without a `-H` example; a variable only applies after the server
+restarts. A cookie parameter is refused without suggesting a header. The
 credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.

@@ -351,10 +351,19 @@ func handler(o Options, e *catalog.Entry, in input, base string, refused error) 
 		r, sent, err := invoke.Prepare(o.Doc, e.Op, base, call)
 		var ve *invoke.ValidationError
 		var ae *invoke.AuthError
+		var ce *invoke.CookieError
 		switch {
 		case errors.As(err, &ae):
 			// Requisito incompleto ou renovação: erro da tool, não 401 (SPEC-016-25).
-			return errorResult(withWarnings(spec.Text(err.Error()), ae.Warnings)), nil
+			// O incompleto tem texto próprio, sem o -H de exemplo (SPEC-020).
+			text := err.Error()
+			var inc *credential.Incomplete
+			if errors.As(err, &inc) {
+				text = inc.Tool()
+			}
+			return errorResult(withWarnings(spec.Text(text), ae.Warnings)), nil
+		case errors.As(err, &ce):
+			return errorResult(fmt.Sprintf("parameter %q is a cookie parameter, which this extension does not send; nothing was sent", ce.Name)), nil
 		case errors.As(err, &ve):
 			lines := []string{"invalid values for the spec; nothing was sent:"}
 			for _, p := range ve.Problems {

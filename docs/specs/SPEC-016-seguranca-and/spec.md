@@ -154,6 +154,11 @@ regra da CLI, sem `-H`. Requisito incompleto vira resultado de erro da tool
 com a mesma informação da CLI (esquemas que faltam e o comando de login);
 o servidor segue no ar, e um login feito depois vale na chamada seguinte,
 sem reiniciar (SPEC-004). Nenhuma tool ganha entrada de credencial.
+_Emenda (issue #113, 2026-12-30): na tool, o resultado traz os esquemas que
+faltam, o comando de login e a variável, sem o `-H` de exemplo da CLI, com a
+frase de que a pessoa configura a credencial no terminal (SPEC-020-03) e a
+nota de que a variável só vale ao reiniciar o servidor (SPEC-020-05).
+(Autorizado pelo Ian em 2026-12-30, issue #113.)_
 
 **Ajuda e `--dry-run`.** A linha de autenticação da ajuda de um comando
 gerado nomeia todos os esquemas de cada requisito da operação, deixando
@@ -315,6 +320,9 @@ quem tem uma credencial só, como manda o plano aprovado pelo Ian
 - **SPEC-016-25** — Requisito incompleto na tool dá resultado de erro com
   os esquemas que faltam e o comando de login; o servidor segue no ar, e
   depois do login a chamada seguinte autentica sem reiniciar.
+  _Emenda (issue #113, 2026-12-30): o resultado cita também a variável, sem
+  o `-H` de exemplo, com a frase da SPEC-020-03 e a nota da SPEC-020-05
+  (SPEC-020-01 a 05). (Autorizado pelo Ian em 2026-12-30, issue #113.)_
 - **SPEC-016-26** — Nenhuma tool tem entrada para credencial de nenhum
   esquema, e parâmetro no lugar do header de qualquer esquema enviável não
   vira entrada (SPEC-004-14, SPEC-003-36).

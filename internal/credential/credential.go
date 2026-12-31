@@ -412,6 +412,15 @@ func Clean(s string) string {
 // variável da API (o primeiro esquema enviável). Nome de esquema ou de
 // header fora de [A-Za-z0-9._-] não entra em comando (ressalva 2).
 func Hint(api string, s Scheme, withScheme, apiVar bool) string {
+	text := LoginHint(api, s, withScheme, apiVar)
+	if Safe(s.Header) {
+		return text + fmt.Sprintf(" or -H \"%s: ...\"", s.Header)
+	}
+	return text
+}
+
+// LoginHint é Hint sem o -H de exemplo: o que a tool MCP mostra (SPEC-020).
+func LoginHint(api string, s Scheme, withScheme, apiVar bool) string {
 	login := "gh openapi api login " + api
 	if withScheme && s.Name != "" {
 		if Safe(s.Name) {
@@ -427,9 +436,5 @@ func Hint(api string, s Scheme, withScheme, apiVar bool) string {
 	if v := SchemeEnvName(api, s.Name); v != "" {
 		vars = append(vars, v)
 	}
-	text := "use " + login + ", the " + strings.Join(vars, " or ") + " variable"
-	if Safe(s.Header) {
-		return text + fmt.Sprintf(" or -H \"%s: ...\"", s.Header)
-	}
-	return text
+	return "use " + login + ", the " + strings.Join(vars, " or ") + " variable"
 }

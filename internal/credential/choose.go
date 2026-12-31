@@ -13,6 +13,19 @@ import (
 // seguir com outro requisito completo; erro passageiro aborta (D1).
 var ErrRefused = errors.New("refresh refused")
 
+// Frases fixas que só a tool MCP mostra no requisito incompleto (SPEC-020-03, 05).
+const (
+	ToolSetup   = "The person sets up these credentials in a terminal with the commands above; this tool does not take credentials."
+	ToolEnvNote = "A variable only applies if it is set in the environment the MCP client starts this server with, and only after the server restarts; a login applies to the next call, without a restart."
+)
+
+// Incomplete é a recusa de requisito incompleto (SPEC-016-18). Error é a
+// mensagem da CLI; Tool, a do resultado da tool MCP (SPEC-020).
+type Incomplete struct{ cli, tool string }
+
+func (e *Incomplete) Error() string { return e.cli }
+func (e *Incomplete) Tool() string  { return e.tool }
+
 // Choice é o que Choose decidiu para uma chamada.
 type Choice struct {
 	Send     []*Credential // do requisito escolhido; vazio = nenhuma
@@ -178,24 +191,31 @@ func Choose(reqs []Requirement, sendable []Scheme, set *Set, to *url.URL, given 
 		return ch
 	}
 	if len(partials) > 0 && anon == nil {
-		var b strings.Builder
-		fmt.Fprintf(&b, "the credentials of %s do not cover any security requirement of this operation; nothing was sent", set.API)
+		// b é a mensagem da CLI; tb, a da tool, com o mesmo texto sem o -H.
+		var b, tb strings.Builder
+		both := func(format string, a ...any) {
+			fmt.Fprintf(&b, format, a...)
+			fmt.Fprintf(&tb, format, a...)
+		}
+		both("the credentials of %s do not cover any security requirement of this operation; nothing was sent", set.API)
 		for _, p := range partials {
 			if p.dup != "" {
-				fmt.Fprintf(&b, "\n  requirement %s: two schemes use the header %q; this extension cannot send them together", p.req.Label(), Clean(p.dup))
+				both("\n  requirement %s: two schemes use the header %q; this extension cannot send them together", p.req.Label(), Clean(p.dup))
 				continue
 			}
 			var why []string
 			for _, n := range p.missing {
 				why = append(why, fmt.Sprintf("%s (%s)", Clean(scheme(n).Label()), get(n).why))
 			}
-			fmt.Fprintf(&b, "\n  requirement %s: missing %s", p.req.Label(), strings.Join(why, ", "))
+			both("\n  requirement %s: missing %s", p.req.Label(), strings.Join(why, ", "))
 			for _, n := range p.missing {
 				s := scheme(n)
 				fmt.Fprintf(&b, "\n    %s: %s", Clean(s.Label()), Hint(set.API, s, true, n == first))
+				fmt.Fprintf(&tb, "\n    %s: %s", Clean(s.Label()), LoginHint(set.API, s, true, n == first))
 			}
 		}
-		ch.Err = errors.New(b.String())
+		tb.WriteString("\n" + ToolSetup + "\n" + ToolEnvNote)
+		ch.Err = &Incomplete{cli: b.String(), tool: tb.String()}
 		return ch
 	}
 	if anon != nil {

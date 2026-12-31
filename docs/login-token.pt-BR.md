@@ -66,8 +66,9 @@ gh openapi api show minha-api                     # os requisitos da spec, sem l
   Item vazio (`{}`) só vale quando nenhum outro está completo.
 - Quando nenhum item está completo e algum tem parte das credenciais, a
   chamada é recusada antes do envio (código diferente de zero; erro da tool no
-  MCP), com os esquemas que faltam, o comando de login, a variável e o `-H` de
-  exemplo; nunca valores. Esquema que a extensão não envia (`apiKey` em query,
+  MCP), com os esquemas que faltam, o comando de login e a variável; nunca
+  valores. O `-H` de exemplo é só da CLI; no MCP, a variável só vale depois
+  de reiniciar o servidor. Esquema que a extensão não envia (`apiKey` em query,
   `http basic`) fica por sua conta, com aviso: na CLI, dê com `-p` ou `-H`;
   no MCP o aviso só nomeia o esquema.
 - `api logout` apaga as credenciais de todos os esquemas de uma vez.

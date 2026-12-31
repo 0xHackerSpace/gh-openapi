@@ -318,6 +318,9 @@ principal (o texto da issue não foi lido por este agente):
   _Emenda (issue #103, 2026-12-30): com parte das credenciais de um
   requisito, a tool dá resultado de erro antes do envio, e o servidor segue
   no ar (SPEC-016-25). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
+  _Emenda (issue #113, 2026-12-30): o texto desse resultado de erro segue a
+  SPEC-020, sem o `-H` de exemplo. (Autorizado pelo Ian em 2026-12-30,
+  issue #113.)_
 - **SPEC-004-25** — O valor da credencial (chaveiro, variável ou token do
   `gh`) não aparece na lista de tools, em schema, descrição, resultado,
   erro nem stderr.
