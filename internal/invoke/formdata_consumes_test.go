@@ -233,13 +233,9 @@ func TestFormDataConsumesNaRede(t *testing.T) {
 		{"corpoUrl", soCorpo(`{"nome":"x","arquivo":"dados"}`), "application/x-www-form-urlencoded\narquivo=dados&nome=x"},
 		// 11: validação do formulário, sem requisição
 		{"jsonUrl", soCorpo(`{"tags":["a"]}`), "!the request does not match the spec\n  - nome (body): property \"nome\" is missing"},
-		{"jsonMp", soCorpo(`{"nome":"x","tags":"a"}`), "!"},
+		{"jsonMp", soCorpo(`{"nome":"x","tags":"a"}`), "!the request does not match the spec\n  - tags (body): value must be an array"},
 	} {
-		got := naRede(t, r, doc, c.id, c.in)
-		if c.want == "!" && strings.HasPrefix(got, "!") {
-			continue
-		}
-		if got != c.want {
+		if got := naRede(t, r, doc, c.id, c.in); got != c.want {
 			t.Errorf("%s %s:\n%s\nesperava\n%s", c.id, c.in.Body, got, c.want)
 		}
 	}

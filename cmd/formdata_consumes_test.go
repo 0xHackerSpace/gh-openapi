@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -130,6 +131,9 @@ func TestFormDataConsumesTresInterfaces(t *testing.T) {
 				}
 				if ct == "multipart/form-data" {
 					contem(t, out, "Body: multipart/form-data", `field nome: text "x"`)
+					if c.file {
+						contem(t, out, "field arquivo: file "+arquivo+", sent as a.txt, "+strconv.Itoa(len(arqConsumes))+" bytes, text/plain; charset=utf-8")
+					}
 				} else if !strings.HasSuffix(out, "\n\n"+rest+"\n") {
 					t.Errorf("%v --dry-run: %q", args, out)
 				}
@@ -210,18 +214,23 @@ func TestFormDataConsumesSenhaEValidacao(t *testing.T) {
 		t.Errorf("multipart: %s", got)
 	}
 	n := a.n()
-	for _, args := range [][]string{
-		{"c2", "json-url", "create", "-f", "tags=a"},
-		{"c2", "json-url", "create", "--nome="},
-		{"call", "c2", "jsonUrl", "-f", "nome=x", "-f", `tags={"a":1}`},
-		{"c2", "json-mp", "create", "-f", `tags={"a":1}`},
+	const array = "field tags (-f tags=...): value must be an array"
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"c2", "json-url", "create", "-f", "tags=a"}, array},
+		{[]string{"c2", "json-url", "create", "--nome="}, "--nome: empty value is not allowed (allowEmptyValue is not true)"},
+		{[]string{"call", "c2", "jsonUrl", "-f", "nome=x", "-f", `tags={"a":1}`}, array},
+		{[]string{"c2", "json-mp", "create", "-f", `tags={"a":1}`}, array},
 	} {
+		args := c.args
 		for _, dry := range []bool{false, true} {
 			if dry {
 				args = append(args, "--dry-run")
 			}
-			if out, err := run(t, args...); err == nil {
-				t.Errorf("%v: aceito %q", args, out)
+			if out, err := run(t, args...); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("%v: %q %v", args, out, err)
 			}
 		}
 	}

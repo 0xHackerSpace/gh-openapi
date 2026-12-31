@@ -17,9 +17,10 @@ What is specific to 2.0:
   the global one; with neither, JSON). The response follows `produces`.
 - Lists in query, header, path and `formData` follow `collectionFormat` (`csv`
   when absent, `ssv`, `tsv`, `pipes`, `multi`).
-- `formData` with `type: file` is a multipart upload; without a file it is
-  sent as `application/x-www-form-urlencoded`. In `formData`, only the form
-  types of `consumes` count: never JSON.
+- `formData` with `type: file` is a multipart upload (if `consumes` leaves no
+  multipart, a value in the file field is refused); without a file it is sent
+  as `application/x-www-form-urlencoded`. In `formData`, only the form types of
+  `consumes` count: never JSON.
 - Login: each entry of `securityDefinitions` is a scheme; `basic` and `apiKey`
   in query are refused.
 - Not supported: Swagger 1.x, vendor extensions that change behavior
@@ -82,7 +83,7 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   field is required, the operation cannot be used: without it, it is refused
   as required; with it, by this rule.
 - `formData` with `type: file` is a multipart upload (also without
-  `consumes`, or with JSON next to the form types); `formData` without a
+  `consumes`, or with JSON next to `multipart/form-data`); `formData` without a
   file is sent as
   `application/x-www-form-urlencoded` (lists by `collectionFormat`; an empty
   string only with `allowEmptyValue: true`); with `consumes` multipart and

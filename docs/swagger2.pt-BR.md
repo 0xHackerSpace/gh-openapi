@@ -15,7 +15,8 @@ O que é próprio do 2.0:
   nenhum, JSON). A resposta segue o `produces`.
 - Listas em query, header, path e `formData` seguem o `collectionFormat`
   (`csv` quando ausente, `ssv`, `tsv`, `pipes`, `multi`).
-- `formData` com `type: file` é upload multipart; sem arquivo vai como
+- `formData` com `type: file` é upload multipart (se o `consumes` não deixa
+  multipart, valor no campo de arquivo é recusado); sem arquivo vai como
   `application/x-www-form-urlencoded`. Em `formData`, só os tipos de
   formulário do `consumes` contam: nunca JSON.
 - Login: cada entrada de `securityDefinitions` é um esquema; `basic` e
@@ -79,7 +80,7 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   obrigatório, a operação não é utilizável: sem ele, é recusada por
   obrigatório; com ele, por esta regra.
 - `formData` com `type: file` é upload multipart (também sem `consumes`, ou
-  com JSON ao lado dos tipos de formulário); `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
+  com JSON ao lado de `multipart/form-data`); `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
   pelo `collectionFormat`; texto vazio só com `allowEmptyValue: true`); com
   `consumes` multipart e urlencoded, segue multipart. `in: body` binário com `consumes` não JSON é o
   corpo inteiro arquivo.
