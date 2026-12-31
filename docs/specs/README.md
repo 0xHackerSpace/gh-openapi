@@ -43,3 +43,4 @@ Números não são reutilizados.
 | [SPEC-017](./SPEC-017-form-urlencoded/spec.md) | Corpo application/x-www-form-urlencoded | implementada | automatizada |
 | [SPEC-018](./SPEC-018-objetos-query/spec.md) | Parâmetros: objetos em query (deepObject e form com explode) | implementada | automatizada |
 | [SPEC-019](./SPEC-019-allowreserved/spec.md) | Parâmetros de query com allowReserved e allowEmptyValue | implementada | automatizada |
+| [SPEC-020](./SPEC-020-mcp-mensagem-credencial/spec.md) | Mensagens da tool MCP sobre credencial sem sugerir -H | implementada | automatizada |

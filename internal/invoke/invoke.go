@@ -90,6 +90,14 @@ type Problem struct {
 	Reason string
 }
 
+// CookieError recusa parâmetro in: cookie informado: a extensão não o envia.
+// A tool MCP mostra outro texto, sem -H (SPEC-020-14).
+type CookieError struct{ Name string }
+
+func (e *CookieError) Error() string {
+	return fmt.Sprintf("parameter %q is a cookie and is not sent as a parameter; use -H \"Cookie: %s=...\"; nothing was sent", e.Name, e.Name)
+}
+
 // ValidationError lista o que não confere com o schema da operação.
 type ValidationError struct {
 	Problems []Problem
@@ -221,7 +229,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		switch where {
 		case "cookie":
 			// Sem envio por parâmetro (limitação): recusar em vez de descartar calado.
-			return nil, nil, fmt.Errorf("parameter %q is a cookie and is not sent as a parameter; use -H \"Cookie: %s=...\"; nothing was sent", name, name)
+			return nil, nil, &CookieError{Name: name}
 		case "path":
 			if sep == "" { // 3.x: style e explode (SPEC-012)
 				pv, err := buildPath(p.Value, vs)

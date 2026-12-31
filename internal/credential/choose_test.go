@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -371,5 +372,59 @@ func TestHintHostil(t *testing.T) {
 	}
 	if h := Hint("a", Scheme{Name: "api-key", Header: "X-API-Key"}, true, false); h != `use gh openapi api login a --scheme api-key, the GH_OPENAPI_TOKEN__A__API_KEY variable or -H "X-API-Key: ..."` {
 		t.Errorf("seguro: %s", h)
+	}
+}
+
+// SPEC-020: a recusa de requisito incompleto tem o texto da CLI (igual ao
+// de antes) e o da tool, sem -H, com as duas frases fixas uma vez.
+func TestIncompleteTool(t *testing.T) {
+	e := novaEscolha(t)
+	e.com("api-key", sentA)
+	ch := e.run("/e", "GET")
+	var inc *Incomplete
+	if !errors.As(ch.Err, &inc) {
+		t.Fatalf("sem Incomplete: %v", ch.Err)
+	}
+	cli := "the credentials of a do not cover any security requirement of this operation; nothing was sent\n" +
+		"  requirement api-key + bearer: missing bearer (no credential)\n" +
+		"    bearer: use gh openapi api login a --scheme bearer, the GH_OPENAPI_TOKEN_A or GH_OPENAPI_TOKEN__A__BEARER variable or -H \"Authorization: ...\""
+	if inc.Error() != cli {
+		t.Errorf("CLI mudou:\n%s", inc.Error())
+	}
+	tool := "the credentials of a do not cover any security requirement of this operation; nothing was sent\n" +
+		"  requirement api-key + bearer: missing bearer (no credential)\n" +
+		"    bearer: use gh openapi api login a --scheme bearer, the GH_OPENAPI_TOKEN_A or GH_OPENAPI_TOKEN__A__BEARER variable\n" +
+		ToolSetup + "\n" + ToolEnvNote
+	if inc.Tool() != tool {
+		t.Errorf("tool:\n%s", inc.Tool())
+	}
+	// O texto aprovado pelo Ian (plano da SPEC-020, F1 e F2).
+	if ToolSetup != "The person sets up these credentials in a terminal with the commands above; this tool does not take credentials." ||
+		ToolEnvNote != "A variable only applies if it is set in the environment the MCP client starts this server with, and only after the server restarts; a login applies to the next call, without a restart." {
+		t.Error("F1/F2 mudaram")
+	}
+	// Mesmo header: a linha não muda e as frases vão uma vez.
+	e = novaEscolha(t)
+	e.com("dup1", sentA)
+	e.com("dup2", sentB)
+	if ch := e.run("/dup", "GET"); !errors.As(ch.Err, &inc) || strings.Count(inc.Tool(), ToolSetup) != 1 || opcaoIsolada.MatchString(inc.Tool()) ||
+		!strings.Contains(inc.Tool(), `requirement dup1 + dup2: two schemes use the header "x-dup"`) {
+		t.Errorf("mesmo header: %v", ch.Err)
+	}
+}
+
+// opcaoIsolada é -H ou -p como opção (definição da SPEC-020).
+var opcaoIsolada = regexp.MustCompile(`(^|[\s"'])-[Hp]($|[\s"'])`)
+
+// LoginHint é Hint sem a cauda -H; nome inseguro não vira --scheme.
+func TestLoginHint(t *testing.T) {
+	for _, s := range []Scheme{{Name: "api-key", Header: "X-API-Key"}, {Name: "x; rm -rf ~ $(id)", Kind: APIKey, Header: "X-$(id)"}, {Name: "bearer", Kind: Bearer, Header: "Authorization"}} {
+		h, l := Hint("a", s, true, true), LoginHint("a", s, true, true)
+		if !strings.HasPrefix(h, l) || opcaoIsolada.MatchString(l) || strings.Contains(l, ": ...") || Safe(s.Header) != opcaoIsolada.MatchString(h) {
+			t.Errorf("%s: %q / %q", s.Name, h, l)
+		}
+		if Safe(s.Name) != strings.Contains(l, "--scheme "+s.Name) {
+			t.Errorf("--scheme de %q: %s", s.Name, l)
+		}
 	}
 }

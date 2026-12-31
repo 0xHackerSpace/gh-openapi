@@ -66,8 +66,9 @@ gh openapi api show my-api                        # the spec's requirements, wit
   (`{}`) only applies when no other item is complete.
 - When no item is complete and one has part of the credentials, the call is
   refused before sending (non-zero exit; tool error in MCP), naming the
-  missing schemes, the login command, the variable and the `-H` example; never
-  a value. A scheme the extension does not send (`apiKey` in query, `http
+  missing schemes, the login command and the variable; never a value. The
+  `-H` example is only in the CLI; in MCP the variable only applies after the
+  server restarts. A scheme the extension does not send (`apiKey` in query, `http
   basic`) is left to you, with a warning: in the CLI, give it with `-p` or
   `-H`; in MCP the warning only names the scheme.
 - `api logout` deletes the credentials of every scheme at once.

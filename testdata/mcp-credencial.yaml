@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Mensagens de credencial na tool MCP
+  version: "1"
+# SPEC-020: requisito incompleto e recusa de cookie, pela CLI e pela tool.
+servers:
+  - url: https://cred.example
+components:
+  securitySchemes:
+    X-API-Key: {type: apiKey, in: header, name: X-API-Key}
+    bearer: {type: http, scheme: bearer}
+    my-portal: {type: apiKey, in: header, name: X-Hub}
+    'evil$(id)': {type: apiKey, in: header, name: X-Ruim}
+    extra: {type: apiKey, in: header, name: X-Extra}
+paths:
+  /e:
+    get:
+      operationId: getE
+      security: [{X-API-Key: [], bearer: []}]
+      responses: {"200": {description: ok}}
+  /portal:
+    get:
+      operationId: getPortal
+      security: [{my-portal: [], bearer: []}]
+      responses: {"200": {description: ok}}
+  /ruim:
+    get:
+      operationId: getRuim
+      security: [{'evil$(id)': [], bearer: []}]
+      responses: {"200": {description: ok}}
+  /tres:
+    get:
+      operationId: getTres
+      security: [{X-API-Key: [], bearer: [], extra: []}]
+      responses: {"200": {description: ok}}
+  /cookie:
+    get:
+      operationId: getCookie
+      security: []
+      parameters:
+        - {name: sess, in: cookie, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /cq:
+    get:
+      operationId: getCq
+      security: []
+      parameters:
+        - {name: sess, in: cookie, schema: {type: string}}
+        - {name: sess, in: query, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /cp/{sess}:
+    get:
+      operationId: getCp
+      security: []
+      parameters:
+        - {name: sess, in: cookie, schema: {type: string}}
+        - {name: sess, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /ch:
+    get:
+      operationId: getCh
+      security: []
+      parameters:
+        - {name: sess, in: cookie, schema: {type: string}}
+        - {name: sess, in: header, schema: {type: string}}
+      responses: {"200": {description: ok}}
