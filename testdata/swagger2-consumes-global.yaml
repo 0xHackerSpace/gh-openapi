@@ -1,0 +1,60 @@
+swagger: "2.0"
+# Fixture da SPEC-021 para o consumes global: o teste troca GLOBAL pela
+# lista (ex.: [application/json, multipart/form-data]).
+info: {title: consumes2global, version: "1"}
+host: api.example
+schemes: [http]
+consumes: GLOBAL
+paths:
+  /txt: # 01 a 04, 13, 17, 19 (global)
+    post:
+      operationId: txt
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /arq:
+    post:
+      operationId: arq
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /url: # 07
+    post:
+      operationId: opUrl
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /so-json: # 16
+    post:
+      operationId: opJson
+      consumes: [application/json]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /curinga: # 19 com global
+    post:
+      operationId: opCuringa
+      consumes: [application/json, "*/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /vazio: # 18
+    post:
+      operationId: opVazio
+      consumes: []
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /vazio-arq: # 18
+    post:
+      operationId: opVazioArq
+      consumes: []
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}

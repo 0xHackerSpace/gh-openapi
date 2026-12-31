@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-29
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/spec/swagger2.go
   - internal/spec/spec.go
@@ -209,6 +209,10 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
   (SPEC-017-34 a 36, 61). SPEC-007-24 não muda. (Autorizado pelo Ian em
   2026-12-30, issue #80.)_
+  _Emenda (issue #117, 2026-12-30): o `consumes` de operação `formData` só
+  conta com os tipos de formulário; JSON, XML e curinga são ignorados, e sem
+  nenhum tipo de formulário vale como ausente; `consumes: []` na operação
+  limpa o global (SPEC-021). (Autorizado pelo Ian em 2026-12-30, issue #117.)_
 - **SPEC-007-20** — Lista em query, header ou path vai pelo
   `collectionFormat`: `csv` (também quando ausente) `a,b`; `ssv` `a b`;
   `tsv` com tabulação; `pipes` `a|b`; `multi` o parâmetro repetido (só em
@@ -237,6 +241,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-24** — O critério 23 vale com `consumes` só multipart, com
   `consumes` ausente (operação e global) e com `consumes` multipart e
   `application/x-www-form-urlencoded` juntos.
+  _Emenda (issue #117, 2026-12-30): vale também com JSON no `consumes` ao lado
+  de multipart (SPEC-021-02 a 04). (Autorizado pelo Ian em 2026-12-30,
+  issue #117.)_
 - **SPEC-007-25** — Campos `formData` sem arquivo da mesma operação são
   partes de texto, validados antes de abrir arquivo, como na SPEC-006-17;
   `formData` de arquivo obrigatório ausente é recusado sem enviar.
@@ -247,6 +254,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   decisão 3.
   _Emenda (issue #80, 2026-12-30): `formData` sem arquivo vai como urlencoded
   (SPEC-017-34 a 36, 61). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
+  _Emenda (issue #117, 2026-12-30): `formData` sem arquivo vai como formulário
+  também com JSON no `consumes` (SPEC-021-01, 02). (Autorizado pelo Ian em
+  2026-12-30, issue #117.)_
 - **SPEC-007-28** — Corpo `in: body` com `consumes` não JSON (ex.:
   `application/octet-stream`) e schema `string` binário ou `type: file` é
   corpo inteiro arquivo, pela SPEC-006 (`--input`, tool, tetos).
@@ -347,6 +357,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   (SPEC-017-34 a 36, 61). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
 - Corpo XML (`consumes`/`produces` só `application/xml`): recusado como
   outro formato não JSON (SPEC-002-32).
+  _Emenda (issue #117, 2026-12-30): vale para `in: body`; em `formData`, o XML
+  do `consumes` é ignorado e o corpo sai como formulário (SPEC-021-05).
+  (Autorizado pelo Ian em 2026-12-30, issue #117.)_
 - Login pelo navegador (fatia 8).
 
 ## Questões em aberto

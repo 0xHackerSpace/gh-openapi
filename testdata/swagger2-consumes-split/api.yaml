@@ -1,0 +1,25 @@
+swagger: "2.0"
+# Fixture da SPEC-021-18: consumes: [] na operação formData com $ref externo,
+# para o instantâneo regravado (bundle) manter a lista vazia.
+info: {title: ConsumesDividida, version: "1"}
+host: api.example
+schemes: [http]
+consumes: [multipart/form-data]
+paths:
+  /vazio:
+    post:
+      operationId: vazio
+      consumes: []
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: 'defs.yaml#/definitions/Res'}
+  /herda:
+    post:
+      operationId: herda
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses:
+        "200": {description: ok}

@@ -344,6 +344,10 @@ pelo Ian em 2026-12-30, issue #80.)_
   com schema objeto ou sem schema é enviado (SPEC-017); a recusa segue para os
   demais formatos e para urlencoded com schema que não é objeto. (Autorizado
   pelo Ian em 2026-12-30, issue #80.)_
+  _Emenda (issue #117, 2026-12-30): operação Swagger 2.0 com `formData` e
+  `consumes` só `application/xml` (ou outro tipo que não é de formulário)
+  deixa de ser recusada e sai como formulário, pelo padrão (SPEC-021-05).
+  (Autorizado pelo Ian em 2026-12-30, issue #117.)_
 - **SPEC-002-48** — `call` aplica a mesma validação de SPEC-002-28 a 30, com
   o mesmo resultado que o comando gerado da mesma operação.
 - **SPEC-002-49** — Não existe flag nem configuração que pule a validação.

@@ -16,7 +16,8 @@ O que é próprio do 2.0:
 - Listas em query, header, path e `formData` seguem o `collectionFormat`
   (`csv` quando ausente, `ssv`, `tsv`, `pipes`, `multi`).
 - `formData` com `type: file` é upload multipart; sem arquivo vai como
-  `application/x-www-form-urlencoded`.
+  `application/x-www-form-urlencoded`. Em `formData`, só os tipos de
+  formulário do `consumes` contam: nunca JSON.
 - Login: cada entrada de `securityDefinitions` é um esquema; `basic` e
   `apiKey` em query são recusados.
 - Fora: Swagger 1.x, extensões de fornecedor que mudam comportamento
@@ -58,10 +59,27 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   o schema (veja
   [`allowReserved` e `allowEmptyValue` em query](comandos-gerados.pt-BR.md#allowreserved-e-allowemptyvalue-em-query)).
   O de `formData` ainda não é tratado.
-- `formData` não herda um `consumes` global sem tipo de formulário (ex.:
-  só `application/json`): segue a regra de quando não há `consumes`.
-- `formData` com `type: file` é upload multipart (também sem `consumes`);
-  `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
+- Numa operação com `formData`, só os tipos de formulário do `consumes`
+  (`application/x-www-form-urlencoded` e `multipart/form-data`, com ou sem
+  parâmetros) contam; JSON, XML e curinga (`*/*`, `multipart/*`) são
+  ignorados, então o corpo nunca vai JSON. O `consumes` da operação vale
+  quando tem tipo de formulário; com itens, mas nenhum deles, conta como
+  ausente. Sem ele, vale o global quando tem tipo de formulário (só os tipos
+  de formulário dele). Sem nenhum, a regra de quando não há `consumes`.
+  `consumes: []` na operação limpa o global: vale a regra de quando não há
+  `consumes`. Ajuda, `show` e tool citam só os formatos que contam. Operação
+  com `in: body` segue o `consumes` como antes.
+- `formData` com `type: file` numa operação cujos formatos que contam não
+  incluem multipart (ex.: `consumes`
+  `[application/json, application/x-www-form-urlencoded]`, ou só
+  urlencoded): valor no campo de arquivo é recusado antes do envio (`the
+  file field requires multipart/form-data ... nothing was sent`), também em
+  `--dry-run` e na tool; o arquivo nunca vai urlencoded. Sem valor nele, a
+  chamada vai urlencoded com os campos de texto. Se esse campo de arquivo é
+  obrigatório, a operação não é utilizável: sem ele, é recusada por
+  obrigatório; com ele, por esta regra.
+- `formData` com `type: file` é upload multipart (também sem `consumes`, ou
+  com JSON ao lado dos tipos de formulário); `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
   pelo `collectionFormat`; texto vazio só com `allowEmptyValue: true`); com
   `consumes` multipart e urlencoded, segue multipart. `in: body` binário com `consumes` não JSON é o
   corpo inteiro arquivo.

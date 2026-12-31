@@ -6,6 +6,7 @@ package invoke
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -134,6 +135,26 @@ func (e *UnsupportedBodyError) Error() string {
 	return fmt.Sprintf("the body of this operation is %s; only JSON is supported: nothing was sent", strings.Join(e.MediaTypes, ", "))
 }
 
+// fileWithoutMultipart recusa valor em campo de arquivo de operação
+// formData do 2.0 que não aceita multipart: o arquivo nunca vai urlencoded
+// (SPEC-021-17). null não conta; corpo que não é objeto fica para planForm.
+func fileWithoutMultipart(op spec.Operation, body []byte) error {
+	names := spec.FormDataFiles(op)
+	if len(names) == 0 || len(body) == 0 {
+		return nil
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(body, &obj) != nil {
+		return nil
+	}
+	for _, n := range names {
+		if v, ok := obj[n]; ok && string(bytes.TrimSpace(v)) != "null" {
+			return fmt.Errorf("%s: the file field requires multipart/form-data, which this operation does not accept; nothing was sent", spec.Line(n))
+		}
+	}
+	return nil
+}
+
 // OptionalNonJSON diz se a operação é GET ou DELETE com corpo não JSON
 // opcional: sem corpo informado ela vai sem corpo; com corpo, é recusada.
 func OptionalNonJSON(op spec.Operation) bool {
@@ -176,6 +197,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 					return nil, nil, &UnsupportedBodyError{MediaTypes: f.All, Reason: spec.FormNotObject(f.Form, typ)}
 				}
 				break
+			}
+			if err := fileWithoutMultipart(op, in.Body); err != nil {
+				return nil, nil, err
 			}
 			if form, vop, body, err = planForm(doc, op, f, in); err != nil {
 				return nil, nil, err

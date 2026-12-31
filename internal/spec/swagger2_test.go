@@ -612,7 +612,7 @@ paths:
 }
 
 // SPEC-007-24 e 27: formData não herda um consumes global sem tipo de
-// formulário; com tipo de formulário, herda.
+// formulário; com tipo de formulário, herda só os de formulário (SPEC-021).
 func TestSwagger2FormDataConsumesGlobal(t *testing.T) {
 	const ops = `paths:
   /arq: {post: {parameters: [{name: a, in: formData, type: file}], responses: {200: {description: ok}}}}
@@ -624,7 +624,7 @@ func TestSwagger2FormDataConsumesGlobal(t *testing.T) {
 		arq, txt, jsonT string
 	}{
 		{"[application/json]", "multipart/form-data", "application/x-www-form-urlencoded", "application/json"},
-		{"[application/json, multipart/form-data]", "application/json,multipart/form-data", "application/json,multipart/form-data", "application/json,multipart/form-data"},
+		{"[application/json, multipart/form-data]", "multipart/form-data", "multipart/form-data", "application/json,multipart/form-data"},
 	}
 	for _, c := range casos {
 		doc, err := Load(writeSpec(t, "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\nhost: h\nconsumes: "+c.consumes+"\n"+ops))
