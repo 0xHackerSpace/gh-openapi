@@ -70,3 +70,33 @@ paths:
 		t.Errorf("CLI 3.0: %v", err)
 	}
 }
+
+// Issue #118, retrabalho 1: senha só em example ou default do objeto não
+// entra no erro de validação, então não esconde o motivo de outro campo,
+// mesmo quando o valor dela é trecho desse motivo ("integer").
+func TestConstSenhaExemploNaoEscondeMotivo(t *testing.T) {
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		doc := loadDoc(t, `openapi: `+v+`
+info: {title: x, version: '1'}
+paths:
+  /a:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                creds: {type: object, properties: {user: {type: string}}, example: {password: integer}, default: {client_secret: integer}}
+                n: {type: integer}
+            encoding:
+              creds: {style: form, explode: true}
+      responses: {'200': {description: ok}}
+`)
+		o := mustFind(t, doc, "POST /a")
+		_, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{"creds":{"user":"u"},"n":"abc"}`), NoSecrets: true})
+		if err == nil || strings.Contains(err.Error(), "allowed values hidden") || !strings.Contains(err.Error(), "integer") {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}

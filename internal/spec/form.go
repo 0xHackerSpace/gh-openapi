@@ -144,7 +144,7 @@ func sortedProps(ps openapi3.Schemas) []string {
 type ValueSecrets struct {
 	Keys     []string // toda chave de senha achada, com a grafia da spec: sai do schema da tool
 	Required []string // as que o const, todo item do enum ou todo ramo exigem; vazio: o campo não é senha
-	Values   []any    // os valores dessas chaves: tirados do erro de validação da tool (plano, decisão 1)
+	Values   []any    // os valores dessas chaves nos itens do enum, os que o validador 3.0 cita: tirados do erro de validação da tool (plano, decisão 1)
 }
 
 // FormValueSecrets acha as chaves de senha no const, example, examples,
@@ -199,7 +199,8 @@ func (w *valueWalk) secretKey(k string, node *openapi3.Schema) bool {
 	return false
 }
 
-// collect junta as chaves e os valores de senha de r e dos seus ramos.
+// collect junta as chaves de senha de r e dos seus ramos, e os valores delas
+// nos itens do enum.
 func (w *valueWalk) collect(r *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) {
 	if r == nil || r.Value == nil || seen[r.Value] {
 		return
@@ -207,9 +208,16 @@ func (w *valueWalk) collect(r *openapi3.SchemaRef, seen map[*openapi3.Schema]boo
 	v := r.Value
 	seen[v] = true
 	for _, x := range append([]any{v.Const, v.Example, v.Default}, append(slices.Clone(v.Examples), v.Enum...)...) {
-		m, _ := x.(map[string]any)
 		for _, k := range w.keysOf(x, v) {
 			w.keys[k] = true
+		}
+	}
+	// Só o enum: é o único valor que o validador cita (o 3.0; o 2020-12 diz
+	// só "'enum' failed" e "'const' failed", e a 3.0 não aceita const).
+	// Exemplo e default esconderiam o motivo de outro campo (issue #118).
+	for _, x := range v.Enum {
+		m, _ := x.(map[string]any)
+		for _, k := range w.keysOf(x, v) {
 			w.vals = append(w.vals, m[k])
 		}
 	}

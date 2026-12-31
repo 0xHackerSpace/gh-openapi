@@ -1,7 +1,7 @@
 ---
 spec: SPEC-022
 criado_em: 2026-12-30
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 ---
 
 # Tarefas — SPEC-022
@@ -83,6 +83,13 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
 - [x] **T11** — `make vet test build` sem relaxar testes;
   `go test -race ./internal/mcpserver`; `git diff main -- go.mod go.sum`
   vazio · _(SPEC-022-10)_
+
+- [x] **T12** — Retrabalho 1 (revisão do PR #121, aprovado pelo Ian em
+  2026-12-31): `ValueSecrets.Values` só com os itens do `enum`, com teste de
+  que senha em `example`/`default` não esconde o motivo de outro campo;
+  SPEC-022-09 com `anyOf` e `creds` opcional; quebra de linha em
+  `docs/limitacoes.pt-BR.md`; dois limites em "Fora de escopo" ·
+  _(SPEC-022-08, SPEC-022-09)_
 
 ## Verificação final
 

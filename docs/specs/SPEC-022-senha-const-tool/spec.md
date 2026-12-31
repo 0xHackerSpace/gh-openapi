@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-30
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 implementado_por:
   - internal/spec/form.go
   - internal/catalog/catalog.go
@@ -200,6 +200,18 @@ enviar senha:
   alcançado por `allOf`, `not`, `items`, `additionalProperties`, `if`,
   `then`, `else` ou `prefixItems`, ou usado por outra entrada da mesma tool,
   segue inteiro em `$defs`.
+- **`$ref` com `const` ou `enum` ao lado, na 3.1.** Um `creds` escrito como
+  `{$ref: '#/components/schemas/Creds', const: {user: u, password: <s>}}`
+  vira, na `kin-openapi`, um `allOf` com o `$ref` e um ramo novo com o
+  `const`; como no `allOf` do campo, o campo não é tratado como senha e o
+  valor aparece no `tools/list`. A chamada da tool com `creds` segue
+  recusada pela validação (`'const' failed`, sem o valor) e não envia a
+  senha. Vai para issue própria.
+- **Ramos irmãos no corpo, na 3.0.** Quando dois ramos `allOf`, `anyOf` ou
+  `oneOf` do corpo declaram `creds` com `enum` diferentes, só o primeiro
+  conta para esconder o motivo do erro de validação da tool; a senha do
+  `enum` do outro ramo pode aparecer nesse motivo (lido, não verificado).
+  Nenhum faz a tool enviar a senha. Vai para issue própria.
 - Senha citada em texto livre da spec (`description`, `title`).
 - Campos que não são de corpo urlencoded (JSON, multipart, parâmetros).
 
@@ -352,9 +364,25 @@ T07: um valor de senha do schema curto ou que não é texto (`"x"`, `7`)
 esconde também o motivo de outro problema da mesma chamada que contenha
 esse trecho; só na tool.
 
-Não verificado: SPEC-022-09 pela CLI só com `creds` obrigatório e com
-`const`, `enum` e `oneOf` (sem `anyOf` nem `creds` opcional); API real com `const` de senha em corpo urlencoded (nem
+_Emenda (issue #118, 2026-12-31): `ValueSecrets.Values` traz só os valores
+de senha dos itens do `enum`, o único valor que o validador cita (o 3.0; o
+2020-12 diz só `'enum' failed` e `'const' failed`, e a 3.0 não aceita
+`const`). Valores de senha de `example`, `examples`, `default` e `const` não
+entram: não chegam ao erro de validação e escondiam o motivo de problema de
+outro campo da mesma chamada. O efeito acima fica restrito a valor de senha
+de item do `enum`. (Autorizado pelo Ian em 2026-12-31, issue #118.)_
+
+Não verificado: API real com `const` de senha em corpo urlencoded (nem
 Mealie nem NetBox têm); cliente MCP real (só o do go-sdk); Swagger 2.0 (não
 tem `const`; `enum` de objeto em `formData` não foi exercitado). A CLI na
 3.0 continua citando o `enum` inteiro no erro de validação, com a senha do
 schema: é a spec que a pessoa já tem, e a CLI não muda (SPEC-022-09).
+
+Retrabalho 1 de 2026-12-31 (`implementador`), pela revisão do `revisor` e
+do `seguranca`, aprovado pelo Ian: `Values` só com o `enum` (emenda acima),
+com teste em `internal/invoke/constsenha_test.go` (senha só em `example` e
+`default` de `creds` não esconde o motivo de outro campo, 3.0 e 3.1; falha
+com o código anterior); SPEC-022-09 pela CLI também com `anyOf` e com
+`creds` opcional (`cmd/constsenha_test.go`); dois limites novos em "Fora de
+escopo" (`$ref` com `const`/`enum` ao lado na 3.1; ramos irmãos no corpo na
+3.0), sem teste.

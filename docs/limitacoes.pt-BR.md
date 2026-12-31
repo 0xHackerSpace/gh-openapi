@@ -10,9 +10,8 @@
   funda num valor, vem de ramo `allOf`, está num componente alcançado por
   outro caminho (`items`, `not`, `additionalProperties`...) ou usado por outra
   entrada da mesma tool, ou está em texto livre (`description`, `title`);
-  nenhum desses casos a envia. Charset diferente
-  de UTF-8 não é convertido, e o aninhamento que a OpenAPI não define é
-  recusado.
+  nenhum desses casos a envia. Charset diferente de UTF-8 não é convertido,
+  e o aninhamento que a OpenAPI não define é recusado.
 - Corpo XML e extensões de fornecedor que mudam comportamento (`x-ms-*`) não
   são suportados. Swagger 1.x também não.
 - Parâmetro de path: só os estilos `simple`, `label` e `matrix` (os outros

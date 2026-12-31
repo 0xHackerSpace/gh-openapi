@@ -53,16 +53,16 @@ components:
 		keys, required []string
 		vals           int
 	}{
-		{"Const", []string{"password"}, []string{"password"}, 1},
+		{"Const", []string{"password"}, []string{"password"}, 0},
 		{"SemSenha", nil, nil, 0},
 		{"EnumTodo", []string{"password"}, []string{"password"}, 2},
 		{"EnumParte", []string{"password"}, nil, 1},
-		{"Caixa", []string{"Client_Secret", "PASSWORD", "Password", "client_SECRET"}, []string{"Password"}, 5},
-		{"Pin", []string{"pin"}, []string{"pin"}, 1},
-		{"Nulavel", []string{"password"}, nil, 1},
-		{"UmRamo", []string{"password"}, nil, 1},
-		{"DoisRamos", []string{"password"}, []string{"password"}, 2},
-		{"Ciclo", []string{"password"}, nil, 1},
+		{"Caixa", []string{"Client_Secret", "PASSWORD", "Password", "client_SECRET"}, []string{"Password"}, 1},
+		{"Pin", []string{"pin"}, []string{"pin"}, 0},
+		{"Nulavel", []string{"password"}, nil, 0},
+		{"UmRamo", []string{"password"}, nil, 0},
+		{"DoisRamos", []string{"password"}, []string{"password"}, 0},
+		{"Ciclo", []string{"password"}, nil, 0},
 	} {
 		got := FormValueSecrets(doc, enc, doc.Components.Schemas[c.name])
 		if !slices.Equal(got.Keys, c.keys) || !slices.Equal(got.Required, c.required) || len(got.Values) != c.vals {
@@ -73,7 +73,10 @@ components:
 			t.Errorf("%s sem encoding: %+v", c.name, got)
 		}
 	}
-	if got := FormValueSecrets(doc, enc, doc.Components.Schemas["Caixa"]); !slices.Contains(got.Values, any("S4")) {
+	// Values: só os itens do enum (o que o validador 3.0 cita); const,
+	// example, examples e default ficam de fora, para não esconder o motivo
+	// de outro campo (issue #118).
+	if got := FormValueSecrets(doc, enc, doc.Components.Schemas["Caixa"]); !slices.Equal(got.Values, []any{"S1"}) {
 		t.Errorf("valores: %v", got.Values)
 	}
 }
