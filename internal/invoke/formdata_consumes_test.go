@@ -246,16 +246,17 @@ func TestFormDataConsumesNaRede(t *testing.T) {
 		}
 	}
 
+	const semArq = "!this operation does not take a file; nothing was sent"
 	for _, c := range []struct {
 		global                    string
 		txt, arq, arqF, url, json string
 	}{
-		{"[application/json, application/x-www-form-urlencoded]", urlNome, urlNome, "!", urlNome, urlNome},                     // 01, 17
-		{"[application/x-www-form-urlencoded, application/json]", urlNome, urlNome, "!", urlNome, urlNome},                     // 01
+		{"[application/json, application/x-www-form-urlencoded]", urlNome, urlNome, semArq, urlNome, urlNome},                  // 01, 17
+		{"[application/x-www-form-urlencoded, application/json]", urlNome, urlNome, semArq, urlNome, urlNome},                  // 01
 		{"[application/json, multipart/form-data]", mpNome, mpNome, mpArq, urlNome, mpNome},                                    // 02, 03, 07, 16
 		{"[application/json, multipart/form-data, application/x-www-form-urlencoded]", mpNome, mpNome, mpArq, urlNome, mpNome}, // 04
 		{"[multipart/form-data]", mpNome, mpNome, mpArq, urlNome, mpNome},                                                      // 16
-		{"[application/x-www-form-urlencoded]", urlNome, urlNome, "!", urlNome, urlNome},                                       // 13, 16
+		{"[application/x-www-form-urlencoded]", urlNome, urlNome, semArq, urlNome, urlNome},                                    // 13, 16
 		{"[application/json]", urlNome, mpNome, mpArq, urlNome, urlNome},                                                       // 13
 		{`["*/*"]`, urlNome, mpNome, mpArq, urlNome, urlNome},                                                                  // 19
 	} {
@@ -269,11 +270,7 @@ func TestFormDataConsumesNaRede(t *testing.T) {
 			{"opUrl", nome, c.url}, {"opJson", nome, c.json}, {"opCuringa", nome, c.json},
 			{"opVazio", nome, urlNome}, {"opVazioArq", nome, mpNome}, {"opVazioArq", comArquivo(`{"nome":"x"}`), mpArq}, // 18
 		} {
-			got := naRede(t, r, g, k.id, k.in)
-			if k.want == "!" && strings.HasPrefix(got, "!") {
-				continue
-			}
-			if got != k.want {
+			if got := naRede(t, r, g, k.id, k.in); got != k.want {
 				t.Errorf("global %s, %s:\n%s\nesperava\n%s", c.global, k.id, got, k.want)
 			}
 		}
@@ -298,9 +295,15 @@ func TestFormDataArquivoSemMultipart(t *testing.T) {
 			t.Errorf("%s com Files: %s", id, got)
 		}
 	}
-	g := comGlobal(t, "[application/json, application/x-www-form-urlencoded]")
-	if got := naRede(t, r, g, "arq", soCorpo(`{"nome":"x","arquivo":"VALOR-SENTINELA"}`)); got != msg {
-		t.Errorf("global: %s", got)
+	for _, global := range []string{
+		"[application/json, application/x-www-form-urlencoded]",
+		"[application/x-www-form-urlencoded, application/json]",
+		"[application/x-www-form-urlencoded]",
+	} {
+		g := comGlobal(t, global)
+		if got := naRede(t, r, g, "arq", soCorpo(`{"nome":"x","arquivo":"VALOR-SENTINELA"}`)); got != msg {
+			t.Errorf("global %s: %s", global, got)
+		}
 	}
 	// 14: 3.x com JSON e urlencoded e campo binário vai JSON (caracterização)
 	// e só urlencoded com campo binário, sem a marca, vai como antes
