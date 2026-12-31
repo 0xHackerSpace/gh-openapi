@@ -41,8 +41,8 @@ type formPlan struct {
 	vals      map[string]Value           // os mesmos, lidos em ordem
 	secret    map[string]bool            // caminhos de senha: campo de topo ou campo/propriedade explodida (D4)
 	secrets   []string                   // valores de senha informados, para scrub
-	// schemaSecrets: valores de senha do const, exemplos, default e enum dos
-	// campos informados, só na tool (SPEC-022): o problema que os cita perde o motivo.
+	// schemaSecrets: valores de senha dos itens do enum dos campos informados,
+	// só na tool (SPEC-022): o problema que os cita perde o motivo.
 	schemaSecrets []string
 }
 

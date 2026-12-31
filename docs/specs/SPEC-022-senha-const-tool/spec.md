@@ -185,8 +185,9 @@ traz chave de senha no `const`, exemplo, `default` ou `enum`:
 ## Fora de escopo
 
 Limites conhecidos, registrados para não parecerem esquecimento. Neles, o
-que fica é o texto da senha visível no schema da tool; nenhum faz a tool
-enviar senha:
+que fica é o texto da senha visível no schema da tool (no caso dos ramos
+irmãos, também no motivo do erro de validação); nenhum faz a tool enviar
+senha:
 
 - **Chave mais funda.** Chave de senha dentro de um objeto aninhado no
   `const`, exemplo ou `default` (ex.: `{"meta": {"password": "x"}}`). Objeto
@@ -206,12 +207,12 @@ enviar senha:
   `const`; como no `allOf` do campo, o campo não é tratado como senha e o
   valor aparece no `tools/list`. A chamada da tool com `creds` segue
   recusada pela validação (`'const' failed`, sem o valor) e não envia a
-  senha. Vai para issue própria.
+  senha. Vai para a issue #123.
 - **Ramos irmãos no corpo, na 3.0.** Quando dois ramos `allOf`, `anyOf` ou
   `oneOf` do corpo declaram `creds` com `enum` diferentes, só o primeiro
   conta para esconder o motivo do erro de validação da tool; a senha do
   `enum` do outro ramo pode aparecer nesse motivo (lido, não verificado).
-  Nenhum faz a tool enviar a senha. Vai para issue própria.
+  Nenhum faz a tool enviar a senha. Vai para a issue #123.
 - Senha citada em texto livre da spec (`description`, `title`).
 - Campos que não são de corpo urlencoded (JSON, multipart, parâmetros).
 
@@ -365,8 +366,8 @@ esconde também o motivo de outro problema da mesma chamada que contenha
 esse trecho; só na tool.
 
 _Emenda (issue #118, 2026-12-31): `ValueSecrets.Values` traz só os valores
-de senha dos itens do `enum`, o único valor que o validador cita (o 3.0; o
-2020-12 diz só `'enum' failed` e `'const' failed`, e a 3.0 não aceita
+de senha dos itens do `enum`, o único valor que o validador cita (o legado;
+o 2020-12 diz só `'enum' failed` e `'const' failed`, e o legado ignora
 `const`). Valores de senha de `example`, `examples`, `default` e `const` não
 entram: não chegam ao erro de validação e escondiam o motivo de problema de
 outro campo da mesma chamada. O efeito acima fica restrito a valor de senha

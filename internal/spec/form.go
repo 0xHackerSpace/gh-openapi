@@ -212,8 +212,8 @@ func (w *valueWalk) collect(r *openapi3.SchemaRef, seen map[*openapi3.Schema]boo
 			w.keys[k] = true
 		}
 	}
-	// Só o enum: é o único valor que o validador cita (o 3.0; o 2020-12 diz
-	// só "'enum' failed" e "'const' failed", e a 3.0 não aceita const).
+	// Só o enum: é o único valor que o validador cita (o legado; o 2020-12 diz
+	// só "'enum' failed" e "'const' failed", e o legado ignora const).
 	// Exemplo e default esconderiam o motivo de outro campo (issue #118).
 	for _, x := range v.Enum {
 		m, _ := x.(map[string]any)
