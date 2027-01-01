@@ -69,6 +69,16 @@ dizem que a operação só roda pela CLI, com o comando gerado. Campo opcional:
 o campo sai do schema da tool, a descrição diz que só a CLI o envia, a tool
 envia sem ele, e a chamada que o traz é recusada sem requisição.
 
+_Emenda (issue #123, 2027-01-01): a propriedade de senha que conta para a
+chave é a de qualquer declaração do campo (com o `enum` numa e o
+`pin: {format: password}` em outra, todo item com `pin` torna o campo
+senha). Ramo `anyOf`/`oneOf` cujo `required` cita a senha sai inteiro do
+schema da tool; sem ramo nenhum, `[{not: {}}]`; o "ou null" da 3.1 vira só
+`{type: null}`. Se todo ramo `anyOf`/`oneOf` (fora o `null`) exige a
+propriedade de senha pelo `required`, ela é obrigatória, e com o campo
+obrigatório a operação só roda pela CLI (SPEC-025, decisões 9 e 10).
+(Autorizado pelo Ian em 2027-01-01, issue #123.)_
+
 **Valor nunca no resultado.** Nenhum resultado de tool dessa operação traz o
 valor da senha do `const`, nem em erro de validação.
 

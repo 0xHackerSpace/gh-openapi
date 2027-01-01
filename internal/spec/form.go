@@ -114,8 +114,10 @@ func FormExploded(doc *openapi3.T, enc *openapi3.Encoding) bool {
 
 // FormSecretProps são as propriedades de senha do campo objeto s que vão no
 // fio como campos de topo (FormExploded), e quais delas o objeto exige.
-// Contam também as dos ramos allOf do campo e o required de qualquer ramo
-// (SPEC-025, decisões 2 e 6); basta uma declaração do nome ser de senha.
+// Contam também as dos ramos allOf do campo (SPEC-025, decisões 2 e 6);
+// basta uma declaração do nome ser de senha. É exigida a que o required do
+// campo ou de um ramo allOf cita, ou que todo ramo anyOf (ou todo oneOf)
+// exige, fora o ramo null (SPEC-025, decisão 10).
 func FormSecretProps(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.SchemaRef) (all, required []string) {
 	s = withoutNull(s)
 	if s == nil || s.Value == nil || !FormExploded(doc, enc) {
@@ -133,8 +135,9 @@ func FormSecretProps(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.Schema
 
 // secretProps junta os nomes das propriedades de senha declaradas nos
 // schemas ss e nos ramos allOf deles (branches: também anyOf e oneOf), em
-// qualquer profundidade, e o required de todos esses nós. Um nome é de
-// senha quando qualquer declaração dele é (Secret).
+// qualquer profundidade, e os nomes exigidos: o required desses nós e o que
+// todo ramo anyOf (ou todo oneOf) exige (everyRequires). Um nome é de senha
+// quando qualquer declaração dele é (Secret).
 func secretProps(branches bool, ss ...*openapi3.SchemaRef) (map[string]bool, map[string]bool) {
 	secret, req, seen := map[string]bool{}, map[string]bool{}, map[*openapi3.Schema]bool{}
 	var walk func(*openapi3.SchemaRef)
@@ -151,6 +154,11 @@ func secretProps(branches bool, ss ...*openapi3.SchemaRef) (map[string]bool, map
 		for _, n := range r.Value.Required {
 			req[n] = true
 		}
+		for _, alt := range []openapi3.SchemaRefs{r.Value.AnyOf, r.Value.OneOf} {
+			for n := range everyRequires(alt, map[*openapi3.Schema]bool{r.Value: true}) {
+				req[n] = true
+			}
+		}
 		subs := r.Value.AllOf
 		if branches {
 			subs = slices.Concat(r.Value.AllOf, r.Value.AnyOf, r.Value.OneOf)
@@ -163,6 +171,53 @@ func secretProps(branches bool, ss ...*openapi3.SchemaRef) (map[string]bool, map
 		walk(s)
 	}
 	return secret, req
+}
+
+// everyRequires são os nomes que todo ramo não null de alt exige: pelo
+// required dele, de um ramo allOf dele, ou de todo ramo anyOf/oneOf dele.
+// Ramo já no caminho (ciclo) não exige nada.
+func everyRequires(alt openapi3.SchemaRefs, path map[*openapi3.Schema]bool) map[string]bool {
+	var out map[string]bool
+	for _, b := range alt {
+		if b != nil && b.Value != nil && slices.Equal(b.Value.Type.Slice(), []string{"null"}) {
+			continue
+		}
+		got := requiredBy(b, path)
+		if out == nil {
+			out = got
+			continue
+		}
+		for n := range out {
+			if !got[n] {
+				delete(out, n)
+			}
+		}
+	}
+	return out
+}
+
+// requiredBy são os nomes que todo valor aceito por r traz (everyRequires).
+func requiredBy(r *openapi3.SchemaRef, path map[*openapi3.Schema]bool) map[string]bool {
+	out := map[string]bool{}
+	if r == nil || r.Value == nil || path[r.Value] {
+		return out
+	}
+	path[r.Value] = true
+	defer delete(path, r.Value)
+	for _, n := range r.Value.Required {
+		out[n] = true
+	}
+	for _, b := range r.Value.AllOf {
+		for n := range requiredBy(b, path) {
+			out[n] = true
+		}
+	}
+	for _, alt := range []openapi3.SchemaRefs{r.Value.AnyOf, r.Value.OneOf} {
+		for n := range everyRequires(alt, path) {
+			out[n] = true
+		}
+	}
+	return out
 }
 
 // ValueSecrets são as chaves de senha nos valores do schema de um campo

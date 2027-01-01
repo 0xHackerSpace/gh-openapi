@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-31
-atualizado_em: 2026-12-31
+atualizado_em: 2027-01-01
 implementado_por:
   - internal/spec/form.go
   - internal/mcpserver/schema.go
@@ -92,9 +92,11 @@ como senha: só o motivo do erro fica escondido.
 do schema vindo de ramo `allOf` do campo ou de outra declaração do campo
 nos ramos do corpo.
 
-**CLI.** Não muda: o comando gerado e o `call` validam contra o schema
-inteiro, enviam a senha e a mascaram no `--dry-run` e nos erros
-(SPEC-017-46, SPEC-022-09).
+**CLI.** O comando gerado e o `call` validam contra o schema inteiro,
+enviam a senha e a mascaram no `--dry-run` e nos erros (SPEC-017-46,
+SPEC-022-09). A máscara passa a cobrir a propriedade de objeto explodido
+que qualquer declaração do campo tem como senha (retrabalho 1): mascara
+tudo o que mascarava antes, e mais.
 
 ## Critérios de aceitação
 
@@ -207,7 +209,14 @@ urlencoded com campo objeto explodido:
   declaração do campo nos ramos do corpo vira o motivo fixo de valores
   escondidos. Efeito aceito na SPEC-022: um valor de senha curto esconde
   também o motivo de outro problema da mesma chamada que o contenha.
-- CLI: nada muda.
+- CLI: envia o mesmo; a máscara cobre também a propriedade de senha de
+  outra declaração do campo.
+- Pela decisão 10, campo obrigatório cujos ramos `anyOf`/`oneOf` todos
+  exigem a senha deixa a operação só na CLI. Hoje a tool anuncia
+  `[{not: {}}]` e nenhuma chamada passa. Exceção: com um ramo `null` entre
+  os ramos (3.1, `type: [object, "null"]`), a base 4711f19 aceitava
+  `creds: null` e enviava o corpo sem `creds` (conferido num teste local
+  descartado); passa a ser só CLI, como o "ou null" de um ramo só já era.
 
 ## Fora de escopo
 
@@ -226,6 +235,8 @@ urlencoded com campo objeto explodido:
 - **`example` e `default` ao lado de `$ref` na 3.1.** A `kin-openapi` os
   aplica na cópia do componente, não num ramo `allOf`; já estão cobertos
   pela SPEC-022.
+- **`dependentRequired` e `dependentSchemas`.** A senha exigida por essas
+  palavras não conta para tratar o campo como senha (decisão 8).
 - **CLI na 3.0.** O erro de validação da CLI continua citando o `enum`
   inteiro, com a senha do schema: é a spec que a pessoa já tem
   (SPEC-022-09).
@@ -279,6 +290,10 @@ item correspondente.
 4. **Caso 3.1 nos erros.** Os critérios SPEC-025-11 a 13 valem também na 3.1: corpo com `$ref` e `enum`, sem `const`, cai no validador legado, que cita o `enum` inteiro. Decidido pelo Ian em 2026-12-31, após a conferência do `especialista-openapi`; prevalece sobre o texto do critério citado.
 5. **Recusa atual na primeira declaração do corpo.** A recusa "só CLI" que `internal/invoke/form.go:83` já faz, quando a primeira declaração num ramo do corpo exige a senha, continua (SPEC-025-13). Decidido pelo Ian em 2026-12-31, após a conferência do `especialista-openapi`; prevalece sobre o texto do critério citado.
 6. **`required` em outro ramo `allOf`.** O `required: [password]` de qualquer ramo `allOf` do campo conta, por exemplo `{$ref: Creds, required: [password]}` na 3.1: a propriedade sai do schema da tool e vale a SPEC-017-48 (SPEC-025-09). Decidido pelo Ian em 2026-12-31, após a conferência do `especialista-openapi`; prevalece sobre o texto do critério citado.
+7. **Ramos `anyOf` do corpo (SPEC-025-12).** O caso `anyOf` do corpo não vaza na `main` (o validador diz só `doesn't match any schema from "anyOf"`): o teste dele fica como guarda, não como comportamento novo. Decidido pelo Ian em 2027-01-01.
+8. **`dependentRequired` e `dependentSchemas`.** Ficam em "Fora de escopo". Decidido pelo Ian em 2027-01-01.
+9. **Escolhas do retrabalho 1.** Aceitas as três: com o `enum` na primeira declaração do campo e o `pin: {format: password}` em outra, o campo vira senha; sem ramo `anyOf`/`oneOf` que sobre, a lista vira `[{not: {}}]`; o "ou null" da 3.1 com o objeto que exige a senha vira só `{type: null}`. Emendas na SPEC-017-47 e na SPEC-022. Decidido pelo Ian em 2027-01-01.
+10. **Todo ramo exige a senha.** Campo cujos ramos `anyOf` (ou `oneOf`) todos exigem a propriedade de senha pelo `required` (direto ou por `allOf` dentro do ramo; o ramo `null` não conta) tem a senha exigida: obrigatório, a operação fica só na CLI (SPEC-017-48). Só alguns ramos: o ramo que a exige sai e o campo segue na tool. Decidido pelo Ian em 2027-01-01.
 
 ## Emendas necessárias
 
@@ -295,9 +310,10 @@ A fazer quando esta spec for aprovada:
 - **SPEC-017, Notas de estado**: o limite "dentro de `allOf` do campo,
   segue no schema" passa a apontar para a SPEC-025 (se a questão 2 for
   (A)).
-- **SPEC-017-47** (retrabalho do PR #128, aguarda o Ian): o ramo
-  `anyOf`/`oneOf` do campo cujo `required` cita a senha sai inteiro do
-  schema da tool, em vez de só perder o nome do `required`.
+- **SPEC-017-47** (retrabalho do PR #128): o ramo `anyOf`/`oneOf` do
+  campo cujo `required` cita a senha sai inteiro do schema da tool, em vez
+  de só perder o nome do `required` (decisão 9). Feita em 2027-01-01, com a
+  da SPEC-017-48 (decisão 10) e a da SPEC-022.
 
 ## Notas de estado
 
@@ -416,3 +432,29 @@ Retrabalho 1 do PR #128 (`implementador`, 2026-12-31), pelas revisões de
 
 Não verificado no retrabalho: cliente MCP real; API real com essas formas;
 CI do PR.
+
+Retrabalho 2 do PR #128 (`implementador`, 2027-01-01), pela revisão do
+`revisor` e pelas decisões 7 a 10:
+
+- `secretProps` (`internal/spec/form.go`) passa a contar como exigido o
+  nome que todo ramo `anyOf` (ou todo `oneOf`) do campo exige, pelo
+  `required` do ramo, de um `allOf` dele ou de todos os ramos
+  `anyOf`/`oneOf` dele, fora o ramo `null`, com guarda de ciclo
+  (`everyRequires`, `requiredBy`). `FormSecretProps` devolve esse nome em
+  `required`, e `secretFields` (`server.go`) já manda a operação para a CLI
+  quando o campo é obrigatório (decisão 10). Só alguns ramos: nada muda.
+- Testes novos (T12), que falham na base 4711f19:
+  `TestFormSecretPropsTodosRamos` (`internal/spec`) e
+  `TestAllofSenhaTodosRamosExigem` (`internal/mcpserver`). Neles, o "ou
+  null" de um ramo só já ia para a CLI na base (pelo `withoutNull`) e é
+  guarda; o "ou null" entre dois ramos exigentes (3.1) falhava.
+  `TestAllofSenhaPinOutraDeclaracao` passou a conferir o motivo ("allowed
+  values hidden" ou "only goes through the CLI").
+- Guia `servidor-mcp` (`.md` e `.pt-BR.md`), comentário de
+  `FormSecretProps`, `plan.md` e as emendas das decisões 9 e 10.
+
+Não verificado no retrabalho 2: propriedade de senha declarada só dentro
+de ramos `anyOf`/`oneOf` do campo (sem declaração no topo nem em `allOf`)
+segue como entrada da tool, na base e depois (visto num teste local
+descartado); não tratado, depende de decisão do Ian. Cliente MCP
+real; API real; CI do PR.

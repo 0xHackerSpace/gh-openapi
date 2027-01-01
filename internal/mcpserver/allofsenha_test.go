@@ -482,3 +482,65 @@ func TestAllofSenhaRamoRequired(t *testing.T) {
 		}
 	}
 }
+
+// T12 (retrabalho 2 do PR #128, decisão 10): creds obrigatório cujos ramos
+// anyOf/oneOf todos exigem a senha (também o "ou null" da 3.1): a operação
+// só roda pela CLI e nada é enviado. Só alguns ramos: a tool segue com o
+// ramo que sobra.
+func TestAllofSenhaTodosRamosExigem(t *testing.T) {
+	props := `"properties":{"user":{"type":"string"},"password":{"type":"string"},"token":{"type":"string"}}`
+	todos := []struct{ nome, creds string }{
+		{"oneOf", `{"type":"object",` + props + `,"oneOf":[{"required":["password"]},{"required":["password","user"]}]}`},
+		{"anyOf", `{"type":"object",` + props + `,"anyOf":[{"required":["password"]},{"required":["password","user"]}]}`},
+		{"allOf no ramo", `{"type":"object",` + props + `,"oneOf":[{"allOf":[{"required":["password"]}]},{"required":["password","token"]}]}`},
+		{"ou null", `{"anyOf":[{"type":"object",` + props + `,"required":["password"]},{"type":"null"}]}`},
+	}
+	for _, c := range todos {
+		for _, v := range []string{"3.0.3", "3.1.0"} {
+			todosExigem(t, v+" "+c.nome, v, c.creds)
+		}
+	}
+	todosExigem(t, "3.1 ou null entre ramos", "3.1.0", `{"type":["object","null"],`+props+`,"anyOf":[{"required":["password"]},{"required":["password","user"]},{"type":"null"}]}`)
+
+	for _, kw := range []string{"oneOf", "anyOf"} {
+		for _, v := range []string{"3.0.3", "3.1.0"} {
+			a := novaAPI(t)
+			creds := `{"type":"object",` + props + `,"` + kw + `":[{"required":["password"]},{"required":["token"]}]}`
+			cs, _ := conectar(t, allofSpec(t, v, campo(creds, true), credsU), a.URL, nil, nil)
+			tool := tools(t, cs)["a_create"]
+			cr, breq := credsOf(schemaOf(t, tool))
+			want := `{"` + kw + `":[{"required":["token"]}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`
+			if got, _ := json.Marshal(cr); string(got) != want || len(breq) != 1 || strings.Contains(tool.Description, "only runs on the CLI") {
+				t.Errorf("%s %s alguns: %s %v %q", v, kw, got, breq, tool.Description)
+			}
+			text, isErr := chamar(t, cs, "a_create", json.RawMessage(`{"body":{"creds":{"token":"t"}}}`))
+			if isErr || len(a.pedidos()) != 1 {
+				t.Errorf("%s %s alguns: %q", v, kw, text)
+			}
+		}
+	}
+}
+
+// todosExigem confere que creds obrigatório com o schema dado deixa a
+// operação só na CLI, sem enviar nada e sem a senha na resposta.
+func todosExigem(t *testing.T, nome, version, creds string) {
+	t.Helper()
+	a := novaAPI(t)
+	cs, _ := conectar(t, allofSpec(t, version, campo(creds, true), credsU), a.URL, nil, nil)
+	tool := tools(t, cs)["a_create"]
+	all, _ := json.Marshal(tool)
+	semAllofSenha(t, nome+" tools/list", string(all))
+	if d := tool.Description; !strings.Contains(d, "This operation only runs on the CLI: the password field creds/password is required") {
+		t.Errorf("%s: descrição %q", nome, d)
+	}
+	for _, args := range []string{`{}`, `{"body":{"creds":{"user":"u"}}}`, `{"body":{"creds":{"token":"t"}}}`, `{"body":{"nome":"n","creds":` + allofVal + `}}`} {
+		text, isErr := chamar(t, cs, "a_create", json.RawMessage(args))
+		semAllofSenha(t, nome+" "+args, text)
+		if !isErr || !strings.Contains(text, "This operation only runs on the CLI") || !strings.Contains(text, "creds/password") {
+			t.Errorf("%s %s: %q", nome, args, text)
+		}
+	}
+	if got := a.pedidos(); len(got) != 0 {
+		t.Errorf("%s: requisições %+v", nome, got)
+	}
+}

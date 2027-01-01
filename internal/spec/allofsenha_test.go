@@ -25,6 +25,10 @@ components:
     CredsReq: {type: object, required: [password], properties: {user: {type: string}, password: {type: string}}}
     CicloA:
       allOf: [{$ref: '#/components/schemas/CicloA'}, {const: {password: S1}}]
+    CicloO:
+      type: object
+      properties: {password: {type: string}}
+      oneOf: [{$ref: '#/components/schemas/CicloO'}, {required: [password]}]
     Holder:
       type: object
       properties:
@@ -149,6 +153,42 @@ func TestFormSecretPropsAllOf(t *testing.T) {
 		}
 		if all, req := FormSecretProps(doc, nil, props[c.name]); all != nil || req != nil {
 			t.Errorf("%s sem encoding: %v %v", c.name, all, req)
+		}
+	}
+}
+
+// T12 (retrabalho 2 do PR #128, decisão 10): todo ramo anyOf/oneOf exige a
+// senha (também por allOf dentro do ramo, fora o ramo null): é exigida;
+// só alguns ramos, não; ciclo por oneOf termina sem exigir.
+func TestFormSecretPropsTodosRamos(t *testing.T) {
+	doc := allofDoc(t, "3.1.0", `        todosOneOf: {$ref: '#/components/schemas/Creds', oneOf: [{required: [password]}, {required: [password, user]}]}
+        todosAnyOf: {$ref: '#/components/schemas/Creds', anyOf: [{required: [password]}, {required: [password, user]}]}
+        allOfNoRamo: {$ref: '#/components/schemas/Creds', oneOf: [{allOf: [{required: [password]}]}, {required: [password]}]}
+        aninhado: {$ref: '#/components/schemas/Creds', oneOf: [{anyOf: [{required: [password]}, {required: [password, user]}]}, {required: [password]}]}
+        ouNull: {type: [object, 'null'], properties: {password: {type: string}}, anyOf: [{required: [password]}, {required: [password, user]}, {type: 'null'}]}
+        alguns: {$ref: '#/components/schemas/Creds', oneOf: [{required: [password]}, {required: [user]}]}
+        soNull: {type: [object, 'null'], properties: {password: {type: string}}, anyOf: [{type: 'null'}]}
+        ciclo: {$ref: '#/components/schemas/CicloO'}
+`)
+	yes := true
+	enc := &openapi3.Encoding{Style: "form", Explode: &yes}
+	props := doc.Components.Schemas["Holder"].Value.Properties
+	for _, c := range []struct {
+		name string
+		req  []string
+	}{
+		{"todosOneOf", []string{"password"}},
+		{"todosAnyOf", []string{"password"}},
+		{"allOfNoRamo", []string{"password"}},
+		{"aninhado", []string{"password"}},
+		{"ouNull", []string{"password"}},
+		{"alguns", nil},
+		{"soNull", nil},
+		{"ciclo", nil},
+	} {
+		all, req := FormSecretProps(doc, enc, props[c.name])
+		if !slices.Equal(all, []string{"password"}) || !slices.Equal(req, c.req) {
+			t.Errorf("%s: %v %v", c.name, all, req)
 		}
 	}
 }

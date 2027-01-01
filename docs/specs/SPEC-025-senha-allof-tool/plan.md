@@ -1,7 +1,7 @@
 ---
 spec: SPEC-025
 criado_em: 2026-12-31
-atualizado_em: 2026-12-31
+atualizado_em: 2027-01-01
 ---
 
 # Plano — SPEC-025
@@ -9,7 +9,7 @@ atualizado_em: 2026-12-31
 Aprovado pelo Ian em 2026-12-31, com as recomendações (seção "Decidido pelo Ian em 2026-12-31" no fim).
 
 Escrito pelo `planejador` a partir da spec aprovada (issue #123) e da `main`
-em 345ba73. As decisões 1 a 6 da spec ("Decisões do dono") valem como
+em 345ba73. As decisões 1 a 10 da spec ("Decisões do dono") valem como
 escritas; as 4 a 6 prevalecem sobre o texto dos critérios que citam. Nada foi executado: o comportamento da
 `kin-openapi` v0.154.0 citado aqui foi lido no código, não rodado.
 
@@ -19,13 +19,13 @@ A mesma divisão da SPEC-022: a regra fica em `internal/spec/form.go` e é
 usada pelo catálogo (schema e descrição da tool) e pelo `invoke` (recusa e
 motivo escondido da tool). Muda o percurso: os ramos `allOf` do campo
 passam a ser olhados, e o `invoke` olha toda declaração do campo no corpo
-para esconder o motivo. A CLI não muda: nada do que ela usa (`Field.Secret`,
-`cmd/generated.go`, `formPlan.secret`, `subProp`, `property`, `scrub`) é
-tocado, e `FormSecretProps`/`FormValueSecrets` só são lidos pela
-`mcpserver` e pelo `invoke` sob `NoSecrets` (busca em código não de teste).
-`catalog.go` e `server.go` não mudam de código: `secretFields`, `cliOnly` e
+para esconder o motivo. Implementado (retrabalhos 1 e 2 do PR #128): a CLI
+envia o mesmo, mas a máscara do `invoke` soma `FormSecretProps` ao
+`subProp` (basta uma declaração do nome ser de senha) e cobre mais que
+antes. `catalog.go` passa as declarações do campo (`FormDeclarations`) a
+`FormValueSecrets`; `server.go` não muda: `secretFields`, `cliOnly` e
 `formLine` já leem `SecretProps`, `SecretRequired` e
-`ValueSecrets.Required`, que passam a vir preenchidos pelos ramos `allOf`.
+`ValueSecrets.Required`, que passam a vir preenchidos pelos ramos do campo.
 
 ### Forma que a `kin-openapi` entrega (lido, v0.154.0)
 
@@ -53,26 +53,29 @@ tocado, e `FormSecretProps`/`FormValueSecrets` só são lidos pela
 
 ### `internal/spec/form.go`
 
-**`allOfProps` (novo, não exportado).** Junta as propriedades declaradas em
-`s` e nos ramos `allOf` dele, em qualquer profundidade (com `seen` contra
-ciclo; a primeira declaração de um nome vale, topo antes dos ramos, ramos em
-ordem), e o `required` de todos esses nós, unido (decisão 6: o
-`required: [password]` de qualquer ramo `allOf` conta).
+**`secretProps` (não exportado; implementado no lugar do `allOfProps`
+planejado).** Junta os nomes das propriedades de senha declaradas em `s` e
+nos ramos `allOf` dele (com `branches`, também `anyOf`/`oneOf`), em
+qualquer profundidade e com `seen` contra ciclo; basta uma declaração do
+nome ser de senha (OU). Junta também os nomes exigidos: o `required` desses
+nós (decisão 6) e, pela decisão 10, o nome que todo ramo `anyOf` (ou todo
+`oneOf`) exige, fora o ramo `null` (`everyRequires`/`requiredBy`, com
+guarda de caminho contra ciclo).
 
 ```go
-func allOfProps(s *openapi3.SchemaRef) (props openapi3.Schemas, required map[string]bool)
+func secretProps(branches bool, ss ...*openapi3.SchemaRef) (secret, required map[string]bool)
 ```
 
 **`FormSecretProps`.** Depois de `withoutNull` e `FormExploded`, usa
-`allOfProps` em vez de `s.Value.Properties`/`s.Value.Required`; o retorno
-cedo passa a ser "nenhuma propriedade em `allOfProps`". Saída igual à de
-hoje quando o campo não tem `allOf` (SPEC-025-10, 17). Dá SPEC-025-09 e a
+`secretProps(false, s)` em vez de `s.Value.Properties`/`s.Value.Required`.
+Saída igual à de hoje quando o campo não tem `allOf` nem ramos que todos
+exigem a senha (SPEC-025-10, 17). Dá SPEC-025-09 e a
 decisão 6: `password` declarada só no ramo `{$ref: Creds}` entra em `all`;
 obrigatória em qualquer ramo entra em `required`.
 
 **`valueWalk`.**
 
-- `top *openapi3.Schema` vira `props openapi3.Schemas` (o `allOfProps` de
+- `top *openapi3.Schema` vira `props openapi3.Schemas` (o `secretProps` de
   `withoutNull(s)`), e `secretKey` consulta `node.Properties` e `props`:
   chave declarada como senha (`format: password` com outro nome) num ramo
   `allOf` irmão do `const` é de senha ("Schema da tool": "ou por ser
@@ -96,17 +99,21 @@ obrigatória em qualquer ramo entra em `required`.
   `$defs` se outra entrada da mesma tool o usa (SPEC-025-09).
 - A limpeza de `v.Required` sai de dentro do `if len(v.Properties) > 0`: o
   ramo `{required: [password]}` da 3.1 (decisão 6) não tem `properties`.
+- Implementado no retrabalho 1 (decisão 9): ramo `anyOf`/`oneOf` cujo
+  `required` (ou o de um `allOf` dele) cita um nome retirado sai inteiro
+  (`requiresAny`); sem ramo nenhum, `[{not: {}}]`.
 - `formBody` e o retorno cedo de `dropProps` não mudam: com `names` vazio
   o schema fica igual ao de hoje (SPEC-025-04, 10).
 
 ### Motivo escondido no `invoke` (`internal/invoke/form.go`, `planForm`)
 
-- Helper novo, `declarations(s, name)`: toda declaração de `name` no corpo,
+- Helper novo, `spec.FormDeclarations(s, name)` (implementado em
+  `internal/spec/form.go`, usado também pelo catálogo): toda declaração de `name` no corpo,
   no topo e nos ramos `allOf`, `anyOf` e `oneOf` em qualquer profundidade,
   na ordem de `property` (a primeira é a de `p.prop(k)`), com `seen`.
   `property` (`invoke.go`) **não** muda: o `readOnly` do corpo a usa.
 - Sob `NoSecrets`: `Values` de `spec.FormValueSecrets(doc, p.encOf(k), d)`
-  para cada `d` de `declarations(p.schema, k)` vão a `addSchemaSecret`
+  para cada `d` de `spec.FormDeclarations(p.schema, k)` vão a `addSchemaSecret`
   (decisão 3; SPEC-025-11, 12). `cliOnly` continua só pela primeira
   declaração (`p.prop(k)`), como em `form.go:83` hoje (decisões 3 e 5): um
   ramo do corpo que exige a senha não manda o campo para a CLI, mas a
@@ -120,11 +127,11 @@ obrigatória em qualquer ramo entra em `required`.
 
 | Arquivo | Ação | Papel |
 |---|---|---|
-| `internal/spec/form.go` | alterar | `allOfProps`; `FormSecretProps`; `valueWalk` (`props`, `collect`, `requires`, `secretKey`) |
+| `internal/spec/form.go` | alterar | `secretProps`, `everyRequires`, `requiredBy`, `FormDeclarations`; `FormSecretProps`; `valueWalk` (`props`, `collect`, `requires`, `secretKey`) |
 | `internal/spec/allofsenha_test.go` | criar | predicado com `allOf`, `$ref` com irmãos (3.1), composição, caixa, `required` em outro ramo, ciclo |
 | `internal/mcpserver/schema.go` | alterar | `dropPropsIn`: ramos `allOf`, `Required` fora do guarda |
 | `internal/mcpserver/allofsenha_test.go` | criar | caracterização, `tools/list`, descrição, chamadas, zero requisições, sentinela |
-| `internal/invoke/form.go` | alterar | `declarations`; `Values` de toda declaração sob `NoSecrets` |
+| `internal/invoke/form.go` | alterar | `FormDeclarations`; `FormSecretProps` na máscara; `Values` de toda declaração sob `NoSecrets` |
 | `internal/invoke/allofsenha_test.go` | criar | motivo escondido 3.0 e 3.1 legado; recusa da primeira declaração; CLI igual |
 | `cmd/allofsenha_test.go` | criar | SPEC-025-16 pelo comando gerado e pelo `call` |
 | `docs/servidor-mcp.md`, `docs/servidor-mcp.pt-BR.md` | alterar | item "Form body" |
@@ -201,8 +208,8 @@ salvo onde diz.
 | SPEC-025-06 | `anyOf` com `null` não exige; `dropPropsIn` desce `anyOf` e `allOf` | sem sentinela; `creds` no schema; ramo objeto sem a chave; chamada com `creds` que não bate: sem sentinela |
 | SPEC-025-07 | (d) sobre (c): `oneOf` só exige com os dois ramos | um ramo: sem sentinela, `creds` na tool; dois ramos: tratado como senha |
 | SPEC-025-08 | `collect` por `SecretName` em qualquer caixa, e `secretKey` com `props` dos ramos `allOf` | `PASSWORD` e `client_secret` (e `Client_Secret`) em `const`, `enum`, `example`, `examples`, `default` de ramo `allOf`, declarada ou não: chave fora do JSON da tool |
-| SPEC-025-09 | `allOfProps` em `FormSecretProps`; `dropPropsIn` no ramo; `secretFields` como hoje | sem `password` no schema de `creds` nem em `$defs`; descrição com `creds/password` e "only the CLI sends it"; `password` obrigatória em `Creds` ou por `{$ref: Creds, required: [password]}` (decisão 6) com `creds` obrigatório: só CLI |
-| SPEC-025-10 | `allOfProps` sem senha: retorno cedo de `dropProps` | caracterização antes da mudança, comparada igual depois |
+| SPEC-025-09 | `secretProps` em `FormSecretProps`; `dropPropsIn` no ramo; `secretFields` como hoje | sem `password` no schema de `creds` nem em `$defs`; descrição com `creds/password` e "only the CLI sends it"; `password` obrigatória em `Creds` ou por `{$ref: Creds, required: [password]}` (decisão 6) com `creds` obrigatório: só CLI |
+| SPEC-025-10 | `secretProps` sem senha: retorno cedo de `dropProps` | caracterização antes da mudança, comparada igual depois |
 | SPEC-025-11 | `declarations` leva os `Values` de toda declaração a `addSchemaSecret` | 3.0 e 3.1 legado (decisão 4: `$ref` e `enum`, sem `const`): `creds` igual a um item de cada `enum`, fora dos dois, `{}`, `null`: nenhum resultado com o sentinela |
 | SPEC-025-12 | o mesmo de 11 | topo mais ramo `allOf`; ramos `anyOf` e `oneOf`; corpo `type: object`; 3.0 e 3.1 legado |
 | SPEC-025-13 | `formBody` só vê os campos do topo; `cliOnly` só pela primeira declaração | `tools/list` sem sentinela nos casos de 11 e 12; `creds` no schema quando está no topo, sem "only runs on the CLI"; com a primeira declaração num ramo do corpo exigindo a senha, a recusa "only goes through the CLI" de hoje continua (decisão 5) |

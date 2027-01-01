@@ -123,6 +123,17 @@ Todas dependem da aprovação do plano pelo Ian.
   na base; nits de `plan.md`, `spec.md` e `limitacoes.pt-BR.md`; guia
   `servidor-mcp` (`.md` e `.pt-BR.md`) · _(SPEC-025-01, SPEC-025-09,
   SPEC-025-11, SPEC-025-15)_
+- [x] **T12** — Retrabalho 2 do PR #128: em `secretProps`, nome que todo
+  ramo `anyOf`/`oneOf` exige (fora o `null`) conta como exigido
+  (decisão 10); testes que falham na base (`TestFormSecretPropsTodosRamos`,
+  `TestAllofSenhaTodosRamosExigem`) e o caso "só alguns ramos" com `creds`
+  obrigatório; motivo conferido em `TestAllofSenhaPinOutraDeclaracao`;
+  comentário de `FormSecretProps`; guia `servidor-mcp` (`.md` e
+  `.pt-BR.md`) · _(SPEC-025-09, SPEC-025-15)_
+- [x] **T13** — Decisões 7 a 10 do Ian (2027-01-01) na spec; "Fora de
+  escopo" com `dependentRequired`/`dependentSchemas`; `spec.md` (CLI,
+  Compatibilidade, Notas de estado) e `plan.md` pelo implementado;
+  emendas na SPEC-017-47, SPEC-017-48 e SPEC-022 · _(SPEC-025-17)_
 
 ## Verificação final
 
