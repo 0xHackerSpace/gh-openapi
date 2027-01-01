@@ -5,10 +5,10 @@
 - A `application/x-www-form-urlencoded` body is sent (see [generated
   commands](comandos-gerados.md)), but the MCP tool never takes a password
   field: an operation with a required password field only runs on the CLI.
-  This includes an object field whose `const`, every `enum` item or every
-  `anyOf`/`oneOf` branch carries the password. The password key still shows
-  in the tool schema when it is nested deeper in a value, comes from an
-  `allOf` branch, is in a component reached another way (`items`, `not`,
+  This includes an object field whose `const`, every `enum` item, every
+  `anyOf`/`oneOf` branch or any one `allOf` branch carries the password.
+  The password key still shows in the tool schema when it is nested deeper
+  in a value, is in a component reached another way (`items`, `not`,
   `additionalProperties`...) or shared with another input of the same tool,
   or is in free text (`description`, `title`); no such case sends it. A
   charset other than UTF-8 is not converted, and the body nesting that

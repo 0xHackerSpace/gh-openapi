@@ -80,12 +80,15 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 	cliOnly := map[string]bool{} // campos que só a CLI envia: o valor permitido traz a senha (SPEC-022)
 	for _, k := range sortedKeys(obj) {
 		if in.NoSecrets {
-			vs := spec.FormValueSecrets(doc, p.encOf(k), p.prop(k))
-			if len(vs.Required) > 0 {
+			if len(spec.FormValueSecrets(doc, p.encOf(k), p.prop(k)).Required) > 0 {
 				cliOnly[k] = true // qualquer valor, também {}, [] e null
 			}
-			for _, x := range vs.Values {
-				p.addSchemaSecret(x)
+			// O enum de toda declaração do campo no corpo esconde o motivo; só
+			// a primeira manda o campo para a CLI (SPEC-025, decisões 3 e 5).
+			for _, d := range declarations(p.schema, k, map[*openapi3.Schema]bool{}) {
+				for _, x := range spec.FormValueSecrets(doc, p.encOf(k), d).Values {
+					p.addSchemaSecret(x)
+				}
 			}
 		}
 		v, _, err := ReadJSON(string(obj[k]))
@@ -150,6 +153,26 @@ func (p *formPlan) encOf(k string) *openapi3.Encoding {
 // prop é o schema do campo k do corpo, ou nil quando k não é campo.
 func (p *formPlan) prop(k string) *openapi3.SchemaRef {
 	return subProp(p.schema, k)
+}
+
+// declarations são as declarações do campo name no corpo s: no topo e nos
+// ramos allOf, anyOf e oneOf, em qualquer profundidade, na ordem de property
+// (a primeira é a dela).
+func declarations(s *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool) []*openapi3.SchemaRef {
+	if s == nil || s.Value == nil || seen[s.Value] {
+		return nil
+	}
+	seen[s.Value] = true
+	var out []*openapi3.SchemaRef
+	if prop, ok := s.Value.Properties[name]; ok {
+		out = append(out, prop)
+	}
+	for _, subs := range []openapi3.SchemaRefs{s.Value.AllOf, s.Value.AnyOf, s.Value.OneOf} {
+		for _, sub := range subs {
+			out = append(out, declarations(sub, name, seen)...)
+		}
+	}
+	return out
 }
 
 // subProp é o schema da propriedade name do objeto s, ou nil.

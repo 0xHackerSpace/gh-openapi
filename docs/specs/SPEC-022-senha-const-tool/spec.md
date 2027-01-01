@@ -197,10 +197,15 @@ senha:
   `creds` segue no schema da tool (já registrado nas Notas de estado da
   SPEC-017), e o `const` ou exemplo desse ramo também; a chamada que a traz
   segue recusada (SPEC-017-47).
+  _Emenda (issue #123, 2026-12-31): tratado pela SPEC-025. (Autorizado pelo
+  Ian em 2026-12-31, issue #123.)_
 - **`$ref` a componente fora do caminho tratado.** Componente com a senha
   alcançado por `allOf`, `not`, `items`, `additionalProperties`, `if`,
   `then`, `else` ou `prefixItems`, ou usado por outra entrada da mesma tool,
   segue inteiro em `$defs`.
+  _Emenda (issue #123, 2026-12-31): `allOf` sai desta lista; o componente
+  alcançado por ramo `allOf` do campo é tratado pela SPEC-025. (Autorizado
+  pelo Ian em 2026-12-31, issue #123.)_
 - **`$ref` com `const` ou `enum` ao lado, na 3.1.** Um `creds` escrito como
   `{$ref: '#/components/schemas/Creds', const: {user: u, password: <s>}}`
   vira, na `kin-openapi`, um `allOf` com o `$ref` e um ramo novo com o
@@ -208,11 +213,16 @@ senha:
   valor aparece no `tools/list`. A chamada da tool com `creds` segue
   recusada pela validação (`'const' failed`, sem o valor) e não envia a
   senha. Vai para a issue #123.
+  _Emenda (issue #123, 2026-12-31): tratado pela SPEC-025. (Autorizado pelo
+  Ian em 2026-12-31, issue #123.)_
 - **Ramos irmãos no corpo, na 3.0.** Quando dois ramos `allOf`, `anyOf` ou
   `oneOf` do corpo declaram `creds` com `enum` diferentes, só o primeiro
   conta para esconder o motivo do erro de validação da tool; a senha do
   `enum` do outro ramo pode aparecer nesse motivo (lido, não verificado).
   Nenhum faz a tool enviar a senha. Vai para a issue #123.
+  _Emenda (issue #123, 2026-12-31): tratado pela SPEC-025 (o motivo fica
+  escondido; o campo não vira senha pelos ramos do corpo). (Autorizado pelo
+  Ian em 2026-12-31, issue #123.)_
 - Senha citada em texto livre da spec (`description`, `title`).
 - Campos que não são de corpo urlencoded (JSON, multipart, parâmetros).
 

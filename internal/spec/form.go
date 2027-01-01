@@ -114,20 +114,50 @@ func FormExploded(doc *openapi3.T, enc *openapi3.Encoding) bool {
 
 // FormSecretProps são as propriedades de senha do campo objeto s que vão no
 // fio como campos de topo (FormExploded), e quais delas o objeto exige.
+// Contam também as dos ramos allOf do campo e o required de qualquer ramo
+// (SPEC-025, decisões 2 e 6).
 func FormSecretProps(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.SchemaRef) (all, required []string) {
 	s = withoutNull(s)
-	if s == nil || s.Value == nil || len(s.Value.Properties) == 0 || !FormExploded(doc, enc) {
+	if s == nil || s.Value == nil || !FormExploded(doc, enc) {
 		return nil, nil
 	}
-	for _, n := range sortedProps(s.Value.Properties) {
-		if Secret(n, s.Value.Properties[n]) {
+	props, req := allOfProps(s)
+	for _, n := range sortedProps(props) {
+		if Secret(n, props[n]) {
 			all = append(all, n)
-			if slices.Contains(s.Value.Required, n) {
+			if req[n] {
 				required = append(required, n)
 			}
 		}
 	}
 	return all, required
+}
+
+// allOfProps junta as propriedades declaradas em s e nos ramos allOf dele,
+// em qualquer profundidade (vale a primeira declaração de um nome: topo,
+// depois os ramos em ordem), e o required de todos esses nós.
+func allOfProps(s *openapi3.SchemaRef) (openapi3.Schemas, map[string]bool) {
+	props, req, seen := openapi3.Schemas{}, map[string]bool{}, map[*openapi3.Schema]bool{}
+	var walk func(*openapi3.SchemaRef)
+	walk = func(r *openapi3.SchemaRef) {
+		if r == nil || r.Value == nil || seen[r.Value] {
+			return
+		}
+		seen[r.Value] = true
+		for n, p := range r.Value.Properties {
+			if _, ok := props[n]; !ok {
+				props[n] = p
+			}
+		}
+		for _, n := range r.Value.Required {
+			req[n] = true
+		}
+		for _, b := range r.Value.AllOf {
+			walk(b)
+		}
+	}
+	walk(s)
+	return props, req
 }
 
 func sortedProps(ps openapi3.Schemas) []string {
@@ -148,15 +178,16 @@ type ValueSecrets struct {
 }
 
 // FormValueSecrets acha as chaves de senha no const, example, examples,
-// default e itens do enum do campo s, também nos ramos anyOf e oneOf. A
-// chave é de senha pelo nome (SecretName, em qualquer caixa) ou por ser
-// propriedade de senha declarada (Secret); só a chave de topo do valor
-// conta. Vazio quando o campo não vai explodido (FormExploded).
+// default e itens do enum do campo s, também nos ramos anyOf, oneOf e allOf
+// (SPEC-025). A chave é de senha pelo nome (SecretName, em qualquer caixa)
+// ou por ser propriedade de senha declarada (Secret); só a chave de topo do
+// valor conta. Vazio quando o campo não vai explodido (FormExploded).
 func FormValueSecrets(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.SchemaRef) ValueSecrets {
 	if s == nil || s.Value == nil || !FormExploded(doc, enc) {
 		return ValueSecrets{}
 	}
-	w := &valueWalk{top: withoutNull(s).Value, keys: map[string]bool{}}
+	props, _ := allOfProps(withoutNull(s))
+	w := &valueWalk{props: props, keys: map[string]bool{}}
 	w.collect(s, map[*openapi3.Schema]bool{})
 	out := ValueSecrets{Keys: sortedSet(w.keys), Values: w.vals}
 	if ok, ks := w.requires(s, map[*openapi3.Schema]bool{}); ok {
@@ -170,9 +201,9 @@ func FormValueSecrets(doc *openapi3.T, enc *openapi3.Encoding, s *openapi3.Schem
 }
 
 type valueWalk struct {
-	top  *openapi3.Schema // o campo, sem o "ou null": suas propriedades declaradas
-	keys map[string]bool
-	vals []any
+	props openapi3.Schemas // as propriedades declaradas do campo, sem o "ou null", também nos ramos allOf
+	keys  map[string]bool
+	vals  []any
 }
 
 // keysOf são as chaves de senha do valor x, quando objeto.
@@ -191,8 +222,8 @@ func (w *valueWalk) secretKey(k string, node *openapi3.Schema) bool {
 	if SecretName(k) {
 		return true
 	}
-	for _, s := range []*openapi3.Schema{node, w.top} {
-		if s != nil && s.Properties[k] != nil && Secret(k, s.Properties[k]) {
+	for _, ps := range []openapi3.Schemas{node.Properties, w.props} {
+		if ps[k] != nil && Secret(k, ps[k]) {
 			return true
 		}
 	}
@@ -221,14 +252,15 @@ func (w *valueWalk) collect(r *openapi3.SchemaRef, seen map[*openapi3.Schema]boo
 			w.vals = append(w.vals, m[k])
 		}
 	}
-	for _, b := range append(slices.Clone(v.AnyOf), v.OneOf...) {
+	for _, b := range slices.Concat(v.AnyOf, v.OneOf, v.AllOf) {
 		w.collect(b, seen)
 	}
 }
 
 // requires diz se todo valor que r aceita traz a senha (decisões 1, 3 e 4):
-// const com a chave, enum com a chave em todo item, ou anyOf/oneOf com todo
-// ramo assim. Ramo null, sem const/enum ou já no caminho (ciclo) não exige.
+// const com a chave, enum com a chave em todo item, anyOf/oneOf com todo
+// ramo assim, ou algum ramo allOf assim (SPEC-025, decisão 1). Ramo null,
+// sem const/enum ou já no caminho (ciclo) não exige.
 func (w *valueWalk) requires(r *openapi3.SchemaRef, path map[*openapi3.Schema]bool) (bool, []string) {
 	if r == nil || r.Value == nil || path[r.Value] {
 		return false, nil
@@ -256,6 +288,11 @@ func (w *valueWalk) requires(r *openapi3.SchemaRef, path map[*openapi3.Schema]bo
 	all(len(v.Enum), func(i int) (bool, []string) { k := w.keysOf(v.Enum[i], v); return len(k) > 0, k })
 	for _, bs := range []openapi3.SchemaRefs{v.AnyOf, v.OneOf} {
 		all(len(bs), func(i int) (bool, []string) { return w.requires(bs[i], path) })
+	}
+	for _, b := range v.AllOf {
+		if req, ks := w.requires(b, path); req {
+			ok, out = true, append(out, ks...)
+		}
 	}
 	return ok, out
 }

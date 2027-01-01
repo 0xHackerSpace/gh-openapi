@@ -373,6 +373,10 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
   do objeto, e de `const`, `example`, `examples`, `default` e `enum` em
   qualquer caixa, declarada ou não como propriedade (SPEC-022-01 a 05).
   (Autorizado pelo Ian em 2026-12-30, issue #118.)_
+  _Emenda (issue #123, 2026-12-31): a chave e a propriedade de senha saem
+  também dos ramos `allOf` do campo, em qualquer profundidade, inclusive do
+  `$ref` com `const` ou `enum` ao lado na 3.1 (SPEC-025-01 a 10).
+  (Autorizado pelo Ian em 2026-12-31, issue #123.)_
 - **SPEC-017-48** — Se o campo de senha é obrigatório, a tool existe e
   aparece em `tools/list`, mas toda chamada é recusada sem requisição, com
   erro que diz que a operação só roda pela CLI e mostra o comando gerado
@@ -382,6 +386,10 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
   obrigatório, a operação só roda pela CLI; opcional, sai do schema da tool
   e a chamada que o traz é recusada sem requisição (SPEC-022-06, 11, 12,
   15). (Autorizado pelo Ian em 2026-12-30, issue #118.)_
+  _Emenda (issue #123, 2026-12-31): campo com algum ramo `allOf` que exige
+  a senha, ou com a propriedade de senha obrigatória em qualquer ramo
+  `allOf`, é tratado como campo de senha (SPEC-025 decisões 1 e 6).
+  (Autorizado pelo Ian em 2026-12-31, issue #123.)_
 
 ### Mealie de ponta a ponta
 
@@ -596,6 +604,9 @@ Não exercitado:
 - A propriedade de senha de objeto explodido sai do schema da tool só quando
   está em `properties` do campo (ou num ramo `anyOf`/`oneOf` dele); dentro de
   `allOf` do campo, segue no schema, mas a chamada que a traz é recusada.
+  _Emenda (issue #123, 2026-12-31): a SPEC-025 tira do schema da tool
+  também a propriedade de senha declarada em ramo `allOf` do campo.
+  (Autorizado pelo Ian em 2026-12-31, issue #123.)_
 
 Rascunho e aprovação:
 

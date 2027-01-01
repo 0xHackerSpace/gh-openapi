@@ -5,11 +5,12 @@
 - Corpo `application/x-www-form-urlencoded` é enviado (ver [comandos
   gerados](comandos-gerados.pt-BR.md)), mas a tool MCP nunca recebe campo de
   senha: operação com senha obrigatória só roda pela CLI. Isso inclui campo
-  objeto cujo `const`, todo item do `enum` ou todo ramo `anyOf`/`oneOf` traz
-  a senha. A chave de senha ainda aparece no schema da tool quando está mais
-  funda num valor, vem de ramo `allOf`, está num componente alcançado por
-  outro caminho (`items`, `not`, `additionalProperties`...) ou usado por outra
-  entrada da mesma tool, ou está em texto livre (`description`, `title`);
+  objeto cujo `const`, todo item do `enum`, todo ramo `anyOf`/`oneOf` ou um
+  ramo `allOf` qualquer traz a senha. A chave de senha ainda aparece no
+  schema da tool quando está mais funda num valor, está num componente
+  alcançado por outro caminho (`items`, `not`, `additionalProperties`...) ou
+  usado por outra entrada da mesma tool, ou está em texto livre
+  (`description`, `title`);
   nenhum desses casos a envia. Charset diferente de UTF-8 não é convertido,
   e o aninhamento que a OpenAPI não define é recusado.
 - Corpo XML e extensões de fornecedor que mudam comportamento (`x-ms-*`) não

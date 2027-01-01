@@ -318,9 +318,9 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 }
 
 // dropProps é uma cópia de r sem as propriedades names (senha de objeto
-// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e nas chaves
-// de const, example, examples, default e enum. A cópia sai do $ref: o $defs do
-// componente segue inteiro para quem mais o usa.
+// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e allOf
+// (SPEC-025), e nas chaves de const, example, examples, default e enum. A
+// cópia sai do $ref: o $defs do componente segue inteiro para quem mais o usa.
 func dropProps(r *openapi3.SchemaRef, names []string) *openapi3.SchemaRef {
 	if len(names) == 0 {
 		return r
@@ -347,8 +347,9 @@ func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schem
 				v.Properties[n] = p
 			}
 		}
-		v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
 	}
+	// Também em ramo sem properties, como o {required: [password]} da 3.1 (SPEC-025, decisão 6).
+	v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
 	// Um exemplo ou default de objeto com a chave de senha a poria de volta na tool.
 	strip := func(x any) any {
 		m, ok := x.(map[string]any)
@@ -382,7 +383,7 @@ func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schem
 		}
 		return out
 	}
-	v.AnyOf, v.OneOf = branches(v.AnyOf), branches(v.OneOf)
+	v.AnyOf, v.OneOf, v.AllOf = branches(v.AnyOf), branches(v.OneOf), branches(v.AllOf)
 	return out
 }
 
