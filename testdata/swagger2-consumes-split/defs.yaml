@@ -1,0 +1,5 @@
+definitions:
+  Res:
+    type: object
+    properties:
+      ok: {type: boolean}

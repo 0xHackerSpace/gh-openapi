@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-08
+atualizado_em: 2026-12-30
 implementado_por:
   - internal/spec/upload.go
   - internal/spec/spec.go
@@ -303,6 +303,9 @@ schema é `string` binário (decisão 5).
   JSON (flags, `-f`, `--input`, validação), enviado com esse tipo.
 - **SPEC-006-34** — Corpo declarado só como `*/*` ou `application/*` é
   JSON quando o schema não é `string` binário, e arquivo quando é.
+  _Emenda (issue #117, 2026-12-30): não vale para o `consumes` de operação
+  `formData` do Swagger 2.0, onde curinga conta como ausente (SPEC-021-19).
+  (Autorizado pelo Ian em 2026-12-30, issue #117.)_
 - **SPEC-006-35** — Corpo arquivo com curinga (`image/*`) vai com o tipo
   deduzido da extensão quando ele cabe no curinga; senão é recusado sem
   enviar, salvo tipo informado por `-H Content-Type` na CLI, que precisa
@@ -373,9 +376,16 @@ cada uma):
    progresso; depois do envio, a resposta tem 30 s; teto total de 10 min.
 4. **Operação que aceita JSON e multipart (A).** JSON por padrão;
    multipart só quando um campo de arquivo é informado.
+   _Emenda (issue #117, 2026-12-30): não vale para operação `formData` do
+   Swagger 2.0, que nunca sai JSON (SPEC-021-02, 03). (Autorizado pelo Ian em
+   2026-12-30, issue #117.)_
 5. **`text/json`, `*/*` e curingas (a proposta).** `text/json` é JSON;
    `*/*` e `application/*` decididos pelo schema (binário é arquivo, o
    resto JSON); `image/*` com tipo pela extensão ou por `-H` na CLI.
+   _Emenda (issue #117, 2026-12-30): `*/*` e `application/*` decididos pelo
+   schema não valem para o `consumes` de operação `formData` do Swagger 2.0,
+   onde curinga conta como ausente (SPEC-021-19). (Autorizado pelo Ian em
+   2026-12-30, issue #117.)_
 6. **`application/x-www-form-urlencoded` (A).** Fora desta fatia: no
    Mealie só serve ao login com usuário e senha, e na tool a senha
    viraria entrada (iria ao histórico do agente).

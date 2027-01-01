@@ -65,7 +65,8 @@ uses the type from the extension, which must fit; otherwise give `-H
 file is opened, also in `--dry-run`, which shows each part (path, sent name,
 size and type; text with the value) and never the content. An operation that
 accepts JSON and multipart (NetBox) goes JSON without a file and multipart
-with a file. `text/json` counts as JSON. An operation that accepts multipart and
+with a file; in Swagger 2.0 `formData`, it never goes JSON (only the form
+types of `consumes` count, see [Swagger 2.0](swagger2.md)). `text/json` counts as JSON. An operation that accepts multipart and
 `application/x-www-form-urlencoded` stays multipart, with or without a file;
 a form-only body is covered in [generated commands](comandos-gerados.md).
 

@@ -66,7 +66,9 @@ usa o tipo da extensão, que precisa caber; senão informe `-H
 de abrir qualquer arquivo, também em `--dry-run`, que mostra cada parte
 (caminho, nome enviado, tamanho e tipo; texto com o valor) e nunca o
 conteúdo. Operação que aceita JSON e multipart (NetBox) vai JSON sem
-arquivo e multipart com arquivo. `text/json` conta como JSON. Operação que aceita multipart e
+arquivo e multipart com arquivo; no `formData` do Swagger 2.0, nunca vai
+JSON (só os tipos de formulário do `consumes` contam, veja
+[Swagger 2.0](swagger2.pt-BR.md)). `text/json` conta como JSON. Operação que aceita multipart e
 `application/x-www-form-urlencoded` segue multipart, com ou sem arquivo; o
 corpo só de formulário está em [comandos gerados](comandos-gerados.pt-BR.md).
 

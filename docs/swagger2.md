@@ -17,8 +17,10 @@ What is specific to 2.0:
   the global one; with neither, JSON). The response follows `produces`.
 - Lists in query, header, path and `formData` follow `collectionFormat` (`csv`
   when absent, `ssv`, `tsv`, `pipes`, `multi`).
-- `formData` with `type: file` is a multipart upload; without a file it is
-  sent as `application/x-www-form-urlencoded`.
+- `formData` with `type: file` is a multipart upload (if `consumes` leaves no
+  multipart, a value in the file field is refused); without a file it is sent
+  as `application/x-www-form-urlencoded`. In `formData`, only the form types of
+  `consumes` count: never JSON.
 - Login: each entry of `securityDefinitions` is a scheme; `basic` and `apiKey`
   in query are refused.
 - Not supported: Swagger 1.x, vendor extensions that change behavior
@@ -61,11 +63,28 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   without checking the schema (see
   [`allowReserved` and `allowEmptyValue` in query](comandos-gerados.md#allowreserved-and-allowemptyvalue-in-query)).
   The one of `formData` is not covered yet.
-- `formData` does not inherit a global `consumes` without a form type (e.g.
-  only `application/json`): it follows the rule for when there is no
-  `consumes`.
+- In an operation with `formData`, only the form types of `consumes`
+  (`application/x-www-form-urlencoded` and `multipart/form-data`, with or
+  without parameters) count; JSON, XML and wildcards (`*/*`, `multipart/*`)
+  are ignored, so the body never goes as JSON. The operation's `consumes`
+  applies when it has a form type; with items but none of them, it counts as
+  absent. Without it, the global one applies when it has a form type (only
+  its form types). With neither, the rule for when there is no `consumes`.
+  `consumes: []` on the operation clears the global one: the rule for when
+  there is no `consumes` applies. Help, `show` and the tool only list the
+  formats that count. An `in: body` operation follows `consumes` as before.
+- `formData` with `type: file` in an operation whose formats that count do
+  not include multipart (e.g. `consumes`
+  `[application/json, application/x-www-form-urlencoded]`, or only
+  urlencoded): a value in the file field is refused before sending (`the
+  file field requires multipart/form-data ... nothing was sent`), also in
+  `--dry-run` and in the tool; the file never goes urlencoded. Without a
+  value in it, the call goes urlencoded with the text fields. If that file
+  field is required, the operation cannot be used: without it, it is refused
+  as required; with it, by this rule.
 - `formData` with `type: file` is a multipart upload (also without
-  `consumes`); `formData` without a file is sent as
+  `consumes`, or with JSON next to `multipart/form-data`); `formData` without a
+  file is sent as
   `application/x-www-form-urlencoded` (lists by `collectionFormat`; an empty
   string only with `allowEmptyValue: true`); with `consumes` multipart and
   urlencoded, it stays multipart. A binary

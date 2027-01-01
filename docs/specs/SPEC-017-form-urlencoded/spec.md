@@ -286,6 +286,10 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
 - **SPEC-017-34** — Operação 2.0 com `formData` sem `type: file` e `consumes`
   só urlencoded, ou `consumes` ausente na operação e no global, é enviada
   como urlencoded pelas três interfaces (muda a decisão 3 e o SPEC-007-27).
+  _Emenda (issue #117, 2026-12-30): urlencoded também com JSON no `consumes` e
+  com `consumes` da operação só JSON (ou sem tipo de formulário), pela
+  SPEC-021 (SPEC-021-01, 05). (Autorizado pelo Ian em 2026-12-30,
+  issue #117.)_
 - **SPEC-017-35** — Lista em `formData` urlencoded segue o
   `collectionFormat`: `csv` (e ausente) `color=blue,black,brown`; `ssv`
   `color=blue%20black%20brown`; `tsv` `color=blue%09black%09brown`; `pipes`
@@ -301,17 +305,26 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
 - **SPEC-017-37** — Operação 2.0 com `formData` de `type: file` continua
   upload multipart (SPEC-007-23, 24), também com `consumes` multipart e
   urlencoded juntos e arquivo indicado.
+  _Emenda (issue #117, 2026-12-30): vale também com JSON no `consumes`
+  (SPEC-021-03, 04). (Autorizado pelo Ian em 2026-12-30, issue #117.)_
 
 ### Mais de um formato
 
 - **SPEC-017-38** — Operação que aceita JSON e urlencoded envia JSON, nas
   três interfaces, com qualquer forma de informar o corpo; o `show` e a ajuda
   dizem os dois formatos aceitos e qual é enviado.
+  _Emenda (issue #117, 2026-12-30): a preferência pelo JSON não vale para
+  operação `formData` do Swagger 2.0, onde só os tipos de formulário do
+  `consumes` contam (SPEC-021). (Autorizado pelo Ian em 2026-12-30,
+  issue #117.)_
 - **SPEC-017-39** — Operação que aceita multipart e urlencoded, com arquivo
   indicado, envia multipart pela SPEC-006.
 - **SPEC-017-40** — Operação que aceita multipart e urlencoded, sem arquivo
   indicado, envia multipart só com os campos de texto, como antes desta spec
   (decisão 2), nas três interfaces e em spec 3.x e 2.0.
+  _Emenda (issue #117, 2026-12-30): vale também com JSON no `consumes` de
+  operação `formData` do Swagger 2.0 (SPEC-021-04). (Autorizado pelo Ian em
+  2026-12-30, issue #117.)_
 - **SPEC-017-41** — Operação que aceita urlencoded e outro formato que a
   extensão não envia (ex.: `application/xml`) envia urlencoded.
 
@@ -320,6 +333,9 @@ mostra o corpo enviado inteiro quando `color` é o único campo informado.
 - **SPEC-017-42** — O header `Content-Type` enviado é o media type declarado
   na spec, com os parâmetros dele (ex.: `; charset=utf-8`); no 2.0 sem
   `consumes`, `application/x-www-form-urlencoded`.
+  _Emenda (issue #117, 2026-12-30): no 2.0, também quando o `consumes` não tem
+  tipo de formulário que conte, ou é `[]` (SPEC-021-05, 18). (Autorizado pelo
+  Ian em 2026-12-30, issue #117.)_
 - **SPEC-017-43** — Credencial, origem presa, `http` só em loopback, token do
   `gh`, redirect, tempo de 30 s e tetos de resposta são os do corpo JSON
   (SPEC-003, SPEC-004-22, SPEC-005-31); nenhuma regra própria de upload se

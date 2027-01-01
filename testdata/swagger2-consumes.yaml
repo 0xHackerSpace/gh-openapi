@@ -1,0 +1,231 @@
+swagger: "2.0"
+# Fixture da SPEC-021: formData com consumes da operação que lista JSON, XML
+# ou curinga; sem consumes global. O campo de arquivo é sempre opcional.
+info: {title: consumes2, version: "1"}
+host: api.example
+schemes: [http]
+parameters:
+  Nome: {name: nome, in: formData, type: string, required: true}
+  Corpo:
+    name: corpo
+    in: body
+    schema:
+      type: object
+      properties:
+        nome: {type: string}
+        arquivo: {type: string, format: binary}
+paths:
+  /json-url: # 01
+    post:
+      operationId: jsonUrl
+      consumes: [application/json, application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /url-json: # 01, a outra ordem
+    post:
+      operationId: urlJson
+      consumes: [application/x-www-form-urlencoded, application/json]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /json-mp: # 02
+    post:
+      operationId: jsonMp
+      consumes: [application/json, multipart/form-data]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /so-mp: # 02, a comparação
+    post:
+      operationId: soMp
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /json-mp-arq: # 03
+    post:
+      operationId: jsonMpArq
+      consumes: [application/json, multipart/form-data]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /tres: # 04
+    post:
+      operationId: tres
+      consumes: [application/json, multipart/form-data, application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /tres-arq: # 04
+    post:
+      operationId: tresArq
+      consumes: [application/x-www-form-urlencoded, application/json, multipart/form-data]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /so-json: # 05
+    post:
+      operationId: soJson
+      consumes: [application/json]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /so-json-arq: # 05
+    post:
+      operationId: soJsonArq
+      consumes: [application/json]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /so-xml: # 05
+    post:
+      operationId: soXml
+      consumes: [application/xml]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /so-xml-arq: # 05
+    post:
+      operationId: soXmlArq
+      consumes: [application/xml]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /sem: # 05, a comparação
+    post:
+      operationId: semConsumes
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: tags, in: formData, type: array, items: {type: string}, collectionFormat: pipes}
+        - {name: vazio, in: formData, type: string, allowEmptyValue: true}
+        - {name: password, in: formData, type: string}
+      responses: {"200": {description: ok}}
+  /sem-arq: # 05, a comparação
+    post:
+      operationId: semConsumesArq
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /charset: # 06
+    post:
+      operationId: charset
+      consumes: [application/json, "application/x-www-form-urlencoded; charset=utf-8"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /mp-charset: # 06
+    post:
+      operationId: mpCharset
+      consumes: [application/json, "multipart/form-data; charset=utf-8"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /json-url-arq: # 17
+    post:
+      operationId: jsonUrlArq
+      consumes: [application/json, application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /url-arq: # 17, consumes só urlencoded (decisão 6 do plano)
+    post:
+      operationId: urlArq
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /vazio: # 18 (sem global: o padrão)
+    post:
+      operationId: consumesVazio
+      consumes: []
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /curinga: # 19
+    post:
+      operationId: curinga
+      consumes: ["*/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /curinga-arq: # 19
+    post:
+      operationId: curingaArq
+      consumes: ["*/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /json-curinga: # 19
+    post:
+      operationId: jsonCuringa
+      consumes: [application/json, "*/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /mp-curinga: # 19
+    post:
+      operationId: mpCuringa
+      consumes: ["multipart/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /mp-curinga-arq: # 19
+    post:
+      operationId: mpCuringaArq
+      consumes: ["multipart/*"]
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+        - {name: arquivo, in: formData, type: file}
+      responses: {"200": {description: ok}}
+  /ref: # formData de #/parameters
+    post:
+      operationId: refUrl
+      consumes: [application/json, application/x-www-form-urlencoded]
+      parameters:
+        - $ref: '#/parameters/Nome'
+      responses: {"200": {description: ok}}
+  /item: # formData no path item
+    parameters:
+      - {name: nome, in: formData, type: string, required: true}
+    post:
+      operationId: itemUrl
+      consumes: [application/json, application/x-www-form-urlencoded]
+      responses: {"200": {description: ok}}
+  /corpo-misto: # 12: in: body segue o consumes
+    post:
+      operationId: corpoMisto
+      consumes: [application/json, application/x-www-form-urlencoded]
+      parameters:
+        - $ref: '#/parameters/Corpo'
+      responses: {"200": {description: ok}}
+  /corpo-url: # 12: in: body urlencoded com campo binário não é recusado
+    post:
+      operationId: corpoUrl
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - $ref: '#/parameters/Corpo'
+      responses: {"200": {description: ok}}

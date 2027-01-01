@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"path"
 	"regexp"
@@ -39,9 +40,13 @@ type swagger2Mark struct {
 // lista no documento convertido.
 type collection string
 
+// formDataMark marca o corpo de uma operação com formData (SPEC-021-17).
+type formDataMark struct{}
+
 const (
 	swagger2Key   = "x-gh-openapi-swagger2"
 	collectionKey = "x-gh-openapi-collection"
+	formDataKey   = "x-gh-openapi-formdata"
 )
 
 // Version é a versão como a API publica: "swagger 2.0" para um documento
@@ -168,7 +173,10 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 		return nil, nil, err
 	}
 	if changed {
-		if snapshot, err = json.Marshal(doc2); err != nil {
+		restore := keepEmptyConsumes(doc2)
+		snapshot, err = json.Marshal(doc2)
+		restore()
+		if err != nil {
 			return nil, nil, err
 		}
 	}
@@ -185,6 +193,40 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 	}
 	fix2(doc2, doc3, loc)
 	return doc3, snapshot, nil
+}
+
+// keepEmptyConsumes faz o json.Marshal manter consumes: [] da operação
+// (o MarshalJSON da biblioteca só grava a lista com itens), que limpa o
+// global (SPEC-021-18): a lista vai como extensão, que a leitura devolve
+// ao campo. restore tira a chave.
+func keepEmptyConsumes(doc *openapi2.T) (restore func()) {
+	var undo []func()
+	for _, item := range doc.Paths {
+		if item == nil {
+			continue
+		}
+		for _, op := range item.Operations() {
+			if op == nil || op.Consumes == nil || len(op.Consumes) != 0 {
+				continue
+			}
+			ext := op.Extensions
+			if ext == nil {
+				op.Extensions = map[string]any{}
+			}
+			op.Extensions["consumes"] = []any{}
+			undo = append(undo, func() {
+				delete(op.Extensions, "consumes")
+				if ext == nil {
+					op.Extensions = nil
+				}
+			})
+		}
+	}
+	return func() {
+		for _, u := range undo {
+			u()
+		}
+	}
 }
 
 // methods2 é a ordem fixa dos métodos nas conferências (mensagem
@@ -520,10 +562,20 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 		form = form || p.In == "formData"
 	}
 	types := op2.Consumes
-	if len(types) == 0 && (!form || slices.ContainsFunc(doc2.Consumes, formType)) {
-		// formData não herda um consumes global sem tipo de formulário (ex.:
-		// só JSON, como no Gitea): viraria corpo JSON
-		types = doc2.Consumes
+	switch {
+	case !form:
+		if len(types) == 0 {
+			types = doc2.Consumes
+		}
+	case types != nil && len(types) == 0:
+		// consumes: [] limpa o global: vale o padrão (SPEC-021-18)
+	default:
+		// Só os tipos de formulário contam (SPEC-021): JSON, XML e curinga
+		// são ignorados; a operação sem nenhum vale como sem consumes, e o
+		// global também só com os de formulário (ex.: só JSON, como no Gitea).
+		if types = formTypes(types); len(types) == 0 {
+			types = formTypes(doc2.Consumes)
+		}
 	}
 	if len(types) == 0 {
 		switch {
@@ -541,6 +593,14 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 	}
 	v := *rb.Value
 	v.Content = content
+	if form {
+		// mapa novo: o da cópia rasa é o do corpo de origem
+		v.Extensions = maps.Clone(v.Extensions)
+		if v.Extensions == nil {
+			v.Extensions = map[string]any{}
+		}
+		v.Extensions[formDataKey] = formDataMark{}
+	}
 	op3.RequestBody = &openapi3.RequestBodyRef{Value: &v}
 
 	if !form || schema == nil || schema.Value == nil {
@@ -563,6 +623,47 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 		}
 		prop.Value.Extensions[collectionKey] = collection(cf)
 	}
+}
+
+// formTypes são os tipos de formulário da lista, como declarados.
+func formTypes(list []string) []string {
+	var out []string
+	for _, t := range list {
+		if formType(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// FormDataFiles são os campos de arquivo, em ordem alfabética, de uma
+// operação formData do 2.0 cujo corpo não aceita multipart: o arquivo não
+// vai urlencoded, e a chamada com valor num deles é recusada (SPEC-021-17).
+// nil fora desse caso (3.x, in: body, ou com multipart).
+func FormDataFiles(op Operation) []string {
+	rb := op.Op.RequestBody
+	if rb == nil || rb.Value == nil {
+		return nil
+	}
+	if _, ok := rb.Value.Extensions[formDataKey].(formDataMark); !ok {
+		return nil
+	}
+	f := Format(rb.Value.Content)
+	if f.Multipart != "" || f.Form == "" {
+		return nil
+	}
+	s := rb.Value.Content[f.Form].Schema
+	if s == nil || s.Value == nil {
+		return nil
+	}
+	var out []string
+	for n, p := range s.Value.Properties {
+		if file, _ := FileField(p); file {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // formType diz se o tipo de mídia é de formulário.
