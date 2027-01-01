@@ -66,6 +66,11 @@ paths:
         content:
           application/x-www-form-urlencoded: {schema: {type: object, properties: {f: {type: string, format: binary}}}}
       responses: {"200": {description: ok}}
+  /vnd-obj: # 14: +json com schema objeto
+    post:
+      operationId: vndObj
+      requestBody: {required: true, content: {application/vnd.x+json: {schema: {type: object, properties: {a: {type: string}}}}}}
+      responses: {"200": {description: ok}}
   /anyof: # 14
     post:
       operationId: anyof

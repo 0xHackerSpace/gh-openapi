@@ -60,9 +60,9 @@ func TestBinJSONPrepare(t *testing.T) {
 		"textjson": docBin(t, "consumes: [text/json]"), "octet": docBin(t, "consumes: [application/octet-stream]"), "30": d30, "31": d31,
 	}
 	type op struct{ doc, id string }
-	ops := []op{{"30", "json"}, {"30", "vnd"}, {"30", "textjson"}, {"30", "misto"}, {"31", "json"}, {"31", "vnd"}, {"31", "textjson"}}
+	ops := []op{{"30", "json"}, {"30", "vnd"}, {"30", "textjson"}, {"30", "misto"}, {"31", "json"}, {"31", "vnd"}, {"31", "textjson"}, {"31", "cmtBin"}}
 	for _, g := range []string{"", "json", "vnd", "textjson"} {
-		ops = append(ops, op{g, "binSem"}, op{g, "fileSem"})
+		ops = append(ops, op{g, "binSem"}, op{g, "fileSem"}, op{g, "binRefSem"}, op{g, "binItemSem"})
 	}
 	for _, g := range []string{"", "octet"} {
 		for _, id := range []string{"binVazio", "fileVazio", "binRef", "binItem"} {
@@ -156,7 +156,7 @@ func TestBinJSONSchemaCompartilhado(t *testing.T) {
 // devolve a mesma operação.
 func TestJSONBinaryCopia(t *testing.T) {
 	doc := docBin(t, "")
-	for _, id := range []string{"octet", "objeto", "str", "binProp", "form"} {
+	for _, id := range []string{"octet", "objeto", "str", "binProp", "form", "byte"} {
 		o, _ := spec.Find(doc, id)
 		if jsonBinary(o.Op) != o.Op {
 			t.Errorf("%s: copiada", id)

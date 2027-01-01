@@ -50,6 +50,24 @@ paths:
       operationId: binItem
       consumes: []
       responses: {"200": {description: ok}}
+  /bin-ref-sem: # 02 por #/parameters, sem consumes
+    post:
+      operationId: binRefSem
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-item-sem: # 02 no path item, sem consumes
+    parameters:
+      - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+    post:
+      operationId: binItemSem
+      responses: {"200": {description: ok}}
+  /byte: # 14: format byte não muda
+    post:
+      operationId: byte
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: byte}}
+      responses: {"200": {description: ok}}
   /bin-json: # 05
     post:
       operationId: binJson

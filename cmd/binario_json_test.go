@@ -180,6 +180,11 @@ func TestBinarioJSONBase(t *testing.T) {
 		{api: "b30", path: "anyof", id: "anyof", corpo: `1`},
 		{api: "b31", path: "cmt", id: "cmt", ctype: "application/json", corpo: `"abc"`, want: `"abc"`},
 		{api: "b31", path: "cmt", id: "cmt", corpo: `1`},
+		{api: "b0", path: "byte", id: "byte", ctype: "application/json", corpo: `"abc"`, want: `"abc"`},
+		{api: "b0", path: "byte", id: "byte", corpo: `1`},
+		{api: "b30", path: "vnd-obj", id: "vndObj", ctype: "application/vnd.x+json", corpo: `{"a":"x"}`, want: `{"a":"x"}`},
+		{api: "b30", path: "vnd-obj", id: "vndObj", corpo: `1`},
+		{api: "b30", path: "vnd-obj", id: "vndObj", corpo: `"abc"`},
 	} {
 		cs := map[string]*mcp.ClientSession{"b0": cs0, "b30": cs30, "b31": cs31}[c.api]
 		tresBin(t, a, cs, c)
@@ -215,6 +220,16 @@ func TestBinarioJSONBase(t *testing.T) {
 		cs := map[string]*mcp.ClientSession{"b0": cs0, "b30": cs30}[c.api]
 		if text, isErr := chamarTool(t, cs, strings.ReplaceAll(c.path, "-", "_")+"_create", map[string]any{"body": c.file}); isErr || resumo(a.last()) != want {
 			t.Errorf("12 tool %s %s: %s %q", c.api, c.path, text, resumo(a.last()))
+		}
+	}
+	// 12, decisão 7: só */* ou application/* binário, com -H JSON, segue
+	// mandando o arquivo cru
+	for _, path := range []string{"qualquer", "app"} {
+		for _, args := range [][]string{{"b30", path, "create", "--input", png, "-H", "Content-Type: application/json"}, {"call", "b30", path, "--input", png, "-H", "Content-Type: application/json"}} {
+			mustRun(t, args...)
+			if got := resumo(a.last()); got != "POST /"+path+"\napplication/json\n"+pngBin {
+				t.Errorf("12 %v: %q", args, got)
+			}
 		}
 	}
 	// 12 na mesma sessão e no mesmo documento: a validação em JSON não muda
@@ -285,7 +300,7 @@ func TestBinarioJSONTresInterfaces(t *testing.T) {
 	sess["b31"], _ = servirUp(t, "b31", nil)
 	type op struct{ api, path, id, ctype string }
 	var ops []op
-	for _, c := range []struct{ path, id string }{{"bin-sem", "binSem"}, {"file-sem", "fileSem"}} {
+	for _, c := range []struct{ path, id string }{{"bin-sem", "binSem"}, {"file-sem", "fileSem"}, {"bin-ref-sem", "binRefSem"}, {"bin-item-sem", "binItemSem"}} {
 		ops = append(ops, op{"b0", c.path, c.id, "application/json"}, op{"b1", c.path, c.id, "application/json"},
 			op{"b2", c.path, c.id, "application/vnd.x+json"}, op{"b3", c.path, c.id, "text/json"})
 	}
@@ -297,6 +312,7 @@ func TestBinarioJSONTresInterfaces(t *testing.T) {
 		op{"b0", "bin-textjson", "binTextjson", "text/json"}, op{"b0", "bin-def", "binDef", "application/json"},
 		op{"b0", "misto", "misto", "application/json"}, op{"b30", "misto", "misto", "application/json"},
 	)
+	ops = append(ops, op{"b31", "cmt-bin", "cmtBin", "application/json"})
 	for _, v := range []string{"b30", "b31"} {
 		ops = append(ops, op{v, "json", "json", "application/json"}, op{v, "vnd", "vnd", "application/vnd.x+json"}, op{v, "textjson", "textjson", "text/json"})
 	}

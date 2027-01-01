@@ -101,7 +101,7 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   urlencoded, it stays multipart. A binary
   `in: body` with a non-JSON `consumes` is the whole body as a file. With a
   JSON `consumes`, or without `consumes`, it is a JSON body: only a JSON
-  string passes, and a file in `--input` is refused before sending. With a
+  string passes (and `null` when the schema has `x-nullable: true`), and a file in `--input` is refused before sending. With a
   mixed `consumes` (JSON and `application/octet-stream`),
   `-H "Content-Type: application/octet-stream"` sends the file.
 - Login: each `securityDefinitions` entry is a scheme (`api login --scheme

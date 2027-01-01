@@ -26,6 +26,11 @@ paths:
       operationId: nulo
       requestBody: {required: true, content: {application/json: {schema: {type: [string, "null"], format: binary}}}}
       responses: {"200": {description: ok}}
+  /cmt-bin: # 05: format binary e contentMediaType em chave JSON
+    post:
+      operationId: cmtBin
+      requestBody: {required: true, content: {application/json: {schema: {type: string, format: binary, contentMediaType: image/png}}}}
+      responses: {"200": {description: ok}}
   /cmt: # 14
     post:
       operationId: cmt

@@ -119,6 +119,11 @@ seguem as decisões do dono 1 a 5.
   topo: com corpo `1`, `true`, `{"a":"x"}`, `["a"]` ou `null`, a chamada é
   recusada antes do envio, com mensagem que cita o corpo e o tipo
   esperado (string); nenhuma requisição chega ao servidor.
+  _Emenda (issue #129, 2027-01-01): com `null` num schema sem nulo, a
+  recusa tem o motivo da biblioteca (`body: Value is not nullable`; na 3.1,
+  `got null, want string`), igual ao de outro corpo JSON `string`; a
+  mensagem não muda (decisão 6). (Autorizado pelo Ian em 2027-01-01, issue
+  #129.)_
 - **SPEC-028-02** — SPEC-028-01 vale com schema `{type: file}`, com
   `consumes: []` na operação (qualquer global, SPEC-024-03) e com o
   parâmetro `in: body` inline, em `#/parameters` e no path item.
@@ -310,6 +315,8 @@ SPEC-028-14, e a CLI e a tool deixam de ter o mesmo conjunto de entradas.
 3. **Texto que não é JSON no `--input`.** (A): recusado; quem manda arquivo cru declara um `consumes` não JSON (SPEC-007-28). Decidido pelo Ian em 2027-01-01.
 4. **A validação segue o `Content-Type` enviado de fato.** É o tipo que vai na requisição depois do `-H`, que passa por cima do escolhido pela extensão. Na operação que aceita JSON e `application/octet-stream` juntos, o arquivo cru passa com `-H Content-Type: application/octet-stream` e é recusado sem ele. A saída "declarar um `consumes` não JSON" da decisão 3 vale para a operação sem nenhum tipo JSON; o caso misto e o contorno do `-H` têm critérios próprios (SPEC-028-16 a 18). Decidido pelo Ian em 2027-01-01.
 5. **Emenda à decisão 1: tipos `+json` e `text/json`.** A regra vale também para os tipos `+json` e `text/json`, não só `application/json` (SPEC-028-05). Decidido pelo Ian em 2027-01-01.
+6. **Motivo de `null` sem nulo.** Com `null` num schema sem nulo, a recusa tem o motivo da biblioteca (`body: Value is not nullable`; na 3.1, `got null, want string`), igual ao de outro corpo JSON `string`; a mensagem não muda (emenda de SPEC-028-01). Decidido pelo Ian em 2027-01-01.
+7. **Curinga binário com `-H` JSON.** Operação que só declara `*/*` ou `application/*` binário, chamada com `-H "Content-Type: application/json"`, continua mandando o arquivo cru (SPEC-028-12). Decidido pelo Ian em 2027-01-01.
 
 ## Emendas necessárias
 
@@ -330,7 +337,8 @@ Documentação fora de `docs/specs/` (o plano confirma): `docs/swagger2.md` e
 
 ## Notas de estado
 
-Implementada em 2027-01-01 (`implementador`), sobre a `main` em a4f18a1.
+Implementada em 2027-01-01 (`implementador`), sobre a `main` em a4f18a1;
+o PR #133 foi refeito sobre a `main` em 68d434d.
 `internal/invoke/binjson.go`: `jsonBinary` devolve, só para a validação,
 uma cópia da operação em que as chaves JSON do corpo (`spec.JSONType`:
 `application/json`, `+json`, `text/json`) com schema `string` +
@@ -350,10 +358,13 @@ e 11) e `internal/spec/upload_test.go` (`JSONType`); fixtures
 `testdata/binario-json-31.yaml`. Teste existente ajustado: só `binJSON` em
 `cmd/lista_vazia_test.go` (o `1` passa a ser recusado sem envio).
 
-Achado: com `null` num schema sem nulo, o motivo é o de qualquer corpo
-JSON (`body: Value is not nullable`), que não cita `string` como pede o
-texto de SPEC-028-01; os outros valores citam (`value must be a string`).
-Na 3.1 o motivo é `got null, want string`. A mensagem não foi mudada.
+Com `null` num schema sem nulo, o motivo é o de qualquer corpo JSON
+`string` (`body: Value is not nullable`; na 3.1, `got null, want string`),
+fixado pelo teste (decisão 6). Também conferidos: `bin-ref` e `bin-item`
+sem `consumes`; `format: binary` com `contentMediaType` em chave JSON na
+3.1 (recusa como op binária); sem mudança, `format: byte` e `+json` com
+schema objeto; `*/*` e `application/*` binários com `-H` JSON mandam o
+arquivo cru (decisão 7).
 
 Não exercitado: e2e (Mealie e Gitea); API real com corpo JSON de schema
 `string` binário; clientes MCP reais. O `--dry-run` de 17 imprime o

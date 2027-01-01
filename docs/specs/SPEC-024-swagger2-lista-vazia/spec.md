@@ -316,7 +316,8 @@ Exercitado por teste (`go test`, `-race` em `cmd`, `invoke`, `mcpserver`):
 `testdata/swagger2-lista-vazia-split/`. Teste existente ajustado: só
 `internal/invoke/formdata_consumes_test.go:121` (`bVazio` passa a JSON).
 Pela emenda de 03 e 15, o valor não string no binário passa igual à
-operação sem `consumes` (issue #129).
+operação sem `consumes` (issue #129). Depois, a SPEC-028 mudou isso: o
+valor não string passa a ser recusado (emendas de 03 e 15 da issue #129).
 
 Não exercitado: e2e (Mealie e Gitea; se a spec do Gitea tiver lista vazia
 na operação, um nome pode mudar de `get` para `list`); API real com lista
