@@ -27,6 +27,10 @@ responses:
   ListaApelido: {$ref: '#/responses/Lista'} # apelido local
   ListaApelido2: {$ref: '#/responses/ListaApelido'} # apelido do apelido
   PaginaNextApelido: {$ref: '#/responses/PaginaNext'}
+  SoHeaders: # sem schema, só headers (como o validationError do Gitea)
+    description: erro de validação
+    headers:
+      X-Erro: {type: string, description: motivo}
 paths:
   # op [application/json]: 01, 02, 07
   /j-lista:
@@ -288,3 +292,24 @@ paths:
           schema: {type: array, items: {$ref: '#/definitions/Item'}}
           headers:
             Link: {type: string}
+  # resposta sem schema, só com headers, em operação com produces próprio
+  /s-erro:
+    get:
+      operationId: sErro
+      produces: [application/json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+        "422":
+          description: erro de validação
+          headers:
+            X-Erro: {type: string, description: motivo}
+  /s-erro-ref:
+    get:
+      operationId: sErroRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+        "422": {$ref: '#/responses/SoHeaders'}

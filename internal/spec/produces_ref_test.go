@@ -77,6 +77,12 @@ func igualGemea(t *testing.T, doc *openapi3.T, g, ref, inline string) {
 		if got, want := sortedKeys(ra.Value.Headers), sortedKeys(rb.Value.Headers); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s, %s %s: headers %v, a gêmea tem %v", g, ref, code, got, want)
 		}
+		for name, hb := range rb.Value.Headers {
+			ha := ra.Value.Headers[name]
+			if ha == nil || ha.Value == nil || hb.Value == nil || !mesmoSchema(ha.Value.Schema, hb.Value.Schema) || ha.Value.Description != hb.Value.Description {
+				t.Errorf("%s, %s %s: header %s diferente da gêmea", g, ref, code, name)
+			}
+		}
 		if ra.Value.Description == nil || rb.Value.Description == nil || *ra.Value.Description != *rb.Value.Description {
 			t.Errorf("%s, %s %s: descrição diferente da gêmea", g, ref, code)
 		}
@@ -156,6 +162,34 @@ func TestProducesRefBase(t *testing.T) {
 				t.Errorf("%q, componente %s: %s, esperava %s", c.g, n, got, lista)
 			}
 		}
+	}
+	// bloco removido na T07: application/json só em examples, global não
+	// JSON, operação sem a chave: o JSON fica só com o exemplo
+	ex, err := Load(writeSpec(t, `swagger: "2.0"
+info: {title: x, version: "1"}
+host: api.example
+produces: [application/xml]
+paths:
+  /e:
+    get:
+      operationId: e
+      responses:
+        "200":
+          description: ok
+          schema: {type: array, items: {type: string}}
+          examples: {application/json: ["a"]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tiposDe(t, ex, "e", "200"); got != js+","+xml {
+		t.Errorf("examples JSON: %s", got)
+	}
+	if c := mustFind(t, ex, "e").Op.Responses.Status(200).Value.Content; c[js].Schema != nil || c[js].Example == nil || c[xml].Schema == nil {
+		t.Errorf("examples JSON: %+v %+v", c[js], c[xml])
+	}
+	if pagina(t, ex, "e") {
+		t.Errorf("examples JSON: paginável")
 	}
 	// 14: op com os tipos do global, em outra ordem
 	doc := comProduces(t, "produces: [application/json, application/xml]")
@@ -246,6 +280,7 @@ func TestProducesRefOperacao(t *testing.T) {
 		{"xListaRef", "xLista"}, {"xListaApelido", "xLista"}, {"xNextRef", "xNext"}, {"xNextApelido", "xNext"}, {"xLinkRef", "xLink"},
 		{"csListaRef", "csLista"}, {"vndListaRef", "vndLista"}, {"xjListaRef", "xjLista"},
 		{"escritaRefJson", "escritaJson"}, {"escritaRefXml", "escritaXml"},
+		{"sErroRef", "sErro"},
 	}
 	for _, g := range []string{"produces: [application/xml]", "produces: [application/json]", "produces: [text/plain]", "produces: []", ""} {
 		doc := comProduces(t, g)
@@ -284,6 +319,10 @@ func TestProducesRefOperacao(t *testing.T) {
 		}
 		if mustFind(t, doc, "escritaRefJson").Op.Responses.Value("404").Value.Headers["Link"] == nil {
 			t.Errorf("%q, escritaRefJson 404 sem o header Link", g)
+		}
+		// resposta $ref sem schema, só com headers: sem content, com os headers
+		if r := mustFind(t, doc, "sErroRef").Op.Responses.Value("422"); len(r.Value.Content) != 0 || r.Value.Headers["X-Erro"] == nil {
+			t.Errorf("%q, sErroRef 422: content %v, headers %v", g, r.Value.Content, sortedKeys(r.Value.Headers))
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
 	"github.com/0xHackerSpace/gh-openapi/internal/spec"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // SPEC-027: no Swagger 2.0, a resposta $ref para #/responses segue o
@@ -178,32 +179,50 @@ func TestProducesRefAjuda(t *testing.T) {
 func TestProducesRefRegistrada(t *testing.T) {
 	isolate(t)
 	a := novoUpAlvo(t)
-	dir := t.TempDir()
-	for _, f := range []string{"api.yaml", "defs.yaml"} {
-		b, err := os.ReadFile(filepath.Join("../testdata/swagger2-produces-ref-split", f))
-		if err != nil {
+	// o global da fixture em XML (01 e 02 mudam) e em JSON (03 muda)
+	for i, g := range []string{"produces: [application/xml]", "produces: [application/json]"} {
+		api := "pr" + string(rune('0'+i))
+		dir := t.TempDir()
+		for _, f := range []string{"api.yaml", "defs.yaml"} {
+			b, err := os.ReadFile(filepath.Join("../testdata/swagger2-produces-ref-split", f))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b = []byte(strings.Replace(string(b), "\nproduces: [application/xml]\n", "\n"+g+"\n", 1))
+			if err := os.WriteFile(filepath.Join(dir, f), b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustRun(t, "api", "add", api, filepath.Join(dir, "api.yaml"), "--server", a.URL)
+		if err := os.RemoveAll(dir); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, f), b, 0o600); err != nil {
-			t.Fatal(err)
+	}
+	for _, api := range []string{"pr0", "pr1"} {
+		cs, _ := servirUp(t, api, nil)
+		for _, c := range []struct{ path, verb, pag string }{
+			{"j-lista", "list", "Pageable: no"}, {"j-lista-ref", "list", "Pageable: no"}, {"j-lista-apelido", "list", "Pageable: no"},
+			{"j-next", "list", "Pageable: yes"}, {"j-next-ref", "list", "Pageable: yes"},
+			{"x-lista", "get", "Pageable: no"}, {"x-lista-ref", "get", "Pageable: no"}, {"x-lista-apelido", "get", "Pageable: no"},
+		} {
+			tool := strings.ReplaceAll(c.path, "-", "_") + "_" + c.verb
+			out, err := run(t, api, c.path, c.verb, "--help")
+			if err != nil {
+				t.Errorf("%s %s %s: %v", api, c.path, c.verb, err)
+				continue
+			}
+			contem(t, out, "MCP tool: "+tool, c.pag)
+			if text, isErr := chamarTool(t, cs, tool, map[string]any{}); isErr || a.last().URI != "/"+c.path {
+				t.Errorf("%s %s: %s %s", api, tool, text, a.last().URI)
+			}
 		}
+		pagTools(t, api, cs)
 	}
-	mustRun(t, "api", "add", "pr", filepath.Join(dir, "api.yaml"), "--server", a.URL)
-	if err := os.RemoveAll(dir); err != nil {
-		t.Fatal(err)
-	}
-	cs, _ := servirUp(t, "pr", nil)
-	for _, c := range []struct{ path, verb, pag string }{
-		{"j-lista", "list", "Pageable: no"}, {"j-lista-ref", "list", "Pageable: no"}, {"j-lista-apelido", "list", "Pageable: no"},
-		{"j-next", "list", "Pageable: yes"}, {"j-next-ref", "list", "Pageable: yes"},
-		{"x-lista", "get", "Pageable: no"}, {"x-lista-ref", "get", "Pageable: no"}, {"x-lista-apelido", "get", "Pageable: no"},
-	} {
-		tool := strings.ReplaceAll(c.path, "-", "_") + "_" + c.verb
-		contem(t, mustRun(t, "pr", c.path, c.verb, "--help"), "MCP tool: "+tool, c.pag)
-		if text, isErr := chamarTool(t, cs, tool, map[string]any{}); isErr || a.last().URI != "/"+c.path {
-			t.Errorf("%s: %s %s", tool, text, a.last().URI)
-		}
-	}
+}
+
+// pagTools confere quais tools da spec split têm a linha de paginação.
+func pagTools(t *testing.T, api string, cs *mcp.ClientSession) {
+	t.Helper()
 	paginaveis := map[string]bool{}
 	for tool, err := range cs.Tools(context.Background(), nil) {
 		if err != nil {
@@ -214,6 +233,6 @@ func TestProducesRefRegistrada(t *testing.T) {
 		}
 	}
 	if !paginaveis["j_next_list"] || !paginaveis["j_next_ref_list"] || paginaveis["j_lista_ref_list"] {
-		t.Errorf("tools pagináveis: %v", paginaveis)
+		t.Errorf("%s: tools pagináveis: %v", api, paginaveis)
 	}
 }

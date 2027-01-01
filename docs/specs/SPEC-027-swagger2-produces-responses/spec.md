@@ -186,12 +186,19 @@ Swagger 2.0 com resposta `$ref` para `#/responses` em operação cujo
   resposta, não o tipo, e todos os tipos da resposta levam o mesmo schema.
   Não se conhece mudança visível ali; o plano confere.
 - A requisição não muda.
-- Specs reais: na spec do Gitea (Swagger 2.0, usada no e2e), o `produces`
-  global é `[application/json]`. No trecho conferido pelo
-  `especialista-openapi`, só `POST /markdown`, `POST /markdown/raw` e
-  `POST /markup` (`text/html`, resposta `$ref` para `MarkdownRender` e
-  `MarkupRender`) mudam de tipo de resposta, de JSON para `text/html`; o
-  nome não muda (são POST, verbo `create`), e não há paginação em POST.
+- Specs reais: na spec do Gitea (Swagger 2.0, usada no e2e; conferida na
+  `release/v1.24` pelo `especialista-openapi`), o `produces` global é
+  `[application/json, text/html]`. Mudam de tipo de resposta:
+  - `POST /markdown`, `POST /markdown/raw` e `POST /markup` (`text/html`,
+    resposta `$ref` para `MarkdownRender` e `MarkupRender`): de JSON e
+    `text/html` para só `text/html`; o nome não muda (são POST, verbo
+    `create`), e não há paginação em POST;
+  - três GET com `produces: [text/plain]` e 200 `$ref` para resposta
+    `string` (`git/commits/{sha}.{diffType}`, `pulls/{index}.{diffType}` e
+    `/user/gpg_key_token`): passam a `text/plain`, sem mudar nome nem
+    paginação (a resposta `string` não é lista nem página);
+  - as operações com `produces: [application/json]` e resposta `$ref` só
+    perdem o `text/html`; nome e paginação não mudam.
 
 ## Fora de escopo
 
@@ -307,6 +314,12 @@ resposta da operação fica com o `Ref` do componente e sem valor (não
 paginável); o alvo que não existe falha em `Load` com
 `Swagger 2.0 spec unusable: failed to resolve "X" ...`, na resolução de
 referências, antes da correção das respostas. Igual depois.
+Retrabalho 1 (2027-01-01): a spec `split` registrada também com global
+JSON (03 por `$ref` externo falha na base); `igualGemea` compara o schema
+e a descrição dos headers; resposta `$ref` sem schema, só com headers
+(`SoHeaders`), sai sem content e com os headers; o caso do bloco removido
+(`application/json` só em `examples`, global XML, sem a chave) fica
+caracterizado em `TestProducesRefBase`.
 `component:schemas Item` dá a mesma saída antes e depois (global JSON e
 XML).
 

@@ -49,12 +49,13 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   operação, senão o global, senão JSON; a resposta `$ref` para
   `#/responses` segue o `produces` da operação como a mesma resposta
   inline, e assim um GET pode mudar de nome (`get` para `list` ou o
-  contrário) e ganhar ou perder a paginação. A lista vazia na operação (`consumes: []`,
-  `produces: []`) limpa o global em qualquer operação: o corpo `in: body`
-  vai JSON (o corpo `formData` vai urlencoded, ou multipart com arquivo) e a
-  resposta é lida como JSON, também quando é `$ref` para `#/responses`. Assim um GET pode mudar de nome (`get` para `list`) e
-  passar a ser paginável. Nenhum header `Accept` é enviado a partir do
-  `produces`; só o que você passa em `-H`.
+  contrário) e ganhar ou perder a paginação. A lista vazia na operação
+  (`consumes: []`, `produces: []`) limpa o global em qualquer operação: o
+  corpo `in: body` vai JSON (o corpo `formData` vai urlencoded, ou
+  multipart com arquivo) e a resposta é lida como JSON, também quando é
+  `$ref` para `#/responses`. Assim um GET pode mudar de nome (`get` para
+  `list`) e passar a ser paginável. Nenhum header `Accept` é enviado a
+  partir do `produces`; só o que você passa em `-H`.
 - Listas em query, header, path e `formData` vão pelo `collectionFormat`:
   `csv` (também quando ausente) `a,b`, `ssv` `a b`, `tsv` com tabulação,
   `pipes` `a|b`, `multi` repetido (em query, `csv=a,b`, `ssv=a%20b`,
