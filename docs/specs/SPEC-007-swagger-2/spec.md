@@ -108,7 +108,9 @@ resposta é lida pelo `produces` da operação, senão o global, senão JSON.
 _Emenda (issue #124, 2026-12-31): `consumes: []` ou
 `produces: []` na operação limpa o global: vale a regra de "sem nenhum"
 (corpo `in: body` e resposta JSON; em `formData`, o padrão urlencoded ou
-multipart, SPEC-021-18), em qualquer operação (SPEC-024). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
+multipart, SPEC-021-18), em qualquer operação (SPEC-024). Resposta `$ref`
+para `#/responses` em operação com `produces` com itens ainda segue o
+global (issue #126). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 
 **Upload.** Uma operação com parâmetro `in: formData` de `type: file` é
 upload multipart pela SPEC-006 inteira: flag de caminho no comando gerado,
