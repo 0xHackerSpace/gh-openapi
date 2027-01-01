@@ -314,6 +314,7 @@ resposta da operação fica com o `Ref` do componente e sem valor (não
 paginável); o alvo que não existe falha em `Load` com
 `Swagger 2.0 spec unusable: failed to resolve "X" ...`, na resolução de
 referências, antes da correção das respostas. Igual depois.
+
 Retrabalho 1 (2027-01-01): a spec `split` registrada também com global
 JSON (03 por `$ref` externo falha na base); `igualGemea` compara o schema
 e a descrição dos headers; resposta `$ref` sem schema, só com headers
