@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"path"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -700,50 +699,31 @@ func hasFileField(s *openapi3.SchemaRef) bool {
 	return false
 }
 
-// fixResponses: resposta de operação sem produces usa o produces global
-// (a biblioteca põe application/json). produces: [] na operação limpa o
-// global (SPEC-024-07): vale também para a resposta de #/responses, que a
-// biblioteca converte com o global.
+// fixResponses: a biblioteca converte a resposta inline com o produces da
+// operação (sem a chave, o global: nada a corrigir), mas a de #/responses
+// sempre com o global. Com a chave produces na operação, vazia
+// (SPEC-024-07) ou com itens (SPEC-027), a resposta de #/responses segue o
+// produces da operação, como a inline.
 func fixResponses(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation) {
 	if op2.Responses == nil || op3.Responses == nil {
 		return
 	}
-	if op2.Produces != nil && len(op2.Produces) == 0 {
-		emptyProduces(doc2, op2, op3)
-		return
-	}
-	if op2.Produces != nil || len(doc2.Produces) == 0 {
-		return
-	}
-	for code, r2 := range op2.Responses.Map() {
-		r3 := op3.Responses.Value(code)
-		if r2 == nil || r2.Ref != "" || r2.Schema == nil || r3 == nil || r3.Value == nil {
-			continue
-		}
-		c := r3.Value.Content
-		old := c["application/json"]
-		if old == nil {
-			continue
-		}
-		if _, example := r2.Examples["application/json"]; !example && !slices.Contains(doc2.Produces, "application/json") {
-			delete(c, "application/json")
-		}
-		for _, t := range doc2.Produces {
-			if c[t] == nil {
-				c[t] = &openapi3.MediaType{Schema: old.Schema}
-			} else if c[t].Schema == nil {
-				c[t].Schema = old.Schema
-			}
-		}
+	if op2.Produces != nil {
+		ownProduces(doc2, op2, op3)
 	}
 }
 
-// emptyProduces troca cada resposta $ref para #/responses da operação com
-// produces: [] por uma cópia sem Ref, com o conteúdo da mesma resposta
-// inline sem produces nenhum: application/json com o schema, mais os tipos
-// dos examples (como a biblioteca faz). O componente não muda: é
-// compartilhado com as operações que herdam o global.
-func emptyProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation) {
+// ownProduces troca cada resposta $ref para #/responses da operação com a
+// chave produces por uma cópia sem Ref, com o conteúdo da mesma resposta
+// inline: os tipos do produces da operação (application/json com a lista
+// vazia) com o schema, mais os tipos dos examples (como a biblioteca faz em
+// ToV3Response). O componente não muda: é compartilhado com as operações
+// de outro produces.
+func ownProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation) {
+	types := op2.Produces
+	if len(types) == 0 {
+		types = []string{"application/json"}
+	}
 	for code, r2 := range op2.Responses.Map() {
 		if r2 == nil {
 			continue
@@ -758,7 +738,10 @@ func emptyProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Oper
 		if src.Schema != nil {
 			for _, t := range sortedKeys(r3.Value.Content) {
 				if mt := r3.Value.Content[t]; mt != nil && mt.Schema != nil {
-					v.Content = openapi3.Content{"application/json": openapi3.NewMediaType().WithSchemaRef(mt.Schema)}
+					v.Content = openapi3.Content{}
+					for _, own := range types {
+						v.Content[own] = openapi3.NewMediaType().WithSchemaRef(mt.Schema)
+					}
 					break
 				}
 			}

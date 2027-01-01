@@ -139,6 +139,9 @@ recomendações das questões em aberto.
 - **SPEC-024-11** — Op `produces` com itens, ou sem a chave na operação:
   nome, paginação e tratamento da resposta iguais aos de antes desta spec
   (SPEC-007-22).
+  _Emenda (issue #126, 2027-01-01): com resposta `$ref` para
+  `#/responses`, a op `produces` com itens deixa de herdar o global; vale a
+  SPEC-027. (Autorizado pelo Ian em 2027-01-01, issue #126.)_
 - **SPEC-024-12** — Em nenhum caso desta spec a requisição ganha header
   `Accept` que a pessoa não deu; um `httptest` confere a ausência de
   `Accept` nos casos de SPEC-024-01, 07 e 08, pelas três interfaces. Com

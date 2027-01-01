@@ -1,0 +1,17 @@
+definitions:
+  Item:
+    type: object
+    properties:
+      id: {type: string}
+  Pagina:
+    type: object
+    properties:
+      next: {type: string}
+      items: {type: array, items: {$ref: '#/definitions/Item'}}
+responses:
+  Lista:
+    description: lista
+    schema: {type: array, items: {$ref: '#/definitions/Item'}}
+  Pagina:
+    description: página pelo next
+    schema: {$ref: '#/definitions/Pagina'}
