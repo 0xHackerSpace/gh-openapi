@@ -12,7 +12,8 @@ O que é próprio do 2.0:
   `http`. Sem `host`, a origem da URL da spec mais o `basePath` (lida de
   arquivo, pede `--server`). `ws` e `wss` não contam.
 - Corpo: `in: body` no formato do `consumes` (da operação, senão global; sem
-  nenhum, JSON). A resposta segue o `produces`.
+  nenhum, JSON). A resposta segue o `produces`. `consumes: []` ou
+  `produces: []` na operação limpa o global.
 - Listas em query, header, path e `formData` seguem o `collectionFormat`
   (`csv` quando ausente, `ssv`, `tsv`, `pipes`, `multi`).
 - `formData` com `type: file` é upload multipart (se o `consumes` não deixa
@@ -45,7 +46,12 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   ou sem `schemes`, a lista tem um item só. `host` com esquema, caminho ou `usuário:senha@` é recusado.
 - Corpo: o parâmetro `in: body`, no formato do `consumes` da operação,
   senão o global; sem nenhum, JSON. A resposta segue o `produces` da
-  operação, senão o global, senão JSON.
+  operação, senão o global, senão JSON. A lista vazia na operação
+  (`consumes: []`, `produces: []`) limpa o global em qualquer operação: o
+  corpo vai JSON e a resposta é lida como JSON, também quando é `$ref` para
+  `#/responses`. Assim um GET pode mudar de nome (`get` para `list`) e
+  passar a ser paginável. Nenhum header `Accept` é enviado a partir do
+  `produces`; só o que você passa em `-H`.
 - Listas em query, header, path e `formData` vão pelo `collectionFormat`:
   `csv` (também quando ausente) `a,b`, `ssv` `a b`, `tsv` com tabulação,
   `pipes` `a|b`, `multi` repetido (em query, `csv=a,b`, `ssv=a%20b`,
@@ -69,7 +75,8 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   de formulário dele). Sem nenhum, a regra de quando não há `consumes`.
   `consumes: []` na operação limpa o global: vale a regra de quando não há
   `consumes`. Ajuda, `show` e tool citam só os formatos que contam. Operação
-  com `in: body` segue o `consumes` como antes.
+  com `in: body` segue o `consumes` como antes; lá também `consumes: []`
+  limpa o global (o corpo vai JSON).
 - `formData` com `type: file` numa operação cujos formatos que contam não
   incluem multipart (ex.: `consumes`
   `[application/json, application/x-www-form-urlencoded]`, ou só

@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-05
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 implementado_por:
   - internal/catalog/names.go
   - internal/catalog/catalog.go
@@ -348,6 +348,10 @@ pelo Ian em 2026-12-30, issue #80.)_
   `consumes` só `application/xml` (ou outro tipo que não é de formulário)
   deixa de ser recusada e sai como formulário, pelo padrão (SPEC-021-05).
   (Autorizado pelo Ian em 2026-12-30, issue #117.)_
+  _Emenda (issue #124, 2026-12-31): operação Swagger 2.0 com `in: body`,
+  `consumes: []` na operação e `consumes` global só não JSON deixa de ser
+  recusada: o corpo sai `application/json` (SPEC-024-01).
+  (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 - **SPEC-002-48** — `call` aplica a mesma validação de SPEC-002-28 a 30, com
   o mesmo resultado que o comando gerado da mesma operação.
 - **SPEC-002-49** — Não existe flag nem configuração que pule a validação.

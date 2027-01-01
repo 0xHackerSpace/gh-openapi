@@ -173,7 +173,7 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 		return nil, nil, err
 	}
 	if changed {
-		restore := keepEmptyConsumes(doc2)
+		restore := keepEmptyLists(doc2)
 		snapshot, err = json.Marshal(doc2)
 		restore()
 		if err != nil {
@@ -195,27 +195,41 @@ func fromSwagger2(doc2 *openapi2.T, raw []byte, loc *url.URL, read readFunc) (do
 	return doc3, snapshot, nil
 }
 
-// keepEmptyConsumes faz o json.Marshal manter consumes: [] da operação
-// (o MarshalJSON da biblioteca só grava a lista com itens), que limpa o
-// global (SPEC-021-18): a lista vai como extensão, que a leitura devolve
-// ao campo. restore tira a chave.
-func keepEmptyConsumes(doc *openapi2.T) (restore func()) {
+// keepEmptyLists faz o json.Marshal manter consumes: [] e produces: [] da
+// operação (o MarshalJSON da biblioteca só grava a lista com itens), que
+// limpam o global (SPEC-021-18, SPEC-024-16): a lista vai como extensão,
+// que a leitura devolve ao campo. restore tira as chaves.
+func keepEmptyLists(doc *openapi2.T) (restore func()) {
 	var undo []func()
 	for _, item := range doc.Paths {
 		if item == nil {
 			continue
 		}
 		for _, op := range item.Operations() {
-			if op == nil || op.Consumes == nil || len(op.Consumes) != 0 {
+			if op == nil {
+				continue
+			}
+			var keys []string
+			if op.Consumes != nil && len(op.Consumes) == 0 {
+				keys = append(keys, "consumes")
+			}
+			if op.Produces != nil && len(op.Produces) == 0 {
+				keys = append(keys, "produces")
+			}
+			if keys == nil {
 				continue
 			}
 			ext := op.Extensions
 			if ext == nil {
 				op.Extensions = map[string]any{}
 			}
-			op.Extensions["consumes"] = []any{}
+			for _, k := range keys {
+				op.Extensions[k] = []any{}
+			}
 			undo = append(undo, func() {
-				delete(op.Extensions, "consumes")
+				for _, k := range keys {
+					delete(op.Extensions, k)
+				}
 				if ext == nil {
 					op.Extensions = nil
 				}
@@ -541,10 +555,11 @@ func markParam(v *openapi3.Parameter, p *openapi2.Parameter) {
 }
 
 // fixBody refaz o conteúdo do corpo pelo consumes da operação, senão o
-// global; sem nenhum, application/json para in: body e, para formData,
-// multipart com campo de arquivo ou urlencoded sem (a biblioteca põe */*).
-// Corpo de #/parameters ganha os media types da operação. Marca as listas
-// de formData.
+// global; consumes: [] na operação limpa o global (SPEC-021-18,
+// SPEC-024-01). Sem nenhum, application/json para in: body e, para
+// formData, multipart com campo de arquivo ou urlencoded sem (a biblioteca
+// põe */*). Corpo de #/parameters ganha os media types da operação. Marca
+// as listas de formData.
 func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation, params []*openapi2.Parameter) {
 	rb := op3.RequestBody
 	if rb == nil || rb.Value == nil || len(rb.Value.Content) == 0 {
@@ -564,7 +579,7 @@ func fixBody(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation,
 	types := op2.Consumes
 	switch {
 	case !form:
-		if len(types) == 0 {
+		if types == nil {
 			types = doc2.Consumes
 		}
 	case types != nil && len(types) == 0:
@@ -686,9 +701,18 @@ func hasFileField(s *openapi3.SchemaRef) bool {
 }
 
 // fixResponses: resposta de operação sem produces usa o produces global
-// (a biblioteca põe application/json).
+// (a biblioteca põe application/json). produces: [] na operação limpa o
+// global (SPEC-024-07): vale também para a resposta de #/responses, que a
+// biblioteca converte com o global.
 func fixResponses(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation) {
-	if len(op2.Produces) > 0 || len(doc2.Produces) == 0 || op2.Responses == nil || op3.Responses == nil {
+	if op2.Responses == nil || op3.Responses == nil {
+		return
+	}
+	if op2.Produces != nil && len(op2.Produces) == 0 {
+		emptyProduces(doc2, op2, op3)
+		return
+	}
+	if op2.Produces != nil || len(doc2.Produces) == 0 {
 		return
 	}
 	for code, r2 := range op2.Responses.Map() {
@@ -711,6 +735,45 @@ func fixResponses(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Opera
 				c[t].Schema = old.Schema
 			}
 		}
+	}
+}
+
+// emptyProduces troca cada resposta $ref para #/responses da operação com
+// produces: [] por uma cópia sem Ref, com o conteúdo da mesma resposta
+// inline sem produces nenhum: application/json com o schema, mais os tipos
+// dos examples (como a biblioteca faz). O componente não muda: é
+// compartilhado com as operações que herdam o global.
+func emptyProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Operation) {
+	for code, r2 := range op2.Responses.Map() {
+		if r2 == nil {
+			continue
+		}
+		name, ok := strings.CutPrefix(r2.Ref, "#/responses/")
+		src := doc2.Responses[unescapePointer(name)]
+		r3 := op3.Responses.Value(code)
+		if !ok || src == nil || r3 == nil || r3.Value == nil {
+			continue
+		}
+		v := *r3.Value
+		v.Content = nil
+		if src.Schema != nil {
+			for _, t := range sortedKeys(r3.Value.Content) {
+				if mt := r3.Value.Content[t]; mt != nil && mt.Schema != nil {
+					v.Content = openapi3.Content{"application/json": openapi3.NewMediaType().WithSchemaRef(mt.Schema)}
+					break
+				}
+			}
+		}
+		for t, ex := range src.Examples {
+			if v.Content == nil {
+				v.Content = openapi3.Content{}
+			}
+			if v.Content[t] == nil {
+				v.Content[t] = openapi3.NewMediaType()
+			}
+			v.Content[t].Example = ex
+		}
+		op3.Responses.Set(code, &openapi3.ResponseRef{Value: &v})
 	}
 }
 

@@ -118,7 +118,7 @@ func TestFormDataConsumesCaracterizacao(t *testing.T) {
 		doc := docDe(t, "swagger: \"2.0\"\ninfo: {title: x, version: \"1\"}\nhost: h\n"+global+corpo)
 		b := soCorpo(`{"a":"x"}`)
 		check("in: body, global "+global, doc, []caso{
-			{"bJSON", b, jsonA}, {"bForm", b, formA}, {"bMisto", b, jsonA}, {"bSem", b, herda}, {"bVazio", b, herda},
+			{"bJSON", b, jsonA}, {"bForm", b, formA}, {"bMisto", b, jsonA}, {"bSem", b, herda}, {"bVazio", b, jsonA},
 		})
 	}
 
