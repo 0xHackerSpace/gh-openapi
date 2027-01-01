@@ -10,6 +10,7 @@ implementado_por:
   - internal/spec/form.go
   - internal/mcpserver/schema.go
   - internal/invoke/form.go
+  - internal/catalog/catalog.go
 ---
 
 # SPEC-025 — Senha em const ou enum dentro de allOf fora do schema e dos erros da tool
@@ -294,6 +295,9 @@ A fazer quando esta spec for aprovada:
 - **SPEC-017, Notas de estado**: o limite "dentro de `allOf` do campo,
   segue no schema" passa a apontar para a SPEC-025 (se a questão 2 for
   (A)).
+- **SPEC-017-47** (retrabalho do PR #128, aguarda o Ian): o ramo
+  `anyOf`/`oneOf` do campo cujo `required` cita a senha sai inteiro do
+  schema da tool, em vez de só perder o nome do `required`.
 
 ## Notas de estado
 
@@ -303,7 +307,7 @@ Lido: `CLAUDE.md`, `docs/specs/README.md`, o modelo, a SPEC-022 inteira e a
 SPEC-017 (critérios 46 a 48 e 62, Notas de estado sobre `allOf`). Código
 lido para situar o problema (não é o COMO):
 
-- `applyRefSiblings` (`kin-openapi` v0.153.0, `openapi3/loader.go`): na
+- `applyRefSiblings` (`kin-openapi` v0.154.0, `openapi3/loader.go`): na
   3.1, `description`, `default`, `example`, `examples` e outras anotações
   ao lado de `$ref` vão para a cópia do componente; toda outra palavra
   (`const`, `enum`, `properties`...) vira um ramo novo no fim do `allOf`.
@@ -371,3 +375,44 @@ SPEC-017 e da SPEC-022 passam sem mudança; `go.mod` e `go.sum` sem diff.
 
 Não verificado: API real com essa forma (Mealie e NetBox não têm); cliente
 MCP real (só o do go-sdk); Swagger 2.0 convertido; CI do PR.
+
+Retrabalho 1 do PR #128 (`implementador`, 2026-12-31), pelas revisões de
+`seguranca`, `revisor` e `especialista-openapi`:
+
+- Propriedade de senha pelo `format` (sem nome de senha) passa a valer em
+  todo ramo do campo (`allOf`, `anyOf`, `oneOf`, em qualquer profundidade) e
+  em toda declaração do campo no corpo: `secretProps` e `FormDeclarations`
+  (`internal/spec/form.go`), passadas a `FormValueSecrets` pelo catálogo e
+  pelo `invoke`. Antes, o `const`/`enum` num ramo `allOf` dentro de
+  `oneOf`/`anyOf`, ou o `enum` numa declaração sem `properties` com o
+  `pin: {format: password}` em outra, deixava a senha no `tools/list` e no
+  motivo do erro. `allOfProps` saiu; `catalog.go` passou a mudar (passa
+  as declarações). Efeito, escolha do `implementador` (a confirmar pelo
+  Ian frente à decisão 3): com o `enum` na primeira declaração e o
+  `pin: {format: password}` só em outra, todo item com `pin` torna o campo
+  senha (fora da tool; só CLI). A entrada da tool com `pin` declarado só em
+  outra declaração não é recusada como senha: cai na validação do `enum`,
+  com o motivo escondido (resíduo, não tratado).
+- Basta uma declaração do nome ser de senha (OU), no lugar da primeira:
+  `{$ref: Creds, properties: {token: {format: password}}}` na 3.1 tira
+  `token` da tool, e o `invoke` recusa e mascara a propriedade explodida
+  pelo mesmo critério (`FormSecretProps` somado ao `subProp`).
+- `dropPropsIn`: o ramo `anyOf`/`oneOf` cujo `required` (ou o de um ramo
+  `allOf` dele) cita um nome retirado sai inteiro; topo e ramo `allOf`
+  seguem só sem o nome (decisão 6). Sobrou um ramo: a lista fica com ele.
+  Não sobrou nenhum: a lista vira `[{not: {}}]` (nenhum valor sem a senha;
+  decisão do `implementador`, fixada em teste). Efeito no "ou null" da 3.1:
+  `anyOf: [{objeto com required: [password]}, {type: null}]` vira
+  `anyOf: [{type: null}]` (antes a tool anunciava o objeto sem a senha, que
+  a validação recusaria). Emenda da SPEC-017-47 pendente (acima).
+- Testes novos (T11), que falham na base 3dc60bc:
+  `TestAllofSenhaPinEmRamos`, `TestAllofSenhaTokenOu`,
+  `TestAllofSenhaRamoRequired` (`internal/mcpserver`),
+  `TestAllofSenhaPinOutraDeclaracao` e `TestAllofSenhaTokenOuInvoke`
+  (`internal/invoke`), e o subcaso `token ou` de `TestAllofSenhaCLI`
+  (`cmd`, máscara `***` no `--dry-run`). Conferido numa cópia de 3dc60bc
+  (`git archive`) com os testes novos. Os das SPEC-017, 022 e 025 passam sem mudança.
+- Fora: `dependentRequired`/`dependentSchemas` (decisão do Ian).
+
+Não verificado no retrabalho: cliente MCP real; API real com essas formas;
+CI do PR.

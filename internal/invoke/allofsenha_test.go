@@ -95,3 +95,36 @@ func TestAllofSenhaExemploNoRamoNaoEscondeMotivo(t *testing.T) {
 		}
 	}
 }
+
+// T11 (retrabalho do PR #128, achado 1): pin é de senha pelo format numa
+// declaração de creds e o enum com ele está em outra, sem properties: o
+// motivo do erro da tool não cita a senha. Também com o enum num ramo allOf
+// dentro de oneOf do campo.
+func TestAllofSenhaPinOutraDeclaracao(t *testing.T) {
+	pin := `{properties: {pin: {type: string, format: password}}}`
+	for nome, c := range map[string]struct{ version, schema string }{
+		"3.0 declarações": {"3.0.3", "              type: object\n              allOf: [{properties: {creds: {type: object, properties: {pin: {type: string, format: password}}}}}, {properties: {creds: {type: object, enum: [{pin: SENHA-ALLOF-25}]}}}]"},
+		"3.1 declarações": {"3.1.0", "              type: object\n              allOf: [{properties: {creds: {type: object, properties: {pin: {type: string, format: password}}}}}, {properties: {creds: {$ref: '#/components/schemas/Creds', enum: [{pin: SENHA-ALLOF-25}]}}}]"},
+		"3.0 ramo":        {"3.0.3", "              type: object\n              properties: {creds: {allOf: [{oneOf: [{allOf: [" + pin + ", {enum: [{pin: SENHA-ALLOF-25}]}]}]}]}}"},
+	} {
+		doc := loadDoc(t, allofCorpo(c.version, c.schema))
+		o := mustFind(t, doc, "POST /a")
+		_, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{"creds":{"user":"y"}}`), NoSecrets: true})
+		if err == nil || strings.Contains(err.Error(), "SENHA-ALLOF") {
+			t.Errorf("%s: %v", nome, err)
+		}
+	}
+}
+
+// T11 (retrabalho do PR #128, ressalva 2 do especialista): token de senha
+// só na declaração ao lado do $ref (3.1): a tool recusa (a máscara da CLI
+// está em cmd, TestAllofSenhaCLI).
+func TestAllofSenhaTokenOuInvoke(t *testing.T) {
+	spec := strings.Replace(allofCorpo("3.1.0", "              type: object\n              properties: {creds: {$ref: '#/components/schemas/CredsT', properties: {token: {type: string, format: password}}}}"),
+		"components:\n  schemas:\n", "components:\n  schemas:\n    CredsT: {type: object, properties: {user: {type: string}, token: {type: string}}}\n", 1)
+	doc := loadDoc(t, spec)
+	o := mustFind(t, doc, "POST /a")
+	if _, _, err := Prepare(doc, o, "http://x", Input{Body: []byte(`{"creds":{"token":"TOKEN-T11"}}`), NoSecrets: true}); err == nil || !strings.Contains(err.Error(), "body/creds/token: password fields are not tool inputs") {
+		t.Errorf("tool: %v", err)
+	}
+}

@@ -115,6 +115,15 @@ Todas dependem da aprovação do plano pelo Ian.
   da SPEC-022 sem mudança); `go test -race ./internal/mcpserver`;
   `git diff main -- go.mod go.sum` vazio · _(SPEC-025-17)_
 
+- [x] **T11** — Retrabalho 1 do PR #128: propriedade de senha de qualquer
+  ramo e declaração do campo reconhecida no `const`/`enum`
+  (`secretProps`, `FormDeclarations`); OU entre declarações em
+  `FormSecretProps` e no `invoke`; ramo `anyOf`/`oneOf` que exige a senha
+  sai inteiro em `dropPropsIn` (nenhum: `[{not: {}}]`); testes que falham
+  na base; nits de `plan.md`, `spec.md` e `limitacoes.pt-BR.md`; guia
+  `servidor-mcp` (`.md` e `.pt-BR.md`) · _(SPEC-025-01, SPEC-025-09,
+  SPEC-025-11, SPEC-025-15)_
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

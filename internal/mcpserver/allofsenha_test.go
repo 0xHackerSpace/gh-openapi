@@ -390,3 +390,95 @@ func TestAllofSenhaExemploNoRamo(t *testing.T) {
 		}
 	}
 }
+
+// T11 (retrabalho do PR #128, achado 1): a propriedade de senha pelo format
+// (pin) é reconhecida no const/enum de um ramo allOf dentro de oneOf/anyOf
+// do campo, e quando a declara outra declaração do campo no corpo.
+func TestAllofSenhaPinEmRamos(t *testing.T) {
+	pin := `{"type":"string","format":"password"}`
+	for _, kw := range []string{"oneOf", "anyOf"} {
+		creds := `{"` + kw + `":[{"allOf":[{"type":"object","properties":{"pin":` + pin + `}},{"const":{"user":"u","pin":"` + allofSenha + `"}}]},{"type":"object","properties":{"user":{"type":"string"}}}]}`
+		a := novaAPI(t)
+		cs, _ := conectar(t, allofSpec(t, "3.1.0", campo(creds, false), credsU), a.URL, nil, nil)
+		tool := tools(t, cs)["a_create"]
+		all, _ := json.Marshal(tool)
+		semAllofSenha(t, kw+" tools/list", string(all))
+		if c, _ := credsOf(schemaOf(t, tool)); c == nil {
+			t.Errorf("%s: creds saiu da tool", kw)
+		}
+		text, _ := chamar(t, cs, "a_create", json.RawMessage(`{"body":{"creds":{"user":"y"}}}`))
+		semAllofSenha(t, kw+" chamada", text)
+	}
+	// Ordem inversa: o enum no topo, o pin num ramo allOf do corpo.
+	body := `{"type":"object","properties":{"creds":{"type":"object","enum":[{"pin":"` + allofSenha + `"},{"pin":"` + allofSenha + `-2"}]}},"allOf":[{"properties":{"creds":{"type":"object","properties":{"pin":` + pin + `}}}}]}`
+	for _, v := range []string{"3.0.3", "3.1.0"} {
+		a := novaAPI(t)
+		cs, _ := conectar(t, allofSpec(t, v, body, credsU), a.URL, nil, nil)
+		tool := tools(t, cs)["a_create"]
+		all, _ := json.Marshal(tool)
+		semAllofSenha(t, v+" inversa tools/list", string(all))
+		// Todo item do enum traz pin: creds vira senha e só a CLI o envia.
+		if c, _ := credsOf(schemaOf(t, tool)); c != nil {
+			t.Errorf("%s inversa: creds na tool %v", v, c)
+		}
+		text, _ := chamar(t, cs, "a_create", json.RawMessage(`{"body":{"creds":{"user":"y"}}}`))
+		semAllofSenha(t, v+" inversa chamada", text)
+		if !strings.Contains(text, "body/creds: this field only goes through the CLI") || len(a.pedidos()) != 0 {
+			t.Errorf("%s inversa: %q", v, text)
+		}
+		if len(a.pedidos()) != 0 {
+			t.Errorf("%s inversa: requisição enviada", v)
+		}
+	}
+}
+
+// T11 (retrabalho do PR #128, ressalva 2 do especialista): com
+// {$ref: Creds, properties: {token: {format: password}}} na 3.1, basta uma
+// declaração de token ser de senha: sai da tool e a chamada que o traz é
+// recusada.
+func TestAllofSenhaTokenOu(t *testing.T) {
+	comps := `    CredsT: {"type":"object","properties":{"user":{"type":"string"},"token":{"type":"string"}}}`
+	creds := `{"$ref":"#/components/schemas/CredsT","properties":{"token":{"type":"string","format":"password"}}}`
+	a := novaAPI(t)
+	cs, _ := conectar(t, allofSpec(t, "3.1.0", campo(creds, false), comps), a.URL, nil, nil)
+	tool := tools(t, cs)["a_create"]
+	if b, _ := json.Marshal(schemaOf(t, tool)); strings.Contains(string(b), "token") {
+		t.Errorf("token no schema: %s", b)
+	}
+	if !strings.Contains(tool.Description, "creds/token") {
+		t.Errorf("descrição %q", tool.Description)
+	}
+	text, isErr := chamar(t, cs, "a_create", json.RawMessage(`{"body":{"creds":{"user":"u","token":"x"}}}`))
+	if !isErr || !strings.Contains(text, "nothing was sent") || len(a.pedidos()) != 0 {
+		t.Errorf("%q", text)
+	}
+}
+
+// T11 (retrabalho do PR #128, ressalva 1 do especialista e 2 do revisor):
+// em anyOf/oneOf, o ramo cujo required cita a senha sai inteiro (limpar o
+// required faria {token: x} casar com os dois ramos do oneOf); sem ramo
+// nenhum, fica [{not: {}}]. Topo e allOf seguem só sem o nome.
+func TestAllofSenhaRamoRequired(t *testing.T) {
+	props := `"type":"object","properties":{"user":{"type":"string"},"password":{"type":"string"},"token":{"type":"string"}}`
+	for _, c := range []struct{ nome, creds, want string }{
+		{"oneOf", `{` + props + `,"oneOf":[{"required":["password"]},{"required":["token"]}]}`,
+			`{"oneOf":[{"required":["token"]}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`},
+		{"anyOf", `{` + props + `,"anyOf":[{"required":["password"]},{"required":["token"]}]}`,
+			`{"anyOf":[{"required":["token"]}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`},
+		{"allOf dentro do ramo", `{` + props + `,"oneOf":[{"allOf":[{"required":["password"]}]},{"required":["token"]}]}`,
+			`{"oneOf":[{"required":["token"]}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`},
+		{"nenhum ramo", `{` + props + `,"oneOf":[{"required":["password"]},{"required":["password","user"]}]}`,
+			`{"oneOf":[{"not":{}}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`},
+		{"ou null", `{"anyOf":[{` + props + `,"required":["password"]},{"type":"null"}]}`, `{"anyOf":[{"type":"null"}]}`},
+		{"allOf segue", `{` + props + `,"allOf":[{"required":["password","user"]}]}`,
+			`{"allOf":[{"required":["user"]}],"properties":{"token":{"type":"string"},"user":{"type":"string"}},"type":"object"}`},
+	} {
+		for _, v := range []string{"3.0.3", "3.1.0"} {
+			_, s := toolJSON(t, allofSpec(t, v, campo(c.creds, false), credsU))
+			cr, _ := credsOf(s)
+			if got, _ := json.Marshal(cr); string(got) != c.want {
+				t.Errorf("%s %s: %s", v, c.nome, got)
+			}
+		}
+	}
+}

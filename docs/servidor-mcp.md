@@ -35,7 +35,8 @@ gh openapi mcp --help
   its key, in any case and declared or not, also leaves the field's
   `const`, `example`, `examples`, `default` and `enum` in the schema,
   including inside `allOf` branches (such as a `$ref` with `const` or
-  `enum` next to it, in 3.1). A field whose `const`, every `enum` item,
+  `enum` next to it, in 3.1); an `anyOf`/`oneOf` branch of the field that
+  requires it leaves the schema whole. A field whose `const`, every `enum` item,
   every `anyOf`/`oneOf` branch or any one `allOf` branch carries the
   password is a password field too: if optional, it is left out of the
   tool, which sends without it and refuses a call that carries it. If a

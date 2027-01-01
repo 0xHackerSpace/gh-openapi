@@ -9,9 +9,8 @@ atualizado_em: 2026-12-31
 Aprovado pelo Ian em 2026-12-31, com as recomendações (seção "Decidido pelo Ian em 2026-12-31" no fim).
 
 Escrito pelo `planejador` a partir da spec aprovada (issue #123) e da `main`
-em 345ba73. **Aguarda a aprovação do Ian.** As decisões 1 a 6 da spec
-("Decisões do dono") valem como escritas; as 4 a 6 prevalecem sobre o texto
-dos critérios que citam. Nada foi executado: o comportamento da
+em 345ba73. As decisões 1 a 6 da spec ("Decisões do dono") valem como
+escritas; as 4 a 6 prevalecem sobre o texto dos critérios que citam. Nada foi executado: o comportamento da
 `kin-openapi` v0.154.0 citado aqui foi lido no código, não rodado.
 
 ## Abordagem

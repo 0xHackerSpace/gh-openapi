@@ -58,6 +58,10 @@ func TestAllofSenhaCLI(t *testing.T) {
 		{"09", "3.1.0", campo(`{"allOf":[` + ref + `]}`), credsPw, `{"user":"y","password":"OUTRA-SENHA-9f"}`, "user=y&password=OUTRA-SENHA-9f", "user=y&password=***", `{"user":1,"password":"OUTRA-SENHA-9f"}`},
 	}
 	casos = append(casos, caso{"10", "3.1.0", campo(`{"allOf":[` + ref + `]}`), credsU, `{"user":"u"}`, "user=u", "user=u", `{"user":1,"password":"OUTRA-SENHA-9f"}`})
+	// T11 (retrabalho do PR #128): token é de senha só na declaração ao lado do $ref.
+	casos = append(casos, caso{"token ou", "3.1.0", campo(`{"$ref":"#/components/schemas/CredsT","properties":{"token":{"type":"string","format":"password"}}}`),
+		`    CredsT: {"type":"object","properties":{"user":{"type":"string"},"token":{"type":"string"}}}`,
+		`{"user":"u","token":"OUTRA-SENHA-9f"}`, "user=u&token=OUTRA-SENHA-9f", "user=u&token=***", `{"user":1,"token":"OUTRA-SENHA-9f"}`})
 	for _, v := range []string{"3.0.3", "3.1.0"} {
 		corpo14 := `{"type":"object","properties":{"creds":` + ref + `,"n":{"type":"integer"}},"allOf":[{"properties":{"creds":{"example":{"password":"integer"},"default":{"client_secret":"integer"}}}}]}`
 		casos = append(casos,

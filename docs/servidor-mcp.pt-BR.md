@@ -35,7 +35,8 @@ gh openapi mcp --help
   `allOf` do campo; a chave dela, em qualquer caixa e declarada ou não, sai
   também do `const`, `example`, `examples`, `default` e `enum` do campo no
   schema, inclusive dentro de ramos `allOf` (como um `$ref` com `const` ou
-  `enum` ao lado, na 3.1). Campo cujo `const`, todo item do `enum`, todo
+  `enum` ao lado, na 3.1); o ramo `anyOf`/`oneOf` do campo que a exige sai
+  inteiro do schema. Campo cujo `const`, todo item do `enum`, todo
   ramo `anyOf`/`oneOf` ou um ramo `allOf` qualquer traz a senha também é
   campo de senha: se opcional, fica fora da tool, que envia sem ele e recusa
   a chamada que o traz. Se o campo de senha for obrigatório, a tool existe,

@@ -79,14 +79,16 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 	p.schema = mt.Schema
 	cliOnly := map[string]bool{} // campos que só a CLI envia: o valor permitido traz a senha (SPEC-022)
 	for _, k := range sortedKeys(obj) {
+		decls := spec.FormDeclarations(p.schema, k)
 		if in.NoSecrets {
-			if len(spec.FormValueSecrets(doc, p.encOf(k), p.prop(k)).Required) > 0 {
+			if len(spec.FormValueSecrets(doc, p.encOf(k), p.prop(k), decls...).Required) > 0 {
 				cliOnly[k] = true // qualquer valor, também {}, [] e null
 			}
 			// O enum de toda declaração do campo no corpo esconde o motivo; só
 			// a primeira manda o campo para a CLI (SPEC-025, decisões 3 e 5).
-			for _, d := range declarations(p.schema, k, map[*openapi3.Schema]bool{}) {
-				for _, x := range spec.FormValueSecrets(doc, p.encOf(k), d).Values {
+			// A propriedade de senha de qualquer declaração conta (PR #128).
+			for _, d := range decls {
+				for _, x := range spec.FormValueSecrets(doc, p.encOf(k), d, decls...).Values {
 					p.addSchemaSecret(x)
 				}
 			}
@@ -104,9 +106,11 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 			p.addSecret(obj[k], v)
 		}
 		if v.Kind == KindObject && spec.FormExploded(doc, p.encOf(k)) {
-			// Propriedade de objeto explodido vai no fio como campo de topo (D4).
+			// Propriedade de objeto explodido vai no fio como campo de topo (D4);
+			// basta uma declaração dela ser de senha (SPEC-025, PR #128).
+			all, _ := spec.FormSecretProps(doc, p.encOf(k), p.prop(k))
 			for _, pr := range v.Props {
-				if spec.Secret(pr.Name, subProp(p.prop(k), pr.Name)) {
+				if slices.Contains(all, pr.Name) || spec.Secret(pr.Name, subProp(p.prop(k), pr.Name)) {
 					p.secret[k+"/"+pr.Name] = true
 					p.addSecret(nil, pr.Value)
 				}
@@ -153,26 +157,6 @@ func (p *formPlan) encOf(k string) *openapi3.Encoding {
 // prop é o schema do campo k do corpo, ou nil quando k não é campo.
 func (p *formPlan) prop(k string) *openapi3.SchemaRef {
 	return subProp(p.schema, k)
-}
-
-// declarations são as declarações do campo name no corpo s: no topo e nos
-// ramos allOf, anyOf e oneOf, em qualquer profundidade, na ordem de property
-// (a primeira é a dela).
-func declarations(s *openapi3.SchemaRef, name string, seen map[*openapi3.Schema]bool) []*openapi3.SchemaRef {
-	if s == nil || s.Value == nil || seen[s.Value] {
-		return nil
-	}
-	seen[s.Value] = true
-	var out []*openapi3.SchemaRef
-	if prop, ok := s.Value.Properties[name]; ok {
-		out = append(out, prop)
-	}
-	for _, subs := range []openapi3.SchemaRefs{s.Value.AllOf, s.Value.AnyOf, s.Value.OneOf} {
-		for _, sub := range subs {
-			out = append(out, declarations(sub, name, seen)...)
-		}
-	}
-	return out
 }
 
 // subProp é o schema da propriedade name do objeto s, ou nil.
