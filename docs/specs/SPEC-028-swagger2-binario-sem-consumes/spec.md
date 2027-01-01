@@ -68,6 +68,9 @@ JSON (SPEC-006), e o arquivo cru é recusado; com `-H Content-Type:
 application/octet-stream`, ele é validado e enviado como binário, byte a
 byte. Numa operação que só declara tipo JSON, `-H` com um tipo que a
 operação não declara não é contorno: a chamada é recusada antes do envio.
+Numa operação que só declara `*/*` ou `application/*` binário, `-H
+"Content-Type: application/json"` cai na chave curinga e o arquivo cru
+segue aceito e enviado byte a byte (decisão 7).
 
 **O valor é validado como string JSON.** O corpo tem de ser JSON válido e o
 valor, uma string JSON. Número, booleano, objeto, lista, `null` (quando o
@@ -110,7 +113,7 @@ corpo JSON com `contentMediaType` no 3.1 sem `format: binary`.
 
 Nos critérios, "op binária" é uma operação com corpo JSON binário no
 alcance das decisões 1 e 5, chamada sem `-H Content-Type`. Os critérios
-seguem as decisões do dono 1 a 5.
+seguem as decisões do dono 1 a 7.
 
 ### Recusa
 
@@ -198,6 +201,9 @@ seguem as decisões do dono 1 a 5.
   `consumes: [application/octet-stream]` e schema binário; 3.x com
   `application/octet-stream`, `*/*` ou `application/*` binário): envia byte
   a byte o mesmo de antes, inclusive conteúdo que não é JSON.
+  _Emenda (issue #129, 2027-01-01): vale também com `-H "Content-Type:
+  application/json"` na operação que só declara `*/*` ou `application/*`
+  binário (decisão 7). (Autorizado pelo Ian em 2027-01-01, issue #129.)_
 - **SPEC-028-13** — Campo binário em multipart, em formulário urlencoded e
   em `formData` do 2.0, e propriedade binária dentro de objeto JSON: mesmo
   resultado de antes desta spec.
