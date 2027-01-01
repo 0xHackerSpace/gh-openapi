@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-30
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 implementado_por:
   - internal/credential/credential.go
   - internal/credential/choose.go
@@ -65,6 +65,9 @@ tool quando a operação tem um parâmetro de path, query ou header com o mesmo
 nome do cookie e a chamada o informa. Na tool, essa recusa diz que o
 parâmetro de cookie não é enviado pela extensão e que nada foi enviado, sem
 `-H` nem `Cookie:`.
+_Emenda (issue #119, 2026-12-31): a recusa de cookie não chega mais à tool
+pelo nome repetido; o valor vai ao parâmetro de path, query ou header de
+mesmo nome (SPEC-023). (Autorizado pelo Ian em 2026-12-31, issue #119.)_
 
 **CLI.** Comando gerado, `call`, `--dry-run`, `api login`, `api status` e
 `api show` mostram as mesmas mensagens de antes, com o `-H` de exemplo.
@@ -119,6 +122,10 @@ de fim, espaço ou aspas), não como parte de outra palavra: `my-portal` ou
   e o resultado nomeia o parâmetro de cookie, diz que nada foi enviado e
   não contém `-H` nem `Cookie:`. O mesmo com path e header no lugar de
   query.
+  _Emenda (issue #119, 2026-12-31): a chamada da tool que informa o
+  parâmetro de query, path ou header de mesmo nome do cookie deixa de ser
+  recusada; o valor vai a esse parâmetro (SPEC-023-08). (Autorizado pelo
+  Ian em 2026-12-31, issue #119.)_
 
 ### CLI
 
@@ -130,6 +137,11 @@ de fim, espaço ou aspas), não como parte de outra palavra: `my-portal` ou
 - **SPEC-020-12** — `call -p` com parâmetro de cookie, e o comando gerado com
   o nome repetido de SPEC-020-14, seguem recusados sem envio, com a mesma
   mensagem de antes.
+  _Emenda (issue #119, 2026-12-31): a segunda metade ("e o comando gerado
+  com o nome repetido de SPEC-020-14") deixa de valer: o valor vai ao
+  parâmetro de path, query ou header (SPEC-023-01, 02); a primeira metade
+  (cookie sem homônimo) segue (SPEC-023-07). (Autorizado pelo Ian em
+  2026-12-31, issue #119.)_
 
 ### Compatibilidade do código
 
@@ -157,6 +169,8 @@ de fim, espaço ou aspas), não como parte de outra palavra: `my-portal` ou
 - O valor de um parâmetro de path, query ou header ser lido também como o
   do cookie de mesmo nome, recusando a chamada (CLI e tool): defeito à parte,
   para issue própria; esta spec só muda o texto da recusa na tool.
+  _Emenda (issue #119, 2026-12-31): resolvido pela SPEC-023. (Autorizado
+  pelo Ian em 2026-12-31, issue #119.)_
 - Ensinar o agente a rodar `api login` por conta própria: o login colado lê o
   token do terminal da pessoa (SPEC-003).
 - Mensagens de erro vindas da própria API (corpo da resposta).

@@ -107,7 +107,8 @@ func call(args []string, out io.Writer) error {
 	// escalar fica com o último, como antes.
 	list := map[string]bool{}
 	for _, p := range op.Params { // os do path item também (como no Prepare)
-		if p.Value != nil && (typeSet(p.Value.Schema)["array"] || queryObject(p.Value.In, p.Value.Schema)) {
+		// O cookie não recebe -p; com homônimo, o -p é do outro (SPEC-023).
+		if p.Value != nil && p.Value.In != "cookie" && (typeSet(p.Value.Schema)["array"] || queryObject(p.Value.In, p.Value.Schema)) {
 			list[p.Value.Name] = true
 		}
 	}
@@ -213,6 +214,9 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 		b.WriteString("invalid values for the spec; nothing was sent:")
 		for _, p := range ve.Problems {
 			name := label(p)
+			if p.In == "cookie" && invoke.CookieHomonym(op, p.Name) {
+				name = `-H "Cookie: ` + p.Name + `=..."` // -p e a flag são do homônimo (SPEC-023)
+			}
 			if p.In == "header" && in.Header.Get(p.Name) != "" {
 				name = "-H " + p.Name // o valor validado é o do -H, que vence
 			}

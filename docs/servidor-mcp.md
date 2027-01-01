@@ -114,8 +114,9 @@ warning only names it and does not suggest a tool argument for the secret.
 When a security requirement is missing part of its credentials, the result
 names the missing schemes and the login command the person runs in a
 terminal, without a `-H` example; a variable only applies after the server
-restarts. A cookie parameter is refused without suggesting a header. The
-credential comes from the login or the variable, with the rules
+restarts. A cookie parameter is not a tool input; a path, query or header
+parameter with the same name keeps its property, and the cookie is not sent.
+The credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.
 
