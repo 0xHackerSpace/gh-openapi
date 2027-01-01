@@ -289,12 +289,14 @@ operação.
 
 ## Notas de estado
 
-Implementada em 2027-01-01 (`implementador`), sobre a `main` em 345ba73.
+Implementada em 2027-01-01 (`implementador`), sobre a `main` em ecb7763.
 `internal/spec/swagger2.go`: `fixBody` herda o `consumes` global em
 `in: body` só com a chave ausente; `fixResponses` sai cedo com `produces`
 da operação não nulo e, com `produces: []`, troca cada resposta `$ref` para
 `#/responses` por uma cópia sem `Ref` com o conteúdo da mesma resposta
-inline (o componente não muda); `keepEmptyConsumes` virou `keepEmptyLists`
+inline (o componente não muda; a entrada de `#/responses` que é apelido
+de outra, local ou juntada de `$ref` externo pelo bundle, é seguida até a
+resposta com conteúdo, com guarda contra ciclo); `keepEmptyConsumes` virou `keepEmptyLists`
 e mantém também `produces: []` no instantâneo regravado.
 
 Exercitado por teste (`go test`, `-race` em `cmd`, `invoke`, `mcpserver`):

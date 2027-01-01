@@ -30,7 +30,9 @@ func registraListas(t *testing.T, globals ...[2]string) *upAlvo {
 		s := strings.Replace(string(raw), "consumes: GLOBALC\n", g[0]+"\n", 1)
 		s = strings.Replace(s, "produces: GLOBALP\n", g[1]+"\n", 1)
 		p := filepath.Join(t.TempDir(), "spec.yaml")
-		os.WriteFile(p, []byte(s), 0o600)
+		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		mustRun(t, "api", "add", "v"+string(rune('0'+i)), p, "--server", a.URL)
 	}
 	return a
@@ -84,6 +86,7 @@ func TestListaVaziaBaseCLI(t *testing.T) {
 		[2]string{"", ""},
 		[2]string{"consumes: [application/xml]", "produces: [application/xml]"},
 		[2]string{"consumes: [application/octet-stream]", "produces: [application/json]"},
+		[2]string{"consumes: []", "produces: []"},
 	)
 	// base de 03: binário sem consumes nenhum sai JSON; hoje o valor não
 	// string (1) também passa (issue #129), e 03 segue esta base
@@ -128,12 +131,39 @@ func TestListaVaziaBaseCLI(t *testing.T) {
 		{"v0", "itens-sem", "list"}, {"v0", "itens-herda", "list"},
 		{"v1", "itens-sem", "get"}, {"v1", "itens-herda", "get"}, {"v1", "itens-xml", "get"},
 		{"v2", "itens-sem", "list"}, {"v2", "itens-xml", "get"},
+		// 10: produces: [] com global JSON
+		{"v2", "itens", "list"}, {"v2", "itens-ref", "list"}, {"v2", "next", "list"}, {"v2", "next-ref", "list"},
+		// 17: lista vazia no topo, sem a chave na operação
+		{"v3", "itens-sem", "list"}, {"v3", "itens-herda", "list"}, {"v3", "next-sem", "list"},
 	} {
 		out := mustRun(t, c.api, c.path, c.verb, "--help")
 		contem(t, out, "MCP tool: "+strings.ReplaceAll(c.path, "-", "_")+"_"+c.verb)
 	}
 	contem(t, mustRun(t, "v1", "next-sem", "get", "--help"), "Pageable: no")
 	contem(t, mustRun(t, "v2", "next-sem", "list", "--help"), "Pageable: yes")
+	for _, path := range []string{"next", "next-ref", "link", "link-ref"} {
+		contem(t, mustRun(t, "v2", path, "list", "--help"), "Pageable: yes")
+	}
+	contem(t, mustRun(t, "v3", "next-sem", "list", "--help"), "Pageable: yes")
+	// 10 e 17: na rede, JSON e sem Accept
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"v2", "itens", "list"}, "GET /itens"},
+		{[]string{"v3", "itens-sem", "list"}, "GET /itens-sem"},
+		{[]string{"v3", "corpo-sem", "create", "-f", "a=x"}, "POST /corpo-sem\napplication/json\n{\"a\":\"x\"}"},
+	} {
+		mustRun(t, c.args...)
+		p := a.last()
+		got := p.Method + " " + p.URI
+		if p.Method == "POST" {
+			got = resumo(p)
+		}
+		if got != c.want || p.Header.Get("Accept") != "" {
+			t.Errorf("%v: %s %v", c.args, got, p.Header)
+		}
+	}
 }
 
 // SPEC-024-18 (T02): 3.0 e 3.1 com requestBody e resposta XML: recusa,
@@ -143,7 +173,7 @@ func TestListaVazia3x(t *testing.T) {
 	a := novoUpAlvo(t)
 	for _, v := range []string{"3.0.3", "3.1.0"} {
 		p := filepath.Join(t.TempDir(), "spec.yaml")
-		os.WriteFile(p, []byte("openapi: "+v+`
+		if err := os.WriteFile(p, []byte("openapi: "+v+`
 info: {title: x, version: "1"}
 paths:
   /itens:
@@ -158,7 +188,9 @@ paths:
       operationId: criar
       requestBody: {required: true, content: {application/xml: {schema: {type: object}}}}
       responses: {"200": {description: ok}}
-`), 0o600)
+`), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		api := "x" + strings.ReplaceAll(v, ".", "")
 		mustRun(t, "api", "add", api, p, "--server", a.URL)
 		contem(t, mustRun(t, api, "itens", "get", "--help"), "Pageable: no")
@@ -253,6 +285,7 @@ func TestListaVaziaGET(t *testing.T) {
 		{"itens", "itensVazio", "list"}, {"itens-ref", "itensRefVazio", "list"},
 		{"next", "nextVazio", "list"}, {"next-ref", "nextRefVazio", "list"},
 		{"link", "linkVazio", "list"}, {"link-ref", "linkRefVazio", "list"},
+		{"itens-apelido", "itensApelidoVazio", "list"}, {"next-apelido", "nextApelidoVazio", "list"},
 	} {
 		tool := strings.ReplaceAll(c.path, "-", "_") + "_" + c.verb
 		for _, api := range []string{"v0", "v1"} {
@@ -269,7 +302,9 @@ func TestListaVaziaGET(t *testing.T) {
 		}
 	}
 	contem(t, mustRun(t, "v1", "itens-herda", "get", "--help"), "MCP tool: itens_herda_get")
+	contem(t, mustRun(t, "v1", "itens-apelido-herda", "get", "--help"), "MCP tool: itens_apelido_herda_get")
 	contem(t, mustRun(t, "v1", "next-sem", "get", "--help"), "Pageable: no")
+	contem(t, mustRun(t, "v1", "next-apelido", "list", "--help"), "Pageable: yes")
 }
 
 // SPEC-024-07, 08 e 14 (T08): ajuda e show do in: body com consumes: []
@@ -322,7 +357,9 @@ func TestListaVaziaRegistrada(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(dir, f), b, 0o600)
+		if err := os.WriteFile(filepath.Join(dir, f), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	mustRun(t, "api", "add", "lv", filepath.Join(dir, "api.yaml"), "--server", a.URL)
 	if err := os.RemoveAll(dir); err != nil {
@@ -343,6 +380,8 @@ func TestListaVaziaRegistrada(t *testing.T) {
 	contem(t, mustRun(t, "lv", "itens", "list", "--help"), "MCP tool: itens_list")
 	contem(t, mustRun(t, "lv", "itens-ref", "list", "--help"), "MCP tool: itens_ref_list")
 	contem(t, mustRun(t, "lv", "itens-herda", "get", "--help"), "MCP tool: itens_herda_get")
+	contem(t, mustRun(t, "lv", "itens-apelido", "list", "--help"), "MCP tool: itens_apelido_list")
+	contem(t, mustRun(t, "lv", "itens-apelido-herda", "get", "--help"), "MCP tool: itens_apelido_herda_get")
 	for _, p := range []string{"pagina", "pagina-ref"} {
 		contem(t, mustRun(t, "lv", p, "list", "--help"), "Pageable: yes")
 	}
@@ -371,7 +410,7 @@ func TestListaVaziaSoGET(t *testing.T) {
 	isolate(t)
 	a := novoUpAlvo(t)
 	p := filepath.Join(t.TempDir(), "spec.yaml")
-	os.WriteFile(p, []byte(`swagger: "2.0"
+	if err := os.WriteFile(p, []byte(`swagger: "2.0"
 info: {title: x, version: "1"}
 host: api.example
 produces: [application/xml]
@@ -380,7 +419,9 @@ responses:
 paths:
   /a: {get: {operationId: a, produces: [], responses: {"200": {description: ok, schema: {type: array, items: {type: string}}}}}}
   /b: {get: {operationId: b, produces: [], responses: {"200": {$ref: '#/responses/P'}}}}
-`), 0o600)
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	mustRun(t, "api", "add", "sg", p, "--server", a.URL)
 	contem(t, mustRun(t, "sg", "a", "list", "--help"), "MCP tool: a_list")
 	contem(t, mustRun(t, "sg", "b", "list", "--help"), "Pageable: yes")

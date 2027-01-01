@@ -748,8 +748,7 @@ func emptyProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Oper
 		if r2 == nil {
 			continue
 		}
-		name, ok := strings.CutPrefix(r2.Ref, "#/responses/")
-		src := doc2.Responses[unescapePointer(name)]
+		src, ok := localResponse(doc2, r2.Ref)
 		r3 := op3.Responses.Value(code)
 		if !ok || src == nil || r3 == nil || r3.Value == nil {
 			continue
@@ -775,6 +774,25 @@ func emptyProduces(doc2 *openapi2.T, op2 *openapi2.Operation, op3 *openapi3.Oper
 		}
 		op3.Responses.Set(code, &openapi3.ResponseRef{Value: &v})
 	}
+}
+
+// localResponse segue ref em #/responses até a resposta com conteúdo: a
+// entrada pode ser apelido de outra (inclusive a que o bundle juntou de um
+// $ref externo). Ciclo ou alvo fora de #/responses: ok falso.
+func localResponse(doc2 *openapi2.T, ref string) (*openapi2.Response, bool) {
+	for seen := map[string]bool{}; !seen[ref]; {
+		seen[ref] = true
+		name, ok := strings.CutPrefix(ref, "#/responses/")
+		r := doc2.Responses[unescapePointer(name)]
+		if !ok || r == nil {
+			return nil, false
+		}
+		if r.Ref == "" {
+			return r, true
+		}
+		ref = r.Ref
+	}
+	return nil, false
 }
 
 // escapePointer e unescapePointer tratam um segmento de ponteiro JSON.

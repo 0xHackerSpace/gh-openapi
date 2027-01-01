@@ -1,14 +1,14 @@
 ---
 spec: SPEC-024
 criado_em: 2026-12-31
-atualizado_em: 2026-12-31
+atualizado_em: 2027-01-01
 ---
 
 # Plano — SPEC-024
 
 Aprovado pelo Ian em 2026-12-31, com as recomendações (seção "Decidido pelo Ian em 2026-12-31" no fim).
 
-Aguarda aprovação do Ian. A spec foi aprovada em 2026-12-31 (decisões 1 a
+A spec foi aprovada em 2026-12-31 (decisões 1 a
 5); este plano não reabre nenhuma delas. A decisão 5 (resposta `$ref` para
 `#/responses`) prevalece sobre o texto de SPEC-024-07, 08 e 16. As decisões
 que o plano leva ao dono estão em "Decisões pendentes", no fim. Base: `main`

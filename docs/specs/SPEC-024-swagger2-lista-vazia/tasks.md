@@ -134,6 +134,30 @@ Começam depois da aprovação do plano pelo Ian.
   sem mudança · _(SPEC-024-05, SPEC-024-06, SPEC-024-10, SPEC-024-11,
   SPEC-024-17, SPEC-024-18, SPEC-024-19)_
 
+## Retrabalho 1 (revisões do PR #130, 2027-01-01)
+
+- [x] **R1** — `emptyProduces` segue a cadeia de `$ref` em `#/responses`
+  (`localResponse`, com guarda contra ciclo), sem mudar o componente:
+  apelido local (`ListaApelido2` e `PaginaNextApelido` na fixture global) e
+  apelido externo (`Lista` em `swagger2-lista-vazia-split/api.yaml`, que o
+  bundle junta como `Lista_2`). Testes: JSON, `list`, paginável e
+  componente intacto em `internal/spec` e `cmd`; ciclo em
+  `TestListaVaziaApelidoCiclo` · _(SPEC-024-07, SPEC-024-08, SPEC-024-16)_
+- [x] **R2** — `docs/swagger2.md`, `docs/swagger2.pt-BR.md` e a emenda da
+  SPEC-007 em "Comportamento esperado": corpo JSON só em `in: body`
+  (`formData` pela SPEC-021-18); a resposta `$ref` com `produces` com itens
+  cita a issue #126
+- [x] **R3** — a cópia da resposta `$ref` é comparada pelo schema em si
+  (`mesmoSchema`); SPEC-024-10 e 17 ganham nome, paginação e rede em
+  `TestListaVaziaBaseCLI` (`itens` com `produces: []` e global JSON) ·
+  _(SPEC-024-10, SPEC-024-17)_
+- [x] **R4** — `plan.md` sem "Aguarda aprovação"; "Notas de estado" com a
+  base `ecb7763`; erro de `os.WriteFile` conferido em
+  `cmd/lista_vazia_test.go`
+- [x] **R5** — `go vet` (com e sem `-tags e2e`), `go test ./...`, `-race` em
+  `cmd`, `invoke` e `mcpserver`, `gofmt -l .` vazio, `go.mod` e `go.sum`
+  sem diff contra a `main`
+
 ## Verificação final
 
 Executada após a última tarefa, antes de declarar a spec implementada:

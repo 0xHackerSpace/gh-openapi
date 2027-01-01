@@ -22,6 +22,9 @@ responses:
     schema: {type: array, items: {type: string}}
     headers:
       Link: {type: string}
+  ListaApelido: {$ref: '#/responses/Lista'} # apelido local
+  ListaApelido2: {$ref: '#/responses/ListaApelido'} # apelido do apelido
+  PaginaNextApelido: {$ref: '#/responses/PaginaNext'}
 paths:
   /corpo: # 01, 02, 04 inline
     post:
@@ -109,6 +112,17 @@ paths:
       produces: []
       responses:
         "200": {$ref: '#/responses/Lista'}
+  /itens-apelido: # 07 por apelido local em #/responses
+    get:
+      operationId: itensApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
+  /itens-apelido-herda: # o mesmo apelido, herda o global
+    get:
+      operationId: itensApelidoHerda
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
   /itens-herda: # a mesma resposta de #/responses, herda o global
     get:
       operationId: itensHerda
@@ -143,6 +157,12 @@ paths:
       produces: []
       responses:
         "200": {$ref: '#/responses/PaginaNext'}
+  /next-apelido: # 08 por apelido local em #/responses
+    get:
+      operationId: nextApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/PaginaNextApelido'}
   /next-sem: # 11 sem a chave
     get:
       operationId: nextSem

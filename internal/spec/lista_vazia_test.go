@@ -3,6 +3,7 @@ package spec
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -55,7 +56,10 @@ func TestListaVaziaInstantaneo(t *testing.T) {
 	if c := d2.Paths["/corpo"].Post.Consumes; c == nil || len(c) != 0 {
 		t.Errorf("instantâneo: consumes %#v", c)
 	}
-	for _, p := range []string{"/itens", "/itens-ref", "/pagina", "/pagina-ref"} {
+	if !strings.Contains(string(snap), "Lista_2") {
+		t.Errorf("instantâneo sem a resposta externa juntada como Lista_2")
+	}
+	for _, p := range []string{"/itens", "/itens-ref", "/itens-apelido", "/pagina", "/pagina-ref"} {
 		if c := d2.Paths[p].Get.Produces; c == nil || len(c) != 0 {
 			t.Errorf("instantâneo %s: produces %#v", p, c)
 		}
@@ -80,6 +84,7 @@ func TestListaVaziaInstantaneo(t *testing.T) {
 		}
 		for id, want := range map[string]string{
 			"itensVazio": "application/json", "itensRefVazio": "application/json", "itensHerda": "application/xml",
+			"itensApelidoVazio": "application/json", "itensApelidoHerda": "application/xml",
 			"paginaVazio": "application/json", "paginaRefVazio": "application/json",
 		} {
 			if got := resposta(t, d, id); got != want {
@@ -92,6 +97,14 @@ func TestListaVaziaInstantaneo(t *testing.T) {
 			}
 		}
 	}
+}
+
+// mesmoSchema: os dois schemas são o mesmo (mesmo ref e mesmo conteúdo).
+func mesmoSchema(a, b *openapi3.SchemaRef) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Ref == b.Ref && reflect.DeepEqual(a.Value, b.Value)
 }
 
 // resposta são os media types da resposta 200 da operação.
@@ -238,28 +251,30 @@ func TestListaVaziaResposta(t *testing.T) {
 	for _, g := range []string{"produces: [application/xml]", "produces: [text/plain]", `produces: ["*/*"]`, "produces: [application/json]", ""} {
 		doc := comListas(t, "", g)
 		for id, want := range map[string]string{
-			"itensVazio": js + ",text/plain", "itensRefVazio": js + ",text/plain",
-			"nextVazio": js, "nextRefVazio": js, "linkVazio": js, "linkRefVazio": js,
+			"itensVazio": js + ",text/plain", "itensRefVazio": js + ",text/plain", "itensApelidoVazio": js + ",text/plain",
+			"nextVazio": js, "nextRefVazio": js, "nextApelidoVazio": js, "linkVazio": js, "linkRefVazio": js,
 		} {
 			if got := resposta(t, doc, id); got != want {
 				t.Errorf("%q, %s: %s, esperava %s", g, id, got, want)
 			}
 		}
-		for _, id := range []string{"nextVazio", "nextRefVazio", "linkVazio", "linkRefVazio"} {
+		for _, id := range []string{"nextVazio", "nextRefVazio", "nextApelidoVazio", "linkVazio", "linkRefVazio"} {
 			if _, ok := Pageable(mustFind(t, doc, id)); !ok {
 				t.Errorf("%q, %s: não paginável", g, id)
 			}
 		}
 		// a cópia é a resposta inline: mesmos tipos, schema e exemplo
 		in := mustFind(t, doc, "itensVazio").Op.Responses.Status(200)
-		ref := mustFind(t, doc, "itensRefVazio").Op.Responses.Status(200)
-		if ref.Ref != "" {
-			t.Errorf("%q: itensRefVazio com Ref %s", g, ref.Ref)
-		}
-		for mt, a := range in.Value.Content {
-			b := ref.Value.Content[mt]
-			if b == nil || (a.Schema == nil) != (b.Schema == nil) || a.Example != b.Example {
-				t.Errorf("%q, %s: inline %+v, cópia %+v", g, mt, a, b)
+		for _, id := range []string{"itensRefVazio", "itensApelidoVazio"} {
+			ref := mustFind(t, doc, id).Op.Responses.Status(200)
+			if ref.Ref != "" {
+				t.Errorf("%q: %s com Ref %s", g, id, ref.Ref)
+			}
+			for mt, a := range in.Value.Content {
+				b := ref.Value.Content[mt]
+				if b == nil || !mesmoSchema(a.Schema, b.Schema) || a.Example != b.Example {
+					t.Errorf("%q, %s, %s: inline %+v, cópia %+v", g, id, mt, a, b)
+				}
 			}
 		}
 		if h := mustFind(t, doc, "linkRefVazio").Op.Responses.Status(200).Value.Headers["Link"]; h == nil {
@@ -271,8 +286,15 @@ func TestListaVaziaResposta(t *testing.T) {
 	if got := strings.Join(sortedKeys(doc.Components.Responses["Lista"].Value.Content), ","); got != "application/xml,text/plain" {
 		t.Errorf("componente Lista: %s", got)
 	}
-	if got := resposta(t, doc, "itensHerda"); got != "application/xml,text/plain" {
-		t.Errorf("itensHerda: %s", got)
+	for _, id := range []string{"itensHerda", "itensApelidoHerda"} {
+		if got := resposta(t, doc, id); got != "application/xml,text/plain" {
+			t.Errorf("%s: %s", id, got)
+		}
+	}
+	for _, n := range []string{"Lista", "ListaApelido", "ListaApelido2"} {
+		if got := strings.Join(sortedKeys(doc.Components.Responses[n].Value.Content), ","); got != "application/xml,text/plain" {
+			t.Errorf("componente %s: %s", n, got)
+		}
 	}
 	if _, ok := Pageable(mustFind(t, doc, "nextSem")); ok {
 		t.Errorf("nextSem paginável")
@@ -295,5 +317,21 @@ paths:
 	}
 	if _, ok := Pageable(mustFind(t, doc, "b")); !ok {
 		t.Errorf("09 b: não paginável")
+	}
+}
+
+// localResponse segue a cadeia de apelidos e para em ciclo ou alvo que não
+// existe.
+func TestListaVaziaApelidoCiclo(t *testing.T) {
+	d := &openapi2.T{Responses: map[string]*openapi2.Response{
+		"A": {Ref: "#/responses/B"}, "B": {Ref: "#/responses/A"},
+		"C": {Ref: "#/responses/D"}, "D": {Description: "d"},
+		"E": {Ref: "#/responses/X"},
+	}}
+	for ref, want := range map[string]bool{"#/responses/A": false, "#/responses/C": true, "#/responses/E": false, "defs.yaml#/responses/D": false} {
+		r, ok := localResponse(d, ref)
+		if ok != want || (ok && r != d.Responses["D"]) {
+			t.Errorf("%s: %v %v", ref, r, ok)
+		}
 	}
 }

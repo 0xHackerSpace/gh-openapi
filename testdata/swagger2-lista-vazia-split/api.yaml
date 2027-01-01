@@ -39,6 +39,17 @@ paths:
       operationId: itensHerda
       responses:
         "200": {$ref: 'defs.yaml#/responses/Lista'}
+  /itens-apelido: # 07 por apelido em #/responses para $ref externo
+    get:
+      operationId: itensApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /itens-apelido-herda: # o mesmo apelido, herda o global XML
+    get:
+      operationId: itensApelidoHerda
+      responses:
+        "200": {$ref: '#/responses/Lista'}
   /pagina: # 08 inline
     get:
       operationId: paginaVazio
@@ -53,3 +64,6 @@ paths:
       produces: []
       responses:
         "200": {$ref: 'defs.yaml#/responses/PaginaLink'}
+responses:
+  # apelido externo: o bundle junta a resposta de defs.yaml como Lista_2
+  Lista: {$ref: 'defs.yaml#/responses/Lista'}
