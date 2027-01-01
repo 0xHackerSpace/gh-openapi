@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: fluxo
 criado_em: 2026-12-08
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 implementado_por:
   - internal/spec/swagger2.go
   - internal/spec/spec.go
@@ -105,6 +105,12 @@ operação, senão do global; sem nenhum, é JSON. Lista em query, header ou
 path é enviada pelo `collectionFormat`: `csv` (o padrão quando ausente),
 `ssv`, `tsv`, `pipes` ou `multi`. `x-nullable: true` aceita `null`. A
 resposta é lida pelo `produces` da operação, senão o global, senão JSON.
+_Emenda (issue #124, 2026-12-31): `consumes: []` ou
+`produces: []` na operação limpa o global: vale a regra de "sem nenhum"
+(corpo `in: body` e resposta JSON; em `formData`, o padrão urlencoded ou
+multipart, SPEC-021-18), em qualquer operação (SPEC-024). Resposta `$ref`
+para `#/responses` em operação com `produces` com itens ainda segue o
+global (issue #126). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 
 **Upload.** Uma operação com parâmetro `in: formData` de `type: file` é
 upload multipart pela SPEC-006 inteira: flag de caminho no comando gerado,
@@ -213,6 +219,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   conta com os tipos de formulário; JSON, XML e curinga são ignorados, e sem
   nenhum tipo de formulário vale como ausente; `consumes: []` na operação
   limpa o global (SPEC-021). (Autorizado pelo Ian em 2026-12-30, issue #117.)_
+  _Emenda (issue #124, 2026-12-31): `consumes: []` na operação `in: body`
+  também limpa o global: vale a regra de "sem nenhum", `application/json`
+  (SPEC-024-01 a 03). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 - **SPEC-007-20** — Lista em query, header ou path vai pelo
   `collectionFormat`: `csv` (também quando ausente) `a,b`; `ssv` `a b`;
   `tsv` com tabulação; `pipes` `a|b`; `multi` o parâmetro repetido (só em
@@ -231,6 +240,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-22** — A resposta é tratada pelo `produces` da operação,
   senão o global, senão como JSON; uma operação sem `produces` numa spec
   com `produces` global não JSON não é tratada como JSON.
+  _Emenda (issue #124, 2026-12-31): `produces: []` na operação limpa o
+  global, também com resposta `$ref` para `#/responses`: a resposta é
+  tratada como JSON (SPEC-024-07 a 09). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 
 ### Upload
 
@@ -260,6 +272,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
 - **SPEC-007-28** — Corpo `in: body` com `consumes` não JSON (ex.:
   `application/octet-stream`) e schema `string` binário ou `type: file` é
   corpo inteiro arquivo, pela SPEC-006 (`--input`, tool, tetos).
+  _Emenda (issue #124, 2026-12-31): não vale com `consumes: []` na operação:
+  o corpo sai JSON (SPEC-024-03). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 
 ### Login e credencial
 
@@ -360,6 +374,8 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   _Emenda (issue #117, 2026-12-30): vale para `in: body`; em `formData`, o XML
   do `consumes` é ignorado e o corpo sai como formulário (SPEC-021-05).
   (Autorizado pelo Ian em 2026-12-30, issue #117.)_
+  _Emenda (issue #124, 2026-12-31): com `consumes: []` na operação
+  `in: body`, o corpo sai JSON, não é recusado (SPEC-024-01). (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 - Login pelo navegador (fatia 8).
 
 ## Questões em aberto

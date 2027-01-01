@@ -47,4 +47,5 @@ Números não são reutilizados.
 | [SPEC-021](./SPEC-021-swagger2-formdata-consumes/spec.md) | Swagger 2.0, formData com consumes JSON vai como formulário | implementada | automatizada |
 | [SPEC-022](./SPEC-022-senha-const-tool/spec.md) | Senha de objeto explodido fora do const no schema da tool | implementada | automatizada |
 | [SPEC-023](./SPEC-023-cookie-mesmo-nome/spec.md) | Parâmetro com o mesmo nome de um cookie não recusa a chamada | implementada | automatizada |
+| [SPEC-024](./SPEC-024-swagger2-lista-vazia/spec.md) | Swagger 2.0, consumes e produces vazios na operação limpam o global | implementada | automatizada |
 | [SPEC-025](./SPEC-025-senha-allof-tool/spec.md) | Senha em const ou enum dentro de allOf fora do schema e dos erros da tool | implementada | automatizada |

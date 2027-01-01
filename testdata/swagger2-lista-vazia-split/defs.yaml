@@ -1,0 +1,23 @@
+definitions:
+  Corpo:
+    type: object
+    properties:
+      a: {type: string}
+  Item:
+    type: object
+    properties:
+      id: {type: string}
+  Pagina:
+    type: object
+    properties:
+      next: {type: string}
+      items: {type: array, items: {$ref: '#/definitions/Item'}}
+responses:
+  Lista:
+    description: lista
+    schema: {type: array, items: {$ref: '#/definitions/Item'}}
+  PaginaLink:
+    description: página pelo Link
+    schema: {type: array, items: {$ref: '#/definitions/Item'}}
+    headers:
+      Link: {type: string}

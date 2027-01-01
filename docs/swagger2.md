@@ -15,6 +15,7 @@ What is specific to 2.0:
   count.
 - Body: `in: body` in the format from `consumes` (the operation's, otherwise
   the global one; with neither, JSON). The response follows `produces`.
+  `consumes: []` or `produces: []` on the operation clears the global one.
 - Lists in query, header, path and `formData` follow `collectionFormat` (`csv`
   when absent, `ssv`, `tsv`, `pipes`, `multi`).
 - `formData` with `type: file` is a multipart upload (if `consumes` leaves no
@@ -48,7 +49,15 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   `host` with a scheme, path or `user:password@` is refused.
 - Body: the `in: body` parameter, in the format of the operation's `consumes`,
   otherwise the global one; with none, JSON. The response follows the
-  operation's `produces`, otherwise the global one, otherwise JSON.
+  operation's `produces`, otherwise the global one, otherwise JSON (a
+  response `$ref` to `#/responses` still follows the global one even when
+  the operation's `produces` has items: issue #126). An empty list on the
+  operation (`consumes: []`, `produces: []`) clears the global one in any
+  operation: the `in: body` body goes as JSON (a `formData` body goes as
+  urlencoded, or multipart with a file) and the response is read as JSON,
+  also when it is a `$ref` to `#/responses`. So a GET can change its
+  name (`get` to `list`) and become pageable. No `Accept` header is sent
+  from `produces`; only the one you pass in `-H`.
 - Lists in query, header, path and `formData` are serialized per `collectionFormat`: `csv`
   (also when absent) `a,b`, `ssv` `a b`, `tsv` with a tab, `pipes` `a|b`,
   `multi` repeated (in query, `csv=a,b`, `ssv=a%20b`, `tsv=a%09b`,
@@ -72,7 +81,8 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   its form types). With neither, the rule for when there is no `consumes`.
   `consumes: []` on the operation clears the global one: the rule for when
   there is no `consumes` applies. Help, `show` and the tool only list the
-  formats that count. An `in: body` operation follows `consumes` as before.
+  formats that count. An `in: body` operation follows `consumes` as before;
+  there too, `consumes: []` clears the global one (the body goes as JSON).
 - `formData` with `type: file` in an operation whose formats that count do
   not include multipart (e.g. `consumes`
   `[application/json, application/x-www-form-urlencoded]`, or only

@@ -1,0 +1,69 @@
+swagger: "2.0"
+# Fixture da SPEC-024-16: consumes: [] e produces: [] na operação com $ref
+# externo, para o instantâneo regravado (bundle) manter as listas vazias.
+info: {title: ListaVaziaDividida, version: "1"}
+host: api.example
+schemes: [http]
+consumes: [application/xml]
+produces: [application/xml]
+paths:
+  /corpo: # 01
+    post:
+      operationId: corpoVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {$ref: 'defs.yaml#/definitions/Corpo'}}
+      responses: {"200": {description: ok}}
+  /corpo-herda: # herda o global XML
+    post:
+      operationId: corpoHerda
+      parameters:
+        - {name: b, in: body, required: true, schema: {$ref: 'defs.yaml#/definitions/Corpo'}}
+      responses: {"200": {description: ok}}
+  /itens: # 07 inline
+    get:
+      operationId: itensVazio
+      produces: []
+      responses:
+        "200":
+          description: ok
+          schema: {type: array, items: {$ref: 'defs.yaml#/definitions/Item'}}
+  /itens-ref: # 07 por $ref externo, levado a #/responses
+    get:
+      operationId: itensRefVazio
+      produces: []
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/Lista'}
+  /itens-herda: # mesma resposta, herda o global XML
+    get:
+      operationId: itensHerda
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/Lista'}
+  /itens-apelido: # 07 por apelido em #/responses para $ref externo
+    get:
+      operationId: itensApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /itens-apelido-herda: # o mesmo apelido, herda o global XML
+    get:
+      operationId: itensApelidoHerda
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /pagina: # 08 inline
+    get:
+      operationId: paginaVazio
+      produces: []
+      responses:
+        "200":
+          description: ok
+          schema: {$ref: 'defs.yaml#/definitions/Pagina'}
+  /pagina-ref: # 08 por $ref externo
+    get:
+      operationId: paginaRefVazio
+      produces: []
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/PaginaLink'}
+responses:
+  # apelido externo: o bundle junta a resposta de defs.yaml como Lista_2
+  Lista: {$ref: 'defs.yaml#/responses/Lista'}

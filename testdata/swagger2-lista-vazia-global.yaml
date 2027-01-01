@@ -1,0 +1,186 @@
+swagger: "2.0"
+# Fixture da SPEC-024: o teste troca as linhas GLOBALC e GLOBALP pelo
+# consumes e pelo produces globais (ex.: consumes: [application/xml]), ou as
+# tira.
+info: {title: listavazia, version: "1"}
+host: api.example
+schemes: [http]
+consumes: GLOBALC
+produces: GLOBALP
+parameters:
+  Corpo: {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+responses:
+  Lista:
+    description: lista
+    schema: {type: array, items: {type: string}}
+    examples: {text/plain: "a"}
+  PaginaNext:
+    description: página pelo next
+    schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {type: string}}}}
+  PaginaLink:
+    description: página pelo Link
+    schema: {type: array, items: {type: string}}
+    headers:
+      Link: {type: string}
+  ListaApelido: {$ref: '#/responses/Lista'} # apelido local
+  ListaApelido2: {$ref: '#/responses/ListaApelido'} # apelido do apelido
+  PaginaNextApelido: {$ref: '#/responses/PaginaNext'}
+paths:
+  /corpo: # 01, 02, 04 inline
+    post:
+      operationId: corpoVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /corpo-ref: # 04 por #/parameters
+    post:
+      operationId: corpoRefVazio
+      consumes: []
+      parameters: [{$ref: '#/parameters/Corpo'}]
+      responses: {"200": {description: ok}}
+  /corpo-ref-herda: # o mesmo #/parameters, herda o global
+    post:
+      operationId: corpoRefHerda
+      parameters: [{$ref: '#/parameters/Corpo'}]
+      responses: {"200": {description: ok}}
+  /corpo-item: # 04 no path item
+    parameters:
+      - {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+    post:
+      operationId: corpoItemVazio
+      consumes: []
+      responses: {"200": {description: ok}}
+  /corpo-sem: # 05 sem a chave
+    post:
+      operationId: corpoSem
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /corpo-json: # 05 com itens
+    post:
+      operationId: corpoJson
+      consumes: [application/json]
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /bin: # 03
+    post:
+      operationId: binVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+      responses: {"200": {description: ok}}
+  /bin-sem: # 03, base e 05
+    post:
+      operationId: binSem
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+      responses: {"200": {description: ok}}
+  /file: # 03
+    post:
+      operationId: fileVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: file}}
+      responses: {"200": {description: ok}}
+  /file-sem: # 03, base e 05
+    post:
+      operationId: fileSem
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: file}}
+      responses: {"200": {description: ok}}
+  /form: # 06
+    post:
+      operationId: formVazio
+      consumes: []
+      parameters:
+        - {name: nome, in: formData, type: string, required: true}
+      responses: {"200": {description: ok}}
+  /itens: # 07 inline
+    get:
+      operationId: itensVazio
+      produces: []
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {type: string}}
+          examples: {text/plain: "a"}
+  /itens-ref: # 07 por #/responses
+    get:
+      operationId: itensRefVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /itens-apelido: # 07 por apelido local em #/responses
+    get:
+      operationId: itensApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
+  /itens-apelido-herda: # o mesmo apelido, herda o global
+    get:
+      operationId: itensApelidoHerda
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
+  /itens-herda: # a mesma resposta de #/responses, herda o global
+    get:
+      operationId: itensHerda
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /itens-sem: # 11 sem a chave
+    get:
+      operationId: itensSem
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {type: string}}
+  /itens-xml: # 11 com itens
+    get:
+      operationId: itensXml
+      produces: [application/xml]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {type: string}}
+  /next: # 08 inline
+    get:
+      operationId: nextVazio
+      produces: []
+      responses:
+        "200":
+          description: página pelo next
+          schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {type: string}}}}
+  /next-ref: # 08 por #/responses
+    get:
+      operationId: nextRefVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  /next-apelido: # 08 por apelido local em #/responses
+    get:
+      operationId: nextApelidoVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/PaginaNextApelido'}
+  /next-sem: # 11 sem a chave
+    get:
+      operationId: nextSem
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  /link: # 08 inline
+    get:
+      operationId: linkVazio
+      produces: []
+      responses:
+        "200":
+          description: página pelo Link
+          schema: {type: array, items: {type: string}}
+          headers:
+            Link: {type: string}
+  /link-ref: # 08 por #/responses
+    get:
+      operationId: linkRefVazio
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/PaginaLink'}

@@ -5,7 +5,7 @@ status: implementada
 verificacao: automatizada
 origem: issue
 criado_em: 2026-12-30
-atualizado_em: 2026-12-30
+atualizado_em: 2026-12-31
 implementado_por:
   - internal/spec/swagger2.go
   - internal/invoke/invoke.go
@@ -89,6 +89,10 @@ da tool dizem só os formatos que a operação aceita por esta regra.
 formulário, ou não tem `consumes`, não muda. Spec 3.0 e 3.1 não mudam: lá
 uma operação que declara JSON e urlencoded segue enviando JSON
 (SPEC-017-38).
+_Emenda (issue #124, 2026-12-31): com `consumes: []` na operação, a
+operação `in: body` passa a seguir a SPEC-024: o global é ignorado e o
+corpo sai `application/json`. (Autorizado pelo Ian em 2026-12-31, issue
+#124.)_
 
 ## Critérios de aceitação
 
@@ -176,6 +180,9 @@ outro ausente. "Sem arquivo" é operação sem `formData` de `type: file`;
 - **SPEC-021-12** — Operação 2.0 com `in: body` tem os mesmos formatos de
   antes desta spec, com qualquer `consumes` (op, global, JSON, formulário,
   misto).
+  _Emenda (issue #124, 2026-12-31): salvo `consumes: []` na operação, que
+  passa a seguir a SPEC-024 (`application/json`, SPEC-024-01).
+  (Autorizado pelo Ian em 2026-12-31, issue #124.)_
 - **SPEC-021-13** — Operação `formData` cujo `consumes` (op ou global) só
   tem tipos de formulário, sem `consumes`, ou sem `consumes` da operação e
   com global só `[application/json]`, envia byte a byte o mesmo de antes
