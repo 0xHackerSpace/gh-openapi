@@ -212,11 +212,11 @@ urlencoded com campo objeto explodido:
 - CLI: envia o mesmo; a máscara cobre também a propriedade de senha de
   outra declaração do campo.
 - Pela decisão 10, campo obrigatório cujos ramos `anyOf`/`oneOf` todos
-  exigem a senha deixa a operação só na CLI. Hoje a tool anuncia
-  `[{not: {}}]` e nenhuma chamada passa. Exceção: com um ramo `null` entre
-  os ramos (3.1, `type: [object, "null"]`), a base 4711f19 aceitava
-  `creds: null` e enviava o corpo sem `creds` (conferido num teste local
-  descartado); passa a ser só CLI, como o "ou null" de um ramo só já era.
+  exigem a senha deixa a operação só na CLI; na `main`, a operação fica na
+  tool. Com um ramo `null` entre os ramos (3.1, `type: [object, "null"]`),
+  a tool aceitava `creds: null` e enviava o corpo sem `creds` (conferido
+  na base deste PR, num teste local descartado); passa a ser só CLI, como
+  o "ou null" de um ramo só já era.
 
 ## Fora de escopo
 

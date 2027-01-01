@@ -36,8 +36,8 @@ gh openapi mcp --help
   também do `const`, `example`, `examples`, `default` e `enum` do campo no
   schema, inclusive dentro de ramos `allOf` (como um `$ref` com `const` ou
   `enum` ao lado, na 3.1); o ramo `anyOf`/`oneOf` do campo que a exige sai
-  inteiro do schema, e, quando todo ramo a exige, toda chamada com o
-  campo obrigatório é recusada, como abaixo. Campo cujo `const`, todo item
+  inteiro do schema, e, quando todo ramo a exige, com o campo obrigatório
+  toda chamada é recusada, como abaixo. Campo cujo `const`, todo item
   do `enum`, todo ramo `anyOf`/`oneOf` ou um ramo `allOf` qualquer traz a senha também é
   campo de senha: se opcional, fica fora da tool, que envia sem ele e recusa
   a chamada que o traz. Se o campo de senha for obrigatório, a tool existe,

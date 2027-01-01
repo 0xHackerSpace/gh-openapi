@@ -75,8 +75,9 @@ obrigatória em qualquer ramo entra em `required`.
 
 **`valueWalk`.**
 
-- `top *openapi3.Schema` vira `props openapi3.Schemas` (o `secretProps` de
-  `withoutNull(s)`), e `secretKey` consulta `node.Properties` e `props`:
+- `top *openapi3.Schema` vira `secret map[string]bool` (as propriedades de
+  senha do campo, em todo ramo e declaração), e `keysOf` consulta
+  `SecretName` e `secret`:
   chave declarada como senha (`format: password` com outro nome) num ramo
   `allOf` irmão do `const` é de senha ("Schema da tool": "ou por ser
   propriedade de senha declarada").
