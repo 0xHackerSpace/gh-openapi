@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/0xHackerSpace/gh-openapi/internal/catalog"
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/files"
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
@@ -273,37 +274,56 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		return err
 	}
 
+	// Flags e -p que apontam um lugar vão por ele; Params fica com o nome
+	// ambíguo (recusado no envio) e o sem destino real (SPEC-026).
 	params := map[string][]string{}
+	byPlace := map[spec.Place][]string{}
 	for flag, p := range g.paramFlag {
 		if !g.fs.Changed(flag) {
 			continue
 		}
+		pl := spec.Place{In: p.In, Name: p.Name}
 		if typeSet(p.Schema)["array"] || queryObject(p.In, p.Schema) {
-			params[p.Name], _ = g.fs.GetStringArray(flag)
-			if len(params[p.Name]) == 0 && invoke.AllowsEmpty(p.Spec) {
-				params[p.Name] = []string{""} // --l= chega sem itens (SPEC-019-15)
+			byPlace[pl], _ = g.fs.GetStringArray(flag)
+			if len(byPlace[pl]) == 0 && invoke.AllowsEmpty(p.Spec) {
+				byPlace[pl] = []string{""} // --l= chega sem itens (SPEC-019-15)
 			}
 		} else {
 			v, _ := g.fs.GetString(flag)
-			params[p.Name] = []string{v}
+			byPlace[pl] = []string{v}
 		}
 	}
+	creds := credential.Headers(doc)
 	for _, it := range *g.params {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
 			return fmt.Errorf("invalid argument %q, use -p name=value", it)
 		}
+		pl, qualified := spec.Qualified(e.Op, k)
+		if !qualified {
+			d := spec.Destinations(e.Op, creds, k)
+			if len(d) != 1 {
+				for _, p := range e.Params {
+					if len(d) == 0 && p.Credential && strings.EqualFold(p.Name, k) {
+						return fmt.Errorf("-p %s refused: %s", line(k), headerHint(api, doc, p.Name))
+					}
+				}
+				params[k] = append(params[k], v)
+				continue
+			}
+			pl = d[0]
+		}
 		for _, p := range e.Params {
-			if p.Credential && strings.EqualFold(p.Name, k) {
+			if p.Credential && p.In == pl.In && p.Name == pl.Name {
 				return fmt.Errorf("-p %s refused: %s", line(k), headerHint(api, doc, p.Name))
 			}
 		}
 		for flag, p := range g.paramFlag {
-			if p.Name == k && g.fs.Changed(flag) {
+			if p.In == pl.In && p.Name == pl.Name && g.fs.Changed(flag) {
 				return fmt.Errorf("parameter %s given by --%s and by -p; use only one", k, flag)
 			}
 		}
-		params[k] = append(params[k], v)
+		byPlace[pl] = append(byPlace[pl], v)
 	}
 
 	body, upFiles, err := g.body(e)
@@ -322,8 +342,8 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	if err != nil {
 		return err
 	}
-	splitLists(e.Op, params)
-	in := invoke.Input{Params: params, Body: body, Header: extra, Set: set,
+	splitLists(e.Op, params, byPlace)
+	in := invoke.Input{Params: params, ByPlace: byPlace, Body: body, Header: extra, Set: set,
 		Files: upFiles, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--" + g.maxUpload}
 	return execute(out, doc, e.Op, base, in, *g.dry, *g.yes, pg, genLabel(e))
 }
@@ -491,11 +511,14 @@ func genLabel(e *catalog.Entry) func(invoke.Problem) string {
 	return func(p invoke.Problem) string {
 		if p.In != "body" {
 			for _, q := range e.Params {
-				if q.Name == p.Name && q.In == p.In && q.Flag != "" {
+				switch {
+				case q.Name != p.Name || q.In != p.In:
+				case q.Flag != "":
 					return "--" + q.Flag
-				}
-				if q.Name == p.Name && q.Credential {
+				case q.Credential:
 					return "credential " + p.Name
+				default:
+					return "-p " + q.Key()
 				}
 			}
 			return "-p " + p.Name
@@ -628,7 +651,11 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 						break // como antes: a flag de lista em query já é repetível
 					}
 					how := "the flag"
-					if p.Flag == "" {
+					switch {
+					case p.Flag != "":
+					case p.Homonym:
+						how = "-p " + line(p.Key())
+					default:
 						how = "-p"
 					}
 					d += "; list: repeat " + how + " for each item"
@@ -639,7 +666,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			if invoke.AllowsEmpty(p.Spec) { // SPEC-019-17
 				how := "--" + p.Flag + "="
 				if p.Flag == "" {
-					how = "-p " + line(p.Name) + "="
+					how = "-p " + line(p.Key()) + "="
 				}
 				d += "; to send it empty: " + how
 			}
@@ -649,7 +676,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			case p.Credential:
 				fmt.Fprintf(w, "  (no flag)\t%s %s: %s; %s\n", line(p.In), line(p.Name), d, line(headerHint(api, doc, p.Name)))
 			default:
-				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Name), line(p.In), line(p.Name), d, line(p.NoFlag))
+				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Key()), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
 		}
 	}
@@ -793,10 +820,10 @@ func queryObject(in string, s *openapi3.SchemaRef) bool {
 // -p "sp=1 2" são dois itens, como antes da SPEC-018 (SPEC-018-40). A tool
 // recebe a lista como array e não passa por aqui; o separador dentro de um
 // item só vai pela tool. O Swagger 2.0 é dividido no invoke.
-func splitLists(op spec.Operation, params map[string][]string) {
+func splitLists(op spec.Operation, params map[string][]string, byPlace map[spec.Place][]string) {
 	for _, p := range op.Params {
 		v := p.Value
-		if v == nil || v.In != "query" || spec.Collection(v) != "" || !typeSet(v.Schema)["array"] || len(params[v.Name]) == 0 {
+		if v == nil || v.In != "query" || spec.Collection(v) != "" || !typeSet(v.Schema)["array"] {
 			continue
 		}
 		sm, err := v.SerializationMethod()
@@ -804,8 +831,15 @@ func splitLists(op spec.Operation, params map[string][]string) {
 			continue
 		}
 		sep := map[string]string{openapi3.SerializationForm: ",", openapi3.SerializationSpaceDelimited: " ", openapi3.SerializationPipeDelimited: "|"}[sm.Style]
-		if sep != "" {
+		if sep == "" {
+			continue
+		}
+		if len(params[v.Name]) > 0 {
 			params[v.Name] = strings.Split(strings.Join(params[v.Name], sep), sep)
+		}
+		// só a query: o header de mesmo nome não é partido (SPEC-026-09)
+		if pl := (spec.Place{In: "query", Name: v.Name}); len(byPlace[pl]) > 0 {
+			byPlace[pl] = strings.Split(strings.Join(byPlace[pl], sep), sep)
 		}
 	}
 }

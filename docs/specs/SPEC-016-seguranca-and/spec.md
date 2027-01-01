@@ -279,6 +279,10 @@ quem tem uma credencial só, como manda o plano aprovado pelo Ian
 - **SPEC-016-15** — `-H` ou `-p` no header de um esquema conta esse esquema
   como atendido; vai o valor da pessoa, e a credencial da API daquele
   esquema não vai em lugar nenhum da requisição.
+  _Emenda (issue #125, 2027-01-01): com um parâmetro de query ou path de
+  mesmo nome, só `-p header:<nome>` (ou `-H`) conta como `-p` no header;
+  `-p <nome>` vai ao outro parâmetro, e a credencial segue no header
+  (SPEC-026-18, decisão 6). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
 - **SPEC-016-16** — Requisito `{}`, em qualquer posição, só vale quando
   nenhum outro está completo: então a chamada sai sem credencial da API e
   sem erro. Com `[{}, {A}]` e credencial de A, vai A.

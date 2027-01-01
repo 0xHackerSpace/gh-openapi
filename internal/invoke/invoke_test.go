@@ -259,8 +259,9 @@ func TestInputSemPular(t *testing.T) {
 	}
 	// Auth: SPEC-003, e Set: SPEC-016, preenchidos pelo código, nunca por
 	// tool. Files, Open, MaxUpload e LimitNote: SPEC-006; NoSecrets
-	// (SPEC-017-47) só recusa mais; nenhum pula a validação.
-	if strings.Join(got, ",") != "Params,Body,Header,Auth,Set,Files,Open,MaxUpload,LimitNote,NoSecrets" {
+	// (SPEC-017-47) só recusa mais; ByPlace (SPEC-026) é Params por lugar;
+	// nenhum pula a validação.
+	if strings.Join(got, ",") != "Params,ByPlace,Body,Header,Auth,Set,Files,Open,MaxUpload,LimitNote,NoSecrets" {
 		t.Errorf("campos de Input mudaram: %v", got)
 	}
 }

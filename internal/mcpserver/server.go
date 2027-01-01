@@ -353,7 +353,7 @@ func handler(o Options, e *catalog.Entry, in input, base string, refused error) 
 			return errorResult(msg + "; nothing was sent"), nil
 		}
 		// O teto e as pastas são do servidor, nunca da entrada da tool.
-		call := invoke.Input{Params: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed", NoSecrets: true}
+		call := invoke.Input{ByPlace: values, Body: body, Files: upFiles, Open: o.Files, MaxUpload: invoke.ToolMaxUpload, LimitNote: "fixed", NoSecrets: true}
 		switch {
 		case o.Set != nil:
 			if call.Set, err = o.Set(); err != nil {
@@ -433,9 +433,10 @@ func single(status string, code int, data []byte, warnings []string) *mcp.CallTo
 // dígitos como vieram, booleano true/false, array de escalares um valor por
 // elemento, null não informado; objeto é recusado. body vai com os bytes
 // recebidos; a entrada de paginação (true, false ou null) vira paginate.
-// Chave que não é propriedade da tool é recusada, sem o valor.
-func arguments(raw json.RawMessage, in input) (values map[string][]string, body []byte, up []invoke.File, paginate bool, msg string) {
-	values = map[string][]string{}
+// Chave que não é propriedade da tool é recusada, sem o valor. Cada
+// propriedade informa só o seu parâmetro, pelo lugar (SPEC-026-16).
+func arguments(raw json.RawMessage, in input) (values map[spec.Place][]string, body []byte, up []invoke.File, paginate bool, msg string) {
+	values = map[spec.Place][]string{}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return values, nil, nil, false, ""
 	}
@@ -483,7 +484,7 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 		// veio, para manter a ordem das propriedades (SPEC-012-10,
 		// SPEC-018-11); em header segue recusado.
 		if (p.In == "path" || p.In == "query") && len(v) > 0 && v[0] == '{' && invoke.Shape(p.Schema) == invoke.ShapeObject {
-			values[p.Name] = []string{string(v)}
+			values[spec.Place{In: p.In, Name: p.Name}] = []string{string(v)}
 			continue
 		}
 		if p.In == "query" && len(v) > 0 && v[0] == '[' && invoke.Shape(p.Schema) == invoke.ShapeObject {
@@ -494,7 +495,7 @@ func arguments(raw json.RawMessage, in input) (values map[string][]string, body 
 			return nil, nil, up, false, fmt.Sprintf("%s: object is not accepted as a parameter", spec.Line(k))
 		}
 		if len(vs) > 0 {
-			values[p.Name] = vs
+			values[spec.Place{In: p.In, Name: p.Name}] = vs
 		}
 	}
 	return values, body, up, paginate, ""
@@ -632,7 +633,7 @@ func label(e *catalog.Entry, in input, p invoke.Problem) string {
 		}
 	}
 	for _, q := range e.Params {
-		if q.Credential && q.Name == p.Name {
+		if q.Credential && q.Name == p.Name && q.In == p.In {
 			return "credential " + spec.Line(p.Name)
 		}
 	}

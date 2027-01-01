@@ -83,6 +83,17 @@ Operations with another body format have a command and help, but refuse to
 send; GET and DELETE where that body is optional are sent without a body when
 none is given.
 
+Two parameters with the same name in different places (e.g. query `x` and
+header `x`) each get `--<in>-<name>` (`--query-x`, `--header-x`); if that flag
+is taken by a fixed flag, another parameter or a field, the parameter goes by
+`-p <in>:<name>=value`, and the help says so. `-p <in>:<name>=value` (`path`,
+`query` or `header`) works in any operation and in `call`; a header name
+matches without case, path and query names match exactly, and a parameter
+literally named `<in>:<name>` wins. Each value goes only to its own
+parameter and is validated only against its schema. `-p name=value` with
+such a name is refused, without sending, and the message shows the flag and
+the `-p <in>:<name>=` of each one.
+
 ### Form body (`application/x-www-form-urlencoded`)
 
 A form body is given like a JSON body: top-level scalar fields are flags, the

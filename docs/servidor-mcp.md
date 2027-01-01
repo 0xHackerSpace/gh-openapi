@@ -99,7 +99,8 @@ the sha256 of the full name); the command keeps the full name, and `show` and
 the command's `--help` show `MCP tool: <name>`. The tool's input has one
 property per path, query and header parameter, with the original name
 (`<in>_<name>` when it repeats, is `body` or has a character outside
-`[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. A path parameter
+`[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. Each
+`<in>_<name>` property sets only its own parameter. A path parameter
 that is a list takes an array, and one that is an object takes a JSON object,
 sent in the declared `style` with the properties in the order received (see
 [Path parameter styles](comandos-gerados.md#path-parameter-styles)). A query
@@ -125,7 +126,8 @@ terminal, without a `-H` example; a variable only applies after the server
 restarts. A cookie parameter is not a tool input; a path, query or header
 parameter with the same name keeps its property, and the cookie is not sent.
 In the CLI, `-p name=value` goes to the path, query or header parameter with
-the same name, and the cookie goes by `-H "Cookie: name=..."`.
+the same name when there is only one, and the cookie goes by
+`-H "Cookie: name=..."`.
 The credential comes from the login or the variable, with the rules
 above; login and logout apply to the next call, without a restart. Spec and
 aliases are read at startup.

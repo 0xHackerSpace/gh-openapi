@@ -26,7 +26,7 @@
 
 | Flag | Effect |
 |---|---|
-| `-p, --param name=value` | path, query or header parameter (repeatable) |
+| `-p, --param [in:]name=value` | path, query or header parameter (repeatable); `in:` (`path`, `query`, `header`) picks one of two parameters with the same name |
 | `-f, --field key=value` | JSON body field; `field=@PATH` uploads a file |
 | `--input file` | whole body (`-` reads from standard input) |
 | `-H, --header K:V` | header (repeatable) |
@@ -64,7 +64,8 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 ```
 
 The operation is given by its `operationId` or by `"METHOD /path"`. Path,
-query and header parameters are passed with `-p name=value`; the JSON body, with `-f`
+query and header parameters are passed with `-p name=value` (`-p <in>:name=value`
+when two have the same name); the JSON body, with `-f`
 (repeatable) or `--input file`. `--server URL` overrides the spec's server,
 also the `servers` of the operation or path.
 `show` and the `--help` of generated commands list each parameter and field

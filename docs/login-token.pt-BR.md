@@ -125,8 +125,13 @@ login nem a variável.
 
 Um parâmetro da spec no lugar da credencial (o header `Authorization`, ou o
 header de um `apiKey`) não vira flag do comando gerado nem aceita `-p`: a
-credencial vem do login, da variável ou de `-H`. No `call`, `-p` com esse
-header continua aceito; nesse caso a credencial do login não é anexada. No `--dry-run` o header de
+credencial vem do login, da variável ou de `-H`. Um parâmetro de query ou
+path com o mesmo nome (também com outra caixa) tem flag e `-p` próprios, e o
+valor dele nunca vai ao header. No `call`, `-p` com esse header continua
+aceito; nesse caso a credencial do login não é anexada. Quando há um
+parâmetro de query ou path com o mesmo nome, `-p nome=valor` vai a esse
+parâmetro e o login segue no header; `-p header:<nome>=valor` troca a
+credencial pelo valor. No `--dry-run` o header de
 credencial aparece mascarado, com a fonte: `Authorization: *** (login)`
 (`env`, `-H`, `gh`).
 

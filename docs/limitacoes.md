@@ -30,8 +30,10 @@
   `allowEmptyValue` only apply to query: in path, header and cookie they are
   ignored.
 - `in: cookie` parameters do not go by flag or `-p` (the call is refused);
-  use `-H "Cookie: name=value"`. If a path, query or header parameter has
-  the same name, the flag and `-p` go to that parameter and the call is sent.
+  use `-H "Cookie: name=value"`. If exactly one path, query or header
+  parameter has the same name, the flag and `-p` go to that parameter and the
+  call is sent; with two or more, use `-p <in>:<name>=value` or the
+  `--<in>-<name>` flag.
 - `servers` of an operation or path in another origin (scheme, host or port)
   only with `--server`. `--server-item` and `--server-var` choose the item and
   the variable values, but in a call they never leave the origin of the base

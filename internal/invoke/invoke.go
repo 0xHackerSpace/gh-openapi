@@ -30,8 +30,12 @@ import (
 // Input são os valores de uma chamada. Não há campo para pular a validação.
 type Input struct {
 	Params map[string][]string // nome original -> valores (array: repetidos)
-	Body   []byte              // JSON pronto, ou nil
-	Header http.Header         // -H
+	// ByPlace são os valores de um lugar exato (in + nome): flags do comando
+	// gerado, -p qualificado e propriedades da tool (SPEC-026). Vence Params
+	// no mesmo lugar; Params só vale para o parâmetro dono do nome.
+	ByPlace map[spec.Place][]string
+	Body    []byte      // JSON pronto, ou nil
+	Header  http.Header // -H
 	// Auth é a credencial da API registrada, preenchida pelo código da CLI
 	// (e do servidor MCP), nunca por parâmetro de tool. Nil: sem credencial
 	// própria, vale a regra do token do gh.
@@ -116,6 +120,28 @@ func CookieHomonym(op spec.Operation, name string) bool {
 		}
 	}
 	return cookie && other
+}
+
+// AmbiguousError recusa valor informado pelo nome quando dois ou mais
+// parâmetros de path, query ou header têm esse nome (SPEC-026-05).
+type AmbiguousError struct {
+	Name   string
+	Places []spec.Place // em ordem: path, query, header
+}
+
+func (e *AmbiguousError) Error() string {
+	var ins []string
+	for _, p := range e.Places {
+		ins = append(ins, p.In)
+	}
+	return fmt.Sprintf("parameter %q is ambiguous: this operation has more than one parameter with this name (%s); nothing was sent", e.Name, strings.Join(ins, ", "))
+}
+
+// owner diz se o valor de Params pelo nome vai a p: quando p é o único
+// destino real do nome, ou quando o nome não tem destino real (só cookie
+// ou o header de credencial, como antes da SPEC-026).
+func owner(d []spec.Place, p *openapi3.Parameter) bool {
+	return len(d) == 0 || len(d) == 1 && d[0] == spec.Place{In: p.In, Name: p.Name}
 }
 
 // ValidationError lista o que não confere com o schema da operação.
@@ -237,12 +263,25 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		return nil, nil, errors.New("this operation does not take a file; nothing was sent")
 	}
 
+	creds := credential.Headers(doc)
+	names := make([]string, 0, len(in.Params))
+	for k := range in.Params {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		if d := spec.Destinations(op, creds, k); len(d) >= 2 {
+			return nil, nil, &AmbiguousError{Name: k, Places: d}
+		}
+	}
+
 	path := op.Path
 	var query []queryPart
 	extra := http.Header{}
 	pathParams := map[string]string{}
-	used := map[string]bool{}  // informados
-	known := map[string]bool{} // existem na operação, mesmo sem valor
+	used := map[place]bool{}   // informados
+	known := map[string]bool{} // nomes que existem na operação
+	declared := map[place]bool{}
 	// Lista de Swagger 2.0 vai pelo collectionFormat; a validação vê os
 	// itens juntados por vírgula (form/simple sem explode), a forma que o
 	// validador conhece (SPEC-007-20). Lista e objeto de path da 3.x são
@@ -251,15 +290,19 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	vfix := &fixes{query: url.Values{}, header: http.Header{}, typed: map[place]any{}, empty: map[string]bool{}}
 	for _, p := range op.Params {
 		name, where := p.Value.Name, p.Value.In
-		vs, ok := in.Params[name]
-		known[name] = known[name] || ok
+		pl := place{In: where, Name: name}
+		known[name], declared[pl] = true, true
+		vs, ok := in.ByPlace[pl]
+		if !ok && owner(spec.Destinations(op, creds, name), p.Value) {
+			vs, ok = in.Params[name]
+		}
 		if !ok || len(vs) == 0 {
 			continue
 		}
 		if where == "cookie" && CookieHomonym(op, name) {
 			continue // o valor é do homônimo; antes de used (SPEC-018-23)
 		}
-		used[name] = true
+		used[pl] = true
 		if AllowsEmpty(p.Value) && len(vs) == 1 && vs[0] == "" {
 			// Informado vazio: nome=, sem interpretar nem validar (SPEC-019-10).
 			query = append(query, queryPart{name, []Pair{{queryEscaper.Name(name), ""}}, nil})
@@ -283,12 +326,12 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 					return nil, nil, err
 				}
 				if pv.empty {
-					delete(used, name) // lista ou objeto vazios: não informado (SPEC-012-21)
+					delete(used, pl) // lista ou objeto vazios: não informado (SPEC-012-21)
 					break
 				}
 				path = strings.ReplaceAll(path, "{"+name+"}", pv.seg)
 				if pv.typed != nil {
-					vfix.typed[place{where, name}] = pv.typed
+					vfix.typed[place{In: where, Name: name}] = pv.typed
 				} else {
 					pathParams[name] = pv.check
 				}
@@ -315,7 +358,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				return nil, nil, err
 			}
 			if qv.empty {
-				delete(used, name) // objeto vazio: não informado (SPEC-018-23)
+				delete(used, pl) // objeto vazio: não informado (SPEC-018-23)
 				break
 			}
 			query = append(query, queryPart{name, qv.pairs, qv.keys})
@@ -323,7 +366,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				vfix.query.Set(name, strings.Join(vs, ","))
 			}
 			if qv.typed != nil {
-				vfix.typed[place{where, name}] = qv.typed
+				vfix.typed[place{In: where, Name: name}] = qv.typed
 			}
 			if qv.check != nil {
 				vfix.query[name] = qv.check // o ";" cru some em URL.Query()
@@ -349,6 +392,11 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	for k := range in.Params {
 		if !known[k] {
 			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", k)
+		}
+	}
+	for pl := range in.ByPlace {
+		if !declared[pl] {
+			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", pl.Name)
 		}
 	}
 	for k, vs := range in.Header {
@@ -393,8 +441,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 
 	// Header da spec enviado por -H também é informado: ele vai na
-	// requisição, então é validado (nome comparado sem caixa).
-	informed := map[string]bool{}
+	// requisição, então é validado (nome comparado sem caixa). Só o header:
+	// path e query de mesmo nome seguem não informados (SPEC-026-08).
+	informed := map[place]bool{}
 	for k := range used {
 		informed[k] = true
 	}
@@ -406,11 +455,11 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		if p.Value.In == "header" {
 			for k := range in.Header {
 				if strings.EqualFold(k, p.Value.Name) {
-					informed[p.Value.Name] = true
+					informed[place{In: "header", Name: p.Value.Name}] = true
 				}
 			}
 		}
-		if informed[p.Value.Name] && p.Value.In != "cookie" { // cookie não vai por parâmetro (SPEC-023)
+		if informed[place{In: p.Value.In, Name: p.Value.Name}] && p.Value.In != "cookie" { // cookie não vai por parâmetro (SPEC-023)
 			schemas = append(schemas, p.Value.Schema)
 		}
 	}
@@ -500,13 +549,13 @@ type fixes struct {
 
 // place é o lugar (in) e o nome de um parâmetro: path e query podem ter o
 // mesmo nome.
-type place struct{ in, name string }
+type place = spec.Place
 
 // validate confere a requisição contra o schema numa cópia dela: a
 // validação lê o corpo, e o envio usa os bytes originais. jsonBody é o
 // schema do corpo JSON (nil no upload): com ele, o erro de união
 // discriminada é reescrito depois da decisão (SPEC-015).
-func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[string]bool, fix *fixes, jsonBody *openapi3.SchemaRef) error {
+func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams map[string]string, body []byte, informed map[place]bool, fix *fixes, jsonBody *openapi3.SchemaRef) error {
 	clone := req.Clone(context.Background())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
 	if len(body) == 0 {
@@ -534,8 +583,8 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 		if p.Value == nil {
 			continue
 		}
-		v, ok := typed[place{p.Value.In, p.Value.Name}]
-		if !ok && typedQuery(p.Value) && p.Value.Required && !informed[p.Value.Name] {
+		v, ok := typed[place{In: p.Value.In, Name: p.Value.Name}]
+		if !ok && typedQuery(p.Value) && p.Value.Required && !informed[place{In: p.Value.In, Name: p.Value.Name}] {
 			// Fora da rota: o obrigatório ausente é conferido aqui (SPEC-018-19).
 			extra = append(extra, Problem{In: "query", Name: p.Value.Name, Reason: "required and missing"})
 		}
@@ -600,7 +649,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 }
 
 // filtered tira os problemas que não bloqueiam a chamada.
-func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Problem {
+func filtered(op spec.Operation, ps []Problem, informed map[place]bool) []Problem {
 	var out []Problem
 	for _, p := range ps {
 		if !readOnlyMissing(op, p) && !optionalAbsent(op, p, informed) {
@@ -622,14 +671,14 @@ func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Probl
 // com allowEmptyValue também saem (o vazio não é conferido), e nos demais o
 // campo é zerado: o valor não vazio é validado como sem ele, e fora de query
 // form ele é ignorado (SPEC-019-10 a 12, 23 e 27; SPEC-018-39).
-func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[place]any, empty map[string]bool) *routers.Route {
+func route(doc *openapi3.T, op spec.Operation, informed map[place]bool, typed map[place]any, empty map[string]bool) *routers.Route {
 	item, o := doc.Paths.Value(op.Path), jsonBinary(op.Op)
 	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
 		changed := false
 		for _, p := range ps {
 			if v := p.Value; v != nil && v.In == "path" {
-				if _, ok := typed[place{v.In, v.Name}]; ok {
+				if _, ok := typed[place{In: v.In, Name: v.Name}]; ok {
 					changed = true
 					continue
 				}
@@ -644,7 +693,7 @@ func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed m
 				p = &openapi3.ParameterRef{Value: &pv}
 				changed = true
 			}
-			if v := p.Value; v != nil && v.In == "query" && informed[v.Name] && v.Schema != nil && v.Schema.Value != nil &&
+			if v := p.Value; v != nil && v.In == "query" && informed[place{In: v.In, Name: v.Name}] && v.Schema != nil && v.Schema.Value != nil &&
 				v.Schema.Value.Type.Includes("array") && v.Schema.Value.Type.Includes("null") {
 				var types openapi3.Types
 				for _, t := range v.Schema.Value.Type.Slice() {
@@ -695,8 +744,8 @@ func querySep(p *openapi3.Parameter) string {
 // informado. Ele não vai na requisição, então não pode bloqueá-la; o filtro
 // ainda reclama de alguns (ex.: style deepObject em array, o expand do
 // Stripe). Obrigatório ausente e os informados seguem validados.
-func optionalAbsent(op spec.Operation, p Problem, informed map[string]bool) bool {
-	if p.In == "body" || p.In == "" || informed[p.Name] && p.In != "cookie" { // o cookie com homônimo não foi informado (SPEC-023)
+func optionalAbsent(op spec.Operation, p Problem, informed map[place]bool) bool {
+	if p.In == "body" || p.In == "" || informed[place{In: p.In, Name: p.Name}] && p.In != "cookie" { // o cookie com homônimo não foi informado (SPEC-023)
 		return false
 	}
 	for _, q := range op.Params {

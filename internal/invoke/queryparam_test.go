@@ -201,7 +201,8 @@ paths:
 }
 
 // Mesmo nome em path e em query, os dois pelo valor tipado: cada um
-// validado pelo seu schema (fixes chaveado por lugar).
+// validado pelo seu schema (fixes chaveado por lugar). Cada valor vai pelo
+// lugar: pelo nome, id é ambíguo (SPEC-026, decisão 1 do plano).
 func TestQueryMesmoNomeQuePath(t *testing.T) {
 	doc := loadDoc(t, `openapi: 3.1.0
 info: {title: x, version: '1'}
@@ -214,7 +215,8 @@ paths:
       responses: {'200': {description: ok}}
 `)
 	o := spec.Operations(doc)[0]
-	req, _, err := Prepare(doc, o, "http://x", qp("id", "1", "id", "2"))
+	in := Input{ByPlace: map[spec.Place][]string{{In: "path", Name: "id"}: {"1", "2"}, {In: "query", Name: "id"}: {"1", "2"}}}
+	req, _, err := Prepare(doc, o, "http://x", in)
 	if err != nil || req.URL.String() != "http://x/x/1,2?id=1,2" {
 		t.Fatalf("path e query: %v %v", req, err)
 	}
