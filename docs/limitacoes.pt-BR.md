@@ -28,7 +28,8 @@
   `allowReserved` e `allowEmptyValue` só valem em query: em path, header e
   cookie são ignorados.
 - Parâmetro `in: cookie` não vai por flag nem `-p` (a chamada é recusada);
-  use `-H "Cookie: nome=valor"`.
+  use `-H "Cookie: nome=valor"`. Se um parâmetro de path, query ou header
+  tem o mesmo nome, a flag e o `-p` vão para ele e a chamada sai.
 - `servers` de operação ou de caminho em outra origem (esquema, host ou porta)
   só com `--server`. `--server-item` e `--server-var` escolhem o item e os
   valores das variáveis, mas numa chamada nunca saem da origem do endereço

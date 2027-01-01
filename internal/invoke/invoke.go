@@ -99,6 +99,25 @@ func (e *CookieError) Error() string {
 	return fmt.Sprintf("parameter %q is a cookie and is not sent as a parameter; use -H \"Cookie: %s=...\"; nothing was sent", e.Name, e.Name)
 }
 
+// CookieHomonym diz se a operação tem, além do cookie name, um parâmetro de
+// path, query ou header com o mesmo nome (SPEC-023). O valor informado por
+// esse nome é do outro parâmetro; o cookie conta como não informado.
+func CookieHomonym(op spec.Operation, name string) bool {
+	cookie, other := false, false
+	for _, p := range op.Params { // todos: não depende da ordem (SPEC-023-12)
+		if p.Value == nil || p.Value.Name != name {
+			continue
+		}
+		switch p.Value.In {
+		case "cookie":
+			cookie = true
+		case "path", "query", "header":
+			other = true
+		}
+	}
+	return cookie && other
+}
+
 // ValidationError lista o que não confere com o schema da operação.
 type ValidationError struct {
 	Problems []Problem
@@ -236,6 +255,9 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		known[name] = known[name] || ok
 		if !ok || len(vs) == 0 {
 			continue
+		}
+		if where == "cookie" && CookieHomonym(op, name) {
+			continue // o valor é do homônimo; antes de used (SPEC-018-23)
 		}
 		used[name] = true
 		if AllowsEmpty(p.Value) && len(vs) == 1 && vs[0] == "" {
@@ -388,7 +410,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 				}
 			}
 		}
-		if informed[p.Value.Name] {
+		if informed[p.Value.Name] && p.Value.In != "cookie" { // cookie não vai por parâmetro (SPEC-023)
 			schemas = append(schemas, p.Value.Schema)
 		}
 	}
@@ -674,7 +696,7 @@ func querySep(p *openapi3.Parameter) string {
 // ainda reclama de alguns (ex.: style deepObject em array, o expand do
 // Stripe). Obrigatório ausente e os informados seguem validados.
 func optionalAbsent(op spec.Operation, p Problem, informed map[string]bool) bool {
-	if p.In == "body" || p.In == "" || informed[p.Name] {
+	if p.In == "body" || p.In == "" || informed[p.Name] && p.In != "cookie" { // o cookie com homônimo não foi informado (SPEC-023)
 		return false
 	}
 	for _, q := range op.Params {

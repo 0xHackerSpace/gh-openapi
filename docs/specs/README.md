@@ -46,3 +46,4 @@ Números não são reutilizados.
 | [SPEC-020](./SPEC-020-mcp-mensagem-credencial/spec.md) | Mensagens da tool MCP sobre credencial sem sugerir -H | implementada | automatizada |
 | [SPEC-021](./SPEC-021-swagger2-formdata-consumes/spec.md) | Swagger 2.0, formData com consumes JSON vai como formulário | implementada | automatizada |
 | [SPEC-022](./SPEC-022-senha-const-tool/spec.md) | Senha de objeto explodido fora do const no schema da tool | implementada | automatizada |
+| [SPEC-023](./SPEC-023-cookie-mesmo-nome/spec.md) | Parâmetro com o mesmo nome de um cookie não recusa a chamada | implementada | automatizada |

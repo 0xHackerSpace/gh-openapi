@@ -115,15 +115,16 @@ func TestCredCaracterizacaoCLI(t *testing.T) {
 	if srv.hits != 0 {
 		t.Errorf("%d requisições", srv.hits)
 	}
-	// Cookie: call -p e o comando gerado com o nome repetido (12).
+	// Cookie: call -p recusado (12, primeira metade).
 	if _, err := run(t, "call", "c", "getCookie", "-p", "sess=v"); err == nil || err.Error() != cliCookie {
 		t.Errorf("call -p cookie: %v", err)
 	}
-	if err := gerado(t, "cq", "--sess", "v"); err == nil || err.Error() != cliCookie {
-		t.Errorf("gerado /cq: %v", err)
-	}
 	if srv.hits != 0 {
 		t.Errorf("cookie: %d requisições", srv.hits)
+	}
+	// O nome repetido vai ao query (SPEC-023, emenda da segunda metade de 12).
+	if err := gerado(t, "cq", "--sess", "v"); err != nil || srv.hits != 1 {
+		t.Errorf("gerado /cq: %v (%d requisições)", err, srv.hits)
 	}
 	// api login, api status e api show (11).
 	keystore.Delete("c")
@@ -240,7 +241,7 @@ func TestCredToolSentinelas(t *testing.T) {
 }
 
 // T05: cookie pela tool (SPEC-020-09, 14): sem entrada própria; o nome
-// repetido em path, query ou header é recusado sem -H nem Cookie:.
+// repetido em path, query ou header vai a esse parâmetro (SPEC-023-08).
 func TestCredToolCookie(t *testing.T) {
 	d := novoDestino(t)
 	registraCred(t, d.URL)
@@ -262,16 +263,17 @@ func TestCredToolCookie(t *testing.T) {
 		t.Errorf("09: aceitou %q", text)
 	}
 	semCookie("09", text)
-	for _, p := range []string{"cq_", "cp_", "ch_"} {
-		text, isErr := chamarTool(t, cs, toolDe(t, tools, p), map[string]any{"sess": "v"})
-		want := `parameter "sess" is a cookie parameter, which this extension does not send; nothing was sent`
-		if !isErr || text != want {
-			t.Errorf("14 %s: %v %q", p, isErr, text)
-		}
-		semCookie(p, text)
-	}
 	if d.n() != 0 {
 		t.Errorf("%d requisições", d.n())
+	}
+	for _, p := range []string{"cq_", "cp_", "ch_"} {
+		text, isErr := chamarTool(t, cs, toolDe(t, tools, p), map[string]any{"sess": "v"})
+		if isErr || d.last().Header.Get("Cookie") != "" {
+			t.Errorf("SPEC-023-08 %s: %v %q", p, isErr, text)
+		}
+	}
+	if d.n() != 3 {
+		t.Errorf("%d requisições, esperava 3", d.n())
 	}
 }
 
