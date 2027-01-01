@@ -1,0 +1,290 @@
+swagger: "2.0"
+# Fixture da SPEC-027: o teste troca a linha GLOBALP pelo produces global
+# (ex.: produces: [application/xml]), ou a tira. Cada operação com resposta
+# $ref para #/responses tem uma gêmea com a mesma resposta inline.
+info: {title: producesref, version: "1"}
+host: api.example
+schemes: [http]
+produces: GLOBALP
+definitions:
+  Item:
+    type: object
+    properties:
+      id: {type: string}
+responses:
+  Lista:
+    description: lista
+    schema: {type: array, items: {$ref: '#/definitions/Item'}}
+    examples: {text/plain: "a"}
+  PaginaNext:
+    description: página pelo next
+    schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {$ref: '#/definitions/Item'}}}}
+  PaginaLink:
+    description: página pelo Link
+    schema: {type: array, items: {$ref: '#/definitions/Item'}}
+    headers:
+      Link: {type: string}
+  ListaApelido: {$ref: '#/responses/Lista'} # apelido local
+  ListaApelido2: {$ref: '#/responses/ListaApelido'} # apelido do apelido
+  PaginaNextApelido: {$ref: '#/responses/PaginaNext'}
+paths:
+  # op [application/json]: 01, 02, 07
+  /j-lista:
+    get:
+      operationId: jLista
+      produces: [application/json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /j-lista-ref:
+    get:
+      operationId: jListaRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /j-lista-apelido:
+    get:
+      operationId: jListaApelido
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
+  /j-next:
+    get:
+      operationId: jNext
+      produces: [application/json]
+      responses:
+        "200":
+          description: página pelo next
+          schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {$ref: '#/definitions/Item'}}}}
+  /j-next-ref:
+    get:
+      operationId: jNextRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  /j-next-apelido:
+    get:
+      operationId: jNextApelido
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/PaginaNextApelido'}
+  /j-link:
+    get:
+      operationId: jLink
+      produces: [application/json]
+      responses:
+        "200":
+          description: página pelo Link
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          headers:
+            Link: {type: string}
+  /j-link-ref:
+    get:
+      operationId: jLinkRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/PaginaLink'}
+  # op [application/xml]: 03, 04, 07
+  /x-lista:
+    get:
+      operationId: xLista
+      produces: [application/xml]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /x-lista-ref:
+    get:
+      operationId: xListaRef
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /x-lista-apelido:
+    get:
+      operationId: xListaApelido
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/ListaApelido2'}
+  /x-next:
+    get:
+      operationId: xNext
+      produces: [application/xml]
+      responses:
+        "200":
+          description: página pelo next
+          schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {$ref: '#/definitions/Item'}}}}
+  /x-next-ref:
+    get:
+      operationId: xNextRef
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  /x-next-apelido:
+    get:
+      operationId: xNextApelido
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/PaginaNextApelido'}
+  /x-link:
+    get:
+      operationId: xLink
+      produces: [application/xml]
+      responses:
+        "200":
+          description: página pelo Link
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          headers:
+            Link: {type: string}
+  /x-link-ref:
+    get:
+      operationId: xLinkRef
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/PaginaLink'}
+  # 05: JSON com parâmetros e +json
+  /cs-lista:
+    get:
+      operationId: csLista
+      produces: [application/json; charset=utf-8]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /cs-lista-ref:
+    get:
+      operationId: csListaRef
+      produces: [application/json; charset=utf-8]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /vnd-lista:
+    get:
+      operationId: vndLista
+      produces: [application/vnd.x+json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /vnd-lista-ref:
+    get:
+      operationId: vndListaRef
+      produces: [application/vnd.x+json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  # 14: os dois tipos, o teste põe o global na outra ordem
+  /xj-lista:
+    get:
+      operationId: xjLista
+      produces: [application/xml, application/json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /xj-lista-ref:
+    get:
+      operationId: xjListaRef
+      produces: [application/xml, application/json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  # 11: sem a chave
+  /h-lista:
+    get:
+      operationId: hLista
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /h-lista-ref:
+    get:
+      operationId: hListaRef
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /h-next:
+    get:
+      operationId: hNext
+      responses:
+        "200":
+          description: página pelo next
+          schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {$ref: '#/definitions/Item'}}}}
+  /h-next-ref:
+    get:
+      operationId: hNextRef
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  # 12: produces: []
+  /v-lista:
+    get:
+      operationId: vLista
+      produces: []
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+  /v-lista-ref:
+    get:
+      operationId: vListaRef
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /v-next:
+    get:
+      operationId: vNext
+      produces: []
+      responses:
+        "200":
+          description: página pelo next
+          schema: {type: object, properties: {next: {type: string}, items: {type: array, items: {$ref: '#/definitions/Item'}}}}
+  /v-next-ref:
+    get:
+      operationId: vNextRef
+      produces: []
+      responses:
+        "200": {$ref: '#/responses/PaginaNext'}
+  # 06: todo código, POST e PUT, paths fora da ordem alfabética das demais
+  /escrita-ref:
+    post:
+      operationId: escritaRefJson
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+        "404": {$ref: '#/responses/PaginaLink'}
+    put:
+      operationId: escritaRefXml
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/ListaApelido'}
+        "404": {$ref: '#/responses/PaginaLink'}
+  /escrita:
+    post:
+      operationId: escritaJson
+      produces: [application/json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+        "404":
+          description: página pelo Link
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          headers:
+            Link: {type: string}
+    put:
+      operationId: escritaXml
+      produces: [application/xml]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          examples: {text/plain: "a"}
+        "404":
+          description: página pelo Link
+          schema: {type: array, items: {$ref: '#/definitions/Item'}}
+          headers:
+            Link: {type: string}

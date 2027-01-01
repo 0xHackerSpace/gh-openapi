@@ -1,0 +1,66 @@
+swagger: "2.0"
+# Fixture da SPEC-027-08: resposta $ref externo em operação com produces com
+# itens, direto na operação e por uma entrada de #/responses que aponta para
+# defs.yaml; o instantâneo regravado (bundle) mantém o produces da operação.
+info: {title: ProducesRefDividida, version: "1"}
+host: api.example
+schemes: [http]
+produces: [application/xml]
+paths:
+  /j-lista: # 01 inline
+    get:
+      operationId: jLista
+      produces: [application/json]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: 'defs.yaml#/definitions/Item'}}
+  /j-lista-ref: # 01 por $ref externo, levado a #/responses
+    get:
+      operationId: jListaRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/Lista'}
+  /j-lista-apelido: # 01 por apelido em #/responses para $ref externo
+    get:
+      operationId: jListaApelido
+      produces: [application/json]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+  /j-next: # 02 inline
+    get:
+      operationId: jNext
+      produces: [application/json]
+      responses:
+        "200":
+          description: página pelo next
+          schema: {$ref: 'defs.yaml#/definitions/Pagina'}
+  /j-next-ref: # 02 por $ref externo
+    get:
+      operationId: jNextRef
+      produces: [application/json]
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/Pagina'}
+  /x-lista: # 03 inline
+    get:
+      operationId: xLista
+      produces: [application/xml]
+      responses:
+        "200":
+          description: lista
+          schema: {type: array, items: {$ref: 'defs.yaml#/definitions/Item'}}
+  /x-lista-ref: # 03 por $ref externo
+    get:
+      operationId: xListaRef
+      produces: [application/xml]
+      responses:
+        "200": {$ref: 'defs.yaml#/responses/Lista'}
+  /x-lista-apelido: # 03 por apelido
+    get:
+      operationId: xListaApelido
+      produces: [application/xml]
+      responses:
+        "200": {$ref: '#/responses/Lista'}
+responses:
+  # apelido externo: o bundle junta a resposta de defs.yaml
+  Lista: {$ref: 'defs.yaml#/responses/Lista'}

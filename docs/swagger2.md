@@ -49,9 +49,10 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   `host` with a scheme, path or `user:password@` is refused.
 - Body: the `in: body` parameter, in the format of the operation's `consumes`,
   otherwise the global one; with none, JSON. The response follows the
-  operation's `produces`, otherwise the global one, otherwise JSON (a
-  response `$ref` to `#/responses` still follows the global one even when
-  the operation's `produces` has items: issue #126). An empty list on the
+  operation's `produces`, otherwise the global one, otherwise JSON; a
+  response `$ref` to `#/responses` follows the operation's `produces` just
+  like the same response declared inline, so a GET can change its name
+  (`get` to `list` or back) and gain or lose pagination. An empty list on the
   operation (`consumes: []`, `produces: []`) clears the global one in any
   operation: the `in: body` body goes as JSON (a `formData` body goes as
   urlencoded, or multipart with a file) and the response is read as JSON,

@@ -46,9 +46,10 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   ou sem `schemes`, a lista tem um item só. `host` com esquema, caminho ou `usuário:senha@` é recusado.
 - Corpo: o parâmetro `in: body`, no formato do `consumes` da operação,
   senão o global; sem nenhum, JSON. A resposta segue o `produces` da
-  operação, senão o global, senão JSON (a resposta `$ref` para
-  `#/responses` ainda segue o global mesmo quando o `produces` da operação
-  tem itens: issue #126). A lista vazia na operação (`consumes: []`,
+  operação, senão o global, senão JSON; a resposta `$ref` para
+  `#/responses` segue o `produces` da operação como a mesma resposta
+  inline, e assim um GET pode mudar de nome (`get` para `list` ou o
+  contrário) e ganhar ou perder a paginação. A lista vazia na operação (`consumes: []`,
   `produces: []`) limpa o global em qualquer operação: o corpo `in: body`
   vai JSON (o corpo `formData` vai urlencoded, ou multipart com arquivo) e a
   resposta é lida como JSON, também quando é `$ref` para `#/responses`. Assim um GET pode mudar de nome (`get` para `list`) e
