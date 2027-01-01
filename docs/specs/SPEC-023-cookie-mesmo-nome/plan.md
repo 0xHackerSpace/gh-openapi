@@ -9,8 +9,8 @@ atualizado_em: 2026-12-31
 Aprovado pelo Ian em 2026-12-31, com as recomendações (seção "Decidido pelo Ian em 2026-12-31" no fim).
 
 Escrito pelo `planejador` a partir da spec aprovada (issue #119) e da `main`
-em 345ba73. Aguarda a aprovação do Ian. A decisão pendente está no fim
-("Decisão pendente").
+em 345ba73. A decisão pendente ("Decisão pendente", no fim) foi tomada
+pelo Ian em 2026-12-31 (seção "Decidido pelo Ian em 2026-12-31").
 
 ## Abordagem
 

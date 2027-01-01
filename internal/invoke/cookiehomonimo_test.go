@@ -184,3 +184,29 @@ paths:
 		t.Errorf("sem homônimo: %v", err)
 	}
 }
+
+// T03: o cookie homônimo declarado depois de um objeto de query {} não
+// volta a dar o objeto como informado: o continue vem antes de used
+// (SPEC-018-23, invoke.go).
+func TestCookieHomonimoObjetoVazio(t *testing.T) {
+	for _, req := range []string{"", "required: true, "} {
+		doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+paths:
+  /q:
+    get:
+      parameters:
+        - {name: sess, in: query, `+req+`schema: {type: object, properties: {a: {type: string}}}}
+        - {name: sess, in: cookie, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+		r, _, err := Prepare(doc, opDe(t, doc, "/q"), "http://x", sessV("{}"))
+		if req == "" {
+			if err != nil || r.URL.RawQuery != "" || r.Header.Get("Cookie") != "" {
+				t.Errorf("opcional: %v %v", err, r)
+			}
+			continue
+		}
+		problema(t, err, "query", "sess", "required and missing")
+	}
+}

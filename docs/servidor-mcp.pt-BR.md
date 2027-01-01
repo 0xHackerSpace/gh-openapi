@@ -115,7 +115,9 @@ de um requisito de segurança, o resultado nomeia os esquemas que faltam e o
 comando de login que a pessoa roda no terminal, sem o `-H` de exemplo; uma
 variável só vale depois de reiniciar o servidor. Parâmetro de cookie não é
 entrada de tool; um parâmetro de path, query ou header com o mesmo nome
-mantém a propriedade, e o cookie não é enviado. A credencial vem do login
+mantém a propriedade, e o cookie não é enviado. Na CLI, `-p nome=valor` vai
+ao parâmetro de path, query ou header com o mesmo nome, e o cookie vai por
+`-H "Cookie: nome=..."`. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
 

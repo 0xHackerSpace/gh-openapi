@@ -156,6 +156,8 @@ var variantesCookie = []varCookie{{}, {depois: true}, {item: "cookie"}, {item: "
 // T04: comando gerado (--sess, -p) e call -p: a requisição é a do controle,
 // sem Cookie; --dry-run igual, sem envio (SPEC-023-01, 02, 03, 12).
 func TestCookieHomonimoCLI(t *testing.T) {
+	// o destino do homônimo na saída do --dry-run
+	destinoDry := map[string]string{"query": "/cq?sess=v\n", "path": "/cp/v\n", "header": "\nSess: v\n"}
 	for _, v := range variantesCookie {
 		d := registraCookie(t, v)
 		for _, o := range opsCookie {
@@ -169,7 +171,7 @@ func TestCookieHomonimoCLI(t *testing.T) {
 				antes := d.n()
 				oh, err := run(t, append(h[como], "--dry-run")...)
 				ok, _ := run(t, append(k[como], "--dry-run")...)
-				if err != nil || oh != ok || strings.Contains(oh, "Cookie") || !strings.HasPrefix(oh, "GET "+d.URL+rh.URI+"\n") || d.n() != antes {
+				if err != nil || oh != ok || strings.Contains(oh, "Cookie") || !strings.Contains(oh, destinoDry[o.in]) || !strings.HasPrefix(oh, "GET "+d.URL+rh.URI+"\n") || d.n() != antes {
 					t.Errorf("--dry-run %+v %s %s: %v\n%s\n%s", v, o.path, como, err, oh, ok)
 				}
 			}
@@ -252,8 +254,13 @@ func TestCookieHomonimoCLIRequired(t *testing.T) {
 			}
 		}
 	}
-	if _, err := run(t, "call", "h", "getcookie"); err == nil || err.Error() != requiredCookie+"-p sess: required and missing" {
-		t.Errorf("06 sem homônimo: %v", err)
+	for _, args := range [][]string{{"call", "h", "getcookie"}, {"h", "cookie", "get"}} {
+		if _, err := run(t, args...); err == nil || err.Error() != requiredCookie+"-p sess: required and missing" {
+			t.Errorf("06 sem homônimo %v: %v", args, err)
+		}
+	}
+	if d.n() != 0 {
+		t.Errorf("06: %d requisições", d.n())
 	}
 	d = registraCookie(t, varCookie{})
 	for _, args := range [][]string{{"call", "h", "getcookie", "-p", "sess=v"}, {"h", "cookie", "get", "-p", "sess=v"}} {
@@ -262,7 +269,7 @@ func TestCookieHomonimoCLIRequired(t *testing.T) {
 		}
 	}
 	if d.n() != 0 {
-		t.Errorf("%d requisições", d.n())
+		t.Errorf("07: %d requisições", d.n())
 	}
 }
 

@@ -187,7 +187,7 @@ verificado com execução; só leitura.
 
 ## Emendas necessárias
 
-A fazer quando esta spec for aprovada (não aplicadas):
+Aplicadas em 2026-12-31 (issue #119):
 
 - **SPEC-020-14**: a chamada da tool que informa o parâmetro de query, path
   ou header de mesmo nome do cookie deixa de ser recusada (SPEC-023-08).
