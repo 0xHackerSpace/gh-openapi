@@ -79,13 +79,18 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 	p.schema = mt.Schema
 	cliOnly := map[string]bool{} // campos que só a CLI envia: o valor permitido traz a senha (SPEC-022)
 	for _, k := range sortedKeys(obj) {
+		decls := spec.FormDeclarations(p.schema, k)
 		if in.NoSecrets {
-			vs := spec.FormValueSecrets(doc, p.encOf(k), p.prop(k))
-			if len(vs.Required) > 0 {
+			if len(spec.FormValueSecrets(doc, p.encOf(k), p.prop(k), decls...).Required) > 0 {
 				cliOnly[k] = true // qualquer valor, também {}, [] e null
 			}
-			for _, x := range vs.Values {
-				p.addSchemaSecret(x)
+			// O enum de toda declaração do campo no corpo esconde o motivo; só
+			// a primeira manda o campo para a CLI (SPEC-025, decisões 3 e 5).
+			// A propriedade de senha de qualquer declaração conta (PR #128).
+			for _, d := range decls {
+				for _, x := range spec.FormValueSecrets(doc, p.encOf(k), d, decls...).Values {
+					p.addSchemaSecret(x)
+				}
 			}
 		}
 		v, _, err := ReadJSON(string(obj[k]))
@@ -101,9 +106,11 @@ func planForm(doc *openapi3.T, op spec.Operation, f spec.BodyFormat, in Input) (
 			p.addSecret(obj[k], v)
 		}
 		if v.Kind == KindObject && spec.FormExploded(doc, p.encOf(k)) {
-			// Propriedade de objeto explodido vai no fio como campo de topo (D4).
+			// Propriedade de objeto explodido vai no fio como campo de topo (D4);
+			// basta uma declaração dela ser de senha (SPEC-025, PR #128).
+			all, _ := spec.FormSecretProps(doc, p.encOf(k), p.prop(k))
 			for _, pr := range v.Props {
-				if spec.Secret(pr.Name, subProp(p.prop(k), pr.Name)) {
+				if slices.Contains(all, pr.Name) || spec.Secret(pr.Name, subProp(p.prop(k), pr.Name)) {
 					p.secret[k+"/"+pr.Name] = true
 					p.addSecret(nil, pr.Value)
 				}

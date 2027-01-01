@@ -31,14 +31,20 @@ gh openapi mcp --help
   senha (`format: password`, ou chamado `password` ou `client_secret`, sem
   diferenciar maiúsculas) não é entrada e é recusado se enviado; a descrição
   diz isso. O mesmo vale para a propriedade de senha de campo objeto enviado
-  explodido (como `creds/password`); a chave dela, em qualquer caixa e
-  declarada ou não, sai também do `const`, `example`, `examples`, `default`
-  e `enum` do campo no schema. Campo cujo `const`, todo item do `enum` ou
-  todo ramo `anyOf`/`oneOf` traz a senha também é campo de senha: se
-  opcional, fica fora da tool, que envia sem ele e recusa a chamada que o
-  traz. Se o campo de senha for obrigatório, a tool existe, mas toda chamada
-  é recusada com o comando da CLI a rodar no lugar. Erro de validação que
-  citaria uma senha do schema tem o motivo escondido.
+  explodido (como `creds/password`), também quando declarada num ramo
+  `allOf` do campo; a chave dela, em qualquer caixa e declarada ou não, sai
+  também do `const`, `example`, `examples`, `default` e `enum` do campo no
+  schema, inclusive dentro de ramos `allOf` (como um `$ref` com `const` ou
+  `enum` ao lado, na 3.1); o ramo `anyOf`/`oneOf` do campo que a exige sai
+  inteiro do schema, e, quando todo ramo a exige, com o campo obrigatório
+  toda chamada é recusada, como abaixo. Campo cujo `const`, todo item
+  do `enum`, todo ramo `anyOf`/`oneOf` ou um ramo `allOf` qualquer traz a senha também é
+  campo de senha: se opcional, fica fora da tool, que envia sem ele e recusa
+  a chamada que o traz. Se o campo de senha for obrigatório, a tool existe,
+  mas toda chamada é recusada com o comando da CLI a rodar no lugar. Erro de
+  validação que citaria uma senha do schema tem o motivo escondido, também
+  quando ela vem de outra declaração do campo nos ramos `allOf`, `anyOf` ou
+  `oneOf` do corpo.
 - Exemplos: os exemplos da spec vão ao schema de entrada na palavra `examples`
   do JSON Schema (nunca `example`), só os valores: no máximo 3 por lugar, e um
   exemplo acima de 2.000 caracteres fica de fora, nunca cortado. Os do

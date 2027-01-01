@@ -318,9 +318,10 @@ func formBody(c *converter, e *catalog.Entry) map[string]any {
 }
 
 // dropProps é uma cópia de r sem as propriedades names (senha de objeto
-// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e nas chaves
-// de const, example, examples, default e enum. A cópia sai do $ref: o $defs do
-// componente segue inteiro para quem mais o usa.
+// explodido, D4), também nos ramos de anyOf/oneOf (o "ou null") e allOf
+// (SPEC-025), e nas chaves de const, example, examples, default e enum; o
+// ramo anyOf/oneOf que exige um desses nomes sai inteiro. A
+// cópia sai do $ref: o $defs do componente segue inteiro para quem mais o usa.
 func dropProps(r *openapi3.SchemaRef, names []string) *openapi3.SchemaRef {
 	if len(names) == 0 {
 		return r
@@ -347,8 +348,9 @@ func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schem
 				v.Properties[n] = p
 			}
 		}
-		v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
 	}
+	// Também em ramo sem properties, como o {required: [password]} da 3.1 (SPEC-025, decisão 6).
+	v.Required = slices.DeleteFunc(slices.Clone(v.Required), func(n string) bool { return slices.Contains(names, n) })
 	// Um exemplo ou default de objeto com a chave de senha a poria de volta na tool.
 	strip := func(x any) any {
 		m, ok := x.(map[string]any)
@@ -375,15 +377,36 @@ func dropPropsIn(r *openapi3.SchemaRef, names []string, done map[*openapi3.Schem
 	}
 	v.Example, v.Default, v.Const = strip(v.Example), strip(v.Default), strip(v.Const)
 	v.Examples, v.Enum = stripAll(v.Examples), stripAll(v.Enum)
-	branches := func(rs openapi3.SchemaRefs) openapi3.SchemaRefs {
+	branches := func(rs openapi3.SchemaRefs, alt bool) openapi3.SchemaRefs {
 		var out openapi3.SchemaRefs
 		for _, b := range rs {
+			// Alternativa que exige a senha sai inteira: sem o required, casaria
+			// com valores que a spec recusa, e o oneOf com dois ramos (PR #128).
+			if alt && requiresAny(b, names, map[*openapi3.Schema]bool{}) {
+				continue
+			}
 			out = append(out, dropPropsIn(b, names, done))
+		}
+		if alt && len(rs) > 0 && len(out) == 0 {
+			out = openapi3.SchemaRefs{{Value: &openapi3.Schema{Not: &openapi3.SchemaRef{Value: &openapi3.Schema{}}}}} // nenhum valor sem a senha
 		}
 		return out
 	}
-	v.AnyOf, v.OneOf = branches(v.AnyOf), branches(v.OneOf)
+	v.AnyOf, v.OneOf, v.AllOf = branches(v.AnyOf, true), branches(v.OneOf, true), branches(v.AllOf, false)
 	return out
+}
+
+// requiresAny diz se o required de r, ou de um ramo allOf dele, cita um dos
+// nomes.
+func requiresAny(r *openapi3.SchemaRef, names []string, seen map[*openapi3.Schema]bool) bool {
+	if r == nil || r.Value == nil || seen[r.Value] {
+		return false
+	}
+	seen[r.Value] = true
+	if slices.ContainsFunc(r.Value.Required, func(n string) bool { return slices.Contains(names, n) }) {
+		return true
+	}
+	return slices.ContainsFunc(r.Value.AllOf, func(b *openapi3.SchemaRef) bool { return requiresAny(b, names, seen) })
 }
 
 const componentPrefix = "#/components/schemas/"

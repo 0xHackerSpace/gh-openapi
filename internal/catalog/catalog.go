@@ -129,7 +129,7 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 			for i := range e.Fields {
 				f := &e.Fields[i]
 				f.SecretProps, f.SecretRequired = spec.FormSecretProps(doc, enc[f.Name], f.Schema)
-				f.ValueSecrets = spec.FormValueSecrets(doc, enc[f.Name], f.Schema)
+				f.ValueSecrets = spec.FormValueSecrets(doc, enc[f.Name], f.Schema, spec.FormDeclarations(e.Body.Schema, f.Name)...)
 			}
 		}
 		c.Entries = append(c.Entries, e)
