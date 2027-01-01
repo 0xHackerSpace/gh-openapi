@@ -50,3 +50,4 @@ Números não são reutilizados.
 | [SPEC-024](./SPEC-024-swagger2-lista-vazia/spec.md) | Swagger 2.0, consumes e produces vazios na operação limpam o global | implementada | automatizada |
 | [SPEC-025](./SPEC-025-senha-allof-tool/spec.md) | Senha em const ou enum dentro de allOf fora do schema e dos erros da tool | implementada | automatizada |
 | [SPEC-027](./SPEC-027-swagger2-produces-responses/spec.md) | Swagger 2.0, resposta $ref para #/responses segue o produces da operação | implementada | automatizada |
+| [SPEC-028](./SPEC-028-swagger2-binario-sem-consumes/spec.md) | Corpo JSON com schema string binária recusa valor que não é string | implementada | automatizada |

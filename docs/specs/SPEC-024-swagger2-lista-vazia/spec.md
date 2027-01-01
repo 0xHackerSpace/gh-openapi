@@ -112,6 +112,10 @@ recomendações das questões em aberto.
   exemplo `1`) e o envia; esse ponto fica para a issue #129, e o teste
   confere a igualdade com a operação sem `consumes`, não a recusa.
   (Autorizado pelo Ian em 2027-01-01, issue #124.)_
+  _Emenda (issue #129, 2027-01-01): o valor que não é string no corpo
+  binário passa a ser recusado, igual na operação sem `consumes`
+  (SPEC-028-01, 02); o teste confere a recusa. (Autorizado pelo Ian em
+  2027-01-01, issue #129.)_
 - **SPEC-024-04** — SPEC-024-01 e 02 valem com o parâmetro `in: body`
   declarado inline, em `#/parameters` e no path item.
 - **SPEC-024-05** — Operação `in: body` com op `consumes` com itens, ou sem
@@ -160,6 +164,9 @@ recomendações das questões em aberto.
   _Emenda (issue #124, 2027-01-01): no corpo binário de SPEC-024-03, um
   valor que não é string passa, como na operação sem `consumes` (issue
   #129). (Autorizado pelo Ian em 2027-01-01, issue #124.)_
+  _Emenda (issue #129, 2027-01-01): a exceção do corpo binário deixa de
+  valer; a recusa não envia nada, também em `--dry-run` (SPEC-028-09).
+  (Autorizado pelo Ian em 2027-01-01, issue #129.)_
 - **SPEC-024-16** — Spec com `$ref` externo e com os casos de SPEC-024-01,
   07 e 08, registrada e reaberta pelo nome depois de apagar os arquivos
   referenciados: mesmo resultado da spec aberta direto; a lista vazia não
@@ -309,7 +316,8 @@ Exercitado por teste (`go test`, `-race` em `cmd`, `invoke`, `mcpserver`):
 `testdata/swagger2-lista-vazia-split/`. Teste existente ajustado: só
 `internal/invoke/formdata_consumes_test.go:121` (`bVazio` passa a JSON).
 Pela emenda de 03 e 15, o valor não string no binário passa igual à
-operação sem `consumes` (issue #129).
+operação sem `consumes` (issue #129). Depois, a SPEC-028 mudou isso: o
+valor não string passa a ser recusado (emendas de 03 e 15 da issue #129).
 
 Não exercitado: e2e (Mealie e Gitea; se a spec do Gitea tiver lista vazia
 na operação, um nome pode mudar de `get` para `list`); API real com lista

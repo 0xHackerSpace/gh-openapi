@@ -99,7 +99,11 @@ the 2.0 spec as published (with external `$ref` merged into a single file) and
   `application/x-www-form-urlencoded` (lists by `collectionFormat`; an empty
   string only with `allowEmptyValue: true`); with `consumes` multipart and
   urlencoded, it stays multipart. A binary
-  `in: body` with a non-JSON `consumes` is the whole body as a file.
+  `in: body` with a non-JSON `consumes` is the whole body as a file. With a
+  JSON `consumes`, or without `consumes`, it is a JSON body: only a JSON
+  string passes (and `null` when the schema has `x-nullable: true`), and a file in `--input` is refused before sending. With a
+  mixed `consumes` (JSON and `application/octet-stream`),
+  `-H "Content-Type: application/octet-stream"` sends the file.
 - Login: each `securityDefinitions` entry is a scheme (`api login --scheme
   <name>`); `apiKey` in a header takes the value as typed (e.g. `token abc` in
   Gitea), `oauth2` of any flow goes as `Bearer`; `basic` and `apiKey` in query

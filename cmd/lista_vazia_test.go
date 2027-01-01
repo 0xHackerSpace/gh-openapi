@@ -44,39 +44,15 @@ func corpoArq(t *testing.T, corpo string) string {
 	return arq(t, t.TempDir(), "in.json", corpo)
 }
 
-// binJSON confere o in: body binário que sai JSON: "abc" e 1 (que hoje
-// passa, issue #129) chegam iguais pelo comando gerado, pelo call e pela
-// tool; o --dry-run mostra o mesmo e não envia.
+// binJSON confere o in: body binário que sai JSON: "abc" chega igual pelo
+// comando gerado, pelo call e pela tool, e o --dry-run mostra o mesmo e não
+// envia; 1 é recusado sem envio pelos quatro (SPEC-028, issue #129).
 func binJSON(t *testing.T, a *upAlvo, cs *mcp.ClientSession, api, path, id string) {
 	t.Helper()
-	for _, v := range []struct {
-		json string
-		tool any
-	}{{`"abc"`, "abc"}, {`1`, 1}} {
-		in := corpoArq(t, v.json)
-		want := "POST /" + path + "\napplication/json\n" + v.json
-		gen, call := []string{api, path, "create", "--input", in}, []string{"call", api, id, "--input", in}
-		for _, args := range [][]string{gen, call} {
-			mustRun(t, args...)
-			if got := resumo(a.last()); got != want {
-				t.Errorf("%v: %s", args, got)
-			}
-		}
-		tool := strings.ReplaceAll(path, "-", "_") + "_create"
-		if text, isErr := chamarTool(t, cs, tool, map[string]any{"body": v.tool}); isErr || resumo(a.last()) != want {
-			t.Errorf("%s %s: %s %s", api, tool, text, resumo(a.last()))
-		}
-		n := a.n()
-		for _, args := range [][]string{gen, call} {
-			out := mustRun(t, append(args, "--dry-run")...)
-			if !strings.HasPrefix(out, "POST "+a.URL+"/"+path+"\n") || !strings.Contains(out, "Content-Type: application/json\n") || !strings.HasSuffix(out, "\n\n"+v.json+"\n") {
-				t.Errorf("%v --dry-run: %q", args, out)
-			}
-		}
-		if a.n() != n {
-			t.Errorf("%s %s: --dry-run enviou", api, id)
-		}
-	}
+	c := binCaso{api: api, path: path, id: id, ctype: "application/json", corpo: `"abc"`, want: `"abc"`}
+	tresBin(t, a, cs, c)
+	c.corpo, c.want = `1`, ""
+	tresBin(t, a, cs, c)
 }
 
 // SPEC-024-03, 05, 11, 12, 14 e 18 (T02): o que não muda, na rede e nos
@@ -88,8 +64,8 @@ func TestListaVaziaBaseCLI(t *testing.T) {
 		[2]string{"consumes: [application/octet-stream]", "produces: [application/json]"},
 		[2]string{"consumes: []", "produces: []"},
 	)
-	// base de 03: binário sem consumes nenhum sai JSON; hoje o valor não
-	// string (1) também passa (issue #129), e 03 segue esta base
+	// base de 03: binário sem consumes nenhum sai JSON; o valor não string
+	// (1) é recusado (SPEC-028), e 03 segue esta base
 	mcp, _ := servirUp(t, "v0", nil)
 	for _, c := range []struct{ path, id string }{{"bin-sem", "binSem"}, {"file-sem", "fileSem"}, {"bin", "binVazio"}, {"file", "fileVazio"}} {
 		binJSON(t, a, mcp, "v0", c.path, c.id)
@@ -261,7 +237,7 @@ func TestListaVaziaTresInterfaces(t *testing.T) {
 				t.Errorf("%s %s: enviou no --dry-run ou na recusa", api, c.id)
 			}
 		}
-		// 03: binário igual à base (binSem sem global), inclusive o 1 (#129)
+		// 03: binário igual à base (binSem sem global), inclusive a recusa do 1 (SPEC-028)
 		for _, c := range []struct{ path, id string }{{"bin", "binVazio"}, {"file", "fileVazio"}} {
 			binJSON(t, a, cs, api, c.path, c.id)
 		}

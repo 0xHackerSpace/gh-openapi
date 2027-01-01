@@ -39,6 +39,10 @@ field with `format: binary` in 3.0 or with `contentMediaType` in 3.1, alone,
 with `null` or in a list) or is the whole file (`application/octet-stream`,
 `image/*`, binary `text/plain`, binary `*/*`) sends files. The help, `show`
 and the tool description say the format and which fields are files.
+`format: binary` under a JSON media type (`application/json`, `+json`,
+`text/json`) is a JSON string, not a file: any other value (except `null`
+when the schema accepts null), or a file in `--input`, is refused before
+sending.
 
 ```bash
 gh openapi mealie recipes image update --slug cake --image photo.jpg --extension jpg

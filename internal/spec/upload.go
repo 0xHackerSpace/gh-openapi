@@ -30,6 +30,13 @@ func baseType(t string) string {
 	return strings.ToLower(strings.TrimSpace(b))
 }
 
+// JSONType diz se o media type é JSON: application/json, +json ou
+// text/json, sem parâmetros e sem caixa.
+func JSONType(t string) bool {
+	b := baseType(t)
+	return b == "application/json" || strings.HasSuffix(b, "+json") || b == "text/json"
+}
+
 // Format escolhe os formatos do corpo. JSON, nesta ordem: application/json,
 // o primeiro +json, text/json e, por último, */* ou application/* quando o
 // schema não é string binária. Multipart: multipart/form-data. Form: o

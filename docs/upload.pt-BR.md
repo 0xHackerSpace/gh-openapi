@@ -40,6 +40,10 @@ sozinho, com `null` ou em lista) ou é o arquivo inteiro
 (`application/octet-stream`, `image/*`, `text/plain` binário, `*/*`
 binário) envia arquivos. A ajuda, `show` e a descrição da tool dizem o
 formato e quais campos são arquivo.
+`format: binary` num media type JSON (`application/json`, `+json`,
+`text/json`) é uma string JSON, não um arquivo: outro valor (salvo `null`,
+quando o schema aceita nulo), ou um arquivo em `--input`, é recusado antes
+do envio.
 
 ```bash
 gh openapi mealie recipes image update --slug bolo --image foto.jpg --extension jpg
