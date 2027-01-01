@@ -623,7 +623,7 @@ func filtered(op spec.Operation, ps []Problem, informed map[string]bool) []Probl
 // campo é zerado: o valor não vazio é validado como sem ele, e fora de query
 // form ele é ignorado (SPEC-019-10 a 12, 23 e 27; SPEC-018-39).
 func route(doc *openapi3.T, op spec.Operation, informed map[string]bool, typed map[place]any, empty map[string]bool) *routers.Route {
-	item, o := doc.Paths.Value(op.Path), op.Op
+	item, o := doc.Paths.Value(op.Path), jsonBinary(op.Op)
 	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
 		changed := false

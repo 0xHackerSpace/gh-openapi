@@ -206,6 +206,9 @@ método, nome igual ao comando e a mesma validação, credencial e envio
   SPEC-002.
 - **SPEC-007-18** — O parâmetro `in: body` é o corpo: flags de campo, `-f`,
   `--input` e a entrada `body` da tool, validado contra o schema dele.
+  _Emenda (issue #129, 2027-01-01): no corpo JSON com schema `string`
+  binário, o valor é validado como string JSON (SPEC-028). Só esclarece.
+  (Autorizado pelo Ian em 2027-01-01, issue #129.)_
 - **SPEC-007-19** — O formato do corpo vem do `consumes` da operação,
   senão do global; sem nenhum, o corpo vai como `application/json`.
   `consumes` só com formatos não JSON e sem arquivo segue a regra de

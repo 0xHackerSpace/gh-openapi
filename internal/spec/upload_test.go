@@ -92,3 +92,16 @@ func TestFileField(t *testing.T) {
 		t.Error("FileMediaType")
 	}
 }
+
+// SPEC-028: tipo-base JSON, sem parâmetros e sem caixa.
+func TestJSONType(t *testing.T) {
+	for typ, want := range map[string]bool{
+		"application/json": true, "application/json; charset=utf-8": true, "Application/JSON": true,
+		"application/vnd.x+json": true, "text/json": true,
+		"*/*": false, "application/*": false, "application/octet-stream": false, "text/plain": false,
+	} {
+		if JSONType(typ) != want {
+			t.Errorf("%s: %v", typ, !want)
+		}
+	}
+}

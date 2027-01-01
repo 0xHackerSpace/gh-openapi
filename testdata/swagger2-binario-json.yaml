@@ -1,0 +1,159 @@
+swagger: "2.0"
+# Fixture da SPEC-028: in: body com schema string binária que sai JSON. O
+# teste troca a linha GLOBALC pelo consumes global (ex.: consumes:
+# [application/json]), ou a tira.
+info: {title: binariojson, version: "1"}
+host: api.example
+schemes: [http]
+consumes: GLOBALC
+definitions:
+  Bin: {type: string, format: binary}
+parameters:
+  Bin: {name: b, in: body, required: true, schema: {type: string, format: binary}}
+paths:
+  /bin-sem: # 01
+    post:
+      operationId: binSem
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+      responses: {"200": {description: ok}}
+  /file-sem: # 02
+    post:
+      operationId: fileSem
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: file}}
+      responses: {"200": {description: ok}}
+  /bin-vazio: # 02
+    post:
+      operationId: binVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+      responses: {"200": {description: ok}}
+  /file-vazio: # 02
+    post:
+      operationId: fileVazio
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: file}}
+      responses: {"200": {description: ok}}
+  /bin-ref: # 02 por #/parameters
+    post:
+      operationId: binRef
+      consumes: []
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-item: # 02 no path item
+    parameters:
+      - {name: b, in: body, required: true, schema: {type: string, format: binary}}
+    post:
+      operationId: binItem
+      consumes: []
+      responses: {"200": {description: ok}}
+  /bin-json: # 05
+    post:
+      operationId: binJson
+      consumes: [application/json]
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-vnd: # 05
+    post:
+      operationId: binVnd
+      consumes: [application/vnd.x+json]
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-textjson: # 05
+    post:
+      operationId: binTextjson
+      consumes: [text/json]
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-max: # 07
+    post:
+      operationId: binMax
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary, maxLength: 3}}
+      responses: {"200": {description: ok}}
+  /bin-min: # 07
+    post:
+      operationId: binMin
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary, minLength: 3}}
+      responses: {"200": {description: ok}}
+  /bin-pattern: # 07
+    post:
+      operationId: binPattern
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary, pattern: '^a'}}
+      responses: {"200": {description: ok}}
+  /bin-enum: # 07
+    post:
+      operationId: binEnum
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary, enum: [x]}}
+      responses: {"200": {description: ok}}
+  /bin-nulo: # 08
+    post:
+      operationId: binNulo
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string, format: binary, x-nullable: true}}
+      responses: {"200": {description: ok}}
+  /misto: # 16 e 17
+    post:
+      operationId: misto
+      consumes: [application/json, application/octet-stream]
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /octet: # 12
+    post:
+      operationId: octet
+      consumes: [application/octet-stream]
+      parameters: [{$ref: '#/parameters/Bin'}]
+      responses: {"200": {description: ok}}
+  /bin-def: # 12: o mesmo #/definitions/Bin em JSON...
+    post:
+      operationId: binDef
+      consumes: [application/json]
+      parameters:
+        - {name: b, in: body, required: true, schema: {$ref: '#/definitions/Bin'}}
+      responses: {"200": {description: ok}}
+  /bin-def-octet: # ...e em octet-stream
+    post:
+      operationId: binDefOctet
+      consumes: [application/octet-stream]
+      parameters:
+        - {name: b, in: body, required: true, schema: {$ref: '#/definitions/Bin'}}
+      responses: {"200": {description: ok}}
+  /objeto: # 14
+    post:
+      operationId: objeto
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: object, properties: {a: {type: string}}}}
+      responses: {"200": {description: ok}}
+  /str: # 14
+    post:
+      operationId: str
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: string}}
+      responses: {"200": {description: ok}}
+  /bin-prop: # 13
+    post:
+      operationId: binProp
+      consumes: []
+      parameters:
+        - {name: b, in: body, required: true, schema: {type: object, properties: {f: {type: string, format: binary}}}}
+      responses: {"200": {description: ok}}
+  /form: # 13
+    post:
+      operationId: form
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: f, in: formData, type: file, required: true}
+      responses: {"200": {description: ok}}

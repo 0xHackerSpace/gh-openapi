@@ -94,7 +94,10 @@ arquivo só) e `api show` mostra `swagger 2.0`. O que é próprio do 2.0:
   com JSON ao lado de `multipart/form-data`); `formData` sem arquivo vai como `application/x-www-form-urlencoded` (lista
   pelo `collectionFormat`; texto vazio só com `allowEmptyValue: true`); com
   `consumes` multipart e urlencoded, segue multipart. `in: body` binário com `consumes` não JSON é o
-  corpo inteiro arquivo.
+  corpo inteiro arquivo. Com `consumes` JSON, ou sem `consumes`, é corpo
+  JSON: só passa uma string JSON, e um arquivo em `--input` é recusado antes
+  do envio. Com `consumes` misto (JSON e `application/octet-stream`),
+  `-H "Content-Type: application/octet-stream"` manda o arquivo.
 - Login: cada entrada de `securityDefinitions` é um esquema (`api login
   --scheme <nome>`); `apiKey` em header leva o valor como digitado (ex.:
   `token abc` no Gitea), `oauth2` de qualquer fluxo vai como `Bearer`;

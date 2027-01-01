@@ -1,0 +1,76 @@
+openapi: 3.0.3
+# Fixture da SPEC-028: requestBody com schema string binária.
+info: {title: binariojson30, version: "1"}
+servers: [{url: "http://api.example"}]
+components:
+  schemas:
+    Bin: {type: string, format: binary}
+paths:
+  /json: # 05
+    post:
+      operationId: json
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /vnd: # 05
+    post:
+      operationId: vnd
+      requestBody: {required: true, content: {application/vnd.x+json: {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /textjson: # 05
+    post:
+      operationId: textjson
+      requestBody: {required: true, content: {text/json: {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /nulo: # 08
+    post:
+      operationId: nulo
+      requestBody: {required: true, content: {application/json: {schema: {type: string, format: binary, nullable: true}}}}
+      responses: {"200": {description: ok}}
+  /misto: # 16 e 17
+    post:
+      operationId: misto
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/Bin'}}
+          application/octet-stream: {schema: {$ref: '#/components/schemas/Bin'}}
+      responses: {"200": {description: ok}}
+  /octet: # 12
+    post:
+      operationId: octet
+      requestBody: {required: true, content: {application/octet-stream: {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /qualquer: # 12
+    post:
+      operationId: qualquer
+      requestBody: {required: true, content: {"*/*": {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /app: # 12
+    post:
+      operationId: app
+      requestBody: {required: true, content: {"application/*": {schema: {$ref: '#/components/schemas/Bin'}}}}
+      responses: {"200": {description: ok}}
+  /multi: # 13
+    post:
+      operationId: multi
+      requestBody:
+        required: true
+        content:
+          multipart/form-data: {schema: {type: object, properties: {f: {type: string, format: binary}}}}
+      responses: {"200": {description: ok}}
+  /url: # 13
+    post:
+      operationId: url
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded: {schema: {type: object, properties: {f: {type: string, format: binary}}}}
+      responses: {"200": {description: ok}}
+  /anyof: # 14
+    post:
+      operationId: anyof
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {nullable: true, anyOf: [{type: string, format: binary}]}}
+      responses: {"200": {description: ok}}
