@@ -92,7 +92,7 @@ matches without case, path and query names match exactly, and a parameter
 literally named `<in>:<name>` wins. Each value goes only to its own
 parameter and is validated only against its schema. `-p name=value` with
 such a name is refused, without sending, and the message shows the flag and
-the `-p <in>:<name>=` of each one.
+the `-p <in>:<name>=VALUE` of each one.
 
 ### Form body (`application/x-www-form-urlencoded`)
 

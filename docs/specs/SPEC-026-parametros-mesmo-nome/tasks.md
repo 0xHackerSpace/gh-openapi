@@ -202,7 +202,7 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
 
   Os testes da SPEC-023 seguem sem mudança.
   _(SPEC-026-19, SPEC-026-20, SPEC-026-21)_
-- [!] **T13** — Compatibilidade: o sha256 gravado na T01 confere depois da
+- [x] **T13** — Compatibilidade: o sha256 gravado na T01 confere depois da
   mudança. `make vet test build` sem relaxar testes;
   `go test -race ./cmd ./internal/invoke ./internal/catalog
   ./internal/mcpserver`; `git diff main -- go.mod go.sum` vazio;
@@ -210,8 +210,8 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   "Artefatos" do plano · _(SPEC-026-22)_ _Diferença: também
   `internal/invoke/invoke_test.go` (`TestInputSemPular` lista os campos de
   `Input` e ganhou `ByPlace`). O resto passou: sha256, `make vet test
-  build`, `-race` e `go.mod`/`go.sum` sem diff. Desbloqueia: ok do Ian ao
-  ajuste de `TestInputSemPular`._
+  build`, `-race` e `go.mod`/`go.sum` sem diff. Ajuste aprovado pelo
+  Ian em 2027-01-01 (demanda 21)._
 - [x] **T14** — Guias em inglês com par `.pt-BR.md`, conforme "Docs e
   guias" do plano: `comandos-gerados`, `servidor-mcp` (l. 100-102 e
   127-128), `limitacoes` (l. 32-34), `login-token` (l. 129-133),

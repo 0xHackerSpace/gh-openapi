@@ -373,8 +373,8 @@ e `/ph/{x}`, contra o controle `k`.
 
 - **SPEC-027 (#126, outro branch)**: altera só `internal/spec/swagger2.go`,
   fixtures e testes próprios, `docs/swagger2*.md`, emendas da SPEC-007/024
-  e o índice (lido no `plan.md` do worktree
-  `.claude/worktrees/126-swagger2-produces-responses`). Este plano não toca
+  e o índice (lido em
+  `docs/specs/SPEC-027-swagger2-produces-responses/plan.md`). Este plano não toca
   `swagger2.go` (SPEC-026-21 usa a conversão como está). O único conflito
   de texto é a linha do índice em `docs/specs/README.md`.
 - **SPEC-028 (#129, sem plano; inferido das notas da spec)**: mexe no
@@ -477,3 +477,4 @@ Para o Ian, junto da aprovação do plano:
 1. (A): a entrada do `TestQueryMesmoNomeQuePath` passa à forma por lugar, mantendo o que ele confere.
 2. (A): a ajuda fixa e a ajuda geral não mudam; a forma `-p <in>:<nome>` fica nas linhas dos homônimos e nos guias.
 3. (A): a SPEC-016-15 é emendada.
+4. Demanda 21: o ajuste de `TestInputSemPular` (`internal/invoke/invoke_test.go`), que passa a listar o campo `ByPlace` de `Input`, fica como está; o campo não pula a validação.

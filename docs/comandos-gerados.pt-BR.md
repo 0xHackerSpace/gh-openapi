@@ -91,7 +91,7 @@ operação e no `call`; o nome do header casa sem diferenciar caixa, os de
 path e query com caixa exata, e um parâmetro chamado literalmente
 `<in>:<nome>` vence. Cada valor vai só ao seu parâmetro e é validado só
 contra o schema dele. `-p nome=valor` com um nome assim é recusado, sem
-envio, e a mensagem mostra a flag e o `-p <in>:<nome>=` de cada um.
+envio, e a mensagem mostra a flag e o `-p <in>:<nome>=VALUE` de cada um.
 
 ### Corpo de formulário (`application/x-www-form-urlencoded`)
 

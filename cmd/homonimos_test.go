@@ -754,3 +754,113 @@ func TestHomonimosSwagger2(t *testing.T) {
 	checaAmbiguo(t, d, opsH[0], "2.0")
 	checaTool(t, d, opsH[0], "2.0")
 }
+
+// Variantes da credencial pedidas pelo `seguranca` (SPEC-026-18): (a) path
+// de mesmo nome; (b) cookie, query e header; (c) header declarado com caixa
+// diferente da do esquema; (d) -p header: em outra caixa no gerado. As
+// mensagens nunca mostram a requisição: ela leva o login.
+func TestHomonimosCredencialVariantes(t *testing.T) {
+	for _, c := range []struct {
+		nome, esquema, path string
+		params              []string
+		valor               []string // argumentos que informam o outro parâmetro
+		uri, prop, pheader  string   // URI esperada, propriedade da tool e -p header: do call
+	}{
+		{"a", "x", "/c/{x}", []string{"{name: x, in: path, required: true, schema: {type: string}}", "{name: x, in: header, schema: {type: string}}"},
+			[]string{"x", "v"}, "/c/v", "x", "header:x"},
+		{"b", "x", "/c", []string{"{name: x, in: cookie, schema: {type: string}}", "{name: x, in: query, schema: {type: string}}", "{name: x, in: header, schema: {type: string}}"},
+			[]string{"x", "v"}, "/c?x=v", "x", "header:x"},
+		{"c", "X-Key", "/c", []string{"{name: x-key, in: header, schema: {type: string}}", "{name: x-key, in: query, schema: {type: string}}"},
+			[]string{"x-key", "v"}, "/c?x-key=v", "x-key", "header:X-KEY"},
+	} {
+		isolate(t)
+		chaveiro(t)
+		d := novoDestino(t)
+		f := filepath.Join(t.TempDir(), "c.yaml")
+		texto := "openapi: 3.1.0\ninfo: {title: c, version: '1'}\ncomponents:\n  securitySchemes:\n    k: {type: apiKey, in: header, name: " + c.esquema + "}\nsecurity: [{k: []}]\npaths:\n  " + c.path + ":\n    get:\n      operationId: getc\n      parameters:\n        - " + strings.Join(c.params, "\n        - ") + "\n      responses: {'200': {description: ok}}\n"
+		if err := os.WriteFile(f, []byte(texto), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		login(t, "c", f, d.URL, sentLogin)
+		k, v := c.valor[0], c.valor[1]
+		for _, args := range [][]string{
+			{"c", "c", "get", "--" + k, v},
+			{"c", "c", "get", "-p", k + "=" + v},
+			{"call", "c", "getc", "-p", k + "=" + v},
+		} {
+			r, o, err := enviado(t, d, args)
+			semSentinela(t, c.nome, o)
+			if err != nil || r.URI != c.uri || r.Header.Get(c.esquema) != sentLogin || r.Header.Get("Cookie") != "" {
+				t.Errorf("(%s) %v: %v (URI %q, header com o login: %v)", c.nome, args, err, r.URI, r.Header.Get(c.esquema) == sentLogin)
+			}
+		}
+		// call -p header: vai ao header, e o login não vai (SPEC-016-15).
+		args := []string{"call", "c", "getc", "-p", c.pheader + "=w"}
+		if c.path != "/c" {
+			args = append(args, "-p", k+"="+v)
+		}
+		r, o, err := enviado(t, d, args)
+		semSentinela(t, c.nome, o)
+		if b, _ := json.Marshal(r); err != nil || r.Header.Get(c.esquema) != "w" || strings.Contains(string(b), sentLogin) {
+			t.Errorf("(%s) call -p %s: %v (header com o login: %v)", c.nome, c.pheader, err, strings.Contains(string(b), sentLogin))
+		}
+		// (d) no gerado, o header da credencial não recebe -p em caixa nenhuma.
+		antes := d.n()
+		for _, h := range []string{c.pheader, "header:" + strings.ToUpper(c.esquema)} {
+			if _, err := run(t, "c", "c", "get", "-p", h+"=w", "-p", k+"="+v); err == nil || !strings.Contains(err.Error(), "api login c") {
+				t.Errorf("(%s) gerado -p %s: %v", c.nome, h, err)
+			}
+		}
+		if d.n() != antes {
+			t.Errorf("(%s) gerado -p header: requisição enviada", c.nome)
+		}
+		// a tool: sem entrada para o header; o valor vai ao outro parâmetro.
+		cs, _ := servir(t, "c")
+		tools := nomesDasTools(t, cs)
+		n := toolDe(t, tools, "c_")
+		if b, _ := json.Marshal(tools[n].InputSchema); strings.Contains(string(b), "Header parameter") {
+			t.Errorf("(%s) schema com o header: %s", c.nome, b)
+		}
+		x, isErr := chamarTool(t, cs, n, map[string]any{c.prop: v})
+		semSentinela(t, c.nome, x)
+		if r := d.last(); isErr || r.URI != c.uri || r.Header.Get(c.esquema) != sentLogin {
+			t.Errorf("(%s) tool: erro=%v (URI %q, header com o login: %v)", c.nome, isErr, r.URI, r.Header.Get(c.esquema) == sentLogin)
+		}
+	}
+}
+
+// Query x, header x e um query chamado literalmente "query:x": pela decisão
+// 2, o literal vence em -p query:x, e a flag --query-x é dele; o query x
+// fica sem entrada na CLI (fora de escopo, SPEC-026).
+func TestHomonimosLiteralVence(t *testing.T) {
+	isolate(t)
+	chaveiro(t)
+	d := novoDestino(t)
+	registraTexto(t, d, "l", `openapi: 3.1.0
+info: {title: l, version: '1'}
+paths:
+  /l:
+    get:
+      operationId: getl
+      security: []
+      parameters:
+        - {name: x, in: query, schema: {type: string}}
+        - {name: x, in: header, schema: {type: string}}
+        - {name: 'query:x', in: query, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	for _, args := range [][]string{
+		{"l", "l", "get", "-p", "query:x=v"},
+		{"l", "l", "get", "--query-x", "v"},
+		{"call", "l", "getl", "-p", "query:x=v"},
+	} {
+		r, _, err := enviado(t, d, args)
+		u, _ := url.ParseRequestURI(r.URI)
+		if err != nil || u == nil || u.Query().Get("query:x") != "v" || u.Query().Has("x") || r.Header.Get("X") != "" {
+			t.Errorf("%v: %v %+v", args, err, r)
+		}
+	}
+	if r, _, err := enviado(t, d, []string{"l", "l", "get", "--header-x", "w"}); err != nil || r.Header.Get("X") != "w" {
+		t.Errorf("--header-x: %v %+v", err, r)
+	}
+}

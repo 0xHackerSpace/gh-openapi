@@ -309,6 +309,11 @@ texto), salvo o rótulo da entrada: `--header-x`, `-p header:x` ou
 
 ## Fora de escopo
 
+- Parâmetro chamado literalmente `<in>:<nome>` ao lado de homônimos desse
+  nome (query `x`, header `x` e query `query:x`). Pela decisão 2, o literal
+  vence em `-p query:x` e fica com a flag `--query-x`; o query `x` fica sem
+  entrada na CLI (segue pela tool). O teste `TestHomonimosLiteralVence`
+  fixa esse comportamento (achado do `especialista-openapi`).
 - Nomes que diferem só na caixa ou que só a forma normal da flag repete
   (header `X` e query `x`, `perPage` e `per_page`). Eles já são parâmetros
   com nomes distintos no `-p` e na tool, e seguem sem flag como hoje. A
@@ -392,6 +397,7 @@ usam a tool.
 6. **Credencial no header `x` com query `x`.** `call -p x=v` vai à query; `call -p header:x=v` segue a SPEC-016-15 (vai ao header, e o login não é enviado, porque a credencial é pulada quando o header já está presente). No comando gerado e na tool, o header da credencial nunca recebe valor. O critério exige o header `x` declarado na operação e cobre `X-Key`/`x-key` e o login que segue no header (SPEC-026-18). Decidido pelo Ian em 2027-01-01.
 7. **Headers que a OAS manda ignorar e header repetido só na caixa.** Parâmetro de header `Accept`, `Content-Type` ou `Authorization`, e header declarado duas vezes com caixa diferente (`X-A` no path item, `x-a` na operação), ficam fora de escopo e seguem como hoje, na issue #131. Decidido pelo Ian em 2027-01-01.
 8. **Caixa no `-p` qualificado.** Em `-p header:Nome=v`, o nome do header casa sem diferenciar caixa, como no `-H`; em `path` e `query`, com caixa exata (SPEC-026-12). Decidido pelo Ian em 2027-01-01.
+9. **Trava dos campos de `Input`.** O ajuste de `TestInputSemPular` (guarda da SPEC-002-49), que passa a listar o campo `ByPlace`, fica como está (demanda 21). Decidido pelo Ian em 2027-01-01.
 
 ## Emendas necessárias
 
@@ -486,7 +492,7 @@ Implementação de 2027-01-01 (`implementador`), sobre a `main` em f3c3b08
   `ByPlace`, com a mesma URL esperada (decisão 1 do plano). Fora da tabela
   de artefatos do plano: `TestInputSemPular` (`internal/invoke/invoke_test.go`)
   lista os campos de `Input` e ganhou `ByPlace`; o campo não pula a
-  validação. Esse ajuste espera o ok do Ian (T13).
+  validação. Ajuste aprovado pelo Ian em 2027-01-01 (decisão 9).
 - **Não verificado:** nenhuma API real com homônimos; cliente MCP real (só
   o do go-sdk); e2e e CI. A revisão do `seguranca` (T11) e do
   `especialista-openapi` ainda não foi feita.
