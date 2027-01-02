@@ -283,6 +283,10 @@ quem tem uma credencial só, como manda o plano aprovado pelo Ian
   mesmo nome, só `-p header:<nome>` (ou `-H`) conta como `-p` no header;
   `-p <nome>` vai ao outro parâmetro, e a credencial segue no header
   (SPEC-026-18, decisão 6). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
+  _Emenda (issue #131, 2027-01-02): o `-p` no header de um esquema deixa de
+  valer para o `Authorization`, que é header ignorado e recusado no `-p`
+  (SPEC-029, decisão 2); vale para os outros headers de esquema. O `-H`
+  segue. (Autorizado pelo Ian em 2027-01-02, issue #131.)_
 - **SPEC-016-16** — Requisito `{}`, em qualquer posição, só vale quando
   nenhum outro está completo: então a chamada sai sem credencial da API e
   sem erro. Com `[{}, {A}]` e credencial de A, vai A.

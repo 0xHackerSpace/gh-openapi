@@ -331,6 +331,8 @@ texto), salvo o rótulo da entrada: `--header-x`, `-p header:x` ou
   que a OAS 3.x manda ignorar, e header declarado duas vezes só com caixa
   diferente (`X-A` no path item, `x-a` na operação). Seguem como hoje,
   na issue #131 (decisão 7).
+  _Emenda (issue #131, 2027-01-02): o item passa a ser tratado na SPEC-029.
+  (Autorizado pelo Ian em 2027-01-02, issue #131.)_
 
 ## Questões em aberto
 
@@ -398,6 +400,8 @@ usam a tool.
 5. **Nomes das propriedades na tool.** (A): mantidos os nomes `<in>_<nome>`. Decidido pelo Ian em 2027-01-01.
 6. **Credencial no header `x` com query `x`.** `call -p x=v` vai à query; `call -p header:x=v` segue a SPEC-016-15 (vai ao header, e o login não é enviado, porque a credencial é pulada quando o header já está presente). No comando gerado e na tool, o header da credencial nunca recebe valor. O critério exige o header `x` declarado na operação e cobre `X-Key`/`x-key` e o login que segue no header (SPEC-026-18). Decidido pelo Ian em 2027-01-01.
 7. **Headers que a OAS manda ignorar e header repetido só na caixa.** Parâmetro de header `Accept`, `Content-Type` ou `Authorization`, e header declarado duas vezes com caixa diferente (`X-A` no path item, `x-a` na operação), ficam fora de escopo e seguem como hoje, na issue #131. Decidido pelo Ian em 2027-01-01.
+   _Emenda (issue #131, 2027-01-02): o item passa a ser tratado na SPEC-029.
+   (Autorizado pelo Ian em 2027-01-02, issue #131.)_
 8. **Caixa no `-p` qualificado.** Em `-p header:Nome=v`, o nome do header casa sem diferenciar caixa, como no `-H`; em `path` e `query`, com caixa exata (SPEC-026-12). Decidido pelo Ian em 2027-01-01.
 9. **Trava dos campos de `Input`.** O ajuste de `TestInputSemPular` (guarda da SPEC-002-49), que passa a listar o campo `ByPlace`, fica como está (demanda 21). Decidido pelo Ian em 2027-01-01.
 10. **Header da credencial pelo lugar, na tool.** Defesa em profundidade no Prepare só com NoSecrets (opção A, demanda 23): com `NoSecrets` (só o servidor MCP o liga), valor de `ByPlace` no header da credencial, comparado sem caixa, é recusado sem ecoar o valor; sem `NoSecrets`, o `call -p header:` segue trocando o login pelo valor (decisão 6). Pela tool o caminho não é alcançável hoje (o schema não tem a propriedade e chave fora dele é recusada); o teste é em `internal/invoke`. Decidido pelo Ian em 2027-01-01.

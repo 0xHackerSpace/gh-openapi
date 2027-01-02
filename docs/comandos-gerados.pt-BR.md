@@ -93,6 +93,15 @@ path e query com caixa exata, e um parâmetro chamado literalmente
 contra o schema dele. `-p nome=valor` com um nome assim é recusado, sem
 envio, e a mensagem mostra a flag e o `-p <in>:<nome>=VALUE` de cada um.
 
+Um parâmetro de header chamado `Accept`, `Content-Type` ou `Authorization`
+(em qualquer caixa) é ignorado, como manda a OpenAPI: não ganha flag nem
+`-p` (a chamada é recusada sem envio), e o `--help` e o `show` o listam como
+ignorado. O `Content-Type` vem do corpo, o `Authorization` da credencial, e
+qualquer um dos três pode ir por `-H`. Dois parâmetros de header cujos nomes
+só diferem na caixa são um header só: o da operação substitui o do path item,
+e dois no mesmo nível ganham uma flag, com o primeiro nome, conferida contra
+os dois schemas e obrigatória se um deles for.
+
 ### Corpo de formulário (`application/x-www-form-urlencoded`)
 
 O corpo de formulário é informado como o corpo JSON: campos escalares de

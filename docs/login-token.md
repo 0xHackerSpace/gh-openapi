@@ -126,15 +126,18 @@ any API credential, the `gh` token. An API with its own credential never
 receives the `gh` token. `call` with a spec by path or
 URL never uses a login credential or the variable.
 
-A spec parameter in place of the credential (the `Authorization` header, or an
-`apiKey` header) does not become a flag of the generated command nor accept
-`-p`: the credential comes from the login, the variable or `-H`. A query or
-path parameter with the same name (also with another case) keeps its own flag
-and `-p`, and its value never goes to the header. In `call`, `-p` with that
-header is still accepted; in that case the login credential is not attached.
+A header parameter named `Authorization` in the spec is ignored, as OpenAPI
+requires: no flag, no `-p` (also refused in `call`) and no MCP tool property;
+the credential comes from the login, the variable or `-H`, and `--help` and
+`show` say so. A spec parameter in place of another credential (an `apiKey`
+header) does not become a flag of the generated command nor accept `-p`
+there. A query or path parameter with the same name (also with another case)
+keeps its own flag and `-p`, and its value never goes to the header. In
+`call`, `-p` with the `apiKey` header is still accepted; in that case the
+login credential is not attached.
 When a query or path parameter has the same name, `-p name=value` goes to
 that parameter and the login stays in the header; `-p header:<name>=value`
-replaces the credential with the value. In `--dry-run` the credential header appears masked, with the
+replaces the `apiKey` credential with the value (with `Authorization` it is refused). In `--dry-run` the credential header appears masked, with the
 source: `Authorization: *** (login)` (`env`, `-H`, `gh`).
 
 **`gh` token:** without an API credential of its own, the `gh` token is only
@@ -152,7 +155,7 @@ sent over `https`:
   `GH_ENTERPRISE_TOKEN` in the environment. A redirect that would take the
   token to them is not followed: `call` fails with the destination.
   `--dry-run` shows only `Authorization: *** (gh)`;
-- a call with your own `Authorization` (`-H` or `-p`) never carries the `gh`
+- a call with your own `Authorization` (`-H`) never carries the `gh`
   token, not even after a redirect that drops your header.
 
 For any other API without a login or variable, the request is sent without a

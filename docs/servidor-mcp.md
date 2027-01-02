@@ -97,7 +97,9 @@ place of space and hyphen (`recipes list` becomes `recipes_list`). A name over
 64 characters is shortened in a stable way (55 characters, `_` and 8 digits of
 the sha256 of the full name); the command keeps the full name, and `show` and
 the command's `--help` show `MCP tool: <name>`. The tool's input has one
-property per path, query and header parameter, with the original name
+property per path, query and header parameter (except `Accept`,
+`Content-Type` and `Authorization`, which OpenAPI says to ignore; two headers
+that differ only in case are one property), with the original name
 (`<in>_<name>` when it repeats, is `body` or has a character outside
 `[A-Za-z0-9_.-]`), and the JSON body in `body`, as an object. Each
 `<in>_<name>` property sets only its own parameter. A path parameter

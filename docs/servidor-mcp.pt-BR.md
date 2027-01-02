@@ -94,7 +94,9 @@ espaço e hífen (`recipes list` vira `recipes_list`). Nome acima de 64
 caracteres é encurtado de forma estável (55 caracteres, `_` e 8 dígitos do
 sha256 do nome inteiro); o comando segue com o nome inteiro, e `show` e o
 `--help` do comando mostram `Tool MCP: <nome>`. A entrada da tool tem uma
-propriedade por parâmetro de path, query e header, com o nome original
+propriedade por parâmetro de path, query e header (menos `Accept`,
+`Content-Type` e `Authorization`, que a OpenAPI manda ignorar; dois headers
+que só diferem na caixa são uma propriedade), com o nome original
 (`<in>_<nome>` quando ele se repete, é `body` ou tem caractere fora de
 `[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Cada propriedade
 `<in>_<nome>` informa só o seu parâmetro. Parâmetro de path

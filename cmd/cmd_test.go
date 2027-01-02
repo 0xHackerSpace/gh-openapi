@@ -407,8 +407,9 @@ components:
 	}
 }
 
-// Authorization por -p: o redirect para outra porta do host do gh não leva o
-// header da pessoa nem o token do gh (SPEC-003-42).
+// Authorization por -H (o -p no header declarado é recusado, SPEC-029-04):
+// o redirect para outra porta do host do gh não leva o header da pessoa nem
+// o token do gh (SPEC-003-42).
 func TestCallAuthorizationPorParametro(t *testing.T) {
 	ambienteGh(t, "127.0.0.1")
 	got := "x"
@@ -426,7 +427,10 @@ func TestCallAuthorizationPorParametro(t *testing.T) {
 	"parameters":[{"name":"authorization","in":"header","schema":{"type":"string"}}],"responses":{"200":{"description":"ok"}}}}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := run(t, "call", spec, "a", "--server", origem.URL, "-p", "authorization=meu"); err != nil {
+	if _, err := run(t, "call", spec, "a", "--server", origem.URL, "-p", "authorization=meu"); err == nil || strings.Contains(err.Error(), "meu") || primeiro != "" {
+		t.Fatalf("-p authorization: %v", err)
+	}
+	if _, err := run(t, "call", spec, "a", "--server", origem.URL, "-H", "Authorization: meu"); err != nil {
 		t.Fatal(err)
 	}
 	if primeiro != "meu" || got != "" {

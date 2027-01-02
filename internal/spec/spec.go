@@ -32,6 +32,13 @@ type Operation struct {
 	Path   string
 	Op     *openapi3.Operation
 	Params openapi3.Parameters // parâmetros do path item (sem os que a operação redefine) + da operação
+	// Ignored são os headers que a OAS manda ignorar (SPEC-029): um por
+	// nome sem caixa, o da operação antes do do path item.
+	Ignored openapi3.Parameters
+	// Folded são os headers do mesmo nível que repetem, só na caixa, um de
+	// Params (SPEC-029, decisão 7): o valor de Params também é conferido
+	// contra eles.
+	Folded openapi3.Parameters
 }
 
 // Load lê a spec de um arquivo local ou de uma URL http(s), com a política
@@ -612,15 +619,8 @@ func Operations(doc *openapi3.T) []Operation {
 			if id == "" {
 				id = method + " " + path
 			}
-			// O da operação substitui o do path item de mesmo nome e in.
-			var params openapi3.Parameters
-			for _, p := range item.Parameters {
-				if p.Value == nil || op.Parameters.GetByInAndName(p.Value.In, p.Value.Name) == nil {
-					params = append(params, p)
-				}
-			}
-			params = append(params, op.Parameters...)
-			ops = append(ops, Operation{ID: id, Method: method, Path: path, Op: op, Params: params})
+			params, ignored, folded := opParams(item.Parameters, op.Parameters)
+			ops = append(ops, Operation{ID: id, Method: method, Path: path, Op: op, Params: params, Ignored: ignored, Folded: folded})
 		}
 	}
 	sort.Slice(ops, func(i, j int) bool {
@@ -630,6 +630,57 @@ func Operations(doc *openapi3.T) []Operation {
 		return ops[i].Method < ops[j].Method
 	})
 	return ops
+}
+
+// opParams junta os parâmetros do path item e da operação (SPEC-029). O da
+// operação substitui o do path item de mesmo in e nome (em header, sem
+// caixa). O header ignorado sai de params e vai a ignored, um por nome sem
+// caixa, o da operação primeiro. Entre os headers que restam, o primeiro
+// de cada nome sem caixa fica, numa cópia com Required se um dos outros
+// for; os outros vão a folded. O documento não muda.
+func opParams(item, own openapi3.Parameters) (params, ignored, folded openapi3.Parameters) {
+	seen := map[string]bool{}
+	for _, list := range []openapi3.Parameters{own, item} {
+		for _, p := range list {
+			if p.Value != nil && IgnoredHeader(p.Value) && !seen[strings.ToLower(p.Value.Name)] {
+				seen[strings.ToLower(p.Value.Name)] = true
+				ignored = append(ignored, p)
+			}
+		}
+	}
+	var all openapi3.Parameters
+	for _, p := range item {
+		if p.Value == nil || !Replaces(own, p.Value) {
+			all = append(all, p)
+		}
+	}
+	all = append(all, own...)
+	first := map[string]int{} // header por nome sem caixa: índice em params
+	for _, p := range all {
+		v := p.Value
+		switch {
+		case v == nil:
+		case IgnoredHeader(v):
+			continue
+		case v.In == "header":
+			k := strings.ToLower(v.Name)
+			i, ok := first[k]
+			if !ok {
+				first[k] = len(params)
+				break
+			}
+			folded = append(folded, p)
+			if v.Required && !params[i].Value.Required {
+				r, pv := *params[i], *params[i].Value
+				pv.Required = true
+				r.Value = &pv
+				params[i] = &r
+			}
+			continue
+		}
+		params = append(params, p)
+	}
+	return params, ignored, folded
 }
 
 // Find localiza uma operação por operationId ou por "METHOD /path".

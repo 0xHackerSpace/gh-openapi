@@ -31,6 +31,10 @@
   use `-H "Cookie: nome=valor"`. Se exatamente um parâmetro de path, query
   ou header tem o mesmo nome, a flag e o `-p` vão para ele e a chamada sai;
   com dois ou mais, use `-p <in>:<nome>=valor` ou a flag `--<in>-<nome>`.
+- Parâmetros de header chamados `Accept`, `Content-Type` ou `Authorization`
+  são ignorados: envie-os com `-H` (CLI) ou pela credencial. Uma API cujo
+  único meio de autenticar é um parâmetro assim, sem esquema de segurança
+  suportado, não pode ser usada pela tool MCP.
 - `servers` de operação ou de caminho em outra origem (esquema, host ou porta)
   só com `--server`. `--server-item` e `--server-var` escolhem o item e os
   valores das variáveis, mas numa chamada nunca saem da origem do endereço

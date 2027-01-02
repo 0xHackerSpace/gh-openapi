@@ -136,6 +136,11 @@ qualificado. `-p <in>:<nome>=valor` (`path`, `query` ou `header`) vale em
 qualquer operação e no `call`; um parâmetro com o nome literal vence.
 `-p nome=valor` com nome de dois ou mais homônimos é recusado (SPEC-026,
 decisões 1 a 3). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
+_Emenda (issue #131, 2027-01-02): parâmetro de header chamado `Accept`,
+`Content-Type` ou `Authorization` (em qualquer caixa) não vira flag nem
+aceita `-p`, e a ajuda o lista como ignorado; dois parâmetros de header cujos
+nomes só diferem na caixa são um header só, com uma flag (SPEC-029).
+(Autorizado pelo Ian em 2027-01-02, issue #131.)_
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os
