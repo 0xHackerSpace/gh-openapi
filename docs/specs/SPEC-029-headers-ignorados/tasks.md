@@ -160,7 +160,7 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   - 13: 10 com `accept`, `CONTENT-TYPE`, `authorization`.
 
   _(SPEC-029-10, SPEC-029-11, SPEC-029-12, SPEC-029-13)_
-- [~] **T08** — Credencial (plano, seção 7), na variante "`bearer`" e com
+- [x] **T08** — Credencial (plano, seção 7), na variante "`bearer`" e com
   `testdata/auth.yaml` (`listItens`), login gravado no chaveiro mock com
   valor sentinela. Testes:
   - **C**: `Bearer <login>` na requisição; com `-H "Authorization: ..."`,
@@ -172,8 +172,9 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
     mudança.
 
   Pedir a revisão do `seguranca` nesta tarefa, com o diff de T02 a T08.
-  Testes feitos; falta a revisão do `seguranca` (fica com a sessão
-  principal).
+  Testes feitos; o `seguranca` revisou o PR #135, e os testes que ele
+  pediu (header do `apiKey` repetido só na caixa, `--dry-run` com o login)
+  entraram no retrabalho 1.
   _(SPEC-029-08, SPEC-029-09)_
 - [x] **T09** — Header repetido só na caixa pela CLI e pela tool, com
   fixtures inline. Testes **V**:

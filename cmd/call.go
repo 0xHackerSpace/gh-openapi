@@ -117,7 +117,7 @@ func call(args []string, out io.Writer) error {
 	}
 	creds := credential.Headers(doc)
 	for _, it := range *params {
-		k, v, _ := strings.Cut(it, "=")
+		k, v, _ := strings.Cut(it, "=") // sem "=", já recusado por parsePairs
 		if n, ok := spec.IgnoredKey(op, k); ok {
 			api := ""
 			if reg != nil {
@@ -430,12 +430,21 @@ func confirm(out io.Writer, msg string) (bool, error) {
 	return a == "y" || a == "yes", nil
 }
 
+// argName é o trecho de um argumento sem "=" que a mensagem pode citar: até
+// o primeiro ":" ou espaço. O erro não repete o valor.
+func argName(it string) string {
+	if i := strings.IndexAny(it, ": \t\r\n"); i >= 0 {
+		return it[:i]
+	}
+	return it
+}
+
 func parsePairs(items []string, sep string) (map[string]string, error) {
 	m := map[string]string{}
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, sep)
 		if !ok || k == "" {
-			return nil, fmt.Errorf("invalid argument %q, use key%svalue", it, sep)
+			return nil, fmt.Errorf("invalid argument %q, use key%svalue", argName(it), sep) // o erro não repete o valor
 		}
 		m[k] = v
 	}

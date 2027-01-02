@@ -286,7 +286,7 @@ func usedBy(doc *openapi3.T, name string) []use {
 				where = append(where, label)
 			}
 		}
-		for _, p := range o.Params {
+		for _, p := range append(append(openapi3.Parameters(nil), o.Params...), o.Folded...) { // o do mesmo nível que só difere na caixa também (SPEC-029)
 			if p.Value != nil {
 				add("parameter "+line(p.Value.Name), p.Value.Schema)
 				for _, mt := range sortedContent(p.Value.Content) {

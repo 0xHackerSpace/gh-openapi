@@ -153,7 +153,7 @@ enviado por `https`:
   `GH_ENTERPRISE_TOKEN` no ambiente. Um redirect que levaria o token para eles
   não é seguido: o `call` falha com o destino. `--dry-run` mostra só
   `Authorization: *** (gh)`;
-- a chamada com `Authorization` seu (`-H` ou `-p`) nunca leva o token do `gh`,
+- a chamada com `Authorization` seu (`-H`) nunca leva o token do `gh`,
   nem depois de um redirect que retira o seu header.
 
 Para qualquer outra API sem login nem variável, a requisição vai sem

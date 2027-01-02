@@ -137,6 +137,21 @@ func (e *AmbiguousError) Error() string {
 	return fmt.Sprintf("parameter %q is ambiguous: this operation has more than one parameter with this name (%s); nothing was sent", e.Name, strings.Join(ins, ", "))
 }
 
+// safeKey é o trecho da chave informada que a mensagem pode citar: o nome
+// até o primeiro espaço, e até o primeiro ":" que não é de <in>:<nome>
+// (SPEC-026-12). O erro não repete o valor.
+func safeKey(k string) string {
+	if i := strings.IndexAny(k, " \t\r\n"); i >= 0 {
+		k = k[:i]
+	}
+	switch in, _, ok := strings.Cut(k, ":"); {
+	case !ok, in == "path", in == "query", in == "header", in == "cookie", in == "body":
+	default:
+		k = in
+	}
+	return k
+}
+
 // owner diz se o valor de Params pelo nome vai a p: quando p é o único
 // destino real do nome, ou quando o nome não tem destino real (só cookie
 // ou o header de credencial, como antes da SPEC-026).
@@ -398,7 +413,7 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 	for k := range in.Params {
 		if !known[k] {
-			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", k)
+			return nil, nil, fmt.Errorf("parameter %q does not exist in this operation (see 'gh openapi show')", safeKey(k))
 		}
 	}
 	for pl := range in.ByPlace {

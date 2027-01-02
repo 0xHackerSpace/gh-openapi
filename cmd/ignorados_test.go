@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,16 +89,12 @@ func registraI(t *testing.T, api, texto string) (*destino, string) {
 	return d, f
 }
 
-// schemasI é o InputSchema das tools gravado na base (0ebeb9a), antes da
-// SPEC-029 (SPEC-029-01): /h na variante "sem" (o Authorization já era lugar
-// do bearer padrão), /h na "xkey", /c, e o X-A do path item com o x-a da
-// operação. Depois da SPEC-029, /h tem o schema de /c, e o de (e) é "e29".
+// schemasI é o InputSchema das tools: /c (igual ao da base 0ebeb9a e, depois
+// da SPEC-029, também o de /h) e o de (e), com o X-A do path item e o x-a
+// da operação, depois da SPEC-029.
 var schemasI = map[string]string{
-	"h sem":  `{"additionalProperties":false,"properties":{"Accept":{"description":"Header parameter \"Accept\".","enum":["application/xml"],"type":"string"},"Content-Type":{"description":"Header parameter \"Content-Type\".","enum":["text/plain"],"type":"string"},"X-Outro":{"description":"Header parameter \"X-Outro\".","type":"string"},"body":{"description":"JSON body (application/json).","type":"object"}},"type":"object"}`,
-	"h xkey": `{"additionalProperties":false,"properties":{"Accept":{"description":"Header parameter \"Accept\".","enum":["application/xml"],"type":"string"},"Authorization":{"description":"Header parameter \"Authorization\".","pattern":"^Basic ","type":"string"},"Content-Type":{"description":"Header parameter \"Content-Type\".","enum":["text/plain"],"type":"string"},"X-Outro":{"description":"Header parameter \"X-Outro\".","type":"string"},"body":{"description":"JSON body (application/json).","type":"object"}},"type":"object"}`,
-	"c":      `{"additionalProperties":false,"properties":{"X-Outro":{"description":"Header parameter \"X-Outro\".","type":"string"},"body":{"description":"JSON body (application/json).","type":"object"}},"type":"object"}`,
-	"e":      `{"additionalProperties":false,"properties":{"X-A":{"description":"Header parameter \"X-A\".","enum":["a"],"type":"string"},"x-a":{"description":"Header parameter \"x-a\".","type":"integer"}},"type":"object"}`,
-	"e29":    `{"additionalProperties":false,"properties":{"x-a":{"description":"Header parameter \"x-a\".","type":"integer"}},"type":"object"}`,
+	"c":   `{"additionalProperties":false,"properties":{"X-Outro":{"description":"Header parameter \"X-Outro\".","type":"string"},"body":{"description":"JSON body (application/json).","type":"object"}},"type":"object"}`,
+	"e29": `{"additionalProperties":false,"properties":{"x-a":{"description":"Header parameter \"x-a\".","type":"integer"}},"type":"object"}`,
 }
 
 // schemaDe devolve o InputSchema da tool em JSON.
@@ -293,6 +290,10 @@ paths:
 // moldeI2 é o molde em Swagger 2.0 (SPEC-029-15).
 func moldeI2(v varI) string {
 	req := map[bool]string{true: "true", false: "false"}[v.req]
+	pat := v.pattern
+	if pat == "" {
+		pat = "^Basic "
+	}
 	var b strings.Builder
 	b.WriteString("swagger: '2.0'\ninfo: {title: ignorados, version: '1'}\nhost: ignorados.example\npaths:\n")
 	for _, o := range []string{"h", "c"} {
@@ -300,7 +301,7 @@ func moldeI2(v varI) string {
 		if o == "h" {
 			b.WriteString("        - {name: Accept, in: header, required: " + req + ", type: string, enum: [application/xml]}\n")
 			b.WriteString("        - {name: Content-Type, in: header, required: " + req + ", type: string, enum: [text/plain]}\n")
-			b.WriteString("        - {name: Authorization, in: header, required: " + req + ", type: string, pattern: '^Basic '}\n")
+			b.WriteString("        - {name: Authorization, in: header, required: " + req + ", type: string, pattern: '" + pat + "'}\n")
 		}
 		b.WriteString("        - {name: X-Outro, in: header, type: string}\n        - {name: b, in: body, schema: {type: object}}\n      responses: {'200': {description: ok}}\n")
 	}
@@ -369,6 +370,9 @@ func TestIgnoradosCLI(t *testing.T) {
 			if linha(help, "--x-outro") != linha(ctl, "--x-outro") {
 				t.Errorf("03 X-Outro: %q %q", linha(help, "--x-outro"), linha(ctl, "--x-outro"))
 			}
+			if sc := mustRun(t, "show", "h", "postc"); linha(show, "X-Outro ") == "" || linha(show, "X-Outro ") != linha(sc, "X-Outro ") {
+				t.Errorf("03 show X-Outro: %q %q", linha(show, "X-Outro "), linha(sc, "X-Outro "))
+			}
 			// 04: -p recusado, com e sem --dry-run, no gerado e no call,
 			// sem o valor e sem requisição.
 			for _, nm := range []string{n[0], n[1], n[2], "header:" + n[2], strings.ToLower(n[1]), "header:" + strings.ToUpper(n[0])} {
@@ -423,13 +427,44 @@ func TestIgnoradosCLI(t *testing.T) {
 				if err1 != nil || err2 != nil || d.n() != antes || strings.Replace(oh, "/h\n", "/c\n", 1) != oc || !strings.Contains(oh, "Authorization: *** (-H)") || strings.Contains(oh, "Bearer x") {
 					t.Errorf("20 %v: %v %v\n%s\n%s", pre, err1, err2, oh, oc)
 				}
+				bateDry(t, oh, rh) // o recebido pelo destino no 06
 				oh, _ = run(t, append(at("h"), "--input", arquivo(t, "{}"), "--dry-run")...)
 				oc, _ = run(t, append(at("c"), "--input", arquivo(t, "{}"), "--dry-run")...)
 				if strings.Replace(oh, "/h\n", "/c\n", 1) != oc || d.n() != antes {
 					t.Errorf("20 sem -H %v:\n%s\n%s", pre, oh, oc)
 				}
+				r, _, _ := enviado(t, d, append(at("h"), "--input", arquivo(t, "{}")))
+				bateDry(t, oh, r)
 			}
 		})
+	}
+}
+
+// bateDry confere a saída do --dry-run contra a requisição que o destino
+// recebeu sem ele (SPEC-029-20): método e caminho, os mesmos headers (os
+// do cliente HTTP à parte; o mascarado só existe) e o corpo.
+func bateDry(t *testing.T, dry string, r visto) {
+	t.Helper()
+	head, body, _ := strings.Cut(dry, "\n\n")
+	ls := strings.Split(head, "\n")
+	if u, err := url.Parse(strings.TrimPrefix(ls[0], r.Method+" ")); err != nil || u.RequestURI() != r.URI {
+		t.Errorf("20 linha %q, recebido %s %s", ls[0], r.Method, r.URI)
+	}
+	shown := map[string]bool{}
+	for _, l := range ls[1:] {
+		k, v, _ := strings.Cut(l, ": ")
+		shown[k] = true
+		if got := strings.Join(r.Header[k], ", "); strings.HasPrefix(v, "*** (") && got == "" || !strings.HasPrefix(v, "*** (") && got != v {
+			t.Errorf("20 %s: dry %q, recebido %q", k, v, got)
+		}
+	}
+	for k := range r.Header {
+		if !shown[k] && k != "Accept-Encoding" && k != "User-Agent" && k != "Content-Length" {
+			t.Errorf("20 %s recebido e fora do dry-run:\n%s", k, dry)
+		}
+	}
+	if strings.TrimSpace(body) != r.Body {
+		t.Errorf("20 corpo: dry %q, recebido %q", body, r.Body)
 	}
 }
 
@@ -715,7 +750,7 @@ func TestIgnoradosCaixaHomonimo(t *testing.T) {
 func TestIgnoradosCaixaIgnorado(t *testing.T) {
 	a := "- {name: Content-Type, in: header, schema: {type: string}}"
 	b := "- {name: content-type, in: header, required: true, schema: {type: string}}"
-	for _, item := range []int{0, 1} {
+	for _, item := range []int{0, 1, 2} { // 2: os dois no path item
 		d, _ := registraI(t, "x", moldeCaixa(a, b, item, "- {name: X-Outro, in: header, schema: {type: string}}"))
 		help := mustRun(t, "x", "x", "get", "--help")
 		if strings.Count(help, "(ignored)") != 1 || temFlag(help, "content-type") {
@@ -728,4 +763,99 @@ func TestIgnoradosCaixaIgnorado(t *testing.T) {
 			t.Errorf("19 %d required ignorado recusou: %v", item, err)
 		}
 	}
+}
+
+// A: argumento de -p ou -f sem "=", ou com o valor antes do "=", nunca
+// aparece no erro, no gerado, no call e no Prepare.
+func TestIgnoradosArgumentoSemIgual(t *testing.T) {
+	d, f := registraI(t, "h", moldeI(varI{comps: "xkey"}))
+	tok := "SENTINELA-tok-029"
+	for _, it := range []string{"Authorization: Bearer " + tok, "Authorization:" + tok, "Authorization: Bearer " + tok + "==", "X-Outro:" + tok + "=", "header:X-Outro: " + tok + "=a"} {
+		for _, pre := range [][]string{{"h", "h", "create"}, {"call", f, "posth", "--server", d.URL}, {"call", "h", "posth"}} {
+			for _, flag := range []string{"-p", "-f"} {
+				if flag == "-f" && strings.Contains(it, "=") {
+					continue // com "=" é um campo do corpo, enviado
+				}
+				args := append(append([]string{}, pre...), flag, it)
+				if r, out, err := enviado(t, d, args); err == nil || r.Method != "" || strings.Contains(err.Error()+out, tok) {
+					t.Errorf("%v: %v %q", args, err, out)
+				}
+			}
+		}
+	}
+}
+
+// B1: o header do apiKey declarado duas vezes, só com caixa diferente: um
+// header só, sem flag, sem -p no gerado e fora da tool; vai o login.
+func TestIgnoradosApiKeyCaixa(t *testing.T) {
+	d, _ := registraI(t, "k", `openapi: 3.1.0
+info: {title: k, version: '1'}
+components: {securitySchemes: {k: {type: apiKey, in: header, name: X-Key}}}
+security: [{k: []}]
+paths:
+  /k:
+    get:
+      operationId: getk
+      parameters:
+        - {name: X-Key, in: header, schema: {type: string}}
+        - {name: x-key, in: header, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	entrada(t, sentLogin)
+	mustRun(t, "api", "login", "k")
+	help := mustRun(t, "k", "k", "get", "--help")
+	if temFlag(help, "x-key") || strings.Count(help, "header X-Key") != 1 || strings.Contains(help, "header x-key") {
+		t.Errorf("ajuda:\n%s", help)
+	}
+	if got := schemaDe(t, "k", "k_get"); strings.Contains(strings.ToLower(got), "x-key") {
+		t.Errorf("tool:\n%s", got)
+	}
+	for _, kv := range []string{"X-Key=" + sentinela, "x-key=" + sentinela, "header:x-key=" + sentinela} {
+		if r, _, err := enviado(t, d, []string{"k", "k", "get", "-p", kv}); err == nil || r.Method != "" || strings.Contains(err.Error(), sentinela) {
+			t.Errorf("-p %s: %v", kv, err)
+		}
+	}
+	if r, out, err := enviado(t, d, []string{"k", "k", "get"}); err != nil || len(r.Header["X-Key"]) != 1 || r.Header.Get("X-Key") != sentLogin || strings.Contains(out, sentLogin) {
+		t.Errorf("login: %v %+v", err, r.Header)
+	}
+}
+
+// B2: --dry-run com o login numa operação que declara o Authorization: o
+// token não aparece, e o header declarado segue ignorado.
+func TestIgnoradosDryRunLogin(t *testing.T) {
+	d, _ := registraI(t, "h", moldeI(varI{comps: "bearer", req: true}))
+	entrada(t, sentLogin)
+	mustRun(t, "api", "login", "h")
+	for _, args := range [][]string{{"h", "h", "create"}, {"call", "h", "posth"}} {
+		out, err := run(t, append(args, "--input", arquivo(t, "{}"), "--dry-run")...)
+		if err != nil || strings.Contains(out, sentLogin) || !strings.Contains(out, "Authorization: *** (login)") || strings.Count(out, "Authorization") != 1 || d.n() != 0 {
+			t.Errorf("%v: %v\n%s", args, err, out)
+		}
+		for _, extra := range [][]string{{"--authorization", sentinela}, {"-p", "Authorization=" + sentinela}} {
+			if _, err := run(t, append(append(args, extra...), "--input", arquivo(t, "{}"), "--dry-run")...); err == nil || strings.Contains(err.Error(), sentinela) || strings.Contains(err.Error(), sentLogin) || d.n() != 0 {
+				t.Errorf("%v %v: %v", args, extra, err)
+			}
+		}
+	}
+}
+
+// C3: o "Used by" cita também o header do mesmo nível que só difere na
+// caixa (Operation.Folded).
+func TestIgnoradosUsedByFolded(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "s.yaml")
+	if err := os.WriteFile(f, []byte(`openapi: 3.1.0
+info: {title: s, version: '1'}
+components: {schemas: {Num: {type: integer}}}
+paths:
+  /u:
+    get:
+      operationId: getu
+      parameters:
+        - {name: X-A, in: header, schema: {type: string}}
+        - {name: x-a, in: header, schema: {$ref: '#/components/schemas/Num'}}
+      responses: {'200': {description: ok}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	contem(t, mustRun(t, "component:schemas", f, "Num"), "Used by:", "getu  GET /u  parameter x-a")
 }

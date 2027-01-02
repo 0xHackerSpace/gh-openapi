@@ -297,7 +297,7 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 	for _, it := range *g.params {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return fmt.Errorf("invalid argument %q, use -p name=value", it)
+			return fmt.Errorf("invalid argument %q, use -p name=value", argName(it)) // o erro não repete o valor
 		}
 		if n, ok := spec.IgnoredKey(e.Op, k); ok {
 			return ignoredRefused(api, doc, k, n)
@@ -378,7 +378,7 @@ func fileFields(items []string, ff map[string]bool) (rest []string, out []invoke
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", it)
+			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", argName(it)) // o erro não repete o valor
 		}
 		_, isFile := ff[k]
 		switch {
@@ -478,7 +478,7 @@ func (g *genFlags) body(e *catalog.Entry) ([]byte, []invoke.File, error) {
 	for _, it := range items {
 		k, v, ok := strings.Cut(it, "=")
 		if !ok || k == "" {
-			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", it)
+			return nil, nil, fmt.Errorf("invalid argument %q, use -f key=value", argName(it)) // o erro não repete o valor
 		}
 		if _, dup := obj[k]; dup {
 			return nil, nil, fmt.Errorf("field %s given twice", k)

@@ -442,7 +442,8 @@ SPEC-026 descartou. (C) ignora uma regra que o autor da spec escreveu.
 
 ## Emendas necessárias
 
-Nenhuma foi aplicada. Elas entram na implementação.
+Aplicadas na implementação (2027-01-02) nas SPEC-002, SPEC-003, SPEC-016 e
+SPEC-026, e nos guias.
 
 - **SPEC-002**, parágrafo "Flags": o header ignorado não vira flag, e o
   header repetido só na caixa tem uma flag só.
@@ -595,6 +596,13 @@ bloqueava. SPEC-029-05 e 11 passam na base (rótulo **C**).
   `TestParametroDeCredencialNaCLI` e `TestHomonimosCredencial`.
 - Desvio pequeno do plano: o `Folded` serve também a `canonical` e aos
   avisos, e o texto da ajuda e do `show` é o do plano.
+
+Retrabalho 1 do PR #135 (2027-01-02): o erro de `-p` e `-f` sem `=`, e o
+de chave inexistente no `Prepare`, citam só o nome (o erro não repete o
+valor); o "Used by" de `component:schemas` cita também os de `Folded`;
+testes novos para o header do `apiKey` repetido só na caixa, o `--dry-run`
+com o login, o `pattern` na 2.0, os dois headers no mesmo nível do path
+item, o `show` do `X-Outro` e o `--dry-run` contra a requisição recebida.
 
 Não verificado: API real com os três headers declarados; cliente MCP real
 (só o do go-sdk); e2e. A revisão do `seguranca` (T08) e a T14 ficam com os
