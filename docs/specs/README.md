@@ -52,3 +52,4 @@ Números não são reutilizados.
 | [SPEC-026](./SPEC-026-parametros-mesmo-nome/spec.md) | Parâmetros com o mesmo nome e in diferente não se misturam | implementada | automatizada |
 | [SPEC-027](./SPEC-027-swagger2-produces-responses/spec.md) | Swagger 2.0, resposta $ref para #/responses segue o produces da operação | implementada | automatizada |
 | [SPEC-028](./SPEC-028-swagger2-binario-sem-consumes/spec.md) | Corpo JSON com schema string binária recusa valor que não é string | implementada | automatizada |
+| [SPEC-029](./SPEC-029-headers-ignorados/spec.md) | Headers que a OAS manda ignorar e header repetido só na caixa | implementada | automatizada |

@@ -54,7 +54,7 @@ func show(args []string, out io.Writer) error {
 		comps = doc.Components.Schemas
 	}
 	creds := credential.Headers(doc)
-	if len(o.Params) > 0 {
+	if len(o.Params) > 0 || len(o.Ignored) > 0 {
 		fmt.Fprintln(out, "\nParameters:")
 		for _, p := range o.Params {
 			s := p.Value.Schema
@@ -69,6 +69,13 @@ func show(args []string, out io.Writer) error {
 			if !(p.Value.In == "header" && credential.HasFold(creds, p.Value.Name)) {
 				showExamples(out, 6, spec.ParamExamples(p.Value, comps))
 			}
+		}
+		api := ""
+		if entry != nil {
+			api = entry.Name
+		}
+		for _, p := range o.Ignored { // SPEC-029-03
+			fmt.Fprintf(out, "  %-20s %-7s %s\n", line(p.Value.Name), "header", ignoredLine(api, doc, p.Value.Name))
 		}
 	}
 	if rb := o.Op.RequestBody; rb != nil && rb.Value != nil {

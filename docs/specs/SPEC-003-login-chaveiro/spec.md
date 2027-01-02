@@ -277,6 +277,9 @@ de longa duração criado no próprio Mealie, como o CI já faz
   mesmo quando o redirect tira o header dela. Os outros headers que o cliente
   do `gh` acrescenta seguem iguais. (Autorizado pelo Ian em 2026-12-21; achado da revisão
   do PR #55.)
+  _Emenda (issue #131, 2027-01-02): a parte do `-p` deixa de valer para o
+  `Authorization`, que é header ignorado (SPEC-029) e recusado no `-p`; o
+  `-H` segue. (Autorizado pelo Ian em 2027-01-02, issue #131.)_
 - **SPEC-003-22** — `api refresh` ou substituição que muda a origem do
   endereço base, numa API com credencial no chaveiro, pede confirmação que
   diz, antes de gravar, que a credencial será apagada; confirmada, a
@@ -383,6 +386,12 @@ de longa duração criado no próprio Mealie, como o CI já faz
   de mesmo nome (também só com caixa diferente); esse `-p` vai ao outro
   parâmetro, e o header leva o login. No `call`, `-p header:<nome>=v` segue
   a SPEC-016-15 (SPEC-026-18, decisões 4 e 6). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
+  _Emenda (issue #131, 2027-01-02): o header `Authorization` declarado como
+  parâmetro é header ignorado (SPEC-029), e não parâmetro de credencial: sem
+  flag, sem `-p` (também no `call`) e fora da tool; a ajuda e o `show` o
+  listam como ignorado, com o texto de credencial quando há esquema enviável
+  nele. O header do `apiKey` segue esta regra.
+  (Autorizado pelo Ian em 2027-01-02, issue #131.)_
 
 ### Mealie real
 

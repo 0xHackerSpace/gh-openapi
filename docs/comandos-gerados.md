@@ -94,6 +94,15 @@ parameter and is validated only against its schema. `-p name=value` with
 such a name is refused, without sending, and the message shows the flag and
 the `-p <in>:<name>=VALUE` of each one.
 
+A header parameter named `Accept`, `Content-Type` or `Authorization` (any
+case) is ignored, as OpenAPI requires: it gets no flag and no `-p` (the call
+is refused without sending), and `--help` and `show` list it as ignored.
+`Content-Type` comes from the body, `Authorization` from the credential, and
+any of the three can go with `-H`. Two header parameters whose names differ
+only in case are one header: the operation's replaces the path item's, and
+two at the same level get one flag, with the first name, checked against both
+schemas and required if either is.
+
 ### Form body (`application/x-www-form-urlencoded`)
 
 A form body is given like a JSON body: top-level scalar fields are flags, the

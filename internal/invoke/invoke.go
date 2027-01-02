@@ -468,6 +468,13 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 		}
 		if informed[place{In: p.Value.In, Name: p.Value.Name}] && p.Value.In != "cookie" { // cookie não vai por parâmetro (SPEC-023)
 			schemas = append(schemas, p.Value.Schema)
+			if p.Value.In == "header" { // o valor também é conferido contra o do mesmo nível (SPEC-029-17)
+				for _, f := range op.Folded {
+					if f.Value != nil && strings.EqualFold(f.Value.Name, p.Value.Name) {
+						schemas = append(schemas, f.Value.Schema)
+					}
+				}
+			}
 		}
 	}
 	var jsonBody *openapi3.SchemaRef // o schema do corpo JSON; nil no upload
@@ -639,7 +646,7 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	}
 	keep := extra
 	if err != nil {
-		keep = append(keep, filtered(op, problems(err, nil), informed)...)
+		keep = append(keep, filtered(op, canonical(op, problems(err, nil)), informed)...)
 	}
 	if len(keep) == 0 {
 		return nil
@@ -647,12 +654,30 @@ func validate(doc *openapi3.T, op spec.Operation, req *http.Request, pathParams 
 	// Só a mensagem: a decisão acima é a da biblioteca (SPEC-015-05).
 	if jsonBody != nil && err != nil {
 		if ex := newExplainer(doc, op, jsonBody, body); ex != nil {
-			if re := filtered(op, problems(err, ex), informed); len(re) > 0 {
+			if re := filtered(op, canonical(op, problems(err, ex)), informed); len(re) > 0 {
 				keep = append(append([]Problem(nil), extra...), re...)
 			}
 		}
 	}
 	return &ValidationError{Problems: keep}
+}
+
+// canonical dá ao problema de header o nome do parâmetro de Params que casa
+// sem caixa: o do mesmo nível que ficou de fora (Folded) sai com o nome do
+// que ficou, com o Required juntado (SPEC-029-17).
+func canonical(op spec.Operation, ps []Problem) []Problem {
+	for i, p := range ps {
+		if p.In != "header" {
+			continue
+		}
+		for _, q := range op.Params {
+			if q.Value != nil && q.Value.In == "header" && strings.EqualFold(q.Value.Name, p.Name) {
+				ps[i].Name = q.Value.Name
+				break
+			}
+		}
+	}
+	return ps
 }
 
 // filtered tira os problemas que não bloqueiam a chamada.
@@ -680,10 +705,16 @@ func filtered(op spec.Operation, ps []Problem, informed map[place]bool) []Proble
 // form ele é ignorado (SPEC-019-10 a 12, 23 e 27; SPEC-018-39).
 func route(doc *openapi3.T, op spec.Operation, informed map[place]bool, typed map[place]any, empty map[string]bool) *routers.Route {
 	item, o := doc.Paths.Value(op.Path), jsonBinary(op.Op)
-	fix := func(ps openapi3.Parameters) (openapi3.Parameters, bool) {
+	// over: os da operação, que substituem os do path item (em header, sem
+	// caixa, como em spec.Operations; SPEC-029-16).
+	fix := func(ps, over openapi3.Parameters) (openapi3.Parameters, bool) {
 		var out openapi3.Parameters
 		changed := false
 		for _, p := range ps {
+			if spec.Replaces(over, p.Value) {
+				changed = true
+				continue
+			}
 			if v := p.Value; v != nil && v.In == "path" {
 				if _, ok := typed[place{In: v.In, Name: v.Name}]; ok {
 					changed = true
@@ -718,13 +749,13 @@ func route(doc *openapi3.T, op spec.Operation, informed map[place]bool, typed ma
 		}
 		return out, changed
 	}
-	if ps, ok := fix(o.Parameters); ok {
+	if ps, ok := fix(o.Parameters, nil); ok {
 		c := *o
 		c.Parameters = ps
 		o = &c
 	}
 	if item != nil {
-		if ps, ok := fix(item.Parameters); ok {
+		if ps, ok := fix(item.Parameters, op.Op.Parameters); ok {
 			c := *item
 			c.Parameters = ps
 			item = &c

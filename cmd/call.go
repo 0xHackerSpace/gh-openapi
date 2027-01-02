@@ -118,6 +118,13 @@ func call(args []string, out io.Writer) error {
 	creds := credential.Headers(doc)
 	for _, it := range *params {
 		k, v, _ := strings.Cut(it, "=")
+		if n, ok := spec.IgnoredKey(op, k); ok {
+			api := ""
+			if reg != nil {
+				api = reg.Name
+			}
+			return ignoredRefused(api, doc, k, n)
+		}
 		pl, ok := spec.Qualified(op, k)
 		if !ok {
 			if d := spec.Destinations(op, creds, k); len(d) == 1 {

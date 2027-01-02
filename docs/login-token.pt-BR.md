@@ -123,15 +123,18 @@ sem nenhuma credencial da API, o token do `gh`. Uma API com credencial
 própria nunca recebe o token do `gh`. `call` com spec por caminho ou URL nunca usa credencial de
 login nem a variável.
 
-Um parâmetro da spec no lugar da credencial (o header `Authorization`, ou o
-header de um `apiKey`) não vira flag do comando gerado nem aceita `-p`: a
-credencial vem do login, da variável ou de `-H`. Um parâmetro de query ou
-path com o mesmo nome (também com outra caixa) tem flag e `-p` próprios, e o
-valor dele nunca vai ao header. No `call`, `-p` com esse header continua
-aceito; nesse caso a credencial do login não é anexada. Quando há um
+Um parâmetro de header chamado `Authorization` na spec é ignorado, como manda
+a OpenAPI: sem flag, sem `-p` (recusado também no `call`) e sem propriedade
+na tool MCP; a credencial vem do login, da variável ou de `-H`, e o `--help`
+e o `show` dizem isso. Um parâmetro da spec no lugar de outra credencial (o
+header de um `apiKey`) não vira flag do comando gerado nem aceita `-p` nele.
+Um parâmetro de query ou path com o mesmo nome (também com outra caixa) tem
+flag e `-p` próprios, e o valor dele nunca vai ao header. No `call`, `-p`
+com o header do `apiKey` continua aceito; nesse caso a credencial do login
+não é anexada. Quando há um
 parâmetro de query ou path com o mesmo nome, `-p nome=valor` vai a esse
 parâmetro e o login segue no header; `-p header:<nome>=valor` troca a
-credencial pelo valor. No `--dry-run` o header de
+credencial do `apiKey` pelo valor (com `Authorization`, é recusado). No `--dry-run` o header de
 credencial aparece mascarado, com a fonte: `Authorization: *** (login)`
 (`env`, `-H`, `gh`).
 

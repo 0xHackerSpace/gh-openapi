@@ -299,6 +299,9 @@ func runEntry(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry, c
 		if !ok || k == "" {
 			return fmt.Errorf("invalid argument %q, use -p name=value", it)
 		}
+		if n, ok := spec.IgnoredKey(e.Op, k); ok {
+			return ignoredRefused(api, doc, k, n)
+		}
 		pl, qualified := spec.Qualified(e.Op, k)
 		if !qualified {
 			d := spec.Destinations(e.Op, creds, k)
@@ -640,7 +643,7 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 	fmt.Fprintln(out, spec.PagingLine(e.Op))
 	serverLine(out, doc, e.Op, reg.Base, reg.Choice())
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	if len(e.Params) > 0 {
+	if len(e.Params) > 0 || len(e.Op.Ignored) > 0 {
 		fmt.Fprintln(w, "\nParameters:")
 		for _, p := range e.Params {
 			d := describe(p.Schema, p.Required, p.Description, p.Enum, paramMarks(p.Spec)...)
@@ -678,6 +681,9 @@ func commandHelp(out io.Writer, api string, doc *openapi3.T, reg *registry.Entry
 			default:
 				fmt.Fprintf(w, "  -p %s=VALUE\t%s %s: %s; no flag: %s\n", line(p.Key()), line(p.In), line(p.Name), d, line(p.NoFlag))
 			}
+		}
+		for _, p := range e.Op.Ignored { // SPEC-029-03
+			fmt.Fprintf(w, "  (ignored)\theader %s: %s\n", line(p.Value.Name), ignoredLine(api, doc, p.Value.Name))
 		}
 	}
 	switch e.Body.Kind {

@@ -487,12 +487,17 @@ func TestParametroDeCredencialSemFlag(t *testing.T) {
 		}
 	}
 	for _, p := range e.Params {
-		cred := p.Name == "Authorization" || p.Name == "X-API-Key"
-		if p.Credential != cred || (p.Flag == "") != cred || (cred && p.NoFlag != CredentialHint) {
+		cred := p.Name == "X-API-Key"
+		if p.Name == "Authorization" || p.Credential != cred || (p.Flag == "") != cred || (cred && p.NoFlag != CredentialHint) {
 			t.Errorf("%s: %+v", p.Name, p)
 		}
 	}
-	// Sem securitySchemes, Authorization também é lugar de credencial (bearer padrão).
+	// O Authorization declarado é header ignorado (SPEC-029), não Param.
+	if len(e.Op.Ignored) != 1 || e.Op.Ignored[0].Value.Name != "Authorization" {
+		t.Errorf("Ignored: %+v", e.Op.Ignored)
+	}
+	// Sem securitySchemes: o header authorization é ignorado; o query de
+	// mesmo nome é parâmetro comum, com flag.
 	c, _ = Build(loadText(t, `openapi: 3.1.0
 info: {title: x, version: '1'}
 paths:
@@ -503,10 +508,12 @@ paths:
         - {name: authorization, in: query, schema: {type: string}}
       responses: {'200': {description: ok}}
 `), nil)
-	for _, p := range c.Entries[0].Params {
-		if p.Credential != (p.In == "header") {
-			t.Errorf("%s %s: %+v", p.In, p.Name, p)
-		}
+	e = c.Entries[0]
+	if len(e.Params) != 1 || e.Params[0].In != "query" || e.Params[0].Credential || e.Params[0].Flag != "authorization" {
+		t.Errorf("Params: %+v", e.Params)
+	}
+	if len(e.Op.Ignored) != 1 || e.Op.Ignored[0].Value.In != "header" {
+		t.Errorf("Ignored: %+v", e.Op.Ignored)
 	}
 }
 

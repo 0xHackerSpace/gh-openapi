@@ -34,6 +34,10 @@
   parameter has the same name, the flag and `-p` go to that parameter and the
   call is sent; with two or more, use `-p <in>:<name>=value` or the
   `--<in>-<name>` flag.
+- Header parameters named `Accept`, `Content-Type` or `Authorization` are
+  ignored: send them with `-H` (CLI) or through the credential. An API whose
+  only way to authenticate is such a parameter, without a supported security
+  scheme, cannot be used from the MCP tool.
 - `servers` of an operation or path in another origin (scheme, host or port)
   only with `--server`. `--server-item` and `--server-var` choose the item and
   the variable values, but in a call they never leave the origin of the base
