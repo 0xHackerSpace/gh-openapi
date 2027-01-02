@@ -478,3 +478,4 @@ Para o Ian, junto da aprovação do plano:
 2. (A): a ajuda fixa e a ajuda geral não mudam; a forma `-p <in>:<nome>` fica nas linhas dos homônimos e nos guias.
 3. (A): a SPEC-016-15 é emendada.
 4. Demanda 21: o ajuste de `TestInputSemPular` (`internal/invoke/invoke_test.go`), que passa a listar o campo `ByPlace` de `Input`, fica como está; o campo não pula a validação.
+5. Demanda 23: defesa em profundidade no Prepare só com NoSecrets (opção A, demanda 23). Com `NoSecrets`, valor de `ByPlace` no header da credencial (sem caixa) é recusado, sem ecoar o valor; sem ele, nada muda (decisão 6 da spec). Teste: `TestHomonimoCredencialNoSecrets`.

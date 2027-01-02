@@ -146,3 +146,35 @@ paths:
 		t.Errorf("-p header:x: %v (query %q, header %q)", err, req.URL.RawQuery, req.Header.Get("X"))
 	}
 }
+
+// Com NoSecrets (a tool), valor pelo lugar do header da credencial é
+// recusado, em qualquer caixa e sem ecoar o valor; sem NoSecrets (call -p
+// header:), vai ao header (SPEC-026, decisão 10).
+func TestHomonimoCredencialNoSecrets(t *testing.T) {
+	doc := loadDoc(t, `openapi: 3.1.0
+info: {title: x, version: '1'}
+components:
+  securitySchemes:
+    k: {type: apiKey, in: header, name: X-Key}
+security: [{k: []}]
+paths:
+  /c:
+    get:
+      parameters:
+        - {name: x-key, in: header, schema: {type: string}}
+        - {name: x-key, in: query, schema: {type: string}}
+      responses: {'200': {description: ok}}
+`)
+	o, base := spec.Operations(doc)[0], "https://api.example"
+	set := &credential.Set{API: "minha", Creds: []*credential.Credential{cred(doc, t, "k", base)}}
+	in := Input{ByPlace: map[spec.Place][]string{{In: "header", Name: "x-key"}: {"VALOR-SECRETO"}}, Set: set, NoSecrets: true}
+	req, _, err := Prepare(doc, o, base, in)
+	if err == nil || req != nil || strings.Contains(err.Error(), "VALOR-SECRETO") || !strings.Contains(err.Error(), "credential header") {
+		t.Errorf("NoSecrets: %v", err)
+	}
+	in.NoSecrets = false
+	req, _, err = Prepare(doc, o, base, in)
+	if err != nil || req.Header.Get("X-Key") != "VALOR-SECRETO" {
+		t.Errorf("sem NoSecrets: %v", err)
+	}
+}

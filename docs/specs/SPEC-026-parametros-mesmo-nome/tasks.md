@@ -193,7 +193,8 @@ tarefa é pequena o bastante para ser concluída e verificada isoladamente.
   Pedir a revisão do `seguranca` nesta tarefa, com o diff de T02 a T11.
   _(SPEC-026-18)_ _Testes feitos (`TestHomonimosCredencial`,
   `TestHomonimoCredencial`); o pedido ao `seguranca` fica com a sessão
-  principal, na T16._
+  principal, na T16._ _Demanda 23: com `NoSecrets`, `Prepare` recusa
+  `ByPlace` no header da credencial (`TestHomonimoCredencialNoSecrets`)._
 - [x] **T12** — Ordem, cookie e Swagger 2.0, em `cmd/homonimos_test.go`:
   - 03, 04, 05, 13 e 16 em laço com a ordem invertida, um homônimo no path
     item e o outro na operação, e o inverso;

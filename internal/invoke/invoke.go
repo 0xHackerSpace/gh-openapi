@@ -264,6 +264,13 @@ func Prepare(doc *openapi3.T, op spec.Operation, base string, in Input) (*http.R
 	}
 
 	creds := credential.Headers(doc)
+	if in.NoSecrets { // defesa em profundidade: a tool nunca informa o header da credencial (SPEC-026, decisão 10)
+		for pl := range in.ByPlace {
+			if pl.In == "header" && credential.HasFold(creds, pl.Name) {
+				return nil, nil, fmt.Errorf("header %s: the credential header is not a tool input; nothing was sent", spec.Line(pl.Name))
+			}
+		}
+	}
 	names := make([]string, 0, len(in.Params))
 	for k := range in.Params {
 		names = append(names, k)
