@@ -313,7 +313,9 @@ texto), salvo o rótulo da entrada: `--header-x`, `-p header:x` ou
   nome (query `x`, header `x` e query `query:x`). Pela decisão 2, o literal
   vence em `-p query:x` e fica com a flag `--query-x`; o query `x` fica sem
   entrada na CLI (segue pela tool). O teste `TestHomonimosLiteralVence`
-  fixa esse comportamento (achado do `especialista-openapi`).
+  fixa esse comportamento (achado do `especialista-openapi`). A ajuda do
+  query `x` e a recusa de `-p x=v` ainda sugerem `-p query:x=VALUE`, que
+  leva ao literal (achado do `revisor`, sem correção nesta fatia).
 - Nomes que diferem só na caixa ou que só a forma normal da flag repete
   (header `X` e query `x`, `perPage` e `per_page`). Eles já são parâmetros
   com nomes distintos no `-p` e na tool, e seguem sem flag como hoje. A
@@ -495,6 +497,7 @@ Implementação de 2027-01-01 (`implementador`), sobre a `main` em f3c3b08
   lista os campos de `Input` e ganhou `ByPlace`; o campo não pula a
   validação. Ajuste aprovado pelo Ian em 2027-01-01 (decisão 9).
 - **Não verificado:** nenhuma API real com homônimos; cliente MCP real (só
-  o do go-sdk); e2e e CI. A revisão do `seguranca` (T11) e do
-  `especialista-openapi` ainda não foi feita.
+  o do go-sdk); e2e local. As revisões do `seguranca`, do
+  `especialista-openapi`, do `revisor` e do `verificador` foram feitas no
+  PR #134, e o CI passou.
 
