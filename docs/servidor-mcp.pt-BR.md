@@ -96,7 +96,8 @@ sha256 do nome inteiro); o comando segue com o nome inteiro, e `show` e o
 `--help` do comando mostram `Tool MCP: <nome>`. A entrada da tool tem uma
 propriedade por parâmetro de path, query e header, com o nome original
 (`<in>_<nome>` quando ele se repete, é `body` ou tem caractere fora de
-`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Parâmetro de path
+`[A-Za-z0-9_.-]`), e o corpo JSON em `body`, como objeto. Cada propriedade
+`<in>_<nome>` informa só o seu parâmetro. Parâmetro de path
 lista recebe um array, e objeto, um objeto JSON, enviados no `style`
 declarado e com as propriedades na ordem recebida (veja
 [Estilos de parâmetro de path](comandos-gerados.pt-BR.md#estilos-de-parâmetro-de-path)).
@@ -122,8 +123,8 @@ comando de login que a pessoa roda no terminal, sem o `-H` de exemplo; uma
 variável só vale depois de reiniciar o servidor. Parâmetro de cookie não é
 entrada de tool; um parâmetro de path, query ou header com o mesmo nome
 mantém a propriedade, e o cookie não é enviado. Na CLI, `-p nome=valor` vai
-ao parâmetro de path, query ou header com o mesmo nome, e o cookie vai por
-`-H "Cookie: nome=..."`. A credencial vem do login
+ao parâmetro de path, query ou header com o mesmo nome quando ele é um só, e
+o cookie vai por `-H "Cookie: nome=..."`. A credencial vem do login
 ou da variável, com as regras acima; login e logout valem na chamada
 seguinte, sem reiniciar. Spec e apelidos são lidos ao iniciar.
 

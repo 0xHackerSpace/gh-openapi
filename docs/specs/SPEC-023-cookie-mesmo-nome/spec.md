@@ -180,6 +180,9 @@ verificado com execução; só leitura.
 ## Decisões do dono
 
 1. **`-p sess=v` com cookie e outro parâmetro de mesmo nome.** (A): `-p` vai ao parâmetro de path, query ou header, calado, como a flag; nunca ao cookie (SPEC-023-02). Decidido pelo Ian em 2026-12-31.
+   _Emenda (issue #125, 2027-01-01): segue valendo para o cookie com um só
+   parâmetro de path, query ou header de mesmo nome; com dois ou mais, o
+   `-p` sem qualificação é recusado (SPEC-026-05). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
 2. **Homônimos sem cookie.** (A): ficam fora desta spec, com issue e spec próprias (issue #125). Decidido pelo Ian em 2026-12-31.
 3. **Aviso de `pattern` do cookie homônimo.** O cookie homônimo não informado também não gera aviso de `pattern` (hoje vem de `patternWarnings`, `internal/invoke/invoke.go:375-394`), não só erro (SPEC-023-05). Decidido pelo Ian em 2026-12-31, após a conferência do `especialista-openapi`; prevalece sobre o texto do critério citado.
 4. **Cookie opcional inválido por `-H "Cookie: ..."`.** Com homônimo, o erro do cookie é filtrado e a chamada segue, igual a quando não há homônimo (hoje `optionalAbsent`, `invoke.go:677`, vê `informed[sess]` e recusa) (SPEC-023-04, 05). Decidido pelo Ian em 2026-12-31, após a conferência do `especialista-openapi`; prevalece sobre o texto do critério citado.

@@ -82,6 +82,17 @@ Operações com outro formato de corpo têm comando e ajuda, mas recusam o
 envio; GET e DELETE em que esse corpo é opcional vão sem corpo quando nenhum
 é informado.
 
+Dois parâmetros com o mesmo nome em lugares diferentes (ex.: query `x` e
+header `x`) ganham cada um `--<in>-<nome>` (`--query-x`, `--header-x`); se
+essa flag já for de uma flag fixa, de outro parâmetro ou de um campo, o
+parâmetro vai por `-p <in>:<nome>=valor`, e a ajuda diz isso.
+`-p <in>:<nome>=valor` (`path`, `query` ou `header`) vale em qualquer
+operação e no `call`; o nome do header casa sem diferenciar caixa, os de
+path e query com caixa exata, e um parâmetro chamado literalmente
+`<in>:<nome>` vence. Cada valor vai só ao seu parâmetro e é validado só
+contra o schema dele. `-p nome=valor` com um nome assim é recusado, sem
+envio, e a mensagem mostra a flag e o `-p <in>:<nome>=VALUE` de cada um.
+
 ### Corpo de formulário (`application/x-www-form-urlencoded`)
 
 O corpo de formulário é informado como o corpo JSON: campos escalares de

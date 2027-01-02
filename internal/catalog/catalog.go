@@ -46,8 +46,20 @@ type Param struct {
 	// Credential: header no lugar da credencial de um esquema enviável da
 	// spec; sem flag e sem -p, vem do login, da variável ou de -H (SPEC-003-36).
 	Credential bool
+	// Homonym: outro parâmetro de path, query ou header tem o mesmo nome
+	// (SPEC-026). A flag é --<in>-<nome>, e o -p, <in>:<nome>.
+	Homonym bool
 	// Spec é o parâmetro da spec: exemplos e content (SPEC-013).
 	Spec *openapi3.Parameter
+}
+
+// Key é como o -p informa o parâmetro: <in>:<nome> no homônimo, o nome nos
+// demais (SPEC-026).
+func (p Param) Key() string {
+	if p.Homonym {
+		return p.In + ":" + p.Name
+	}
+	return p.Name
 }
 
 // CredentialHint é o motivo de um parâmetro de credencial não ter flag.
@@ -124,6 +136,14 @@ func Build(doc *openapi3.T, aliases []byte) (*Catalog, []Problem) {
 		e.Params = params(o, creds)
 		e.Body = body(o.Op)
 		e.Fields = fields(e.Body, spec.FileFields(o), e.Params)
+		for i := range e.Params { // a flag do homônimo repete a de um campo: fica a do campo
+			p := &e.Params[i]
+			for _, f := range e.Fields {
+				if p.Homonym && p.Flag != "" && f.Flag == p.Flag {
+					p.Flag, p.NoFlag = "", "flag --"+f.Flag+" is taken by field "+f.Name
+				}
+			}
+		}
 		if e.Body.Kind == BodyForm {
 			enc := o.Op.RequestBody.Value.Content[e.Body.MediaType].Encoding
 			for i := range e.Fields {
@@ -244,20 +264,42 @@ func params(o spec.Operation, creds []string) []Param {
 			continue
 		}
 		v := p.Value
-		out = append(out, Param{Name: v.Name, In: v.In, Required: v.Required, Description: v.Description,
-			Schema: v.Schema, Enum: spec.Enum(v.Schema), Flag: norm(v.Name), Spec: v})
-		count[norm(v.Name)]++
+		d := spec.Destinations(o, creds, v.Name)
+		pr := Param{Name: v.Name, In: v.In, Required: v.Required, Description: v.Description,
+			Schema: v.Schema, Enum: spec.Enum(v.Schema), Flag: norm(v.Name), Spec: v,
+			Credential: v.In == "header" && credential.HasFold(creds, v.Name),
+			Homonym:    len(d) >= 2 && slices.Contains(d, spec.Place{In: v.In, Name: v.Name})}
+		if pr.Homonym && pr.Flag != "" {
+			pr.Flag = v.In + "-" + pr.Flag // --query-x (SPEC-026-02)
+		}
+		out = append(out, pr)
+		if !pr.Credential { // a credencial não tira a flag do outro (SPEC-026-18)
+			count[norm(v.Name)]++
+		}
+	}
+	// O candidato do homônimo perde para a flag fixa, para o nome de um
+	// parâmetro que não é homônimo e para o candidato de outro (SPEC-026-13).
+	taken := map[string]int{}
+	for _, p := range out {
+		switch {
+		case p.Homonym:
+			taken[p.Flag]++
+		case !p.Credential:
+			taken[norm(p.Name)] += 2
+		}
 	}
 	for i := range out {
 		f := out[i].Flag
 		switch {
-		case out[i].In == "header" && credential.HasFold(creds, out[i].Name):
-			out[i].Flag, out[i].NoFlag, out[i].Credential = "", CredentialHint, true
+		case out[i].Credential:
+			out[i].Flag, out[i].NoFlag = "", CredentialHint
 		case f == "":
 			out[i].NoFlag = "name has no letters or digits"
 		case fixedFlags[f]:
 			out[i].Flag, out[i].NoFlag = "", "same as the fixed flag --"+f
-		case count[f] > 1:
+		case out[i].Homonym && taken[f] > 1:
+			out[i].Flag, out[i].NoFlag = "", "flag --"+f+" is taken by another parameter"
+		case !out[i].Homonym && count[f] > 1:
 			out[i].Flag, out[i].NoFlag = "", "flag name same as another parameter"
 		}
 	}

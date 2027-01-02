@@ -128,6 +128,14 @@ _Emenda (SPEC-019, 2026-12-30): parâmetro de query com `allowEmptyValue`
 _Emenda (issue #80, 2026-12-30): os campos escalares de primeiro nível do
 corpo `application/x-www-form-urlencoded` viram flags como os do corpo JSON
 (SPEC-017-05). (Autorizado pelo Ian em 2026-12-30, issue #80.)_
+_Emenda (issue #125, 2027-01-01): parâmetros de path, query e header com o
+mesmo nome e `in` diferente (homônimos) ganham cada um a flag
+`--<in>-<nome>` (`--query-x`, `--header-x`); se ela repetir uma flag fixa,
+de outro parâmetro ou de campo, o homônimo fica sem flag e vai por `-p`
+qualificado. `-p <in>:<nome>=valor` (`path`, `query` ou `header`) vale em
+qualquer operação e no `call`; um parâmetro com o nome literal vence.
+`-p nome=valor` com nome de dois ou mais homônimos é recusado (SPEC-026,
+decisões 1 a 3). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
 
 **Validação antes do envio** (decisão do briefing). Antes de qualquer
 requisição de um comando gerado ou de `call`, inclusive em `--dry-run`, os

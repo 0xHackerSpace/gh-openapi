@@ -149,6 +149,9 @@ lugar da credencial do esquema escolhido (o header `Authorization` em
 `http`, `oauth2` e `openIdConnect`, ou o header do `apiKey`) não vira flag
 do comando gerado; a credencial vem do login, da variável ou do `-H`. A
 fatia 4 herda essa regra para as tools (decisão 3; muda a SPEC-002-22).
+_Emenda (issue #125, 2027-01-01): o header de credencial não tira a flag
+nem o `-p` de um parâmetro de query ou path de mesmo nome, também só com
+caixa diferente (SPEC-026-18, decisão 4). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
 
 **Mealie.** O `securitySchemes` do Mealie declara `oauth2` com fluxo
 `password` e `tokenUrl` em `/api/auth/token` (não conferido na `v3.32.0`,
@@ -375,6 +378,11 @@ de longa duração criado no próprio Mealie, como o CI já faz
   _Emenda (issue #103, 2026-12-30): vale para o header de todos os esquemas
   enviáveis, e a linha de autenticação nomeia os esquemas de cada requisito
   (SPEC-016-26, 27). (Autorizado pelo Ian em 2026-12-30, issue #103.)_
+  _Emenda (issue #125, 2027-01-01): o header de credencial segue sem flag e
+  sem `-p`, mas não tira a flag nem o `-p` de um parâmetro de query ou path
+  de mesmo nome (também só com caixa diferente); esse `-p` vai ao outro
+  parâmetro, e o header leva o login. No `call`, `-p header:<nome>=v` segue
+  a SPEC-016-15 (SPEC-026-18, decisões 4 e 6). (Autorizado pelo Ian em 2027-01-01, issue #125.)_
 
 ### Mealie real
 

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/0xHackerSpace/gh-openapi/internal/credential"
 	"github.com/0xHackerSpace/gh-openapi/internal/files"
 	"github.com/0xHackerSpace/gh-openapi/internal/invoke"
 	"github.com/0xHackerSpace/gh-openapi/internal/registry"
@@ -52,8 +53,7 @@ func call(args []string, out io.Writer) error {
 		return err
 	}
 
-	values, err := parsePairs(*params, "=")
-	if err != nil {
+	if _, err := parsePairs(*params, "="); err != nil {
 		return err
 	}
 	choice, err := sf.serverChoice(*server)
@@ -99,33 +99,45 @@ func call(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	in := invoke.Input{Params: map[string][]string{}, Body: body, Header: extra, Set: set,
+	in := invoke.Input{Params: map[string][]string{}, ByPlace: map[spec.Place][]string{}, Body: body, Header: extra, Set: set,
 		Files: up, Open: files.Any(input()), MaxUpload: maxUp, LimitNote: "--max-upload"}
 	// Parâmetro de lista acumula os -p repetidos, como a flag do comando
 	// gerado (SPEC-007-20), também com a lista declarada por composição;
 	// objeto em query também, para a repetição ser recusada (SPEC-018-14);
-	// escalar fica com o último, como antes.
+	// escalar fica com o último, como antes. O -p qualificado e o de um
+	// destino só vão pelo lugar (SPEC-026).
 	list := map[string]bool{}
+	listAt := map[spec.Place]bool{}
 	for _, p := range op.Params { // os do path item também (como no Prepare)
 		// O cookie não recebe -p; com homônimo, o -p é do outro (SPEC-023).
 		if p.Value != nil && p.Value.In != "cookie" && (typeSet(p.Value.Schema)["array"] || queryObject(p.Value.In, p.Value.Schema)) {
 			list[p.Value.Name] = true
+			listAt[spec.Place{In: p.Value.In, Name: p.Value.Name}] = true
 		}
 	}
+	creds := credential.Headers(doc)
 	for _, it := range *params {
 		k, v, _ := strings.Cut(it, "=")
-		if list[k] {
-			in.Params[k] = append(in.Params[k], v)
+		pl, ok := spec.Qualified(op, k)
+		if !ok {
+			if d := spec.Destinations(op, creds, k); len(d) == 1 {
+				pl, ok = d[0], true
+			}
 		}
-	}
-	for k, v := range values {
-		if !list[k] {
+		switch {
+		case ok && listAt[pl]:
+			in.ByPlace[pl] = append(in.ByPlace[pl], v)
+		case ok:
+			in.ByPlace[pl] = []string{v}
+		case list[k]:
+			in.Params[k] = append(in.Params[k], v)
+		default:
 			in.Params[k] = []string{v}
 		}
 	}
 
-	splitLists(op, in.Params)
-	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel)
+	splitLists(op, in.Params, in.ByPlace)
+	return execute(out, doc, op, base, in, *dry, *yes, pg, callLabel(doc, op))
 }
 
 // stored é a escolha de servers gravada no registro; vazia no uso direto.
@@ -145,15 +157,25 @@ func wholeFile(op spec.Operation) bool {
 	return spec.Format(rb.Value.Content).File != "" // só sem JSON nem multipart
 }
 
-// callLabel nomeia no erro de validação o que a pessoa usou em call.
-func callLabel(p invoke.Problem) string {
-	switch {
-	case p.In != "body":
-		return "-p " + p.Name
-	case p.Name == "":
-		return "body"
-	default:
-		return fmt.Sprintf("field %s (-f %s=...)", p.Name, p.Name)
+// callLabel nomeia no erro de validação o que a pessoa usou em call: o -p
+// qualificado quando o nome tem outro destino real (SPEC-026).
+func callLabel(doc *openapi3.T, op spec.Operation) func(invoke.Problem) string {
+	creds := credential.Headers(doc)
+	return func(p invoke.Problem) string {
+		switch {
+		case p.In == "path" || p.In == "query" || p.In == "header":
+			d := spec.Destinations(op, creds, p.Name)
+			if len(d) >= 2 || len(d) == 1 && d[0] != (spec.Place{In: p.In, Name: p.Name}) {
+				return "-p " + p.In + ":" + p.Name
+			}
+			return "-p " + p.Name
+		case p.In != "body":
+			return "-p " + p.Name
+		case p.Name == "":
+			return "body"
+		default:
+			return fmt.Sprintf("field %s (-f %s=...)", p.Name, p.Name)
+		}
 	}
 }
 
@@ -221,6 +243,19 @@ func execute(out io.Writer, doc *openapi3.T, op spec.Operation, base string, in 
 				name = "-H " + p.Name // o valor validado é o do -H, que vence
 			}
 			fmt.Fprintf(&b, "\n  - %s: %s", line(name), line(p.Reason))
+		}
+		return errors.New(b.String())
+	}
+	var am *invoke.AmbiguousError
+	if errors.As(err, &am) {
+		var b strings.Builder
+		fmt.Fprintf(&b, "-p %s is ambiguous: this operation has more than one parameter named %s; nothing was sent:", line(am.Name), line(am.Name))
+		for _, pl := range am.Places {
+			how := "-p " + pl.In + ":" + pl.Name + "=VALUE"
+			if l := label(invoke.Problem{In: pl.In, Name: pl.Name}); strings.HasPrefix(l, "--") {
+				how = l + " or " + how
+			}
+			fmt.Fprintf(&b, "\n  - %s %s: %s", pl.In, line(pl.Name), line(how))
 		}
 		return errors.New(b.String())
 	}

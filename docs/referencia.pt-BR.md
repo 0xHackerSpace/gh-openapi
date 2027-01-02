@@ -26,7 +26,7 @@
 
 | Flag | Efeito |
 |---|---|
-| `-p, --param nome=valor` | parâmetro de path, query ou header (repetível) |
+| `-p, --param [in:]nome=valor` | parâmetro de path, query ou header (repetível); `in:` (`path`, `query`, `header`) escolhe um de dois parâmetros com o mesmo nome |
 | `-f, --field chave=valor` | campo do corpo JSON; `campo=@CAMINHO` envia arquivo |
 | `--input arquivo` | corpo inteiro (`-` lê da entrada padrão) |
 | `-H, --header K:V` | header (repetível) |
@@ -64,7 +64,8 @@ gh openapi call $S issues/create -p owner=O -p repo=R -f title="Bug" --dry-run
 ```
 
 A operação é indicada pelo `operationId` ou por `"METHOD /path"`. Parâmetros
-de path, query e header vão em `-p nome=valor`; o corpo JSON vai em `-f`
+de path, query e header vão em `-p nome=valor` (`-p <in>:nome=valor` quando
+dois têm o mesmo nome); o corpo JSON vai em `-f`
 (repetível) ou `--input arquivo`. `--server URL` troca o servidor da spec,
 também o `servers` da operação ou do caminho.
 `show` e o `--help` dos comandos gerados mostram cada parâmetro e campo com
